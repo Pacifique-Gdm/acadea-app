@@ -71,9 +71,17 @@ const roles = new Set(["school_admin", "cashier", "coordination_admin", "sub_coo
 /** Lot « Deux onglets » : le personnel voit le drawer seulement si une rubrique lui est partagée. */
 const staffRoles = new Set(["discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 const myShares = new Map<string, Promise<string[]>>();
+/** Dernière réponse reçue pour ce compte : l'outil est à sa place dès l'ouverture du Menu (25/12/2026). La vérification repart quand même. */
+const lastShared = new Map<string, boolean>();
+/** Réponse demandée dès la connexion, avant l'ouverture du Menu (Secrétaire). */
+export async function prepareAllocationVisibility(user: AppUser) {
+  if (!staffRoles.has(user.role) || lastShared.has(user.id)) return;
+  const answer = await loadMySharedRubrics().catch(() => undefined);
+  if (answer) lastShared.set(user.id, answer.rubricIds.length + (answer.lineKeys ?? []).length > 0);
+}
 function useHasSharedRubrics(user: AppUser) {
   const staff = staffRoles.has(user.role);
-  const [shared, setShared] = useState<boolean | null>(staff ? null : false);
+  const [shared, setShared] = useState<boolean | null>(staff ? lastShared.get(user.id) ?? null : false);
   useEffect(() => {
     if (!staff) return;
     let alive = true;
@@ -81,7 +89,7 @@ function useHasSharedRubrics(user: AppUser) {
     // Lot « Arbre complet » : une seule ligne partagée suffit pour voir le drawer.
     const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => [] as string[]);
     myShares.set(user.id, pending);
-    void pending.then((ids) => { if (alive) setShared(ids.length > 0); });
+    void pending.then((ids) => { lastShared.set(user.id, ids.length > 0); if (alive) setShared(ids.length > 0); });
     return () => { alive = false; };
   }, [staff, user.id]);
   return shared;
@@ -296,7 +304,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={shareNames} onChanged={sharing.setShares} />}
     {!(configurable && tab === "sharing") && <>
     {/* 1.73.2 : l'état de la Répartition dans l'école (étiquette verte ou grise), pas l'année. */}
-    {(ready || loading) && user.role !== 'school_admin' && <p className="flex min-h-5 flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
+    {(ready || loading && !staffView) && user.role !== 'school_admin' && <p className="flex min-h-5 flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
     {commandsShown && !configurable && <><section className="rounded border p-3"><StatusLoading inline label="Chargement de l'activation…" /></section><p className="rounded border p-3 text-sm font-semibold">Rubriques de l'année</p></>}
     {user.role === "school_admin" && workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation workspace={workspaces[0]} onChanged={() => void refresh("reload")}/>}

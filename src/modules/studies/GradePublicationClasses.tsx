@@ -72,7 +72,7 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
         <div className="grid min-w-0 gap-1">
           <h3 className="break-words font-bold">{item.name}</h3>
           {item.option && <p className="text-sm text-slate-600">Option : {schoolOptionDisplayName(school, item.option)}</p>}
-          {state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="rows" count={1} />}
+          <div className="grid min-h-14 content-start gap-1">{state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="line" />}</div>
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
         <div className="grid gap-2">

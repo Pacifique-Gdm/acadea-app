@@ -139,7 +139,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
     <div className="grid min-w-0 gap-4">
       <ErrorNotice error={loadError} load="L'image de connexion n'a pas pu être chargée" />
       <section aria-label="Aperçu de l'écran de connexion" className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
-        <div className="flex min-h-12 min-w-0 items-center">{loading ? <LoadingSkeleton label="Chargement de l'image actuelle…" shape="line" /> : <p className="text-sm font-semibold text-slate-700">{previewLabel}</p>}</div>
+        <div className="flex min-h-14 min-w-0 items-center">{loading ? <LoadingSkeleton label="Chargement de l'image actuelle…" shape="line" /> : <p className="text-sm font-semibold text-slate-700">{previewLabel}</p>}</div>
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
           <LoginImageDesktopPreview imageUrl={previewImage} logoUrl={platformLogoUrl} />
           <LoginImagePhonePreview imageUrl={previewImage} logoUrl={platformLogoUrl} />

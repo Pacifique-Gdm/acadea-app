@@ -373,7 +373,7 @@ export function StudentsModule({
             ))}
           </select>
           <select data-reserve="Aucune option" value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
-            <option value="">{filterOptionChoices.length ? phone ? "Options" : "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
+            <option value="">{filterOptionChoices.length ? phone ? "Options" : "Toutes les options" : phone ? "Aucune option" : structuredClassesLoaded ? "Aucune option disponible" : "Toutes les options"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}

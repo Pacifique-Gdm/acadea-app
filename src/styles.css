@@ -28,8 +28,7 @@ body {
 /* Ordinateur (Pacifique, 25/12/2026) : la place de la barre de défilement est gardée dès l’ouverture. Avant, elle
    apparaissait avec les données et tous les boutons sautaient de 15 px. Téléphone : elle flotte, rien ne change. */
 @media screen and (min-width: 640px) {
-  html { scrollbar-gutter: stable; }
-  html:has(#root main.overflow-y-auto) { scrollbar-gutter: auto; }
+  html:has([aria-label="Navigation Super Administrateur"]) { scrollbar-gutter: stable; }
   #root main.overflow-y-auto, [data-drawer-body] { scrollbar-gutter: stable; }
 }
 

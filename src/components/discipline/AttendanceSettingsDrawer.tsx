@@ -286,7 +286,6 @@ export function AttendanceSettingsDrawer({
           {feedback}
         </Notice>
       )}
-      {usesServer && !scope && !scopeError && <LoadingSkeleton label="Vérification de vos droits sur les réglages…" shape="rows" count={2} />}
       {usesServer && !scope && scopeError && (
         <ErrorNotice error={scopeError} load="Vos droits sur ces réglages n'ont pas pu être chargés" />
       )}
@@ -454,6 +453,7 @@ export function AttendanceSettingsDrawer({
       <button onClick={saveSettings} disabled={saving || !scopeReady} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
         <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={saving} label="Enregistrement des paramètres…" shortLabel="Enregistrement…">{"Enregistrer les paramètres"}</ButtonLoading>
       </button>
+      {usesServer && !scope && !scopeError && <LoadingSkeleton label="Vérification de vos droits sur les réglages…" shape="rows" count={2} />}
     </div>
   );
 }

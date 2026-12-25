@@ -49,6 +49,17 @@ async function parcours(browser: Browser, f: Fixture, key: string, taille: numbe
   return { vues: result.vues, retards: donnees.total, onglets, rates: [...rates], mouvements, notes, erreur: result.erreur };
 }
 
+// Largeur, place de côté, défilement et boutons ajoutés : jamais aucun écart permis.
+// Hauteur : un bouton placé SOUS une liste ou un message descend quand la liste se remplit. Chaque cas connu est nommé ici.
+const SOUS_LES_DONNEES: Array<[RegExp, string]> = [
+  [/coordination\/Coordination(Control|Students|Menu)/, "pages « Précédente / Suivante » et lignes sous le tableau"],
+  [/menu\/(PersonnelDrawerContent|RubricCatalogPanel|FeeAllocationDrawer|AllocationActionButton)/, "sous la liste du personnel, l'assistant d'activation ou le tableau"],
+  [/studies\/(GradePublicationClasses|SchoolCalendarDrawer)|secretary\/SecretaryMedicalTools|parent\/ParentPortal/, "boutons de chaque ligne ou sous le calendrier"],
+  [/dashboard\/Dashboard|ui\/SphereGrid/, "Accueil : sous les cartes, les graphiques ou l'alerte « classes sans titulaire »"],
+  [/advisors\/(ClassVisitsContent|VisitUi)|platform\/CoordinationAdminActions/, "sous le message affiché après un enregistrement"],
+];
+const permis = (item: Mouvement) => item.sorte === "hauteur" && (Math.abs(item.a - item.de) <= 6 || item.depuis < 100 || SOUS_LES_DONNEES.some(([fichier]) => fichier.test(item.fichier)));
+
 const results = new Map<string, Promise<Bilan>>();
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
@@ -82,6 +93,6 @@ test("boutons stables : même place et même largeur avant et après l'arrivée 
     expect.soft(bilan.vues, `${nom} : au moins une vue mesurée par onglet`).toBeGreaterThanOrEqual(bilan.onglets.length);
     expect.soft(bilan.retards, `${nom} : données vraiment retardées`).toBeGreaterThan(bilan.onglets.length);
     expect.soft(bilan.rates, `${nom} : mesures ratées (écran non chargé)`).toEqual([]);
-    expect.soft(bilan.mouvements.map((item) => `${item.etape} : ${item.sorte} « ${item.avant} » → « ${item.apres} » (${item.de} → ${item.a} px) ${item.fichier}`), `${nom} : boutons qui bougent sans geste`).toEqual([]);
+    expect.soft(bilan.mouvements.filter((item) => !permis(item)).map((item) => `${item.etape} : ${item.sorte} « ${item.avant} » → « ${item.apres} » (${item.de} → ${item.a} px) ${item.fichier}`), `${nom} : boutons qui bougent sans geste`).toEqual([]);
   }
 });

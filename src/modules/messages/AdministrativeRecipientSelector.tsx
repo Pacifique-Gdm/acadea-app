@@ -12,7 +12,7 @@ import {
   type RecipientDirectoryKind,
 } from "./administrativeRecipientSelection";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { LoadingSkeleton } from "../../components/ui";
+import { StatusLoading } from "../../components/ui";
 
 type AdministrativeRecipientSelectorProps = {
   mode: AdministrativeRecipientMode;
@@ -102,8 +102,8 @@ export function AdministrativeRecipientSelector({
         </>
       )}
       {/* La ligne du compte suit le choix : tous, ou seulement les personnes cochées. */}
-      {!isLoading && <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenCount, label)}</p>}
-      {isLoading && <LoadingSkeleton label={`Chargement des ${label}s…`} shape="rows" count={3} />}
+      {/* 25/12/2026 : même place pendant le chargement, l'objet et « Envoyer » ne bougent plus. */}
+      <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{isLoading ? <StatusLoading inline label={`Chargement des ${label}s…`} /> : recipientCountLabel(chosenCount, label)}</p>
       {!isLoading && !scopedRecipients.length && !error && <p className="text-sm text-slate-500">Aucun {label} actif disponible.</p>}
       <ErrorNotice error={error} onRetry={onRetry} load="Les destinataires n'ont pas pu être chargés" />
     </>

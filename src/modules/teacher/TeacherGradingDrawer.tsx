@@ -268,7 +268,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       <p>Des cotes modifiées ne sont pas enregistrées. Voulez-vous abandonner ces modifications ?</p>
       <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></ButtonBar>
     </section>}
-    {loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
+    {loading && !data && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
     <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} load={loadFailed ? "Les cotations n'ont pas pu être chargées" : undefined} />
     <ErrorNotice error={rosterError} onRetry={retryRoster} load="Les élèves du cours n'ont pas pu être chargés" />
     {success && <Notice tone="info" role="status">{success}</Notice>}
@@ -282,6 +282,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
         <label className="grid gap-1 text-sm font-semibold" data-line="list">Période<select className="input" value={slot} disabled={saving} onChange={(event) => requestTransition({ type: "slot", value: event.target.value })}>{editableGradingSlots.map((value) => <option key={value} value={value}>{gradingSlotLabels[value]}</option>)}</select></label>
         </ButtonBar>
         </div>
+        {loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
         <div className="rounded border bg-white p-3"><p className="font-bold">{subject?.name} — {schoolClass?.name} · {gradingSlotLabels[slot]}</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><input className="input" type="number" min="0.01" step="0.01" aria-label="Cote maximale" value={maxScore} readOnly={Boolean(config) && !editingMaxScore} onChange={(event) => setMaxScore(event.target.value)} /><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setEditingMaxScore(true); setConfirmation("maximum"); setConfirmationText(""); setSuccess(""); }}>{maxScoreActionLabel(Boolean(config))}</button></div>{confirmationPanel("maximum")}</div>
         <p className="text-sm font-semibold">{progress.graded} / {progress.total} élèves cotés · {progress.status}</p>
         {!config ? <Notice tone="wait">Définissez la cote maximale de ce cours avant de commencer la cotation.</Notice> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
