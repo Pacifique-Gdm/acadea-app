@@ -76,9 +76,9 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
         <div className="grid gap-2">
-          <div className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
+          <ButtonBar className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
             ? <button type="button" className="primary-button" disabled={archived} onClick={() => onValidate(item.id)}>Valider</button>
-            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</div>
+            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</ButtonBar>
           {status && !status.titular && <button type="button" className="secondary-button w-full justify-center" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>}
         </div>
       </article>;

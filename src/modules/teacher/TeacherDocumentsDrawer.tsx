@@ -11,6 +11,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
 import { ButtonLoading, FileChooserButton } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { user: AppUser; school: School; year: SchoolYear; data: TeacherPortalData; onClose: () => void }) {
   const learning = useTeacherLearning(user, school.id, year.id, data.teacher?.id);
@@ -62,7 +63,7 @@ export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { 
     </div>}
     <div className="grid gap-2">{learning.documents.filter((item) => !item.archived).map((item) => <article key={item.id} className="rounded border border-slate-200 p-3">
       <strong>{item.title}</strong><p className="text-xs text-slate-500">{pedagogicalDocumentCategoryLabels[item.category]} · {item.originalFileName}</p>
-      <div className="mt-2 flex gap-2"><button type="button" className="secondary-button" disabled={action.isPending(item.id)} onClick={() => void action.run(item.id, () => download(item.storagePath, item.originalFileName))}><ButtonLoading busy={action.isPending(item.id)} label="Ouverture du document…" shortLabel="Ouverture…">{"Voir / télécharger"}</ButtonLoading></button><button type="button" className="secondary-button" disabled={action.isPending(item.id)} onClick={() => void action.run(item.id, () => archivePedagogicalDocument(user, item))}><ButtonLoading busy={action.isPending(item.id)} label="Archivage du document…" shortLabel="Archivage…">{"Archiver"}</ButtonLoading></button></div>
+      <ButtonBar className="mt-2 flex gap-2"><button type="button" className="secondary-button" disabled={action.isPending(item.id)} onClick={() => void action.run(item.id, () => download(item.storagePath, item.originalFileName))}><ButtonLoading busy={action.isPending(item.id)} label="Ouverture du document…" shortLabel="Ouverture…">{"Voir / télécharger"}</ButtonLoading></button><button type="button" className="secondary-button" disabled={action.isPending(item.id)} onClick={() => void action.run(item.id, () => archivePedagogicalDocument(user, item))}><ButtonLoading busy={action.isPending(item.id)} label="Archivage du document…" shortLabel="Archivage…">{"Archiver"}</ButtonLoading></button></ButtonBar>
     </article>)}{!learning.loading && !learning.error && !learning.documents.some((item) => !item.archived) && <p className="text-sm text-slate-500">Aucun document pédagogique enregistré.</p>}</div>
   </AdminDrawer>;
 }

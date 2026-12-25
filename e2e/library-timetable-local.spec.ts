@@ -298,7 +298,11 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       const controlBoxes = await Promise.all(controls.map((control) => control.boundingBox()));
       expect(controlBoxes.every((box) => box && Math.abs((box.y + box.height / 2) - (controlBoxes[0]!.y + controlBoxes[0]!.height / 2)) < 3), JSON.stringify(controlBoxes)).toBe(true);
       const drawerBox = await dialog.boundingBox();
-      expect(controlBoxes[3]!.x + controlBoxes[3]!.width).toBeLessThanOrEqual(drawerBox!.x + drawerBox!.width);
+      // 24/12/2026 (Pacifique) : au téléphone, une seule ligne qui défile ; « PDF » se voit en entier une fois atteint.
+      await controls[3].scrollIntoViewIfNeeded();
+      const lastBox = (await controls[3].boundingBox())!;
+      expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(drawerBox!.x + drawerBox!.width);
+      await controls[0].scrollIntoViewIfNeeded();
       const scrollbar = dialog.getByRole("region", { name: "Faire défiler le tableau horizontalement" });
       await expect(scrollbar).toBeInViewport();
       const region = dialog.getByRole("region", { name: "Tableau de l’horaire publié" });

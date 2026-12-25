@@ -50,7 +50,7 @@ export function FreeHourPlacementDrawer({ schoolId, schoolYearId, placement, ini
     <div className="grid min-w-0 gap-4 text-left">
       <p className="text-sm text-slate-600">{section ? `Section ${section}` : "Quand une classe a moins de cours que d’heures, où mettre les heures libres ?"}</p>
       {!canEdit ? <p className="rounded border border-slate-200 bg-white p-3 text-sm">Ce choix est réglé par le responsable de l’école. Choix actuel : « {placementTitle(placementForSection(placement, initialSection).placement)} ».</p> : <>
-        {placement.canManageSchool && sections.length > 0 && <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!section} className={choice(!section)} onClick={() => pickSection(undefined)}>Toute l’école</button><button type="button" aria-pressed={Boolean(section)} className={choice(Boolean(section))} onClick={() => pickSection(section ?? sections[0])}>Une section</button></div>}
+        {placement.canManageSchool && sections.length > 0 && <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!section} className={choice(!section)} onClick={() => pickSection(undefined)}>Toute l’école</button><button type="button" aria-pressed={Boolean(section)} className={choice(Boolean(section))} onClick={() => pickSection(section ?? sections[0])}>Une section</button></ButtonBar>}
         {section && sections.length > 1 && <label className="grid gap-1 text-sm font-semibold">Section<select className="input font-normal" value={section} onChange={(event) => pickSection(event.target.value as SchoolSection)}>{sections.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>}
         {section && <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!own} className={choice(!own)} onClick={() => { setOwn(false); setValue(placement.school); }}>Comme l’école</button><button type="button" aria-pressed={own} className={choice(own)} onClick={() => setOwn(true)}>Choix de la section</button></ButtonBar>}
         {section && !own ? <p className="rounded border border-slate-200 bg-white p-3 text-sm">Choix de l’école : <b>« {placementTitle(placement.school)} »</b>.</p>
@@ -64,7 +64,7 @@ export function FreeHourPlacementDrawer({ schoolId, schoolYearId, placement, ini
         {section ? <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><p className="font-bold">L’horaire publié ne change pas.</p><p>Ce choix servira au prochain horaire que vous générerez pour le {section}.</p></div>
           : <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><p className="font-bold">Les disponibilités des enseignants passent toujours en premier.</p><p>Si votre choix n’est pas possible pour une heure, Acadéa la place autrement et vous le dit.</p></div>}
         <ErrorNotice error={error} />
-        <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du placement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
+        <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du placement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></ButtonBar>
       </>}
       {!canEdit && <button type="button" className="secondary-button w-full justify-center" onClick={onClose}>Fermer</button>}
     </div>
@@ -127,7 +127,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, s
         </div>
       </>}
       {overloaded.length ? <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" onClick={onOpenBlocks}>Heures réservées</button>{onOpenPeriods ? <button type="button" className="secondary-button justify-center" onClick={onOpenPeriods}>Périodes</button> : <button type="button" className="secondary-button justify-center" onClick={onClose}>Fermer</button>}</ButtonBar>
-        : <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={!focus} onClick={onGenerate}>Générer</button></div>}
+        : <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={!focus} onClick={onGenerate}>Générer</button></ButtonBar>}
     </div>
   </AdminDrawer>;
 }

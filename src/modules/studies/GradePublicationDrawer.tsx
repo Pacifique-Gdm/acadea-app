@@ -19,6 +19,7 @@ import { LoadingSkeleton } from "../../components/ui";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
 type Screen = "classes" | "report" | "options" | "titular" | "validation";
@@ -130,7 +131,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
       {alreadyPublished ? <section role="status" className="grid gap-3 rounded border border-amber-400 bg-white p-4 text-sm" data-already-published="true">
         <p className="font-bold">{alreadyDoneText("publié", { name: alreadyPublished.publishedByName, functionLabel: alreadyPublished.publishedByFunction, at: alreadyPublished.publishedAt, timeZone: school.timeZone })}</p>
         <p>Si vous continuez, les cotes sont publiées à nouveau. Les deux publications restent dans l'historique.</p>
-        <div className="button-pair"><button type="button" className="secondary-button" onClick={() => setScreen("classes")}>Arrêter</button><button type="button" className="primary-button" onClick={() => setAcceptedPublicationId(alreadyPublished.publicationId)}>Continuer</button></div>
+        <ButtonBar className="button-pair"><button type="button" className="secondary-button" onClick={() => setScreen("classes")}>Arrêter</button><button type="button" className="primary-button" onClick={() => setAcceptedPublicationId(alreadyPublished.publicationId)}>Continuer</button></ButtonBar>
       </section> : <>
       {options && (validation?.validated && validation.withoutTitular ? <GradeNotice tone="success" title="Cotes validées.">{`Validé sans titulaire, par ${validation.validatedByName ?? "la Direction des études"}, ${dateHourText(validation.validatedAt, school.timeZone)}.`}</GradeNotice>
         : options.titular === null ? <GradeNotice tone="warning" title={validation?.stale ? "Des cotes ont changé depuis la validation." : "Cette classe n'a pas de titulaire."}>Validez d'abord les cotes de cette période, ou désignez un titulaire.</GradeNotice>

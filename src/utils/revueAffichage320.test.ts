@@ -70,10 +70,11 @@ describe("revue à 320 px : composants", () => {
     ]) expect(lire(chemin), chemin).toContain(chemin.endsWith("StudentsModule.tsx") ? "<ReliefTable simple barreEnHautALHorizontale>" : "<ReliefTable simple>");
   });
 
-  it("l'horaire publié ouvert dans une page a sa barre, et ses filtres passent sur 2 lignes sous 360 px", () => {
+  it("l'horaire publié ouvert dans une page a sa barre, et ses filtres sont dans la barre commune, sur une ligne (24/12/2026)", () => {
     const source = lire("../modules/studies/PublishedTimetableReadOnly.tsx");
     expect(source).toContain("<TimetableBar drawn={footerNode === undefined}>");
-    expect(source).toContain("max-[359px]:grid-cols-2");
+    expect(source).toMatch(/<ButtonBar className="[^"]*">\s*<select[^>]*aria-label="Type de filtre"[^]*aria-label="Valeur du filtre"[^]*Réinitialiser<\/button>[^]* PDF<\/button>\s*<\/ButtonBar>/);
+    expect(source).not.toContain("max-[359px]:");
   });
 
   it("« 1 affectation » au singulier, et aucun point isolé devant la classe d'une sanction", () => {
