@@ -509,7 +509,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       <ErrorNotice error={error} />
       <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
       {!connection && !remembered && !connectionError && <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
-      {notActive && <Notice tone="info" data-presence-non-active><p className="text-justify hyphens-auto">{NOT_CONNECTED_MESSAGE}</p></Notice>}
+      {notActive && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       {manualClass && (
         <ManualAttendanceClassDrawer
