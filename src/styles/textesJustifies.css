@@ -5,18 +5,23 @@
    4. Mots coupés en français (<html lang="fr">), jamais un nom de personne, un matricule ou un numéro de série : la coupure
       n'est permise que dans les textes marqués « data-coupe » par utils/coupureMots.ts (aucun nom possible dedans).
    Un écran n'écrit jamais sa propre justification : un <p> suffit ; pour un autre élément, ajouter « data-texte ».
-   « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte. */
+   « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte.
+   5. Exception de Pacifique (25/12/2026) : « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (« data-ligne-info »,
+      posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots. */
 
 :is(p, dd, .acadea-notice__text, [data-texte]):not(
   .acadea-pdf *, table *, button *, a *, summary *, [role="button"] *, [role="tab"] *, [role="option"] *,
   h1 *, h2 *, h3 *, h4 *, h5 *, h6 *, .sphere-block *, .relief-case *, .relief-case, .sphere-notes *, .acadea-splash *,
-  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, .break-all, [data-etiquette], [data-texte-non], [data-texte-non] *
+  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, .break-all, [data-etiquette], [data-ligne-info], [data-texte-non], [data-texte-non] *
 ) { text-align: justify; overflow-wrap: break-word; }
 
 /* Texte centré : les lignes pleines sont justifiées, la dernière (ou la seule) reste au centre. */
 :is(p, dd, [data-texte]):is(.text-center, .text-center *):not(
   .acadea-pdf *, table *, button *, a *, .sphere-block *, .relief-case *, .text-left, .text-left *, .font-bold, .font-extrabold, .font-black, [data-texte-non], [data-texte-non] *
 ) { text-align-last: center; }
+
+/* Petite ligne d'information : à gauche, même dans un message justifié. */
+[data-ligne-info]:not(.acadea-pdf *, table *, button *, .text-center, .text-center *) { text-align: left; }
 
 /* Dans un message : titres et tableaux gardent leur place. */
 .acadea-notice__text :is(h1, h2, h3, h4, h5, h6, table) { text-align: left; }

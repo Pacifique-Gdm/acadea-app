@@ -3,12 +3,13 @@
  * Donc : aucun mot n'est coupé par défaut ; `data-coupe` (posé ici) le permet seulement pour un texte sans nom possible,
  * c'est-à-dire sans mot à majuscule ailleurs qu'au début d'une phrase, sauf les mots connus d'Acadéa. */
 
-const TEXTES = "p, .acadea-notice__text, [data-texte]";
+const TEXTES = "p, dd, .acadea-notice__text, [data-texte]";
 
 /** Mots à majuscule qui ne sont jamais un nom de personne. Dans le doute, ne rien ajouter : le texte est seulement moins coupé. */
 const CONNUS = new Set(("acadéa administrateur administrateurs administratif administratifs direction directeur directeurs directrice coordination "
   + "coordinations enseignant enseignants secrétaire secrétariat caissier caissiers préfet conseiller conseillers parent parents tuteurs élève élèves "
   + "école écoles maternelle primaire secondaire humanités contrôle accueil menu message messagerie profil statistiques horaire horaires "
+  + "sous-coordination sous-coordinations cteb "
   + "configuration discipline études excel internet android iphone chrome safari lundi mardi mercredi jeudi vendredi samedi dimanche").split(" "));
 
 /** Mot connu, ou sigle de 2 ou 3 lettres (PDF, FC, USD). */
@@ -32,7 +33,6 @@ export function texteSansNom(texte: string | null | undefined): boolean {
   });
 }
 
-/** Pose ou retire `data-coupe`. Sans effet sur le texte. */
 /** Étiquette courte (« ESSAI-h1 · 1ère Sciences », « 1 parent / tuteur ») : pas une phrase, donc jamais étirée. */
 export function etiquetteCourte(texte: string | null | undefined): boolean {
   const net = (texte ?? "").replace(/\s+/g, " ").trim();
@@ -40,6 +40,17 @@ export function etiquetteCourte(texte: string | null | undefined): boolean {
   return net.split(" ").length <= 5 || (net.includes(" · ") && net.length < 120);
 }
 
+const FAIT = "(?:(?:ajout|modifi|valid|cré|publi|enregistr|refus|supprim|annul|envoy|corrig|sign|archiv|approuv|demand|génér|clôtur|import|restaur|décid|trait|encaiss|activ|désactiv|bloqu|débloqu|command|pay|exécut|calcul)é|saisi|reçu|établi|ouvert|fermé)(?:e|s|es)?";
+const LIGNE_INFO = new RegExp(`^(?:${FAIT}\\s*(?::\\s*)?(?:par|le)\\s|(?:[\\p{L}’']+\\s+){0,3}${FAIT}\\s*(?::.{0,40}?|par\\s.{1,80}?)?,?\\s*le\\s+\\d|(?:dernière\\s+)?(?:modification|mise à jour)\\s*(?::\\s*)?(?:par|le)\\s)`, "iu");
+
+/** Petite ligne d'information « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (exception de Pacifique, 25/12/2026) :
+ * alignée à gauche, jamais étirée. Une vraie phrase (« La demande a été envoyée le 12… ») reste justifiée. */
+export function ligneInfo(texte: string | null | undefined): boolean {
+  const net = (texte ?? "").replace(/\s+/g, " ").trim();
+  return net.length <= 160 && !/[.!?…]\s+\p{Lu}/u.test(net) && !/^.{0,40}?\b(?:a|ont|est|sont|sera|seront|été)\s/iu.test(net) && LIGNE_INFO.test(net);
+}
+
+/** Pose ou retire `data-coupe`, `data-etiquette` et `data-ligne-info`. Sans effet sur le texte. */
 export function applyCoupure(root: ParentNode) {
   root.querySelectorAll(TEXTES).forEach((element) => {
     // Une longue liste ou un cadre entier n'est pas une phrase : seuls ses paragraphes comptent.
@@ -47,6 +58,8 @@ export function applyCoupure(root: ParentNode) {
     if (permis !== element.hasAttribute("data-coupe")) element.toggleAttribute("data-coupe", permis);
     const courte = etiquetteCourte(element.textContent);
     if (courte !== element.hasAttribute("data-etiquette")) element.toggleAttribute("data-etiquette", courte);
+    const info = ligneInfo(element.textContent);
+    if (info !== element.hasAttribute("data-ligne-info")) element.toggleAttribute("data-ligne-info", info);
   });
 }
 
