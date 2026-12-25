@@ -7,6 +7,8 @@ import { classDay, teacherDay } from "./presenceRules.js";
 import { attendanceSettingsPath } from "./presenceDay.js";
 import { readLeaves, readPauses } from "./schoolLeave.js";
 import { getSchoolSections } from "./sectionAuthority.js";
+import { readUnavailabilities } from "./teacherUnavailability.js";
+import { entriesStillTaught, unavailabilitiesOn } from "./teacherUnavailabilityRules.js";
 import { composePublishedEntries } from "./timetableValidationBundle.js";
 
 const MINUTE_MS = 60_000;
@@ -48,8 +50,8 @@ async function remindSchool({ db, schoolId, timetables, nowMs }) {
   if (!periods.some((period) => inReminderWindow(instantOf(date, period.startTime, timeZone), nowMs))) return 0;
   const pauses = await readPauses(db, schoolId);
   if (schoolPauseOn(pauses, sections, date) || (sections.length && sections.every((section) => pauseOn(pauses, section, date)))) return 0;
-  const [classes, settings, leaves, teachers, subjects, ...entryLists] = await Promise.all([
-    scoped("classes").get().then((found) => rowsOf(found).filter((item) => item.active !== false)), db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readLeaves(db, schoolId),
+  const [classes, settings, leaves, unavailabilities, teachers, subjects, ...entryLists] = await Promise.all([
+    scoped("classes").get().then((found) => rowsOf(found).filter((item) => item.active !== false)), db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readLeaves(db, schoolId), readUnavailabilities(db, schoolId, date),
     scoped("teachers").get().then(rowsOf), scoped("subjects").get().then(rowsOf),
     ...published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf)),
   ]);
@@ -61,7 +63,9 @@ async function remindSchool({ db, schoolId, timetables, nowMs }) {
   const nowIso = new Date(nowMs).toISOString();
   const sent = await Promise.all([...byUser].map(async ([userId, teacherIds]) => {
     if (leaveOn(leaves, userId, date)) return 0;
-    const course = firstCourse({ ...context, entries: entries.filter((entry) => teacherIds.includes(entry.teacherId)) });
+    // Indisponibilité validée de quelques heures : son premier cours est le premier APRÈS ; toute la journée : aucun rappel.
+    const own = entries.filter((entry) => teacherIds.includes(entry.teacherId));
+    const course = firstCourse({ ...context, entries: entriesStillTaught({ entries: own, periods, unavailabilities: unavailabilitiesOn(unavailabilities, userId, date) }) });
     if (!course) return 0;
     const courseMs = instantOf(date, course.start, timeZone);
     if (!inReminderWindow(courseMs, nowMs)) return 0;

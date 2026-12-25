@@ -1,6 +1,9 @@
 export type AvailabilityRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type AvailabilityRequestType = "FULL_DAY" | "TIME_RANGE";
 
+/** « Chaque semaine » (sert à construire l’horaire) ou « Une seule date ». Absent : ancienne demande, chaque semaine. */
+export type AvailabilityRecurrence = "WEEKLY" | "SINGLE_DATE";
+
 export interface TeacherAvailabilityRequest {
   id: string;
   schoolId: string;
@@ -9,6 +12,7 @@ export interface TeacherAvailabilityRequest {
   userId: string;
   requestedDate: string;
   requestType: AvailabilityRequestType;
+  recurrence?: AvailabilityRecurrence;
   startTime?: string;
   endTime?: string;
   reason: string;
@@ -17,6 +21,9 @@ export interface TeacherAvailabilityRequest {
   createdBy: string;
   reviewedAt?: string;
   reviewedBy?: string;
+  /** « Validée par [nom, fonction] le [date] ». */
+  reviewedByName?: string;
+  reviewedByFunction?: string;
   reviewComment?: string;
   appliedAvailabilityIds?: string[];
 }

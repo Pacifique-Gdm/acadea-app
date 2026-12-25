@@ -73,4 +73,30 @@ describe("Rappel avant le premier cours", () => {
     expect(await run(lubumbashi, at("05:50:00"))).toHaveLength(1);
     expect(await run(lubumbashi, at("06:50:00"))).toEqual([]);
   });
+  describe("indisponibilité validée pour une seule date", () => {
+    const away = (extra: Row = {}) => ({ "teacherAvailabilityRequests/i": { ...year, teacherId: "tm", userId: "mixte", requestedDate: "2026-12-15", requestType: "TIME_RANGE", startTime: "07:00", endTime: "08:15", recurrence: "SINGLE_DATE", status: "APPROVED", ...extra } });
+    const day = Array.from({ length: 144 }, (_, index) => at("00:00:00") + index * 10 * 60_000);
+    const mine = async (extra: Record<string, Row>) => (await run(extra, ...day, ...day)).filter((note) => note.recipientUserId === "mixte").map((note) => note.body);
+    const first = "Votre premier cours commence à 07:30 : 6e A, Mathématiques.";
+    it("quelques heures : un seul rappel, pour le premier cours APRÈS, entre 30 et 40 minutes avant", async () => {
+      expect(await mine(away())).toEqual(["Votre premier cours commence à 08:15 : 6e A, Français."]);
+      expect(await run(away(), at("06:50:00"))).toEqual([]);
+      expect(await run(away(), at("07:35:00"))).toHaveLength(1);
+      expect(await run(away(), at("07:45:00"))).toEqual([]);
+    });
+    it("toute la matinée : rappel du cours de l'après-midi ; toute la journée : aucun rappel", async () => {
+      expect(await mine(away({ endTime: "12:00" }))).toEqual(["Votre premier cours commence à 13:00 : 1ère Humanité, Français."]);
+      expect(await mine(away({ requestType: "FULL_DAY" }))).toEqual([]);
+    });
+    it("indisponible plus tard dans la journée : le premier cours garde son rappel", async () => {
+      expect(await mine(away({ startTime: "13:00", endTime: "14:00" }))).toEqual([first]);
+    });
+    it("en attente, refusée, autre date, chaque semaine ou ancienne demande : rien ne change", async () => {
+      for (const extra of [{ status: "PENDING" }, { status: "REJECTED" }, { requestedDate: "2026-12-08" }, { recurrence: "WEEKLY" }, { recurrence: undefined }]) expect(await mine(away(extra))).toEqual([first]);
+    });
+    it("les autres enseignants gardent leur rappel, une autre école n'est pas touchée", async () => {
+      expect((await run(away({ requestType: "FULL_DAY" }), ...day)).map((note) => note.recipientUserId)).toEqual(["soir"]);
+      expect(await mine(away({ schoolId: "b" }))).toEqual([first]);
+    });
+  });
 });
