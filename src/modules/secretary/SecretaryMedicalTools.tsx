@@ -19,6 +19,7 @@ import { loneHalfIndexes } from "../../components/ui/formGridLoneFields";
 import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 const statusPresentation = {
   complete: { label: "Complète", className: "bg-emerald-100 text-emerald-800" },
@@ -161,6 +162,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
 }
 
 export function SecretaryStatisticsDrawer({ open, onClose, students, records, school, year }: { open: boolean; onClose: () => void; students: Student[]; records: StudentMedicalRecord[]; school: School; year: SchoolYear }) {
+  const phone = usePhone();
   const [filterType, setFilterType] = useState<"all" | "section" | "class">("all");
   const [selectedSection, setSelectedSection] = useState<SchoolSection | "">("");
   const [selectedClassKey, setSelectedClassKey] = useState("");
@@ -195,14 +197,16 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
   function resetFilter() { setFilterType("all"); setSelectedSection(""); setSelectedClassKey(""); }
   function selectFilterType(value: typeof filterType) { setFilterType(value); setSelectedSection(""); setSelectedClassKey(""); }
 
+  // Téléphone (24/12/2026) : la section ou la classe précise rejoint la même barre que le type de filtre et « PDF ».
+  const precise = <>
+    {filterType === "section" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Section<select className="input lg:h-10" value={selectedSection} onChange={(event) => setSelectedSection(event.target.value as SchoolSection)}><option value="">Sélectionner une section</option>{sections.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>{sections.length === 0 && <span className="text-sm text-slate-500">Aucune section disponible.</span>}</label>}
+    {filterType === "class" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Classe précise<select className="input lg:h-10" value={selectedClassKey} onChange={(event) => setSelectedClassKey(event.target.value)}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>{classes.length === 0 && <span className="text-sm text-slate-500">Aucune classe disponible.</span>}</label>}
+  </>;
   return open ? <AdminDrawer title="Statistiques" onClose={onClose} closeLabel="Fermer"><div className="grid min-w-0 gap-4">
     {/* Téléphone : « contents », ce bloc n'existe pas à l'écran, rien ne change. Ordinateur : tout sur une ligne fixe en haut (data-drawer-line, styles.css). */}
     <div className="contents sticky top-0 z-20 border-b border-slate-100 bg-white pb-3 shadow-sm" data-drawer-line>
-    <div className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]" data-drawer-line-group><select aria-label="Type de filtre" data-line="list" className="input h-10 min-w-0 w-full" value={filterType} onChange={(event) => selectFilterType(event.target.value as typeof filterType)}><option value="all">Toutes</option><option value="section">Section</option><option value="class">Classe précise</option></select><button type="button" title="Réinitialiser le filtre" aria-label="Réinitialiser le filtre" className="secondary-button h-10 w-10 shrink-0 justify-center px-0" onClick={resetFilter}><RotateCcw aria-hidden="true" className="h-4 w-4" /></button><button type="button" data-line="button" className="pdf-export-button col-span-2 h-10 w-full sm:col-span-1" onClick={() => void exportPdf()}><Download className="h-4 w-4" /> PDF</button></div>
-    <div className="grid min-w-0 gap-3" data-drawer-line-group>
-      {filterType === "section" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Section<select className="input lg:h-10" value={selectedSection} onChange={(event) => setSelectedSection(event.target.value as SchoolSection)}><option value="">Sélectionner une section</option>{sections.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>{sections.length === 0 && <span className="text-sm text-slate-500">Aucune section disponible.</span>}</label>}
-      {filterType === "class" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Classe précise<select className="input lg:h-10" value={selectedClassKey} onChange={(event) => setSelectedClassKey(event.target.value)}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>{classes.length === 0 && <span className="text-sm text-slate-500">Aucune classe disponible.</span>}</label>}
-    </div>
+    <ButtonBar className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]" data-drawer-line-group><select aria-label="Type de filtre" data-line="list" className="input h-10 min-w-0 w-full" value={filterType} onChange={(event) => selectFilterType(event.target.value as typeof filterType)}><option value="all">Toutes</option><option value="section">Section</option><option value="class">Classe précise</option></select>{phone && precise}<button type="button" title="Réinitialiser le filtre" aria-label="Réinitialiser le filtre" className="secondary-button h-10 w-10 shrink-0 justify-center px-0" onClick={resetFilter}><RotateCcw aria-hidden="true" className="h-4 w-4" /></button><button type="button" data-line="button" className="pdf-export-button col-span-2 h-10 w-full sm:col-span-1" onClick={() => void exportPdf()}><Download className="h-4 w-4" /> PDF</button></ButtonBar>
+    {!phone && <div className="grid min-w-0 gap-3" data-drawer-line-group>{precise}</div>}
     </div>
     {filteredStudents.length === 0 ? <p className="rounded border border-dashed bg-white p-6 text-center text-sm text-slate-500">Aucune donnée statistique pour le filtre sélectionné.</p> : <><div className="grid gap-3 sm:grid-cols-2">{statistics.cards.map(([label, value]) => <article className="rounded border bg-white p-4" key={label}><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold">{value}</p></article>)}</div><section className="rounded border bg-white p-4"><h3 className="font-bold">Répartition par classe</h3>{statistics.classRows.map((row) => <p className="mt-2 flex justify-between" key={`${row.section}-${row.className}-${row.option}`}><span>{row.className}{row.option && row.option !== "—" ? ` · ${schoolOptionDisplayName(school, row.option)}` : ""}</span><strong>{row.count}</strong></p>)}</section><section className="rounded border bg-white p-4"><h3 className="font-bold">Répartition par niveau</h3>{statistics.sectionRows.map((row) => <p className="mt-2 flex justify-between" key={row.section}><span>{row.section}</span><strong>{row.count}</strong></p>)}</section></>}
   </div></AdminDrawer> : null;

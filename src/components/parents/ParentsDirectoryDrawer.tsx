@@ -210,7 +210,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
           )}
         </div>
 
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list">
             <span className={phone ? "sr-only" : undefined}>
               Classe
@@ -238,9 +238,9 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             type="button"
             className="primary-button button-text w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…">{"Imprimer"}</ButtonLoading>
+            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…"><span className="pdf-word-off">Imprimer</span><span className="pdf-word">PDF</span></ButtonLoading>
           </button>
-        </div>
+        </ButtonBar>
         </div>
 
         <ErrorNotice error={printError} onRetry={() => void printDirectory()} />

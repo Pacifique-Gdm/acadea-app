@@ -10,6 +10,8 @@ import { localDateInputValue } from "../../utils/coordinationDates";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { usePhone } from "../../hooks/useSmallPhone";
+import { ButtonBar } from "../ui/ButtonBar";
 
 export function ActivityHistoryContent({
   user,
@@ -30,6 +32,7 @@ export function ActivityHistoryContent({
   schoolYearId?: string;
   onRetry?: () => unknown;
 }) {
+  const phone = usePhone();
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | ActivityHistoryItem["type"]>("all");
   const [actorFilter, setActorFilter] = useState("");
@@ -105,6 +108,18 @@ export function ActivityHistoryContent({
     return <Clock3 className="h-4 w-4" />;
   }
 
+  // Téléphone (24/12/2026) : la recherche seule au-dessus, puis Tout, Utilisateur, Du et Au dans la même barre.
+  const typeSelect = <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)} className="input min-w-0 max-w-full" data-line="list-wide">
+      <option value="all">Tout</option>
+      <option value="activity">Activités</option>
+      <option value="message">Messages</option>
+      {role !== "parent" && <option value="warning">Avertissements</option>}
+      {(role === "admin" || role === "cashier") && <option value="payment">Paiements</option>}
+      {(role === "admin" || role === "cashier") && <option value="expense">Dépenses</option>}
+      {role === "admin" && <option value="discipline">Sanctions</option>}
+      {role === "admin" && <option value="student">Élèves (ajouts et modifications)</option>}
+    </select>;
+
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4">
       {loading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
@@ -124,18 +139,11 @@ export function ActivityHistoryContent({
             placeholder="Rechercher dans l'historique"
           />
         </label>
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)} className="input min-w-0 max-w-full" data-line="list-wide">
-          <option value="all">Tout</option>
-          <option value="activity">Activités</option>
-          <option value="message">Messages</option>
-          {role !== "parent" && <option value="warning">Avertissements</option>}
-          {(role === "admin" || role === "cashier") && <option value="payment">Paiements</option>}
-          {(role === "admin" || role === "cashier") && <option value="expense">Dépenses</option>}
-          {role === "admin" && <option value="discipline">Sanctions</option>}
-          {role === "admin" && <option value="student">Élèves (ajouts et modifications)</option>}
-        </select>
+        {!phone && typeSelect}
       </div>
-      {role === "admin" && <div className="grid min-w-0 gap-2 sm:grid-cols-3" data-drawer-line-group>
+      {(role === "admin" || phone) && <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-3" data-drawer-line-group>
+        {phone && typeSelect}
+        {role === "admin" && <>
         <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="list-user">
           Utilisateur
           <select aria-label="Filtrer par utilisateur" value={actorFilter} onChange={(event) => setActorFilter(event.target.value)} className="input min-w-0 max-w-full">
@@ -151,7 +159,8 @@ export function ActivityHistoryContent({
           Au
           <input type="date" aria-label="Fin de la période" value={toDate} onChange={(event) => setToDate(event.target.value)} className="input min-w-0 max-w-full" />
         </label>
-      </div>}
+        </>}
+      </ButtonBar>}
       </div>
 
       <div className="min-w-0 max-w-full space-y-2">

@@ -379,7 +379,7 @@ export function ParentFormEditor({
               <button type="button" onClick={closeStudentSelector} className="rounded p-2 text-slate-500 hover:bg-white" aria-label="Fermer le sélecteur d'élèves"><X className="h-4 w-4" /></button>
             </div>
             <input value={studentLinkSearch} onChange={(event) => setStudentLinkSearch(event.target.value)} className="input" placeholder="Nom, matricule ou classe" />
-            <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-2">
               <select value={studentSectionFilter} onChange={(event) => { setStudentSectionFilter(event.target.value); setStudentClassFilter(""); }} className="input" aria-label="Filtrer par section">
                 <option value="">Toutes les sections</option>
                 {studentSections.map((section) => <option key={section} value={section}>{section}</option>)}
@@ -388,7 +388,7 @@ export function ParentFormEditor({
                 <option value="">Toutes les classes</option>
                 {studentClasses.map((className) => <option key={className} value={className}>{className}</option>)}
               </select>
-            </div>
+            </ButtonBar>
             <div className="max-h-56 space-y-2 overflow-y-auto rounded border border-slate-200 bg-white p-2 scrollbar-thin">
             {studentLinkSearchResults.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun élève trouvé.</p>}
             {studentLinkSearchResults.map((student) => {
@@ -457,7 +457,7 @@ export function ParentFormEditor({
             )}
           </div>
         )}
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
           <button
             onClick={() => {
               setForm({ ...emptyParent(school.id, year.id), email: generatedParentEmail });
@@ -471,7 +471,7 @@ export function ParentFormEditor({
             Annuler
           </button>
           <button onClick={saveParentProfile} className="primary-button"><CheckCircle2 className="h-4 w-4" /> Enregistrer</button>
-        </div>
+        </ButtonBar>
       </FormPanel>
     </div>
   );

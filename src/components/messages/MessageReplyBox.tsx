@@ -101,10 +101,10 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
     {mode === "reply" && <div className="grid min-w-0 gap-2" data-message-reply>
       <p className="break-words text-xs font-semibold text-slate-600">Réponse à {message.senderName?.trim() || "l'expéditeur"} · {replySubject(message.subject)}</p>
       <textarea aria-label="Votre réponse" className="input min-h-20 w-full min-w-0" value={body} maxLength={5000} onChange={(event) => setBody(event.target.value)} disabled={sending} />
-      <div className="grid min-w-0 grid-cols-2 gap-2">
+      <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
         <button type="button" className="primary-button w-full min-w-0" disabled={sending || !body.trim()} onClick={() => void submitReply()}><ButtonLoading busy={sending} label="Envoi de la réponse…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
-      </div>
+      </ButtonBar>
     </div>}
 
     {mode === "forward" && <div className="grid min-w-0 gap-2" data-message-forward>
@@ -123,10 +123,10 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
         </div>
       </>}
       {recipients && <p className="text-xs font-semibold text-slate-600">{selected.length === 0 ? "Aucun destinataire choisi." : selected.length === 1 ? "1 destinataire choisi." : `${selected.length} destinataires choisis.`}</p>}
-      <div className="grid min-w-0 grid-cols-2 gap-2">
+      <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
         <button type="button" className="primary-button w-full min-w-0" disabled={sending || !selected.length} onClick={() => void submitForward()}><ButtonLoading busy={sending} label="Transfert du message…" shortLabel="Transfert…">{"Transférer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
-      </div>
+      </ButtonBar>
     </div>}
 
     {status && <Notice tone={status.tone} role="status">{status.text}</Notice>}
