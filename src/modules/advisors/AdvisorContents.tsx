@@ -77,7 +77,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
   // Téléphone : la recherche sur toute la largeur, puis les 3 commandes dans la barre commune (24/12/2026).
   return <div className="grid min-w-0 gap-3">
     <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:gap-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="group" aria-label="Recherche et filtres des élèves">
-      <input className={`${field} col-span-3 md:col-span-1`} placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input className="input col-span-3 h-11 w-full min-w-0 truncate px-3 text-sm md:col-span-1" placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
       <ButtonBar phoneOnly className="col-span-3">
       <select className={field} aria-label="Filtre" value={filter.kind} onChange={(event) => setFilter({ kind: event.target.value as AdvisorStudentFilterKind, value: "" })}>
         {advisorStudentFilterKinds.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
