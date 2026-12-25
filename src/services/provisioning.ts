@@ -644,7 +644,7 @@ export type BiometricOverview = {
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
 export type StaffPresenceState = {
-  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "absent";
+  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
   leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
 };

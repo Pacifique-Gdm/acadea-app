@@ -58,6 +58,7 @@ export function outcomeLabel(outcome: BiometricOutcome | "absent" | string | nul
     case "not_arrived": return "Pas encore arrivé";
     case "waiting": case "unknown_hours": return "En attente";
     case "info_only": return "À noter à la main";
+    case "not_counted": return "Pas compté";
     case "on_leave": return "En congé";
     case "paused": return "Vacances";
     case "no_class": return "Pas de cours";
@@ -303,6 +304,7 @@ function stateNote(state: StaffPresenceState, terminal: NonNullable<BiometricOve
     case "waiting": return terminal?.lastSyncAt ? `Données du terminal attendues (dernier envoi : ${dateHourText(terminal.lastSyncAt, timeZone)})` : "Données du terminal attendues";
     case "not_arrived": return state.hours ? `Fin de sa journée à ${hourText(state.hours.end)}` : "Journée en cours";
     case "unknown_hours": return "Heures de travail pas encore réglées";
+    case "not_counted": return "Premier jour du terminal : sa journée avait déjà commencé";
     case "to_verify": return "Terminal injoignable ou sans passage ce jour-là";
     case "info_only": return state.time ? `Passage à ${hourText(state.time)}, pour information` : "Présence notée par l'Administrateur ou le Secrétaire";
     case "on_leave": return state.leave ? (state.leave.to ? `Du ${dayText(state.leave.from)} au ${dayText(state.leave.to)}` : `Depuis le ${dayText(state.leave.from)}, fin pas encore fixée`) : "En congé";
@@ -329,7 +331,7 @@ export function buildStaffDaySheet(people: BiometricDeskPerson[], passages: Biom
   const order = (state: DayState) => (["present", "late", "to_check", "to_verify"].includes(state) ? 0 : state === "absent" ? 1 : ["on_leave", "paused", "no_class"].includes(state) ? 3 : 2);
   rows.sort((left, right) => order(left.state) - order(right.state) || String(left.time ?? "99").localeCompare(String(right.time ?? "99")) || left.person.name.localeCompare(right.person.name, "fr"));
   const count = (...wanted: DayState[]) => rows.filter((row) => wanted.includes(row.state)).length;
-  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "En congé", value: count("on_leave") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
+  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
   const tiles = [{ label: "Membres", value: rows.length }, { label: "Présents", value: count("present") }, { label: "En retard", value: count("late") }, { label: "À vérifier", value: count("to_check", "to_verify") }, { label: "Absents", value: count("absent") }, ...optional.filter((tile) => tile.value > 0)];
   return { rows, tiles };
 }

@@ -148,6 +148,8 @@ export function presenceState({ manual, arrival, day, leave, counted, ended, pro
   if (!day.works) return "no_class";
   if (!counted) return "waiting";
   if (!day.hours) return "unknown_hours";
+  // Terminal neuf : sa journée avait déjà commencé au tout premier passage reçu, on ne peut rien dire de ce jour-là.
+  if (counted === "too_early") return "not_counted";
   if (!ended) return "not_arrived";
   const result = proof();
   return result === "complete" ? "absent" : result;

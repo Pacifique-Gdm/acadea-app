@@ -57,6 +57,19 @@ describe("Fiche de présence du personnel", () => {
     expect(await states({ "biometricTerminalCoverage/t": covered(undefined, [{ from: "2026-12-15T06:30:00.000Z", to: "2026-12-15T07:00:00.000Z" }]) })).toMatchObject({ caisse: "to_verify", garde: "info_only" });
     expect(await states({ "biometricPassages/autre": passage("x", "07:00", { localDate: "2026-12-14" }) })).toMatchObject({ caisse: "to_verify" });
   });
+  it("terminal neuf : aucun absent avant le premier VRAI passage, ni pour une journée déjà commencée à ce passage", async () => {
+    const terminal = { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z" };
+    // Un message d'état sans passage : école pas encore active, aucune absence.
+    const silent = await states({ "biometricTerminals/t": terminal, "biometricPassages/autre": {} });
+    expect(new Set(Object.values(silent))).toEqual(new Set(["waiting", "info_only"]));
+    // Premier passage reçu ce jour-là à 10 h 00 : le matin et la journée complète ne comptent pas, l'après-midi compte.
+    const first = (time: string) => ({ "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-15T09:01:00Z" } }, "biometricPassages/autre": passage("inconnu", time, { personId: null, personType: null }), "pedagogicalAssignments/3": { ...year, teacherId: "tl", classId: "s", active: true } });
+    expect(await states(first("10:00"))).toMatchObject({ admin: "not_counted", caisse: "not_counted", mixte: "not_counted", libre: "absent" });
+    // Premier passage avant le début de la journée : tout le monde compte normalement.
+    expect(await states(first("07:10"))).toMatchObject({ caisse: "absent", mixte: "absent" });
+    // Le lendemain n'est plus le premier jour.
+    expect(await states({ ...first("10:00"), "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-14T09:01:00Z" } } })).toMatchObject({ caisse: "absent" });
+  });
   it("retard : la première heure publiée de l'enseignant ; sans horaire publié pour lui, jamais de retard", async () => {
     const seen = await overview({ "biometricPassages/1": passage("mixte", "07:31"), "biometricPassages/2": passage("libre", "11:00"), "biometricPassages/3": passage("caisse", "07:30", { personType: "staff" }) });
     const by = new Map(seen.states.map((item) => [item.personId, item]));

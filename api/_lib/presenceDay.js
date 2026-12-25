@@ -75,8 +75,12 @@ function dayTools(context, date, passages) {
   for (const passage of passages) if (!passage.flags?.includes("clock_unreliable")) byTerminal.set(passage.terminalId, (byTerminal.get(passage.terminalId) ?? 0) + 1);
   const proof = proofFor(context, date, byTerminal);
   const doubted = new Set(context.unreliable.filter((passage) => { const received = schoolToday(Date.parse(passage.receivedAt), context.timeZone); return date <= received && received <= addDays(date, UNRELIABLE_DAYS); }).map((passage) => passage.personId));
+  // Terminal neuf (Pacifique, 25/12/2026) : le jour du premier passage, personne n'est absent pour des heures d'avant ce passage.
+  const firstDay = context.connection.since === date;
+  const first = firstDay ? passages.filter((passage) => passage.localTime && !passage.flags?.includes("clock_unreliable")).map((passage) => passage.localTime.slice(0, 5)).sort()[0] : null;
+  const counted = absenceCountedOn(context.connection, date);
   return {
-    counted: absenceCountedOn(context.connection, date),
+    counted: (hours) => (counted && firstDay && hours && !(first && first <= hours.start) ? "too_early" : counted),
     ended: (hours) => Boolean(hours) && context.nowMs >= instantOf(date, hours.end, context.timeZone),
     proof: (hours, personId) => (personId && doubted.has(personId) ? "to_verify" : proof(hours)),
   };
@@ -138,7 +142,7 @@ export function staffPresence(context, { date, people, passages, manual }) {
     const arrival = own.filter((passage) => !offDay(day, passage.resolution ? passage.acceptedOutcome : passage.outcome)).map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time).sort((left, right) => left.time.localeCompare(right.time))[0];
     const pending = own.find((passage) => !passage.resolution && ["to_check", "incomplete"].includes(passage.outcome));
     const leave = leaveOn(context.leaves, person.personId, date), entry = manualBy.get(person.personId);
-    const state = presenceState({ manual: entry, arrival, day, leave, counted: tools.counted, ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
+    const state = presenceState({ manual: entry, arrival, day, leave, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
     return { personId: person.personId, state: pending && !entry && !arrival && !["on_leave", "paused", "info_only"].includes(state) ? "to_verify" : state,
       // Une présence manuelle n'a ni heure ni retard ; l'heure du terminal reste montrée pour information dans les autres cas.
       time: state.startsWith("manual_") ? null : arrival?.time ?? null, passageId: arrival?.passageId ?? pending?.id ?? null, lateAfter: day.lateAfter ?? null, hours: day.hours,
@@ -162,7 +166,7 @@ export function classPresence(context, { date, schoolClass, section, passages })
   const day = schoolClass ? classDay({ ...rules(context, date), schoolClass })
     : schoolPauseOn(context.pauses, context.sections, date) || pauseOn(context.pauses, section, date) ? { works: false, hours: null, paused: true } : { works: true, hours: null };
   const tools = dayTools(context, date, passages);
-  const state = (extra = {}) => presenceState({ day, counted: tools.counted, ended: tools.ended(day.hours), proof: () => tools.proof(day.hours, extra.personId), ...extra });
+  const state = (extra = {}) => presenceState({ day, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => tools.proof(day.hours, extra.personId), ...extra });
   return { day, state };
 }
 export const studentSection = (student) => normalizeSchoolSection(student.section) ?? normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined);
