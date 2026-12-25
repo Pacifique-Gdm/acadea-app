@@ -36,6 +36,7 @@ const rows: Record<string, Row> = {
 const snap = (path: string) => ({ exists: path in rows, id: path.split("/").pop(), data: () => rows[path] });
 const query = (name: string, filters: [string, unknown][]): unknown => ({
   where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+  limit: () => query(name, filters),
   get: async () => ({ docs: Object.keys(rows).filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows[key][field] === value)).map(snap) }),
 });
 const db = { doc: (path: string) => ({ path, get: async () => snap(path) }), collection: (name: string) => query(name, []) };

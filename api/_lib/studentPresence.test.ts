@@ -13,6 +13,7 @@ function fakeDb(seed: Record<string, Row>) {
   const doc = (path: string) => ({ path, get: async () => snap(path), set: async (data: Row) => set(path, data) });
   const query = (name: string, filters: [string, unknown][]) => ({
     where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    limit: () => query(name, filters),
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
   });
   return { rows, db: { doc, collection: (name: string) => query(name, []), batch: () => ({ set: (ref: { path: string }, data: Row) => set(ref.path, data), commit: async () => undefined }) } };

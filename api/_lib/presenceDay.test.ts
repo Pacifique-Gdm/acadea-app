@@ -13,6 +13,7 @@ function fakeDb(seed: Record<string, Row>) {
   const doc = (path: string) => ({ path, get: async () => snap(path) });
   const query = (name: string, filters: [string, unknown][]) => ({
     where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    limit: () => query(name, filters),
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
     doc: () => doc(`${name}/auto-${rows.size}`),
   });
@@ -62,6 +63,9 @@ describe("Fiche de présence du personnel", () => {
     // Un message d'état sans passage : école pas encore active, aucune absence.
     const silent = await states({ "biometricTerminals/t": terminal, "biometricPassages/autre": {} });
     expect(new Set(Object.values(silent))).toEqual(new Set(["waiting", "info_only"]));
+    // Même chose si un ancien message d'état avait déjà noté un « premier envoi » : il faut un VRAI passage.
+    const noted = await states({ "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricPassages/autre": {} });
+    expect(noted).toEqual(silent);
     // Premier passage reçu ce jour-là à 10 h 00 : le matin et la journée complète ne comptent pas, l'après-midi compte.
     const first = (time: string) => ({ "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-15T09:01:00Z" } }, "biometricPassages/autre": passage("inconnu", time, { personId: null, personType: null }), "pedagogicalAssignments/3": { ...year, teacherId: "tl", classId: "s", active: true } });
     expect(await states(first("10:00"))).toMatchObject({ admin: "not_counted", caisse: "not_counted", mixte: "not_counted", libre: "absent" });
