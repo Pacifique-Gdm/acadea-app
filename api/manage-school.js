@@ -165,7 +165,7 @@ async function receiveBiometricSync(req, res) {
     const body = await readBody(req);
     // Version d'Acadéa Sync : en-tête facultatif ; absente ou invalide, l'envoi est accepté comme avant.
     const rawVersion = req.headers?.[SYNC_VERSION_HEADER];
-    const result = await receiveTerminalPassages({ db, key, body, syncVersion: typeof rawVersion === "string" ? rawVersion : undefined, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
+    const result = await receiveTerminalPassages({ db, key, body, syncVersion: typeof rawVersion === "string" ? rawVersion : undefined, headers: req.headers, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
     sendJson(res, 200, result);
   } catch (error) {
     if (sendRateLimitError(res, error)) return;

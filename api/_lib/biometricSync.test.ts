@@ -1180,3 +1180,77 @@ describe("version d'Acadéa Sync : en-tête facultatif, gardée par appareil (ou
     expect(() => validateSyncPayload({ ...body([]), syncVersion: "1.4.2" })).toThrow(/Champ refusé : syncVersion/);
   });
 });
+
+describe("le terminal a-t-il tout envoyé ? en-têtes d'Acadéa Sync (règles définitives des présences, 25/12/2026)", () => {
+  const coverage = (rows: Map<string, Row>) => rows.get("biometricTerminalCoverage/term-a");
+  const send = (db: unknown, headers: Record<string, unknown>, passages: Row[] = []) => receiveTerminalPassages({ db, key: KEY_A, body: body(passages), headers, nowMs: NOW, rateLimit: noLimit });
+  const complete = { "x-acadea-complete-from": "2026-12-14T06:00:00+01:00", "x-acadea-complete-until": "2026-12-14T09:30:00+01:00" };
+
+  it("envoi vide : période, état et coupures gardés, et « statusRecorded » le confirme", async () => {
+    const { db, rows } = fakeDb(seed());
+    await expect(send(db, { ...complete, "x-acadea-terminal-state": "ok", "x-acadea-unreachable-periods": "2026-12-14T07:00:00+01:00/2026-12-14T07:20:00+01:00, 2026-12-14T07:10:00+01:00/2026-12-14T07:30:00+01:00" })).resolves.toMatchObject({ ok: true, statusRecorded: true });
+    expect(coverage(rows)).toEqual({
+      terminalId: "term-a", schoolId: "school-a", updatedAt: new Date(NOW).toISOString(), state: "ok", stateAt: new Date(NOW).toISOString(),
+      covered: [{ from: "2026-12-14T05:00:00.000Z", to: "2026-12-14T08:30:00.000Z" }],
+      unreachable: [{ from: "2026-12-14T06:00:00.000Z", to: "2026-12-14T06:30:00.000Z" }],
+    });
+  });
+
+  it("réunit les périodes sans combler un trou, et garde l'état d'avant si le code est inconnu", async () => {
+    const { db, rows } = fakeDb(seed());
+    await send(db, { "x-acadea-complete-from": "2026-12-13T06:00:00+01:00", "x-acadea-complete-until": "2026-12-13T09:00:00+01:00", "x-acadea-terminal-state": "unreachable" });
+    await send(db, { "x-acadea-complete-from": "2026-12-13T08:00:00+01:00", "x-acadea-complete-until": "2026-12-13T10:00:00+01:00" });
+    await expect(send(db, { ...complete, "x-acadea-terminal-state": "autre" })).resolves.toMatchObject({ statusRecorded: true });
+    expect(coverage(rows)).toMatchObject({ state: "unreachable", covered: [{ from: "2026-12-13T05:00:00.000Z", to: "2026-12-13T09:00:00.000Z" }, { from: "2026-12-14T05:00:00.000Z", to: "2026-12-14T08:30:00.000Z" }] });
+  });
+
+  it("en-têtes mal formés ou heure future : rien de gardé, l'envoi reste accepté", async () => {
+    const period = "2026-12-14T07:00:00+01:00/2026-12-14T07:20:00+01:00";
+    for (const headers of [
+      { ...complete, "x-acadea-complete-until": "2026-12-14T10:01:00+01:00" },
+      { ...complete, "x-acadea-complete-until": "2026-12-14T05:00:00+01:00" },
+      { "x-acadea-complete-from": "2026-12-14T06:00:00+01:00" },
+      { ...complete, "x-acadea-complete-from": "2026-12-14 06:00" },
+      { ...complete, "x-acadea-unreachable-periods": "2026-12-14T07:00:00+01:00" },
+      { ...complete, "x-acadea-unreachable-periods": Array(21).fill(period).join(",") },
+      { ...complete, "x-acadea-terminal-state": ["ok", "ok"] },
+    ]) {
+      const { db, rows } = fakeDb(seed());
+      await expect(send(db, headers)).resolves.toMatchObject({ ok: true, statusRecorded: false });
+      expect(coverage(rows)).toBeUndefined();
+    }
+  });
+
+  it("sans en-tête, ou avec des passages : ignoré, aucune confirmation", async () => {
+    const { db, rows } = fakeDb(seed());
+    expect(await send(db, {})).not.toHaveProperty("statusRecorded");
+    expect(await send(db, complete, [event("1", "2026-12-14T07:10:00+01:00")])).not.toHaveProperty("statusRecorded");
+    expect(coverage(rows)).toBeUndefined();
+  });
+
+  it("terminal passé dans une autre école : ses anciennes périodes ne comptent plus", async () => {
+    const { db, rows } = fakeDb({ ...seed(), "biometricTerminalCoverage/term-a": { terminalId: "term-a", schoolId: "school-b", covered: [{ from: "2026-12-01T05:00:00.000Z", to: "2026-12-02T05:00:00.000Z" }], unreachable: [], state: "unreachable" } });
+    await send(db, complete);
+    expect(coverage(rows)).toMatchObject({ schoolId: "school-a", state: null, covered: [{ from: "2026-12-14T05:00:00.000Z" }] });
+  });
+});
+
+describe("horloge du terminal douteuse (« clock-unreliable »)", () => {
+  it("passage gardé « à vérifier » : ni présence, ni heure proposée, même avec un écart énorme", async () => {
+    const { db, rows } = fakeDb(seed());
+    const wrong = event("9", "1970-01-01T01:12:00+01:00", { flags: ["clock-unreliable"], clockDriftSeconds: -1_797_000_000 });
+    await expect(receive(db, KEY_A, body([wrong]))).resolves.toMatchObject({ saved: 1, toCheck: 1, attendanceWritten: 0, clockNeedsCheck: true });
+    const passage = byNo(rows, "9")!;
+    expect(passage).toMatchObject({ outcome: "to_check", personId: "stu-1" });
+    expect(passage.flags).toContain("clock_unreliable");
+    expect(passage).not.toHaveProperty("correctedLocalTime");
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
+    expect([...rows.keys()].filter((key) => key.includes("__person__"))).toEqual([]);
+    expect(rows.get("biometricTerminals/term-a")).not.toHaveProperty("lastClockOffsetSeconds");
+  });
+
+  it("même heure plausible et petit écart : la marque suffit, jamais une présence automatique", async () => {
+    const { db } = fakeDb(seed());
+    await expect(receive(db, KEY_A, body([event("10", "2026-12-14T07:10:00+01:00", { flags: ["clock-unreliable"] })]))).resolves.toMatchObject({ toCheck: 1, attendanceWritten: 0 });
+  });
+});

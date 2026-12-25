@@ -11,6 +11,7 @@
 // L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
+import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
 import { getClassSection } from "./timetableValidationBundle.js";
 import { normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
 
@@ -27,6 +28,8 @@ export function cleanSyncVersion(value) {
   const text = typeof value === "string" ? value.trim() : "";
   return /^[A-Za-z0-9.-]{1,32}$/.test(text) ? text : null;
 }
+/** Acadéa Sync ne peut pas se fier à l'horloge du terminal : passage gardé « à vérifier », sans jour ni heure proposés. */
+export const CLOCK_UNRELIABLE = "clock-unreliable";
 export const DEFAULT_SCHOOL_TIME_ZONE = "Africa/Kinshasa";
 /** Écart d'horloge à partir duquel un passage n'est plus compté tout seul (2 minutes). */
 export const CLOCK_REVIEW_SECONDS = 120;
@@ -225,7 +228,9 @@ export function validateSyncPayload(body) {
     if (passage.readAtUtc !== undefined && passage.readAtUtc !== null && !validTime(passage.readAtUtc)) throw refuse(400, "invalid-argument", `Heure de lecture invalide (readAtUtc) ${where}.`);
     if (!VERIFICATIONS.has(passage.verification)) throw refuse(400, "invalid-argument", `Vérification invalide ${where} : card, fingerprint, card_and_fingerprint ou combination.`);
     const drift = passage.clockDriftSeconds;
-    if (typeof drift !== "number" || !Number.isInteger(drift) || Math.abs(drift) > 10 * 365 * 24 * 3600) throw refuse(400, "invalid-argument", `Écart d'horloge invalide (clockDriftSeconds) ${where}.`);
+    // Horloge remise à zéro (1970…) : l'écart n'a plus de sens, l'envoi n'est pas refusé pour autant.
+    const clockUnreliable = Array.isArray(passage.flags) && passage.flags.includes(CLOCK_UNRELIABLE);
+    if (typeof drift !== "number" || !Number.isInteger(drift) || (!clockUnreliable && Math.abs(drift) > 10 * 365 * 24 * 3600)) throw refuse(400, "invalid-argument", `Écart d'horloge invalide (clockDriftSeconds) ${where}.`);
     const eventNo = passage.eventNo ?? null;
     if (eventNo !== null && !(Number.isInteger(eventNo) && eventNo >= 0)) throw refuse(400, "invalid-argument", `Numéro d'événement invalide (eventNo) ${where}.`);
     const terminalVerifyMode = passage.terminalVerifyMode ?? null;
@@ -381,9 +386,9 @@ function terminalModeMatchesRule(terminalVerifyMode, rule) {
 /**
  * Reçoit un paquet de passages. Réponse : un résultat par passage (results), pour qu'Acadéa Sync
  * retire de sa file exactement les passages confirmés ; ceux de « notProcessed » sont à renvoyer.
- * @param {{ db: any, key: string, body: any, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
+ * @param {{ db: any, key: string, body: any, headers?: Record<string, unknown>, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
  */
-export async function receiveTerminalPassages({ db, key, body, syncVersion, nowMs = Date.now(), clock = Date.now, timeBudgetMs = SYNC_TIME_BUDGET_MS, rateLimit }) {
+export async function receiveTerminalPassages({ db, key, body, syncVersion, headers, nowMs = Date.now(), clock = Date.now, timeBudgetMs = SYNC_TIME_BUDGET_MS, rateLimit }) {
   const startedAt = clock();
   // 1. Le terminal et sa clé d'abord : sans bonne clé, on ne dit rien du contenu.
   const serialNumber = body && typeof body === "object" && typeof body.terminalSerial === "string" ? body.terminalSerial.trim() : "";
@@ -436,6 +441,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
   const results = [];
   const notProcessed = [];
   let sawMismatch = false;
+  let sawUnreliableClock = false;
   let lastDrift = null;
   const personCache = new Map();
   const seenInBatch = new Set();
@@ -452,14 +458,17 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
     // Arrêt propre avant la limite de temps : les passages restants sont à renvoyer, rien n'est perdu.
     if (clock() - startedAt > timeBudgetMs) { notProcessed.push(event.idempotencyKey); continue; }
 
-    lastDrift = event.clockDriftSeconds;
-    const time = interpretTerminalTime({ occurredAt: event.terminalTime, clockOffsetSeconds: event.clockDriftSeconds, schoolTimeZone: timeZone });
+    const clockUnreliable = event.syncFlags.includes(CLOCK_UNRELIABLE);
+    if (clockUnreliable) sawUnreliableClock = true;
+    else lastDrift = event.clockDriftSeconds;
+    const time = interpretTerminalTime({ occurredAt: event.terminalTime, clockOffsetSeconds: clockUnreliable ? 0 : event.clockDriftSeconds, schoolTimeZone: timeZone });
     if (time.timeZoneMismatch) sawMismatch = true;
     const inFuture = Date.parse(time.occurredAtUtc) > nowMs + 5 * 60_000;
     const person = await resolvePerson(event.employeeNo);
     const flags = [];
     if (time.timeZoneMismatch) flags.push("timezone_mismatch");
     if (time.needsReview) flags.push("clock_drift");
+    if (clockUnreliable) flags.push("clock_unreliable");
     if (inFuture) flags.push("future_time");
     if (!terminalModeMatchesRule(event.terminalVerifyMode, verificationRule)) flags.push("terminal_mode_differs");
     // Carte ou empreinte : compte si carte, empreinte, ou les deux. Carte et empreinte : seulement les deux ensemble.
@@ -470,7 +479,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
     let outcome;
     let rule = { schoolDay: true, lateAfter: null };
     let status = null;
-    if (time.needsReview || inFuture) outcome = "to_check";
+    if (time.needsReview || clockUnreliable || inFuture) outcome = "to_check";
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
@@ -503,7 +512,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
       if (prior.exists) return "duplicate";
       let attendanceRef = null;
       let attendancePrior = null;
-      const enrollmentRef = person ? db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, person.type, person.id)}`) : null;
+      // Horloge douteuse : le jour n'est pas sûr, « premier passage » et « dernier passage » de la personne ne bougent pas.
+      const enrollmentRef = person && !clockUnreliable ? db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, person.type, person.id)}`) : null;
       const enrollmentPrior = enrollmentRef ? await transaction.get(enrollmentRef) : null;
       if (person?.type === "student" && (status === "present" || status === "late")) {
         attendanceRef = db.doc(`attendance/${attendanceId(schoolId, schoolYearId, person.id, time.localDate)}`);
@@ -542,7 +552,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
     results.push({ index, idempotencyKey: event.idempotencyKey, status: "saved", outcome });
   }
 
-  const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;
+  const clockNeedsCheck = sawUnreliableClock || (lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS);
   // Version d'Acadéa Sync de CET appareil, à côté de son dernier envoi ; sans version (ou version refusée), rien ne change.
   const version = cleanSyncVersion(syncVersion);
   // 24/12/2026 (Pacifique) : jour du premier envoi, pour ne compter les absences qu'à partir de là. Noté une seule fois par école.
@@ -557,7 +567,10 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
     ...(terminal.status === "disabled" ? {} : { status: "connected" }),
   };
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
-  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck };
+  // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
+  const report = payload.passages.length ? null : readCoverageHeaders(headers, nowMs);
+  if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
+  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
 // ---------------------------------------------------------------------------
