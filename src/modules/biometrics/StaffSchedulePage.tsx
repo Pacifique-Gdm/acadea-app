@@ -36,11 +36,11 @@ export function StaffSchedulePage({ schoolId }: { schoolId: string }) {
   const exceptions = view.functions.flatMap((item) => item.people.filter((person) => person.exception).map((person) => ({ ...person, functionName: item.name, rule: person.exception! })));
   const day = view.fullDay;
   const row = (key: string, name: string, detail: string, rule: StaffScheduleRule, open: () => void) => <button key={key} type="button" onClick={open} data-schedule-row
-    className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded border border-slate-200 bg-white p-3 text-left md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto]">
+    className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-1 rounded border border-slate-200 bg-white p-3 text-left md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto]">
     <span className="min-w-0"><b className="block break-words text-sm text-ink">{name}</b><small className="block break-words text-xs text-slate-600">{detail}</small></span>
-    <span className="row-start-2 min-w-0 md:row-start-auto"><Pill tone={MODES[rule.mode].tone}>{MODES[rule.mode].label}</Pill>
+    <span className="min-w-0"><Pill tone={MODES[rule.mode].tone}>{MODES[rule.mode].label}</Pill>
       {rule.mode !== "manual_only" && <small className="mt-1 block break-words text-xs text-slate-600">{daysText(rule.days ?? view.schoolDays)}</small>}</span>
-    <span className="row-span-2 flex items-center gap-1 whitespace-nowrap text-sm font-bold text-ink md:row-span-1">{ruleHours(rule, view)}<ChevronRight className="h-4 w-4 text-slate-400" aria-hidden /></span>
+    <span className="flex items-center justify-between gap-1 whitespace-nowrap text-sm font-bold text-ink md:justify-start">{ruleHours(rule, view)}<ChevronRight className="h-4 w-4 text-slate-400" aria-hidden /></span>
   </button>;
 
   return <div className="grid min-w-0 gap-4" data-staff-schedule>
@@ -110,8 +110,8 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
       {choice("full_day", view.fullDay?.hours ? `${hoursText(view.fullDay.hours)}, selon les heures de cours de l'école.` : "De la première à la dernière heure de cours de l'école.", workDays)}
       {choice("own_hours", "Une heure d'arrivée et une heure de fin.", <>
         <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Arrivée<input className="input min-w-0" type="time" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin<input className="input min-w-0" type="time" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold">Arrivée<input className="input min-w-0" type="time" value={from} onChange={(event) => { setFrom(event.target.value); setError(null); }} /></label>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin<input className="input min-w-0" type="time" value={to} onChange={(event) => { setTo(event.target.value); setError(null); }} /></label>
         </div>{workDays}</>)}
       {choice("manual_only", "Ni retard ni absence calculés : sentinelle, vigile, gardien, agent de sécurité.")}
     </div>
