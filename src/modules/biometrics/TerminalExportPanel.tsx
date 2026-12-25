@@ -14,6 +14,7 @@ import {
   LARGE_EXPORT_COUNT, LARGE_EXPORT_MESSAGE, staffTerminalExport, studentTerminalExport, terminalChoices,
   type TerminalChoice, type TerminalExport,
 } from "../../utils/terminalExport";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export type TerminalExportProps = { schoolId: string; schoolYearId: string; schoolName: string; students: readonly Student[] };
 
@@ -55,7 +56,7 @@ export function TerminalExportPanel({ schoolId, schoolYearId, schoolName, studen
       <h3 className="break-words text-base font-bold text-ink">Préparer le terminal</h3>
       <p className="mt-1 break-words text-sm text-slate-600">Un fichier Excel à importer dans le logiciel du terminal (HikVision iVMS-4200), pour ne pas taper les personnes une par une. Le fichier est fabriqué sur cet appareil ; rien n'est gardé sur le serveur.</p>
     </div>
-    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+    <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-2">
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
         <span>Qui mettre dans le fichier</span>
         <select className="input min-w-0 w-full" value={value} onChange={(event) => { setValue(event.target.value); setResult(null); }} aria-label="Qui mettre dans le fichier">
@@ -68,7 +69,7 @@ export function TerminalExportPanel({ schoolId, schoolYearId, schoolName, studen
       <button type="button" className="primary-button min-w-0 w-full justify-center self-end" disabled={!studentsReady} onClick={exportFile} data-terminal-export-button>
         <Download className="h-4 w-4 shrink-0" aria-hidden /> <span className="break-words">Exporter pour le terminal</span>
       </button>
-    </div>
+    </ButtonBar>
     {classesError && choice.kind !== "personnel" && <Notice tone="error" role="alert">Les classes n'ont pas pu être lues. Vérifiez la connexion, puis rouvrez cet onglet.</Notice>}
     {!classesLoaded && !classesError && choice.kind !== "personnel" && <LoadingSkeleton label="Lecture des classes…" shape="rows" />}
     {result && <div className="grid min-w-0 gap-2" data-terminal-export-report role="status">

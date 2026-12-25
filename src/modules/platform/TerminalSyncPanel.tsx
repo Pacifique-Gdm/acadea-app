@@ -14,6 +14,7 @@ import { Copy } from "lucide-react";
 import { manageTerminal } from "../../services/provisioning";
 import type { BiometricKeyDevice, BiometricTerminal } from "../../types";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { useBackLevel } from "../../components/ui/drawerLevel";
@@ -48,12 +49,12 @@ function CreatedKey({ name, value, copied, onCopy, onDone }: { name: string; val
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollIntoView({ block: "center" }); }, [value]);
   return <div ref={box} className="min-w-0" data-terminal-created-key>
-    <Block title={`Clé créée pour « ${name} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
+    <Block title={`Clé créée pour «\u00a0${name}\u00a0»\u00a0: à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
       <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{value}</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+      <ButtonBar className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2" data-terminal-created-key-actions>
         <button type="button" className="primary-button justify-center !px-2" onClick={onCopy}><Copy className="h-4 w-4 shrink-0" /> {copied ? "Copiée" : "Copier la clé"}</button>
         <button type="button" className="secondary-button justify-center !px-2" onClick={onDone}>J'ai fini</button>
-      </div>
+      </ButtonBar>
       <p className="text-sm text-slate-500">Clé perdue : créez-en une nouvelle (l'ancienne cesse de marcher).</p>
     </Block>
   </div>;
@@ -137,14 +138,14 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             {device.status === "revoked" && device.revokedAt && <Line label="Annulée">{dateHourText(device.revokedAt, timeZone)}</Line>}
             <Line label="Dernier envoi reçu">{device.lastSyncAt ? dateHourText(device.lastSyncAt, timeZone) : "aucun"}</Line>
           </div>
-          {!disabled && question?.deviceId !== device.id && <div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
+          {!disabled && question?.deviceId !== device.id && <ButtonBar className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
             {device.status === "active"
               ? <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "issue", deviceId: device.id })}>Nouvelle clé</button>
               : <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => void issue(device)}>
                 <ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Créer la clé</ButtonLoading>
               </button>}
             {device.status === "active" && <button type="button" className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "revoke", deviceId: device.id })}>Annuler la clé</button>}
-          </div>}
+          </ButtonBar>}
           {/* data-saisie-gardee : une phrase de confirmation n'est pas une saisie à garder, « Annuler » ferme sans autre question. */}
           {!disabled && question?.deviceId === device.id && question.action === "phrase" && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Phrase de confirmation" data-terminal-device-phrase data-saisie-gardee>
             <p className="break-words text-sm font-bold text-ink">{`L'ancienne clé de «\u00a0${device.name}\u00a0» cesse de marcher tout de suite.`}</p>
@@ -155,27 +156,27 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
                 onChange={(event) => { if (!notTyped((event.nativeEvent as InputEvent).inputType)) setPhrase(event.target.value); }} />
             </label>
             {phrase && !newKeyPhraseMatches(phrase) && <Notice tone="wait">La phrase n'est pas encore exacte.</Notice>}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2">
+            <ButtonBar className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2" data-terminal-phrase-actions>
               <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={closeQuestion}>Annuler</button>
               <button type="button" className="primary-button justify-center !px-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={Boolean(busy) || !newKeyPhraseMatches(phrase)} onClick={() => { if (newKeyPhraseMatches(phrase)) void issue(device); }}>
                 <ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Générer</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
           </div>}
           {!disabled && question?.deviceId === device.id && question.action !== "phrase" && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Confirmation" data-terminal-device-question={question.action}>
-            <p className="break-words text-sm font-bold text-ink">{question.action === "issue" ? `Créer une nouvelle clé pour « ${device.name} » ?` : `Annuler la clé de « ${device.name} » ?`}</p>
+            <p className="break-words text-sm font-bold text-ink">{question.action === "issue" ? `Créer une nouvelle clé pour «\u00a0${device.name}\u00a0»\u00a0?` : `Annuler la clé de «\u00a0${device.name}\u00a0»\u00a0?`}</p>
             <p className="break-words text-sm text-slate-700">{question.action === "issue"
               ? "La clé actuelle cessera de marcher tout de suite. Cet appareil n'enverra plus de passages tant que la nouvelle clé ne sera pas mise dans Acadéa Sync. Les autres appareils continuent."
               : "Cet appareil ne pourra plus envoyer de passages. Les autres appareils continuent. Les passages déjà reçus sont gardés."}</p>
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={closeQuestion}>Non</button>
               {question.action === "issue"
                 ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => { setPhrase(""); setQuestion({ action: "phrase", deviceId: device.id }); }}><ButtonLoading busy={false} label="Oui" shortLabel="Oui">Oui</ButtonLoading></button>
                 : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
-            </div>
+            </ButtonBar>
           </div>}
           {keyDevice === device.id && createdKey}
-          {!disabled && device.status === "active" && <Notice tone="info">{`« Nouvelle clé » remplace celle de « ${device.name} » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
+          {!disabled && device.status === "active" && <Notice tone="info" className="max-[359px]:gap-x-2 max-[359px]:p-2">{`«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0${device.name}\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
         </div>)}
       </div>
       {!devices.some((device) => device.id === keyDevice) && createdKey}
@@ -189,7 +190,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
 
     <Block title="Vérification exigée" description="Ce qui compte comme présence pour ce terminal.">
       <div className="grid gap-2" role="radiogroup" aria-label="Vérification exigée">
-        {([["card_or_fingerprint", "Carte ou empreinte", "Par défaut. L'une des deux suffit."], ["card_and_fingerprint", "Carte et empreinte", "Les deux ensemble, sinon « incomplet »."]] as const).map(([value, label, hint]) =>
+        {([["card_or_fingerprint", "Carte ou empreinte", "Par défaut. L'une des deux suffit."], ["card_and_fingerprint", "Carte et empreinte", "Les deux ensemble, sinon «\u00a0incomplet\u00a0»."]] as const).map(([value, label, hint]) =>
           <button key={value} type="button" role="radio" aria-checked={rule === value} disabled={Boolean(busy)} onClick={() => void choose(value)}
             className={`grid min-w-0 rounded border p-3 text-left ${rule === value ? "border-ink bg-slate-50 ring-1 ring-ink" : "border-slate-200 bg-white"}`}>
             <b className="text-sm text-ink"><ButtonLoading busy={busy === `rule:${value}`} label="Enregistrement de la vérification exigée…" shortLabel="Enregistrement…">{label}</ButtonLoading></b><small className="text-xs text-slate-600">{hint}</small>

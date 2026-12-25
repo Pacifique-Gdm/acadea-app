@@ -9,6 +9,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui/ButtonLoading";
 import { Notice } from "../ui/Notice";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const ROLE_LABELS: Record<string, string> = {
   school_admin: "Administrateur", cashier: "Caissier", secretary: "Secrétaire", discipline_director: "Directeur de discipline",
@@ -92,18 +93,18 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
   const visibleRecipients = (recipients ?? []).filter((item) => !words || `${item.name} ${ROLE_LABELS[item.role] ?? ""}`.toLowerCase().includes(words));
 
   return <div className="mt-3 grid min-w-0 gap-2" data-message-actions>
-    {!mode && <div className={`grid min-w-0 gap-2 ${route && canForward ? "grid-cols-2" : "grid-cols-1"}`}>
+    {!mode && <ButtonBar className={`grid min-w-0 gap-2 ${route && canForward ? "grid-cols-2" : "grid-cols-1"}`}>
       {route && <button type="button" className="secondary-button w-full min-w-0" onClick={() => { setMode("reply"); setStatus(null); }}>Répondre</button>}
       {canForward && <button type="button" className="secondary-button w-full min-w-0" onClick={() => void openForward()}>Transférer</button>}
-    </div>}
+    </ButtonBar>}
 
     {mode === "reply" && <div className="grid min-w-0 gap-2" data-message-reply>
       <p className="break-words text-xs font-semibold text-slate-600">Réponse à {message.senderName?.trim() || "l'expéditeur"} · {replySubject(message.subject)}</p>
       <textarea aria-label="Votre réponse" className="input min-h-20 w-full min-w-0" value={body} maxLength={5000} onChange={(event) => setBody(event.target.value)} disabled={sending} />
-      <div className="grid min-w-0 grid-cols-2 gap-2">
+      <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
         <button type="button" className="primary-button w-full min-w-0" disabled={sending || !body.trim()} onClick={() => void submitReply()}><ButtonLoading busy={sending} label="Envoi de la réponse…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
-      </div>
+      </ButtonBar>
     </div>}
 
     {mode === "forward" && <div className="grid min-w-0 gap-2" data-message-forward>
@@ -122,10 +123,10 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
         </div>
       </>}
       {recipients && <p className="text-xs font-semibold text-slate-600">{selected.length === 0 ? "Aucun destinataire choisi." : selected.length === 1 ? "1 destinataire choisi." : `${selected.length} destinataires choisis.`}</p>}
-      <div className="grid min-w-0 grid-cols-2 gap-2">
+      <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
         <button type="button" className="primary-button w-full min-w-0" disabled={sending || !selected.length} onClick={() => void submitForward()}><ButtonLoading busy={sending} label="Transfert du message…" shortLabel="Transfert…">{"Transférer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
-      </div>
+      </ButtonBar>
     </div>}
 
     {status && <Notice tone={status.tone} role="status">{status.text}</Notice>}

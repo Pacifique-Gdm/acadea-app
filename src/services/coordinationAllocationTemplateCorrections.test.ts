@@ -48,7 +48,7 @@ describe("boutons du bas", () => {
     expect(row.indexOf("Abandonner le brouillon")).toBeGreaterThan(0);
     expect(row.indexOf("Abandonner le brouillon")).toBeLessThan(row.indexOf("Publier la version"));
     expect(row).toContain("{draftAt && <button");
-    expect(editor).toContain('<div {...(draftAt ? twoButtons : { className: "grid min-w-0" })} data-template-actions>');
+    expect(editor).toContain('<ButtonBar {...(draftAt ? twoButtons : { className: "grid min-w-0" })} data-template-actions>');
     expect(editor).toContain('role="alertdialog" aria-label="Abandonner le brouillon"');
   });
   it("en haut : une ligne courte « Brouillon enregistré le … », place réservée pour ne rien faire descendre", () => {

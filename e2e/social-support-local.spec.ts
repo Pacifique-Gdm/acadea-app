@@ -226,7 +226,8 @@ test('export multipage et disposition mobile',async({page})=>{
  await page.addInitScript(()=>{const original=URL.createObjectURL;URL.createObjectURL=function(blob){if(blob instanceof Blob&&blob.type==='application/pdf')void blob.text().then(text=>{(window as unknown as {__pdf:string}).__pdf=text;});return original(blob);};});
  await page.setViewportSize({width:390,height:844});await page.goto(`${origin}?rows=35`);
  const search=page.getByLabel('Rechercher les décisions'),button=page.getByRole('button',{name:'PDF',exact:true});
- const a=await search.boundingBox(),b=await button.boundingBox();expect(a).not.toBeNull();expect(b).not.toBeNull();expect(b!.x).toBeGreaterThanOrEqual(a!.x+a!.width);expect(b!.x+b!.width).toBeLessThanOrEqual(391);
+ const a=await search.boundingBox(),b=await button.boundingBox();expect(a).not.toBeNull();expect(b).not.toBeNull();// 24/12/2026 (Pacifique) : au téléphone, la recherche seule au-dessus, puis la barre commune ; « PDF » visible sans défiler.
+ expect(b!.y).toBeGreaterThanOrEqual(a!.y+a!.height);expect(b!.x+b!.width).toBeLessThanOrEqual(391);
  await button.click();await expect.poll(()=>page.evaluate(()=>((window as unknown as {__pdf?:string}).__pdf?.match(/\/Type \/Page\b/g)||[]).length),{timeout:45000}).toBeGreaterThan(1);
 });
 
@@ -321,7 +322,22 @@ for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {
     const boxes = await Promise.all([0, 1, 2].map((index) => tabs.nth(index).boundingBox()));
     expect(boxes.every(Boolean)).toBe(true);
     expect(Math.abs(boxes[0]!.y - boxes[2]!.y)).toBeLessThan(2);
-    expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
+    // Barre de boutons (décision de Pacifique, 24/12/2026) : au téléphone, parts égales dès que le texte le plus long
+    // tient dans sa part ; sinon chaque onglet garde son texte entier. Toujours une ligne et la même taille. À partir de 640 px : parts égales, comme avant.
+    const needed = await Promise.all((await tabs.all()).map((tab) => tab.evaluate((node: Element) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const style = getComputedStyle(node);
+        return range.getBoundingClientRect().width + [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((sum, value) => sum + parseFloat(value), 0);
+      })));
+    const share = boxes.reduce((sum, box) => sum + box!.width, 0) / boxes.length;
+    if (width >= 640 || Math.max(...needed) <= share + 1) expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
+    if (width < 640) for (const tab of await tabs.all()) {
+      expect(await tab.evaluate((node) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const text = range.getBoundingClientRect(), box = node.getBoundingClientRect(), style = getComputedStyle(node);
+        return { entier: text.left >= box.left - 0.5 && text.right <= box.right + 0.5, uneLigne: text.height < 1.6 * parseFloat(style.lineHeight), taille: style.fontSize };
+      })).toEqual({ entier: true, uneLigne: true, taille: "14px" });
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page.getByRole("button", { name: "Détails", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Annuler la décision", exact: true })).toHaveCount(0);

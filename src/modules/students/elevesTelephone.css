@@ -1,36 +1,10 @@
-/* Élèves sur téléphone (16/12/2026, demande de Pacifique) : « Inscrire un élève » reste seul en haut, puis
-   Rechercher | statut | sections, et classes | options | PDF : 3 par rangée, en parts égales, sans vide.
-   Rien ne change à partir de 640 px (ordinateur et tablette). */
-@media screen and (max-width: 639.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 0.375rem;
-  }
-  div[data-page-line="eleves"][data-eleves-trois] > label { gap: 0.25rem; padding: 0 0.375rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > label > svg { flex: none; width: 0.875rem; height: 0.875rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.8125rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { gap: 0.25rem; }
-}
-
 /* « Inscrire un élève » seul (23/12/2026, accord de Pacifique : « Importer les élèves » est passé dans le Menu).
-   - Téléphone vertical, téléphone à l'horizontale et tablette en vertical (moins de 1024 px) : seul sur sa rangée, en
+   - Téléphone à l'horizontale et tablette en vertical (moins de 1024 px) : seul sur sa rangée, en
      haut, sur toute la largeur ; le reste de la barre dessous, comme avant.
    - Ordinateur (1024 px et plus) : sur la même ligne que les filtres et le PDF, à la largeur de son nom. */
 div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { width: 100%; overflow: hidden; white-space: nowrap; }
 @media screen and (max-width: 1023.98px) {
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { grid-column: 1 / -1; }
-}
-/* Petit lot d'affichage n° 3 (23/12/2026) : à 320 px, « Rechercher » était coupé dans sa case (une sur trois).
-   Loupe et marges un peu plus petites, texte à 12 px : le mot se lit en entier. Rien ne change à partir de 400 px. */
-@media screen and (max-width: 399.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > label { gap: 0.1875rem; padding: 0 0.25rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > label > svg { width: 0.75rem; height: 0.75rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.75rem; }
-}
-/* Petit lot d'affichage n° 4 (Pacifique) : à 320 px, la liste grisée des options affichait « Aucune… » coupé.
-   Liste grisée (aucune option à choisir) : pas de flèche, texte centré à 11 px, « Aucune option » se lit en entier. */
-@media screen and (max-width: 399.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"]:disabled { appearance: none; -webkit-appearance: none; background-image: none; padding: 0 0.25rem; font-size: 0.6875rem; text-align: center; text-align-last: center; text-overflow: clip; }
 }
 /* Ordinateur : une seule ligne ; « Inscrire un élève » à la largeur de son nom, les listes se serrent. */
 @media screen and (min-width: 1024px) {
@@ -68,9 +42,16 @@ div[data-eleves-barre] { container: eleves-barre / inline-size; }
   div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; }
 }
+/* Téléphone vertical (Pacifique, 24/12/2026) : « Rechercher » seul sur sa ligne, puis tout le reste dans la barre commune
+   (ButtonBar) : « Inscrire un élève », les listes et « PDF » sur une ligne qui défile. */
+@media screen and (max-width: 639.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > :is(label, [data-button-bar]) { flex: 0 0 100%; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: var(--button-text-size); }
+}
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; column-gap: 0.375rem; row-gap: 0.5rem; }
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem !important; width: 2.5rem; padding: 0; }
+/* Téléphone tourné : « PDF » écrit (24/12/2026). */
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; padding: 0 0.5rem; }
 @container eleves-barre (min-width: 46rem) {
   html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { column-gap: 0.5rem; }
   html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > select { flex: 1 1 0 !important; }

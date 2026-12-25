@@ -92,7 +92,7 @@ describe("écran du Coordinateur (maquette du 30/11)", () => {
     expect(editor).toContain("↳↳ Reste : {groupRestText(children)}");
   });
   it("« Ajouter une rubrique » et « Ajouter un type de frais » sur une ligne, 50/50 ; aucun bouton « Actualiser »", () => {
-    expect(editor).toMatch(/<div \{\.\.\.twoButtons\}>\s*<button[^\n]*>Ajouter une rubrique<\/button>\s*<button[^\n]*>Ajouter un type de frais<\/button>/);
+    expect(editor).toMatch(/<ButtonBar \{\.\.\.twoButtons\}>\s*<button[^\n]*>Ajouter une rubrique<\/button>\s*<button[^\n]*>Ajouter un type de frais<\/button>/);
     for (const text of [editor, lines, categoriesFile]) expect(text).not.toMatch(/Actualiser|↻/);
   });
   it("catégories : seulement les sections réelles, Primaire « non concernée », options et autres noms ajoutés à l'écran", () => {

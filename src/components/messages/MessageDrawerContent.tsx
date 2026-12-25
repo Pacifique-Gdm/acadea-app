@@ -8,6 +8,7 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { SenderNameAndFunction } from "./SenderNameAndFunction";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import "./messagerie.css";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type MessageDrawerYearData = {
   auditLogs: AuditLog[];
@@ -331,6 +332,7 @@ export function MessageDrawerContent({
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
         <p className="msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        <ButtonBar phoneOnly className="mt-3">
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité
@@ -339,6 +341,7 @@ export function MessageDrawerContent({
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>
         )}
+        </ButtonBar>
         <p className="mt-2 text-xs text-slate-500">{formatFeedDate(item.createdAt)}</p>
       </article>
     );

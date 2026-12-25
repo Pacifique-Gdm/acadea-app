@@ -1,4 +1,5 @@
 export { AdminDrawer } from "./AdminDrawer";
+export { ButtonBar } from "./ButtonBar";
 export { DashboardCard } from "./DashboardCard";
 export { SphereGrid, type SphereItem } from "./SphereGrid";
 export { ActionSnackbar } from "./ActionSnackbar";

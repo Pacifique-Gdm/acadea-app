@@ -4,6 +4,7 @@ import { usePhoneBack } from "../ui/phoneBack";
 import { listUnsentOfflineOperations } from "../../services/offlineQueue";
 import { canOpenOfflineQueue, openOfflineQueue } from "../offline/offlineQueueOpener";
 import { DRAFT_MONEY_WARNING, draftLines, draftsHaveRefused, draftsHoldMoney, type UnsentDraft } from "./logoutDraftsSummary";
+import { ButtonBar } from "../ui/ButtonBar";
 
 /** P4, lot 1 : texte de l'avertissement (les brouillons ne sont jamais supprimés par la déconnexion). */
 export function logoutDraftsMessage(count: number) {
@@ -45,10 +46,10 @@ export function LogoutDraftsDialog({ count, drafts = [], onStay, onLogout, onSho
           </> : <p>{logoutDraftsMessage(count)}</p>}
         </div>
         {onShowDrafts && <button type="button" onClick={onShowDrafts} className="mt-4 w-full rounded border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm font-bold text-blue-800 hover:bg-blue-100">Voir les brouillons</button>}
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <ButtonBar className="mt-3 grid grid-cols-2 gap-3">
           <button ref={stayRef} type="button" onClick={onStay} className="rounded border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Rester connecté</button>
           <button type="button" onClick={onLogout} className="rounded border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100">Me déconnecter</button>
-        </div>
+        </ButtonBar>
       </div>
     </div>
   );

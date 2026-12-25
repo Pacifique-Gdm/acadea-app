@@ -13,6 +13,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { ReliefTable } from "../dashboard/AccueilRelief";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 
 /** Dans un drawer, la barre est au pied du drawer ; dans une page (Conseiller pédagogique), elle est dessinée sous le tableau. */
@@ -88,12 +89,12 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
     {loading ? <LoadingSkeleton label="Chargement de l’horaire publié…" shape="rows" /> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm"><strong>Version {value.version}</strong> · publiée</div>
       <div className="min-w-0 border-b border-slate-200 p-2 sm:p-3" aria-label="Filtres de l’horaire publié">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1 max-[359px]:grid-cols-2 sm:gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-stretch gap-1 sm:gap-2">
           <select className="input w-full min-w-0 text-xs sm:text-sm" aria-label="Type de filtre" value={view?.filters.type ?? "class"} onChange={(event) => updateFilters({ type: event.target.value as PublishedTimetableFilterType, value: "" })}><option value="class">Par classe</option><option value="teacher">Par enseignant</option><option value="day">Par jour</option></select>
           <select className="input w-full min-w-0 text-xs sm:text-sm" aria-label="Valeur du filtre" value={view?.filters.value ?? ""} onChange={(event) => updateFilters({ type: view?.filters.type ?? "class", value: event.target.value })}><option value="">Tous</option>{view?.choices[view.filters.type].map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-          <button type="button" className="secondary-button min-w-0 justify-center px-1 text-xs sm:px-3 sm:text-sm" onClick={() => updateFilters(emptyPublishedTimetableFilters)}>Réinitialiser</button>
-          <button type="button" className="pdf-export-button min-w-0 justify-center px-1 text-xs sm:px-3 sm:text-sm" onClick={() => view && void exportPublishedTimetablePdf({ school, year, rows: view.rows, filters: view.filters })}><Download className="h-4 w-4" /> PDF</button>
-        </div>
+          <button type="button" className="secondary-button button-text min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => updateFilters(emptyPublishedTimetableFilters)}>Réinitialiser</button>
+          <button type="button" className="pdf-export-button button-text min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => view && void exportPublishedTimetablePdf({ school, year, rows: view.rows, filters: view.filters })}><Download className="h-4 w-4" /> PDF</button>
+        </ButtonBar>
       </div>
       {hasHours && <div className="p-2 sm:p-3"><TimetableLegend free={value?.rows.some((row) => row.kind === "free")} /></div>}
       {showGrid ? <div className="p-2 sm:p-3"><TimetableWeekGrid cells={gridCells} days={gridDays} label="Horaire publié de la classe" /></div> : <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" onScroll={(event) => { const footer = footerScrollRef.current; if (footer && footer.scrollLeft !== event.currentTarget.scrollLeft) footer.scrollLeft = event.currentTarget.scrollLeft; }}>

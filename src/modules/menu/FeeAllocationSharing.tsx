@@ -9,6 +9,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { LoadingSkeleton } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Lot « Deux onglets et partage des rubriques » (maquette validée le 19/11). */
 const message = (cause: unknown) => userFacingError(cause, "Partage indisponible.");
@@ -122,8 +123,8 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
       <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. La personne ne voit que les lignes cochées. Ne rien cocher retire le partage {selected.length > 1 ? "de ces lignes" : selected[0]?.includes(":") ? "de cette ligne" : "de cette rubrique"}.</p>
       <PhraseField phrase={SHARE_PHRASE} value={typed} onChange={setTyped} />
       <ErrorNotice error={error} onRetry={() => void save()} />
-      <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>
-        <button type="button" className="primary-button w-full justify-center" disabled={busy || typed !== SHARE_PHRASE} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du partage…" shortLabel="Enregistrement…">{"Partager"}</ButtonLoading></button></div>
+      <ButtonBar className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>
+        <button type="button" className="primary-button w-full justify-center" disabled={busy || typed !== SHARE_PHRASE} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du partage…" shortLabel="Enregistrement…">{"Partager"}</ButtonLoading></button></ButtonBar>
       </div>
     </AdminDrawer>}
   </span>;
@@ -158,8 +159,8 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
             <input type="checkbox" checked={picked.includes(id)} onChange={(event) => setPicked((items) => event.target.checked ? [...items, id] : items.filter((x) => x !== id))} />{names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")}</label>)}</fieldset>}
           <PhraseField phrase={REVOKE_PHRASE} value={typed} onChange={setTyped} />
           <ErrorNotice error={failure} />
-          <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setRevoking(null)}>Annuler</button>
-            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE} onClick={() => void revoke(viewer)}><ButtonLoading busy={busy} label="Retrait du partage…" shortLabel="Retrait…">{"Retirer"}</ButtonLoading></button></div>
+          <ButtonBar className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setRevoking(null)}>Annuler</button>
+            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE} onClick={() => void revoke(viewer)}><ButtonLoading busy={busy} label="Retrait du partage…" shortLabel="Retrait…">{"Retirer"}</ButtonLoading></button></ButtonBar>
         </SidePopover>}</span>
     </div>)}
     <p className="text-xs text-slate-600">S'il ne reste aucune rubrique partagée avec une personne, le drawer disparaît de son Menu.</p>

@@ -3,6 +3,7 @@ import { visibleSections } from "./allocationTemplateView";
 import {
   newTemplateId, optionSchools, removeCategory, unrankedSchoolOptions, type TemplateForm, type TemplateFormCategory, type TemplateSchools, type TemplateSection,
 } from "../../services/coordinationAllocationTemplate";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Modèle ECP — section « Catégories » du Coordinateur (maquette acceptée le 30/11/2026).
  * Tout vient des écoles réelles de la coordination : sections, classes (liste fixe d'Acadéa) et options, écrites comme
@@ -55,29 +56,29 @@ function CategoryEditor({ form, index, schools, update, onClose }: { form: Templ
           {alias}{count(optionSchools(schools, alias))}
           <button type="button" className="font-bold text-red-700" aria-label={`Retirer l'autre nom ${alias}`} onClick={() => edit((current) => { current.options[optionIndex].aliases.splice(aliasIndex, 1); })}>✕</button>
         </span>)}</div>}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
           <input className="input min-w-0 w-full" list={listId} maxLength={80} aria-label={`Autre nom de ${option.name}`} placeholder="Autre nom : choisir une option de vos écoles" value={aliases[optionIndex] ?? ""} onChange={(event) => setAliases({ ...aliases, [optionIndex]: event.target.value })} />
           <button type="button" className="secondary-button justify-center px-3" disabled={!(aliases[optionIndex] ?? "").trim()} onClick={() => {
             edit((current) => { current.options[optionIndex].aliases.push((aliases[optionIndex] ?? "").trim()); });
             setAliases({ ...aliases, [optionIndex]: "" });
           }}>Ajouter</button>
-        </div>
+        </ButtonBar>
       </div>)}
       <datalist id={listId}>{unranked.map((option) => <option key={option.name} value={option.name} />)}</datalist>
       <label className="grid min-w-0 gap-1 font-semibold">Ajouter une option à cette catégorie <span className="text-xs font-normal text-slate-600">(options de vos écoles pas encore rangées)</span>
-        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <ButtonBar as="span" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
           <select className="input min-w-0 w-full" value={optionChoice} onChange={(event) => setOptionChoice(event.target.value)}>
             <option value="">{unranked.length ? "Choisir une option" : "Toutes les options sont rangées"}</option>
             {unranked.map((option) => <option key={option.name} value={option.name}>{option.name} ({option.schools})</option>)}
           </select>
           <button type="button" className="secondary-button justify-center px-3" disabled={!optionChoice} onClick={() => { edit((current) => { current.options.push({ name: optionChoice, aliases: [] }); }); setOptionChoice(""); }}>Ajouter l'option</button>
-        </span>
+        </ButtonBar>
       </label>
     </>}
-    <div className={pair}>
+    <ButtonBar className={pair}>
       <button type="button" className={pairButton} onClick={() => { update((draft) => removeCategory(draft, category.id)); onClose(); }}>Supprimer la catégorie</button>
       <button type="button" className={pairButton} onClick={onClose}>Fermer</button>
-    </div>
+    </ButtonBar>
   </div>;
 }
 

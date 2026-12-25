@@ -101,6 +101,7 @@ import type {
   SchoolYear,
 } from "./types";
 import { Notice } from "./components/ui/Notice";
+import { ButtonBar } from "./components/ui/ButtonBar";
 
 // Lot 12 : écrans chargés à la demande (portails par rôle et écrans secondaires).
 const PlatformModule = lazy(loadScreen(() => import("./modules/platform/PlatformModule").then((module) => ({ default: module.PlatformModule }))));
@@ -1232,10 +1233,10 @@ export default function App() {
           <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
           <h1 className="text-lg font-bold text-ink">Votre session reste active</h1>
           <Notice tone="error" role="alert" className="mt-2">Les données de votre établissement n’ont pas pu être chargées. Réessayez sans vous reconnecter.</Notice>
-          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <ButtonBar className="mt-5 grid gap-2 sm:grid-cols-2">
             <button type="button" className="secondary-button justify-center" onClick={logout}>Déconnexion</button>
             <button type="button" className="primary-button justify-center" onClick={() => setBootstrapRetry((value) => value + 1)}>Réessayer</button>
-          </div>
+          </ButtonBar>
         </div>
       </main>
     );

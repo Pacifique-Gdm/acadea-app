@@ -50,14 +50,14 @@ describe("écran du Super admin : bouton « Supprimer » d'un terminal", () => {
     expect(platform).toContain("terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE) return;");
   });
 
-  it("bouton rouge sur la carte, fenêtre avec ✕, phrase claire, Annuler / Supprimer le terminal côte à côte", () => {
+  it("bouton rouge sur la carte, fenêtre avec ✕, phrase claire, question Non / Oui côte à côte (décision de Pacifique, 24/12/2026)", () => {
     expect(platform).toMatch(/<button onClick=\{\(\) => openDeleteTerminalDialog\(terminal\)\} className="terminal-action terminal-actions__delete rounded bg-red-600[^"]*text-white[^"]*"[^>]*>Supprimer<\/button>/);
     const dialog = platform.slice(platform.indexOf("{terminalDeleteTarget && ("), platform.indexOf("{schoolDeleteTarget && ("));
     expect(dialog).toContain('<AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">');
     expect(dialog).toContain("et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés");
-    expect(dialog).toContain('<div className="grid grid-cols-2 gap-2">');
-    expect(dialog).toContain(">\n                Annuler\n              </button>");
-    expect(dialog).toContain('<ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>');
+    expect(dialog).toContain('<ButtonBar className="grid grid-cols-2 gap-2">');
+    expect(dialog).toContain(">\n                Non\n              </button>");
+    expect(dialog).toContain('<ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Oui"}</ButtonLoading>');
     expect(dialog).toContain('{terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}');
     expect(dialog).toContain('Le terminal « <span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span> » (n° de série <span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>)');
   });

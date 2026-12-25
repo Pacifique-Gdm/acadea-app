@@ -13,6 +13,7 @@ import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui
 import { useSchoolCalendar } from "../studies/useSchoolCalendar";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
 import { Matricule } from "../../components/ui/Matricule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -73,10 +74,11 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
   }
   const field = "input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm";
   // 16/12/2026 (Pacifique) : plus de note au-dessus ; à droite de la recherche, « Classe / Section / Option », « Valeur » et « PDF ».
-  // Téléphone : la recherche sur toute la largeur, puis les 3 commandes à parts égales sur une ligne.
+  // Téléphone : la recherche sur toute la largeur, puis les 3 commandes dans la barre commune (24/12/2026).
   return <div className="grid min-w-0 gap-3">
     <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:gap-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="group" aria-label="Recherche et filtres des élèves">
-      <input className={`${field} col-span-3 md:col-span-1`} placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input className="input col-span-3 h-11 w-full min-w-0 truncate px-3 text-sm md:col-span-1" placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <ButtonBar phoneOnly className="col-span-3">
       <select className={field} aria-label="Filtre" value={filter.kind} onChange={(event) => setFilter({ kind: event.target.value as AdvisorStudentFilterKind, value: "" })}>
         {advisorStudentFilterKinds.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
@@ -84,9 +86,10 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
         <option value="">{advisorStudentAllLabel(filter.kind, phone, Boolean(value) && choices.length === 0)}</option>
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
       </select>
-      <button type="button" className="pdf-export-button h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
+      <button type="button" className="pdf-export-button button-text h-11 w-full min-w-0 px-1 sm:px-3" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
         <ButtonLoading busy={pdfBusy} label="Génération du PDF…" shortLabel="PDF…"><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</ButtonLoading>
       </button>
+      </ButtonBar>
     </div>
     <ErrorNotice error={pdfError} fallback="Le PDF n'a pas pu être créé." onRetry={() => void printPdf()} />
     <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} load="Les élèves n'ont pas pu être chargés" />

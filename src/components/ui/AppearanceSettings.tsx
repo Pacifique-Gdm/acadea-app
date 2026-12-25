@@ -11,6 +11,7 @@ import { Monitor, Moon, SunMoon, Sun, X } from "lucide-react";
 import { AdminDrawer } from "./AdminDrawer";
 import { appearanceChoices, setAppearance, useAppearance, type Appearance } from "../../utils/appearance";
 import { usePhoneBack } from "./phoneBack";
+import { ButtonBar } from "./ButtonBar";
 
 const icons: Record<Appearance, typeof Sun> = { light: Sun, dark: Moon, auto: Monitor };
 const hints: Record<Appearance, string> = {
@@ -54,12 +55,12 @@ function AppearanceConfirm({ value, onCancel, onConfirm }: { value: Appearance; 
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        <ButtonBar className="mt-5 grid grid-cols-2 gap-3">
           <button ref={cancelRef} type="button" onClick={onCancel} data-appearance-cancel
             className="min-w-0 rounded border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-ink hover:bg-slate-50">Annuler</button>
           <button type="button" onClick={onConfirm} data-appearance-confirm-button
             className="min-w-0 rounded border border-blue-700 bg-blue-700 px-3 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Confirmer</button>
-        </div>
+        </ButtonBar>
       </div>
     </div>,
     document.body,

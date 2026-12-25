@@ -7,6 +7,7 @@ import { ErrorNotice } from "../../components/ui";
 import { VISIT_TONE_CLASS, type VisitTone } from "./visitDisplay";
 import { ButtonLoading } from "../../components/ui";
 import { useBackLevel } from "../../components/ui/drawerLevel";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export const visitCard = "grid min-w-0 content-start gap-2 rounded border border-slate-200 bg-white p-3 shadow-sm";
 export const visitArticle = "flex h-full min-w-0 flex-col items-stretch gap-2 rounded border border-slate-200 bg-white p-3 text-left shadow-sm";
@@ -16,7 +17,7 @@ export const Pill = ({ tone, children }: { tone: VisitTone; children: ReactNode 
 
 /** Deux boutons côte à côte, en parts égales. */
 export const TwoButtons = ({ children, bottom = false }: { children: ReactNode; bottom?: boolean }) =>
-  <div className={`grid grid-cols-2 gap-2 ${bottom ? "mt-auto" : ""}`} data-two-buttons>{children}</div>;
+  <ButtonBar className={`grid grid-cols-2 gap-2 ${bottom ? "mt-auto" : ""}`} data-two-buttons>{children}</ButtonBar>;
 
 export function VisitButton({ primary = false, danger = false, icon: Icon, children, onClick, disabled = false, type = "button", className = "" }: {
   primary?: boolean; danger?: boolean; icon?: LucideIcon; children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; className?: string;

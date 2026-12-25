@@ -17,6 +17,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { LoadingSkeleton } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Phrase tapée par l'Administrateur pour publier une partie 2 (identique au serveur). */
 export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
@@ -195,9 +196,9 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       {(invalid.length > 0 || invalidSubs.length > 0) && <p role="alert" className="text-amber-900">À corriger avant de publier : {[...invalid.map(feeLabel), ...invalidSubs.map((rubric) => `sous-rubriques de « ${rubric.name} »`)].join(", ")}.</p>}
       <TypedConfirmation value={confirmation} onChange={(value) => { request.current = null; setConfirmation(value); }} disabled={busy || uncertain} />
       {/* Version 1.20.1 : « Annuler » (ferme sans rien publier) et « Publier la partie 2 », moitié-moitié. */}
-      <div className="grid w-full grid-cols-2 gap-2" data-social-publish-actions>
+      <ButtonBar className="grid w-full grid-cols-2 gap-2" data-social-publish-actions>
         <button type="button" className="secondary-button min-h-11 w-full px-2" disabled={busy} onClick={onClose}>Annuler</button>
-        <Action className="primary-button w-full min-w-0 justify-items-center px-2 text-xs sm:text-sm" busy={busy} busyLabel="Publication de la partie sociale…" busyShortLabel="Publication…" disabled={!uncertain && !ready} onClick={() => void publish()}>{uncertain ? "Vérifier la même demande" : "Publier la partie 2"}</Action></div>
+        <Action className="primary-button w-full min-w-0 justify-items-center px-2 text-xs sm:text-sm" busy={busy} busyLabel="Publication de la partie sociale…" busyShortLabel="Publication…" disabled={!uncertain && !ready} onClick={() => void publish()}>{uncertain ? "Vérifier la même demande" : "Publier la partie 2"}</Action></ButtonBar>
     </div>}
   </div></AdminDrawer>;
 }

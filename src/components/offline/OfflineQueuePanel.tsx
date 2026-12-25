@@ -23,6 +23,7 @@ import { useLoadFailure } from "../ui/loadFailures";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
 import { useBackLevel } from "../ui/drawerLevel";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -206,10 +207,10 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     </div>}
     {/* PR 330 : sous l'en-tête, jamais sur la flèche ↻ (seul moyen de réessayer). */}
     {(needsIntervention ? !refusalsRead : notice) && !open && <Notice tone="wait" data-offline-notice role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
-      action={showOperations || canHideNotice ? <div className={showOperations && canHideNotice ? "grid grid-cols-2 gap-2 sm:grid-cols-1" : "grid"}>
+      action={showOperations || canHideNotice ? <ButtonBar className={showOperations && canHideNotice ? "grid grid-cols-2 gap-2 sm:grid-cols-1" : "grid"}>
         {showOperations && <button type="button" className="secondary-button justify-center" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
         {canHideNotice && <button type="button" className="secondary-button justify-center" onClick={() => setNotice("")}>Masquer</button>}
-      </div> : undefined}>
+      </ButtonBar> : undefined}>
       <span>{needsIntervention ? error || action.error || `Des opérations nécessitent votre intervention (${outstanding}).` : notice}</span>
     </Notice>}
     {open && <section className={initialOpen ? "w-full rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl" : "fixed bottom-32 left-3 right-3 z-[80] max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[min(90vw,26rem)]"}

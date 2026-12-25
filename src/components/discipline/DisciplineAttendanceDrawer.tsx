@@ -18,6 +18,7 @@ import { dayText } from "../../modules/biometrics/presenceDesk";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import type { ManualAttendanceInput, ManualAttendanceSaveResult } from "./manualAttendance";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type AttendanceGroup = {
   key: string;
@@ -418,19 +419,18 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             <h2 className="break-words text-lg font-bold text-ink">{periodLabel}</h2>
           </div>
           {/* Point A1 (22/12/2026) : les trois boutons sur UNE ligne, même à 320 px (flèches seules sur téléphone).
-              Texte agrandi (23/12/2026) : flèches plus fines et « Semaine actuelle » à la taille que l'écran permet
-              (4 % de sa largeur au plus), jamais coupé ni plus large que l'écran. */}
-          <div className="flex min-w-0 flex-nowrap gap-2" data-semaine-boutons>
+              Barre commune (24/12/2026) : même taille de texte que partout, la barre défile si la place manque. */}
+          <ButtonBar className="flex min-w-0 flex-nowrap gap-2" data-semaine-boutons>
             <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), -7)))} className="secondary-button shrink-0 justify-center px-2 md:px-4" type="button" aria-label="Semaine précédente" title="Semaine précédente">
               <ChevronLeft className="h-4 w-4" /> <span className="hidden md:inline">Précédente</span>
             </button>
-            <button onClick={() => setWeekStart(formatDateKey(startOfWeek(new Date())))} className="secondary-button min-w-0 flex-1 justify-center whitespace-nowrap px-2 max-md:text-[length:min(0.875rem,4vw)] md:flex-none md:px-4" type="button">
+            <button onClick={() => setWeekStart(formatDateKey(startOfWeek(new Date())))} className="secondary-button min-w-0 flex-1 justify-center whitespace-nowrap px-2 md:flex-none md:px-4" type="button">
               <RotateCcw className="hidden h-4 w-4 shrink-0 min-[360px]:block" /> Semaine actuelle
             </button>
             <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), 7)))} className="secondary-button shrink-0 justify-center px-2 md:px-4" type="button" aria-label="Semaine suivante" title="Semaine suivante">
               <span className="hidden md:inline">Suivante</span> <ChevronRight className="h-4 w-4" />
             </button>
-          </div>
+          </ButtonBar>
         </div>
         <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="relative min-w-0">
@@ -442,8 +442,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               placeholder="Nom, matricule ou classe"
             />
           </label>
-          {/* Point A2 (22/12/2026) : sections, classes, options et PDF sur UNE ligne ; mots courts et « PDF » en icône sur téléphone. */}
-          <div className="flex min-w-0 flex-nowrap gap-1.5 md:contents" data-presence-filtres>
+          {/* Point A2 (22/12/2026) : sections, classes, options et PDF sur UNE ligne ; mots courts sur téléphone.
+              24/12/2026 : dans la barre commune, « PDF » écrit. */}
+          <ButtonBar className="flex min-w-0 flex-nowrap gap-1.5 md:contents" data-presence-filtres>
             <select
               value={selectedSection}
               onChange={(event) => {
@@ -451,7 +452,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 setSelectedClass("");
                 setSelectedOption("");
               }}
-              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs"
+              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs"
               aria-label="Section"
             >
               <option value="all">{compact ? "Sections" : sectionLabels.all}</option>
@@ -459,14 +460,14 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 <option key={section} value={section}>{sectionLabels[section]}</option>
               ))}
             </select>
-            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
+            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Classe">
               <option value="">{compact ? "Classes" : "Toutes les classes"}</option>
               {classes.map((className) => (
                 <option key={className} value={className}>{className}</option>
               ))}
             </select>
             {showOptionFilter && (
-              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Option">
+              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Option">
                 <option value="">{compact ? "Options" : "Toutes les options"}</option>
                 {options.map((option) => (
                   <option key={option} value={option}>{option}</option>
@@ -474,10 +475,10 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               </select>
             )}
             {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
-            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0 max-md:w-10 max-md:px-0" type="button" aria-label="PDF" title="PDF">
-              <Download className="h-4 w-4" /> <span className="max-md:sr-only">PDF</span>
+            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0" type="button" aria-label="PDF" title="PDF">
+              <Download className="h-4 w-4" /> PDF
             </button>
-          </div>
+          </ButtonBar>
         </div>
       </div>
 

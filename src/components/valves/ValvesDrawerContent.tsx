@@ -46,6 +46,7 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { usePhoneBack } from "../ui/phoneBack";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading, FileChooserButton, StatusLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -575,13 +576,13 @@ export function ValvesDrawerContent({
               )}
             </label>
           )}
-          <div className="flex flex-wrap gap-2">
+          <ButtonBar className="flex flex-wrap gap-2">
             <button onClick={savePublication} type="button" className="primary-button w-full justify-center disabled:opacity-50" disabled={publishDisabled}>
               <Upload className="h-4 w-4" />
               <ButtonLoading busy={isPublishing || isPreparingAttachment} label={isPublishing ? "Publication de l'avis…" : "Préparation du fichier…"} shortLabel={isPublishing ? "Publication…" : "Préparation…"}>{editingId ? "Enregistrer" : "Publier"}</ButtonLoading>
             </button>
             {editingId && <button onClick={resetForm} type="button" className="secondary-button" disabled={isPublishing}>Annuler</button>}
-          </div>
+          </ButtonBar>
         </fieldset>
         </>
       )}
@@ -651,7 +652,7 @@ export function ValvesDrawerContent({
                   Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LA PUBLICATION
                 </Notice>
               )}
-              <div className="flex flex-wrap justify-end gap-2">
+              <ButtonBar className="flex flex-wrap justify-end gap-2">
                 <button onClick={askCloseDelete} type="button" className="secondary-button">Annuler</button>
                 <button
                   onClick={confirmDeletePublication}
@@ -661,7 +662,7 @@ export function ValvesDrawerContent({
                 >
                   Supprimer
                 </button>
-              </div>
+              </ButtonBar>
             </div>
           </div>
         </div>

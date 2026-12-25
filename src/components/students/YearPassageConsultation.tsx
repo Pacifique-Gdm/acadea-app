@@ -10,6 +10,7 @@ import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview, type PdfTableC
 import { traceLabel } from "./yearPassageTrace";
 import { StickyScrollGroup, StickyScrollTable } from "../../modules/menu/StickyScrollTable";
 import { Matricule } from "../ui/Matricule";
+import { ButtonBar } from "../ui/ButtonBar";
 
 export const OUTCOME_LABELS: Record<YearPassageOutcome["outcome"], string> = {
   promoted: "Passe", repeated: "Redouble", left: "Quitte l'école", pending: "En attente de l'Examen d'État", kept: "Inchangé",
@@ -101,14 +102,14 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
     <p className="rounded border border-slate-200 bg-slate-50 p-2 text-xs">Consultation, sans modification possible.</p>
     {!passages && !error && <p role="status">Chargement des passages d'année…</p>}
     {passages?.length === 0 && <p>Aucun passage d'année n'a encore été fait.</p>}
-    {passages && passages.length > 0 && <div className="grid min-w-0 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+    {passages && passages.length > 0 && <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
       <label className="grid min-w-0 gap-1 font-semibold">Année consultée
         <select className="input" value={selected} onChange={(event) => { setSelected(event.target.value); setFrom(""); }}>
           {passages.map((item) => <option key={item.schoolYearId} value={item.schoolYearId}>{yearPassageLabel(item, years)}</option>)}
         </select>
       </label>
       <button type="button" className="pdf-export-button" disabled={!passage || printing} onClick={() => void exportPdf()}><Download className="h-4 w-4" />{printing ? "PDF en cours…" : "PDF"}</button>
-    </div>}
+    </ButtonBar>}
     {passage && <>
       <section className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" aria-label="Qui et quand">
         <p className="font-semibold">Qui et quand</p>
@@ -132,7 +133,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
       <section className="grid min-w-0 gap-2" aria-label="Élèves du passage">
         <p className="font-semibold">Élèves ({shown.length})</p>
         <input className="input" type="search" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève du passage" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-2">
           <select className="input" aria-label="Filtrer par sort" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
             {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -140,7 +141,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
             <option value="">Toutes les classes</option>
             {classes.map((label) => <option key={label} value={label}>{label}</option>)}
           </select>
-        </div>
+        </ButtonBar>
         {shown.length === 0 ? <p>Aucun élève ne correspond.</p> : <ul className="grid gap-1">{shown.map((item) => <li key={item.id} className="min-w-0 break-words rounded border border-slate-100 p-2">
           <span className="font-semibold">{item.name}</span> <span className="text-xs text-slate-500"><Matricule value={item.matricule} /></span>
           <br /><span className="text-xs">{item.from} : {OUTCOME_LABELS[item.outcome]}{item.to ? ` → ${item.to}` : ""}{item.reason ? ` (${item.reason})` : ""}</span>

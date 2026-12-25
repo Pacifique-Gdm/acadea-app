@@ -10,6 +10,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export function SchoolInformationEditDrawer({
   school,
@@ -39,14 +40,14 @@ export function SchoolInformationEditDrawer({
       closeLabel="Annuler la modification des informations de l'école"
       onClose={() => !saving && onClose()}
       footer={(
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
           <button type="button" className="secondary-button w-full justify-center" disabled={saving} onClick={onClose}>
             Annuler
           </button>
           <button type="button" className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!canSave} onClick={() => onSave(draft, confirmation)}>
             <ButtonLoading busy={saving} label="Enregistrement des informations…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
           </button>
-        </div>
+        </ButtonBar>
       )}
     >
       <div className="grid min-w-0 gap-4" data-form-grid="single">

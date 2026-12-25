@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BLOCKED_HOUR_LABEL } from "./blockedHours";
 import { studyDayLabel } from "./studySchedule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfWeek: string; startTime: string; endTime: string; title: string; subtitle: string }
 
@@ -26,7 +27,7 @@ export function TimetableWeekGrid({ cells, days, label }: { cells: TimetableGrid
   const at = (dayOfWeek: string, slot: { startTime: string; endTime: string }) => cells.filter((cell) => cell.dayOfWeek === dayOfWeek && cell.startTime === slot.startTime && cell.endTime === slot.endTime);
   return <div className="horaire-grille min-w-0 rounded border border-slate-200 bg-white p-3" role="region" aria-label={label}>
     <div className="horaire-jour grid gap-2">
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>{days.map((item) => <button key={item} type="button" aria-pressed={item === day} aria-label={studyDayLabel(item)} className={`secondary-button min-w-0 justify-center px-0 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</div>
+      <ButtonBar className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>{days.map((item) => <button key={item} type="button" aria-pressed={item === day} aria-label={studyDayLabel(item)} className={`secondary-button min-w-0 justify-center px-0 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</ButtonBar>
       <h3 className="font-bold text-ink">{studyDayLabel(day)}</h3>
       {slots.filter((slot) => at(day, slot).length).map((slot) => <div key={`${slot.startTime}|${slot.endTime}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2"><span className="whitespace-nowrap text-xs text-slate-500">{range(slot)}</span><div className="grid min-w-0 gap-1">{at(day, slot).map((cell, index) => <Cell key={index} cell={cell} />)}</div></div>)}
       {!cells.some((cell) => cell.dayOfWeek === day) && <p className="text-sm text-slate-500">Aucun cours ce jour.</p>}

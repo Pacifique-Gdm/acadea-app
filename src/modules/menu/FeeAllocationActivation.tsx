@@ -17,6 +17,8 @@ import { FileChooserButton, LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonBar } from "../../components/ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 const errorText = (e: unknown) => userFacingError(e, "Confirmation serveur indisponible.");
 /** Lot « 3 étapes » : phrases tapées par l'Administrateur. */
@@ -67,6 +69,7 @@ export function ActivationSteps() {
 }
 
 export function FeeAllocationActivation({ workspace, onChanged }: { workspace: AllocationWorkspace; onChanged: () => void }) {
+  const phone = usePhone();
   const [view, setView] = useState<AllocationActivationView | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [errorLoad, setErrorLoad] = useState(""), errorLoadRetry = useLoadRetry(Boolean(errorLoad), () => setErrorLoad(""));
@@ -83,6 +86,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const [evidenceOpen, setEvidenceOpen] = useState(false), [blockedOnly, setBlockedOnly] = useState(false);
   const [pauseForm, setPauseForm] = useState(false);
   const [proofSource, setProofSource] = useState<AllocationEvidence | null>(null);
+  const closeProof = <button className="secondary-button" type="button" onClick={() => setProofSource(null)}>Fermer la justification</button>;
   const [proofs, setProofs] = useState<AllocationProof[]>([]), [proofSelected, setProofSelected] = useState('');
   const [proofReason, setProofReason] = useState(''), [proofCursor, setProofCursor] = useState<string | null>(null);
   // Lot « 3 étapes » : justification par motif écrit, motifs du solde de départ, annulation du solde.
@@ -320,16 +324,16 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
             {!proofs.length && !busy && <p>Aucune preuve Acadéa trouvée pour cette écriture. Choisissez « Motif écrit ».</p>}
             {proofCursor && <Action busy={busy && actionBusy === 'proof-search'} busyLabel="Recherche des preuves…" busyShortLabel="Recherche…" onClick={() => void findProofs(proofSource, proofCursor)}>Rechercher d’autres preuves</Action>}
             <label>Motif de justification<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)}/></label>
-            <Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!proofSelected || proofReason.trim().length < 10} onClick={() => { const p = proofs.find(p => p.type + '/' + p.id === proofSelected); if (p) void mutate('justify-history', { collection: proofSource.collection, sourceId: proofSource.id, evidenceType: p.type, evidenceId: p.id, reason: proofReason }); }}>Vérifier la preuve</Action>
+            <ButtonBar phoneOnly><Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!proofSelected || proofReason.trim().length < 10} onClick={() => { const p = proofs.find(p => p.type + '/' + p.id === proofSelected); if (p) void mutate('justify-history', { collection: proofSource.collection, sourceId: proofSource.id, evidenceType: p.type, evidenceId: p.id, reason: proofReason }); }}>Vérifier la preuve</Action>{phone && closeProof}</ButtonBar>
           </> : <>
             <p>Expliquez d’où vient cette écriture (par exemple : ancien cahier de caisse, reçu papier n° 12). Votre motif est gardé dans l’historique ; le montant ne change pas.</p>
             <label>Motif écrit (10 caractères au moins)<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)} data-declaration-reason/></label>
             {!proofSource.currency && <label>Devise de l’écriture<select className="input" value={declarationCurrency} onChange={e => setDeclarationCurrency(e.target.value)}><option value="">Choisir la devise</option><option value="USD">Dollar (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>}
             <div className="grid min-w-0 gap-1"><span>Photo de la pièce (facultative)</span><FileChooserButton aria-label="Photo de la pièce (facultative)" buttonLabel={photo ? "Choisir une autre photo" : "Choisir une photo"} chosenLabel={photo?.name} emptyLabel="Aucune photo choisie" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} data-declaration-photo/></div>
             {photo && proofPhotoProblem(photo) && <Notice tone="error" role="alert">{proofPhotoProblem(photo)}</Notice>}
-            <Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>
+            <ButtonBar phoneOnly><Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>{phone && closeProof}</ButtonBar>
           </>}
-          <button className="secondary-button" type="button" onClick={() => setProofSource(null)}>Fermer la justification</button>
+          {!phone && closeProof}
         </fieldset>}
         {view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-left text-sm" data-empty-history><legend>Activer</legend>
           <p>Aucun paiement, aucune dépense et aucune autre entrée ne sont enregistrés cette année : il n’y a rien à vérifier ni à partager. Toutes les rubriques partent de zéro.</p>
