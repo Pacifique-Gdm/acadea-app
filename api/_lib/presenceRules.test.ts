@@ -44,20 +44,20 @@ describe("Retard", () => {
     expect(presenceState({ arrival: { time: "11:00" }, day, counted: true, ended: true, proof: () => "complete" })).toBe("present");
   });
   it("administratif : journée complète, heures propres, puis exception de la personne", () => {
-    const full = schoolFullDay({ classes, ...base }), schedule = { functions: { caissier: { mode: "own_hours", start: "08:00", end: "15:00" } }, people: { x: { mode: "own_hours", start: "07:30", end: "12:30" } } };
-    expect(staffDay(staffRule(undefined, { personId: "y", functionName: "Secrétaire" }), full)).toMatchObject({ lateAfter: "07:30", hours: { end: "17:00" } });
-    expect(staffDay(staffRule(schedule, { personId: "y", functionName: "CAISSIER" }), full)).toMatchObject({ lateAfter: "08:00", hours: { end: "15:00" } });
-    expect(staffDay(staffRule(schedule, { personId: "x", functionName: "Caissier" }), full)).toMatchObject({ lateAfter: "07:30", hours: { end: "12:30" } });
+    const full = schoolFullDay({ classes, ...base }), schedule = { functions: { caissier: [{ from: "2026-12-01", mode: "own_hours", start: "08:00", end: "15:00" }] }, people: { x: [{ from: "2026-12-01", mode: "own_hours", start: "07:30", end: "12:30" }] } };
+    expect(staffDay(staffRule(undefined, { personId: "y", functionName: "Secrétaire", date }), full)).toMatchObject({ lateAfter: "07:30", hours: { end: "17:00" } });
+    expect(staffDay(staffRule(schedule, { personId: "y", functionName: "CAISSIER", date }), full)).toMatchObject({ lateAfter: "08:00", hours: { end: "15:00" } });
+    expect(staffDay(staffRule(schedule, { personId: "x", functionName: "Caissier", date }), full)).toMatchObject({ lateAfter: "07:30", hours: { end: "12:30" } });
     const day = staffDay({ mode: "own_hours", start: "08:00", end: "15:00" }, full), at = (time: string) => presenceState({ arrival: { time }, day, counted: true, ended: false, proof: () => "complete" });
     expect([at("08:00"), at("08:01")]).toEqual(["present", "late"]);
   });
   it("sentinelle, vigile, gardien : manuelle seulement, jamais de calcul ; l'Administrateur peut changer", () => {
     for (const functionName of ["Sentinelle", "Vigile", "gardien", "Gardienne", "Agent de sécurité"]) {
-      const day = staffDay(staffRule({}, { personId: "g", functionName }), { works: true, hours: { start: "07:30", end: "17:00" } });
+      const day = staffDay(staffRule({}, { personId: "g", functionName, date }), { works: true, hours: { start: "07:30", end: "17:00" } });
       for (const arrival of [undefined, { time: "18:05" }]) expect(presenceState({ arrival, day, counted: true, ended: true, proof: () => "complete" })).toBe("info_only");
       expect(presenceState({ manual: { status: "absent" }, day, counted: true, ended: true, proof: () => "complete" })).toBe("manual_absent");
     }
-    expect(staffRule({ functions: { gardien: { mode: "full_day" } } }, { personId: "g", functionName: "Gardien" }).mode).toBe("full_day");
+    expect(staffRule({ functions: { gardien: [{ from: date, mode: "full_day" }] } }, { personId: "g", functionName: "Gardien", date }).mode).toBe("full_day");
   });
 });
 

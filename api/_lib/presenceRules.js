@@ -76,9 +76,23 @@ const plain = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\
 export const functionKey = plain;
 export const defaultStaffRule = (functionName) => ({ mode: MANUAL_ONLY_FUNCTIONS.test(plain(functionName)) ? "manual_only" : "full_day" });
 
-/** Horaire d'un administratif : son exception, sinon celui de sa fonction, sinon le choix de départ. */
-export function staffRule(schedule, { personId, functionName }) {
-  return schedule?.people?.[personId] ?? schedule?.functions?.[functionKey(functionName)] ?? defaultStaffRule(functionName);
+export const STAFF_RULE_MODES = Object.freeze(["full_day", "own_hours", "manual_only"]);
+const ROLE_FUNCTIONS = { school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier", discipline_director: "Directeur de discipline", study_director: "Directeur des études", pedagogical_advisor: "Conseiller pédagogique", orientation_advisor: "Conseiller d'orientation", prefect: "Préfet", librarian: "Bibliothécaire" };
+/** Fonction d'une personne : celle de son compte, sinon celle écrite sur sa fiche (personnel de service). */
+export const staffFunctionName = ({ role, jobTitle }) => ROLE_FUNCTIONS[role] ?? (String(jobTitle ?? "").trim() || "Autre fonction");
+
+/** Choix valable un jour donné : le dernier commencé ; avant le tout premier choix, ce premier choix. */
+const versionOn = (versions, date) => {
+  const sorted = [...(versions ?? [])].sort((left, right) => left.from.localeCompare(right.from));
+  const found = sorted.filter((item) => item.from <= date).at(-1) ?? sorted[0];
+  return found?.mode ? { mode: found.mode, ...(found.start ? { start: found.start, end: found.end } : {}) } : null;
+};
+
+/** Horaire d'un administratif ce jour-là : son exception, sinon celui de sa fonction, sinon le choix de départ. */
+export function staffRule(schedule, { personId, functionName, date, onlyException = false }) {
+  const exception = versionOn(schedule?.people?.[personId], date);
+  if (exception || onlyException) return exception;
+  return versionOn(schedule?.functions?.[functionKey(functionName)], date) ?? defaultStaffRule(functionName);
 }
 
 export function staffDay(rule, fullDay) {
