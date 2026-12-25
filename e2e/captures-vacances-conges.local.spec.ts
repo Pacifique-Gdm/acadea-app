@@ -102,15 +102,15 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await check(page, `${name}-2-conges`);
     await button(page, "Fixer la fin").click();
     await check(page, `${name}-3-fixer-la-fin`);
-    await page.getByLabel("Au", { exact: true }).fill("28/12/2026");
+    await page.getByLabel("Au", { exact: true }).fill("28122026");
     await button(page, "Enregistrer").click();
     await expect(page.getByRole("dialog")).toContainText("Jour 5 sur 8");
     await expect(page.getByText("Modifié par Mukendi Alain, Administrateur, le 25/12/2026")).toBeVisible();
     await button(page, "+ Ajouter").click();
     await page.getByLabel("Personne").selectOption({ label: "Kasongo Marie · Directeur des études" });
     await page.getByLabel("Type").selectOption({ label: "Autre" });
-    await page.getByLabel("Du", { exact: true }).fill("16/11/2026");
-    await page.getByLabel("Au", { exact: true }).fill("18/11/2026");
+    await page.getByLabel("Du", { exact: true }).fill("16112026");
+    await page.getByLabel("Au", { exact: true }).fill("18112026");
     await button(page, "Enregistrer").click();
     await expect(page.getByText("Pour « Autre », écrivez le motif.")).toBeVisible();
     await check(page, `${name}-4-ajouter-conge`);
@@ -123,7 +123,7 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await page.getByLabel("Primaire").check();
     await page.getByLabel("Secondaire").check();
     await page.getByLabel("Dates différentes selon la section").check();
-    for (const [section, from, to] of [["Primaire", "29/03/2027", "05/04/2027"], ["Secondaire", "29/03/2027", "03/04/2027"]]) { const box = page.locator(`[data-pause-section="${section}"]`); await box.getByLabel("Du").fill(from); await box.getByLabel("Au").fill(to); }
+    for (const [section, from, to] of [["Primaire", "29032027", "05042027"], ["Secondaire", "29032027", "03042027"]]) { const box = page.locator(`[data-pause-section="${section}"]`); await box.getByLabel("Du").fill(from); await box.getByLabel("Au").fill(to); }
     await expect(page.locator('[data-pause-section="Primaire"]')).toContainText("8 jours");
     await check(page, `${name}-5-ajouter-pause`);
     await button(page, "Enregistrer").click();
