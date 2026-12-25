@@ -10,6 +10,7 @@ import { classDay, presenceState, schoolFullDay, staffDay, staffFunctionName, st
 import { readLeaves, readPauses } from "./schoolLeave.js";
 import { getSchoolSections, normalizeSchoolSection } from "./sectionAuthority.js";
 import { STAFF_SCHEDULES } from "./staffSchedule.js";
+import { schoolOpenBetween } from "./schoolClosed.js";
 import { studentMatchesAssignment } from "./teacherGrading.js";
 import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
 import { composePublishedEntries, getClassSection } from "./timetableValidationBundle.js";
@@ -178,10 +179,18 @@ export function classPresence(context, { date, schoolClass, section, passages })
 }
 export const studentSection = (student) => normalizeSchoolSection(student.section) ?? normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined);
 
+/** Rien reçu depuis plus de 24 heures : même délai que le tableau du Super admin. */
+const SILENT_MS = 24 * 60 * 60_000;
 /** Dernier envoi et état des terminaux en service, pour « En attente des données du terminal (dernier envoi à …) ». */
 export function terminalNotice(context) {
   const active = context.terminals.filter((terminal) => !terminal.retired && terminal.since);
   if (!active.length) return null;
   const oldest = (field) => active.map((terminal) => terminal[field]).sort((left, right) => String(left ?? "").localeCompare(String(right ?? "")))[0] ?? null;
-  return { lastSyncAt: oldest("lastSyncAt"), completeUntil: oldest("completeUntil"), problem: active.find((terminal) => terminal.state && terminal.state !== "ok")?.state ?? null };
+  // Alerte simple pour l'école (règle 6, 25/12/2026) : jamais la nuit, le dimanche ou pendant les vacances.
+  const { classes, periods, settings, pauses, sections, timeZone, nowMs } = context;
+  const openSince = (fromMs) => schoolOpenBetween({ classes, periods, settings, pauses, sections, timeZone, fromMs, toMs: nowMs });
+  const kindOf = ({ state, lastSyncAt }) => (state === "password-refused" || state === "clock-wrong" ? state
+    : state === "unreachable" ? (openSince(nowMs - 1) ? state : null) : lastSyncAt && nowMs - Date.parse(lastSyncAt) >= SILENT_MS && openSince(Date.parse(lastSyncAt)) ? "silent" : null);
+  const alerts = active.map((terminal) => ({ kind: kindOf(terminal), name: terminal.name, lastSyncAt: terminal.lastSyncAt })).filter((item) => item.kind);
+  return { alerts, lastSyncAt: oldest("lastSyncAt"), completeUntil: oldest("completeUntil"), problem: active.find((terminal) => terminal.state && terminal.state !== "ok")?.state ?? null };
 }

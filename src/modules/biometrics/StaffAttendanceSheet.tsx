@@ -18,7 +18,7 @@ import { renderAcadPdfPreview } from "../../utils/pdf";
 import { staffAttendancePdfSection } from "../../utils/attendancePdf";
 import { Card, Pill } from "./PresenceDeskPage";
 import { StaffManualAttendance } from "./StaffManualAttendance";
-import { buildStaffDaySheet, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+import { buildStaffDaySheet, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, terminalAlertText, weekdayDayText, type DaySheetRow } from "./presenceDesk";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
@@ -115,6 +115,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
 
     {overview && <>
+      {presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}
       <div className={`grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 ${tiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`} data-sheet-totals>
         {tiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}>
           <b className="text-2xl text-ink">{tile.value}</b><span className="truncate text-xs font-semibold text-slate-600">{tile.label}</span>

@@ -132,17 +132,17 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     expect(response.status).toBe(200);
     const rows = response.body.rows as Row[];
     expect(rows.map((row) => [row.schoolName, row.terminalName, row.deviceName, row.status])).toEqual([
+      ["École Fictive A", "Entrée", "Portable", "red"],
       ["École Fictive B", "Portail", "PC", "red"],
-      ["École Fictive A", "Entrée", "Portable", "orange"],
       ["École Fictive A", "Entrée", "PC", "green"],
     ]);
-    expect(rows[0]).toMatchObject({ reasons: ["key_refused", "nothing_7_days", "clock"], lastKeyRefusedAt: "2026-12-21T07:00:00.000Z", passagesToday: 1, timeZone: "Africa/Lubumbashi", syncVersion: null });
-    expect(rows[1]).toMatchObject({ reasons: ["not_read_1_day"], lastReceivedAt: "2026-12-20T07:00:00.000Z", passagesToday: 3, clockOffsetSeconds: 4 });
+    expect(rows[1]).toMatchObject({ reasons: ["key_refused", "nothing_7_days", "clock"], lastKeyRefusedAt: "2026-12-21T07:00:00.000Z", passagesToday: 1, timeZone: "Africa/Lubumbashi", syncVersion: null });
+    expect(rows[0]).toMatchObject({ reasons: ["not_read_1_day"], lastReceivedAt: "2026-12-20T07:00:00.000Z", passagesToday: 3, clockOffsetSeconds: 4 });
     expect(rows[2]).toMatchObject({ reasons: [], lastReceivedAt: "2026-12-22T08:50:00.000Z", timeZone: "Africa/Kinshasa" });
     for (const row of rows) expect(Object.keys(row).sort()).toEqual(["clockOffsetSeconds", "deviceId", "deviceName", "lastKeyRefusedAt", "lastReceivedAt", "passagesToday", "passagesTodayByResult", "reasons", "schoolId", "schoolName", "status", "syncVersion", "terminalId", "terminalName", "timeZone"]);
     // 23/12/2026 : détail du jour, mêmes mots que « Passages des terminaux » (reçu, numéro inconnu, à vérifier).
-    expect(rows[0].passagesTodayByResult).toEqual({ received: 0, unknownNumber: 0, toCheck: 1 });
-    expect(rows[1].passagesTodayByResult).toEqual({ received: 2, unknownNumber: 1, toCheck: 0 });
+    expect(rows[1].passagesTodayByResult).toEqual({ received: 0, unknownNumber: 0, toCheck: 1 });
+    expect(rows[0].passagesTodayByResult).toEqual({ received: 2, unknownNumber: 1, toCheck: 0 });
     expect(JSON.stringify(response.body)).not.toMatch(/Élève Secret|keyHash|acs_|1500|900|photo|balance|fees|SN-A|SN-B/);
     expect(mocks.writes).toEqual([]);
   });
@@ -168,26 +168,34 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     const terminal = mocks.rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> };
     mocks.rows.set("biometricTerminals/term-a", { ...terminal, keyDevices: { ...terminal.keyDevices, pc: { ...terminal.keyDevices.pc, syncVersion: "1.4.2" }, "0a1b2c3d4e5f": { ...terminal.keyDevices["0a1b2c3d4e5f"], syncVersion: "<b>9</b>" } } });
     const rows = (await request({ action: "platform-biometric-terminals" })).body.rows as Row[];
-    expect(rows.map((row) => [row.terminalName, row.deviceName, row.syncVersion])).toEqual([["Portail", "PC", null], ["Entrée", "Portable", null], ["Entrée", "PC", "1.4.2"]]);
+    expect(rows.map((row) => [row.terminalName, row.deviceName, row.syncVersion])).toEqual([["Entrée", "Portable", null], ["Portail", "PC", null], ["Entrée", "PC", "1.4.2"]]);
     expect(mocks.writes).toEqual([]);
   });
 });
 
 describe("couleur d'un appareil", () => {
   const base = { lastReceivedMs: NOW - 60_000, lastKeyRefusedMs: null, createdMs: NOW - 30 * 86_400_000, clockNeedsCheck: false, timeZoneMismatch: false, hasKey: true, nowMs: NOW };
-  it("vert, orange, rouge", () => {
+  it("vert ou rouge seulement ; rouge après 24 heures sans envoi (Pacifique, 25/12/2026)", () => {
     expect(terminalHealth(base)).toEqual({ status: "green", reasons: [] });
-    expect(terminalHealth({ ...base, lastReceivedMs: NOW - 25 * 3_600_000 })).toEqual({ status: "orange", reasons: ["not_read_1_day"] });
-    expect(terminalHealth({ ...base, clockNeedsCheck: true })).toEqual({ status: "orange", reasons: ["clock"] });
-    expect(terminalHealth({ ...base, timeZoneMismatch: true })).toEqual({ status: "orange", reasons: ["time_zone"] });
-    expect(terminalHealth({ ...base, hasKey: false })).toEqual({ status: "orange", reasons: ["no_key"] });
+    expect(terminalHealth({ ...base, lastReceivedMs: NOW - 25 * 3_600_000 })).toEqual({ status: "red", reasons: ["not_read_1_day"] });
+    expect(terminalHealth({ ...base, lastReceivedMs: NOW - 23 * 3_600_000 })).toEqual({ status: "green", reasons: [] });
+    // École restée fermée depuis le dernier envoi (nuit, week-end, vacances) : un terminal muet est normal.
+    for (const hours of [25, 24 * 9]) expect(terminalHealth({ ...base, lastReceivedMs: NOW - hours * 3_600_000, closed: true })).toEqual({ status: "green", reasons: [] });
+    // Ce que dit Acadéa Sync : injoignable (en plus du délai), mot de passe refusé, horloge fausse.
+    expect(terminalHealth({ ...base, state: "unreachable" })).toEqual({ status: "green", reasons: [] });
+    expect(terminalHealth({ ...base, lastReceivedMs: NOW - 25 * 3_600_000, state: "unreachable" })).toEqual({ status: "red", reasons: ["not_read_1_day", "unreachable"] });
+    expect(terminalHealth({ ...base, state: "password-refused" })).toEqual({ status: "red", reasons: ["password_refused"] });
+    expect(terminalHealth({ ...base, state: "clock-wrong" })).toEqual({ status: "red", reasons: ["clock"] });
+    expect(terminalHealth({ ...base, clockNeedsCheck: true })).toEqual({ status: "red", reasons: ["clock"] });
+    expect(terminalHealth({ ...base, timeZoneMismatch: true })).toEqual({ status: "red", reasons: ["time_zone"] });
+    expect(terminalHealth({ ...base, hasKey: false })).toEqual({ status: "red", reasons: ["no_key"] });
     expect(terminalHealth({ ...base, lastReceivedMs: NOW - 8 * 86_400_000 })).toEqual({ status: "red", reasons: ["nothing_7_days"] });
     expect(terminalHealth({ ...base, lastReceivedMs: NOW - 2 * 3_600_000, lastKeyRefusedMs: NOW - 3_600_000 })).toEqual({ status: "red", reasons: ["key_refused"] });
     // Un envoi reçu APRÈS le refus : la clé de cet appareil marche ; un refus de plus de 7 jours est oublié.
     expect(terminalHealth({ ...base, lastKeyRefusedMs: NOW - 3_600_000 })).toEqual({ status: "green", reasons: [] });
     expect(terminalHealth({ ...base, lastReceivedMs: NOW - 9 * 86_400_000, lastKeyRefusedMs: NOW - 8 * 86_400_000 })).toEqual({ status: "red", reasons: ["nothing_7_days"] });
-    // Jamais reçu : orange au début, rouge après 7 jours.
-    expect(terminalHealth({ ...base, lastReceivedMs: null, createdMs: NOW - 86_400_000 })).toEqual({ status: "orange", reasons: ["never_received"] });
+    // Jamais reçu : rouge, avec sa raison.
+    expect(terminalHealth({ ...base, lastReceivedMs: null, createdMs: NOW - 86_400_000 })).toEqual({ status: "red", reasons: ["never_received"] });
     expect(terminalHealth({ ...base, lastReceivedMs: null })).toEqual({ status: "red", reasons: ["nothing_7_days"] });
   });
 });

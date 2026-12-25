@@ -11,12 +11,12 @@
 // L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
-import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
+import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
-import { readClassHours, schoolClosedPeriods } from "./schoolClosed.js";
+import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
 import { sendAbsenceNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
@@ -1410,22 +1410,24 @@ const localDateIn = (timeZone, nowMs) => new Intl.DateTimeFormat("en-CA", { time
 
 /**
  * Couleur d'une ligne « Terminaux et appareils ».
- * Rouge : clé refusée (après le dernier envoi reçu, depuis moins de 7 jours) ou rien reçu depuis 7 jours.
- * Orange : pas relevé depuis 1 jour, écart d'horloge ou de fuseau, aucune clé active, rien reçu encore.
- * Vert : tout va bien.
+ * Vert ou rouge seulement (Pacifique, 25/12/2026). Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé,
+ * écart d'horloge ou de fuseau, aucune clé active, rien reçu encore. closed : l'école est restée fermée depuis le dernier envoi
+ * (nuit, week-end, vacances), un terminal muet est alors normal.
  */
-export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs }) {
+export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs, closed = false, state = null }) {
   const reasons = [];
   if (lastKeyRefusedMs !== null && nowMs - lastKeyRefusedMs < 7 * DAY_MS && (lastReceivedMs === null || lastKeyRefusedMs > lastReceivedMs)) reasons.push("key_refused");
-  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  if (closed) { /* école fermée : rien à signaler sur l'absence d'envoi */ }
+  else if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
   else if (lastReceivedMs === null && createdMs !== null && nowMs - createdMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
-  const red = reasons.length > 0;
-  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
+  if (!closed && lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
   if (lastReceivedMs === null && !reasons.includes("nothing_7_days")) reasons.push("never_received");
-  if (clockNeedsCheck) reasons.push("clock");
+  if (state === "unreachable" && reasons.includes("not_read_1_day")) reasons.push("unreachable");
+  if (state === "password-refused") reasons.push("password_refused");
+  if (clockNeedsCheck || state === "clock-wrong") reasons.push("clock");
   if (timeZoneMismatch) reasons.push("time_zone");
   if (!hasKey) reasons.push("no_key");
-  return { status: red ? "red" : reasons.length ? "orange" : "green", reasons };
+  return { status: reasons.length ? "red" : "green", reasons };
 }
 
 /** Passages d'un terminal pour un jour : total, et le détail par résultat (mêmes mots que « Passages des terminaux »). */
@@ -1434,6 +1436,15 @@ async function countPassagesByResult(query) {
   const counts = { total: docs.length, received: 0, unknown_number: 0, to_check: 0 };
   for (const doc of docs) counts[platformPassageResult(doc.data()?.outcome)] += 1;
   return counts;
+}
+
+/** L'école est-elle restée fermée depuis cet envoi ? Lu seulement pour un terminal muet depuis plus de 24 heures. */
+async function closedSince(db, schoolId, fromMs, nowMs) {
+  const snapshot = await db.doc(`schools/${schoolId}`).get(), school = snapshot.exists ? snapshot.data() : null;
+  const schoolYearId = school?.activeSchoolYearId;
+  if (!schoolYearId) return false;
+  const [hours, pauses, settings] = await Promise.all([readClassHours({ db, schoolId, schoolYearId, nowMs }), readPauses(db, schoolId), db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, schoolYearId)}`).get()]);
+  return !schoolOpenBetween({ ...hours, pauses, settings: settings.exists ? settings.data() : undefined, sections: getSchoolSections(school), timeZone: resolveSchoolTimeZone(school.timeZone), fromMs, toMs: nowMs });
 }
 
 /** « Terminaux et appareils » : une ligne par école et par appareil (clé active), avec sa couleur. */
@@ -1462,8 +1473,12 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
     const hasKey = devices.length > 0;
     if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt), syncVersion: null });
     const lastKeyRefusedMs = toMs(terminal.lastKeyRefusedAt);
+    const coverage = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get();
+    const state = coverageOf(coverage.exists ? coverage.data() : null, schoolId).state;
     for (const device of devices) {
-      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
+      const silent = device.lastSyncMs !== null && nowMs - device.lastSyncMs >= DAY_MS;
+      const closed = silent && await closedSince(db, schoolId, device.lastSyncMs, nowMs).catch(() => false);
+      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs, closed, state });
       rows.push({
         schoolId, schoolName: school.name, terminalId: terminal.id, terminalName: String(terminal.name ?? ""),
         deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday, passagesTodayByResult,
@@ -1474,7 +1489,7 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
       });
     }
   }
-  const order = { red: 0, orange: 1, green: 2 };
+  const order = { red: 0, green: 1 };
   rows.sort((left, right) => order[left.status] - order[right.status] || left.schoolName.localeCompare(right.schoolName, "fr") || left.terminalName.localeCompare(right.terminalName, "fr") || left.deviceName.localeCompare(right.deviceName, "fr"));
   return { checkedAt: new Date(nowMs).toISOString(), rows };
 }
