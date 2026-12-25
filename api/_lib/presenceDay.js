@@ -2,13 +2,17 @@
 // publié, jours de cours, pauses, congés, horaires du personnel, envois du terminal), puis applique presenceRules.js.
 // Lecture seule : rien n'est jamais écrit ici, et aucune présence enregistrée ne change.
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
+import { classShift } from "./attendanceLimits.js";
 import { absenceCountedOn, firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
 import { addDays, leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
-import { classDay, presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, teacherDay, terminalProof } from "./presenceRules.js";
+import { classDay, presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, terminalProof } from "./presenceRules.js";
 import { readLeaves, readPauses } from "./schoolLeave.js";
+import { readUnavailabilities } from "./teacherUnavailability.js";
+import { presenceStateWithUnavailability, teacherDayWithUnavailability, unavailabilitiesOn } from "./teacherUnavailabilityRules.js";
 import { getSchoolSections, normalizeSchoolSection } from "./sectionAuthority.js";
 import { STAFF_SCHEDULES } from "./staffSchedule.js";
+import { schoolOpenBetween } from "./schoolClosed.js";
 import { studentMatchesAssignment } from "./teacherGrading.js";
 import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
 import { composePublishedEntries, getClassSection } from "./timetableValidationBundle.js";
@@ -46,13 +50,13 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
     unreliable: doubtful.filter((passage) => passage.flags?.includes("clock_unreliable") && !passage.resolution && passage.personId),
   };
   if (!staff) return context;
-  const [leaves, schedule, teachers, assignments, published] = await Promise.all([
-    readLeaves(db, schoolId), db.doc(`${STAFF_SCHEDULES}/${schoolId}`).get(), scoped("teachers").get().then(rowsOf), scoped("pedagogicalAssignments").get().then(rowsOf),
+  const [leaves, unavailabilities, schedule, teachers, assignments, published] = await Promise.all([
+    readLeaves(db, schoolId), readUnavailabilities(db, schoolId), db.doc(`${STAFF_SCHEDULES}/${schoolId}`).get(), scoped("teachers").get().then(rowsOf), scoped("pedagogicalAssignments").get().then(rowsOf),
     scoped("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf),
   ]);
   const entries = published.length ? composePublishedEntries({ published, classes,
     entries: (await Promise.all(published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf)))).flat() }) : [];
-  return { ...context, leaves, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries };
+  return { ...context, leaves, unavailabilities, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries };
 }
 
 /** Le terminal a-t-il tout envoyé pour ces heures ? Une seule réponse par horaire et par jour. */
@@ -103,8 +107,8 @@ function staffDays(context, date) {
     // Horaire publié pour une autre section seulement, ou aucune attribution : statut et heure, sans retard.
     const entries = context.entries.filter((entry) => ids.includes(entry.teacherId));
     return person.personType === "teacher"
-      ? teacherDay({ ...base, published: entries.length > 0 && context.assignments.some((item) => ids.includes(item.teacherId)), entries,
-        assignedClasses: base.classes.filter((item) => context.assignments.some((assignment) => ids.includes(assignment.teacherId) && assignment.classId === item.id)) })
+      ? teacherDayWithUnavailability({ ...base, published: entries.length > 0 && context.assignments.some((item) => ids.includes(item.teacherId)), entries,
+        assignedClasses: base.classes.filter((item) => context.assignments.some((assignment) => ids.includes(assignment.teacherId) && assignment.classId === item.id)) }, unavailabilitiesOn(context.unavailabilities, person.personId, date))
       : staffDay(staffRule(context.schedule, { personId: person.personId, functionName: staffFunctionName(person), date }), fullDay, date);
   };
 }
@@ -142,8 +146,8 @@ export function staffPresence(context, { date, people, passages, manual }) {
     const arrival = own.filter((passage) => !offDay(day, passage.resolution ? passage.acceptedOutcome : passage.outcome)).map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time).sort((left, right) => left.time.localeCompare(right.time))[0];
     const pending = own.find((passage) => !passage.resolution && ["to_check", "incomplete"].includes(passage.outcome));
     const leave = leaveOn(context.leaves, person.personId, date), entry = manualBy.get(person.personId);
-    const state = presenceState({ manual: entry, arrival, day, leave, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
-    return { personId: person.personId, state: pending && !entry && !arrival && !["on_leave", "paused", "info_only"].includes(state) ? "to_verify" : state,
+    const state = presenceStateWithUnavailability({ manual: entry, arrival, day, leave, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
+    return { personId: person.personId, state: pending && !entry && !arrival && !["on_leave", "unavailable", "paused", "info_only"].includes(state) ? "to_verify" : state,
       // Une présence manuelle n'a ni heure ni retard ; l'heure du terminal reste montrée pour information dans les autres cas.
       time: state.startsWith("manual_") ? null : arrival?.time ?? null, passageId: arrival?.passageId ?? pending?.id ?? null, lateAfter: day.lateAfter ?? null, hours: day.hours,
       ...(state === "on_leave" ? { leave: { from: leave.from, to: leave.to } } : {}), ...(state.startsWith("manual_") ? { reason: entry.reason, recordedByName: entry.recordedByName ?? null, recordedAt: entry.recordedAt } : {}) };
@@ -156,6 +160,12 @@ export function studentClass(context, student) {
   const own = { ...scope, ...student };
   const subClass = student.subClassId && context.classes.find((item) => item.id === student.subClassId && item.active !== false);
   return subClass || (context.classes.find((item) => item.active !== false && studentMatchesAssignment(own, { classId: item.id, ...scope }, { ...scope, ...item }, context.classes.find((base) => base.id === operationalBaseClassId(item)))) ?? null);
+}
+
+/** Vacation et début des cours de l'élève ce jour-là, pour choisir SA limite de retard ; null = classe inconnue. */
+export function studentShift(context, student, date) {
+  const schoolClass = student.className ? studentClass(context, { status: "ACTIVE", ...student }) : null;
+  return schoolClass ? classShift(schoolClass, { periods: context.periods, settings: context.settings, date }) : null;
 }
 
 /**
@@ -171,10 +181,18 @@ export function classPresence(context, { date, schoolClass, section, passages })
 }
 export const studentSection = (student) => normalizeSchoolSection(student.section) ?? normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined);
 
+/** Rien reçu depuis plus de 24 heures : même délai que le tableau du Super admin. */
+const SILENT_MS = 24 * 60 * 60_000;
 /** Dernier envoi et état des terminaux en service, pour « En attente des données du terminal (dernier envoi à …) ». */
 export function terminalNotice(context) {
   const active = context.terminals.filter((terminal) => !terminal.retired && terminal.since);
   if (!active.length) return null;
   const oldest = (field) => active.map((terminal) => terminal[field]).sort((left, right) => String(left ?? "").localeCompare(String(right ?? "")))[0] ?? null;
-  return { lastSyncAt: oldest("lastSyncAt"), completeUntil: oldest("completeUntil"), problem: active.find((terminal) => terminal.state && terminal.state !== "ok")?.state ?? null };
+  // Alerte simple pour l'école (règle 6, 25/12/2026) : jamais la nuit, le dimanche ou pendant les vacances.
+  const { classes, periods, settings, pauses, sections, timeZone, nowMs } = context;
+  const openSince = (fromMs) => schoolOpenBetween({ classes, periods, settings, pauses, sections, timeZone, fromMs, toMs: nowMs });
+  const kindOf = ({ state, lastSyncAt }) => (state === "password-refused" || state === "clock-wrong" ? state
+    : state === "unreachable" ? (openSince(nowMs - 1) ? state : null) : lastSyncAt && nowMs - Date.parse(lastSyncAt) >= SILENT_MS && openSince(Date.parse(lastSyncAt)) ? "silent" : null);
+  const alerts = active.map((terminal) => ({ kind: kindOf(terminal), name: terminal.name, lastSyncAt: terminal.lastSyncAt })).filter((item) => item.kind);
+  return { alerts, lastSyncAt: oldest("lastSyncAt"), completeUntil: oldest("completeUntil"), problem: active.find((terminal) => terminal.state && terminal.state !== "ok")?.state ?? null };
 }

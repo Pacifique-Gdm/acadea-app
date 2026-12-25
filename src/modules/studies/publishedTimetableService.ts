@@ -10,6 +10,8 @@ export type PublishedTimetableRow = {
   classLabel: string;
   subjectLabel: string;
   teacherDisplayName: string;
+  /** « Enseignant en congé » ou « Enseignant indisponible » à la date de ce cours, dans la semaine en cours. */
+  absence?: string;
   /** Présents seulement si l'horaire porte sa copie figée des heures réservées et libres. */
   kind?: "course" | "blocked" | "free";
   endTime?: string | null;

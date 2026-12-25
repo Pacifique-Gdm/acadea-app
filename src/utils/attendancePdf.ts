@@ -2,11 +2,9 @@
 // « Fiche de présence du personnel » et « Fiche hebdomadaire de présence ».
 // Fichier propre à ces deux fiches : la fonction commune des tableaux (pdfTable, src/utils/pdf.ts) n'est pas touchée,
 // le style plus lisible (lignes visibles, colonne N° au minimum, en-tête compact) est ajouté ici, seulement pour elles.
-import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, Student } from "../types";
-import { attendanceSchoolDayFromDate, resolveAttendanceSchoolDays } from "./attendance";
+import type { AttendanceRecord, AttendanceStatus, Student } from "../types";
 import { sexLabel } from "./sexLabel";
-import { getClassSection } from "./studentClasses";
-import type { BiometricPassageRow } from "../services/provisioning";
+import type { BiometricPassageRow, StaffPresenceState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable } from "./pdf";
@@ -116,20 +114,18 @@ export function groupStudentPassages(passages: BiometricPassageRow[]) {
   return grouped;
 }
 
-/**
- * Jour de cours déjà passé pour ce groupe d'élèves ? Avant aujourd'hui ET jour de cours de la section de la classe
- * (jours réglés dans Présence). Les congés du calendrier scolaire ne sont pas lisibles par le Directeur de discipline.
- */
-export function pastSchoolDayFor(dateKey: string, todayKey: string, settings: AttendanceSettings | undefined, students: Pick<Student, "className">[]) {
-  if (!(dateKey < todayKey)) return false;
-  const weekDay = attendanceSchoolDayFromDate(new Date(`${dateKey}T12:00:00`));
-  if (!weekDay) return false;
-  return resolveAttendanceSchoolDays(settings, students[0] ? getClassSection(students[0].className) : null).includes(weekDay);
+/** État d'un élève un jour donné, calculé par le serveur (règles définitives des présences, 25/12/2026). */
+export type StudentDayState = StaffPresenceState["state"];
+
+/** Pendant une pause de sa section, une absence ou un retard ne compte pas : l'élève venu quand même reste « Présent ». */
+export function recordInPause(record: AttendanceRecord | undefined, state: StudentDayState | undefined) {
+  if (!record || state !== "paused") return record;
+  return record.status === "late" ? { ...record, status: "present" as const } : record.status === "present" ? record : undefined;
 }
 
-/** Règle unique (PDF de la semaine ET écran Présence) : « Absent » = aucune présence, aucun passage compté, jour de cours passé. */
-export function weeklyDayIsAbsent(record: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, pastSchoolDay: boolean) {
-  return pastSchoolDay && !record && !dayArrival(passages ?? []);
+/** Règle unique (PDF de la semaine ET écran Présence) : texte d'un jour sans présence enregistrée ; « — » = jour à venir ou sans cours. */
+export function emptyDayLabel(state: StudentDayState | undefined) {
+  return state && ["absent", "to_verify", "not_arrived", "waiting", "unknown_hours", "not_counted", "paused"].includes(state) ? outcomeLabel(state) : "—";
 }
 
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
@@ -137,18 +133,19 @@ const redStatus = (status: AttendanceStatus, text: string) => status === "absent
 /**
  * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Le départ
  * est reporté à 2027. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
- * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout :
- * « Absent » en rouge pour un jour de cours déjà passé (absentIfNothing), sinon « — ».
+ * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout : l'état du
+ * serveur (« Absent » en rouge seulement à la fin de sa vacation), sinon « — ».
  */
-export function weeklyCellText(record: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, absentIfNothing = false) {
+export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState) {
+  const record = recordInPause(saved, state);
   if (record && record.source === "manual") return redStatus(record.status, `${attendanceStatusLabels[record.status]} (M)`);
   const arrival = dayArrival(passages ?? []);
-  if (arrival) return arrival.state === "late" ? redText(`${hourText(arrival.time)}\u00a0R`) : hourText(arrival.time);
+  if (arrival) return arrival.state === "late" && state !== "paused" ? redText(`${hourText(arrival.time)}\u00a0R`) : hourText(arrival.time);
   if (record) return redStatus(record.status, attendanceStatusLabels[record.status]);
-  return weeklyDayIsAbsent(record, passages, absentIfNothing) ? redText("Absent") : "—";
+  return state === "absent" ? redText("Absent") : emptyDayLabel(state);
 }
 
-export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage un jour de cours déjà passé ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
+export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage à la fin de ses cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal injoignable ou sans passage ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
 
 /** 24/12/2026 : semaine sans aucun jour où les absences comptent (école sans terminal connecté, ou avant le premier envoi). */
 export const weeklyLegendWithoutAbsence = "« Retard » en rouge ; « — » = aucune présence enregistrée ; (M) = présence saisie à la main.";
@@ -158,14 +155,15 @@ type WeeklyGroup<S> = { className: string; option: string; students: S[]; subcla
 
 export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Student["sexe"] }>(options: {
   groups: WeeklyGroup<S>[];
-  /** pastSchoolDay : jour de cours déjà passé pour ce groupe (pastSchoolDayFor) → « Absent » sans passage. */
-  days: { key: string; label: string; pastSchoolDay?: (group: WeeklyGroup<S>) => boolean }[];
+  days: { key: string; label: string }[];
+  /** État de l'élève ce jour-là, donné par le serveur. */
+  stateOf?: (studentId: string, date: string) => StudentDayState | undefined;
   studentName: (student: S) => string;
   records: Map<string, AttendanceRecord>;
   passages: Map<string, BiometricPassageRow[]>;
   legend?: string;
 }) {
-  const { groups, days, studentName, records, passages, legend = weeklyLegend } = options;
+  const { groups, days, studentName, records, passages, stateOf, legend = weeklyLegend } = options;
   return groups.map((group, index) =>
     presenceSection(
       `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} · ${group.students.length} élève${group.students.length > 1 ? "s" : ""}`,
@@ -180,7 +178,7 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...(group.subclasses ? [{ header: "Sous-classe", render: (student: S) => group.subclasses?.get(student.id) ?? "—", align: "center" as const }] : []),
             ...days.map((day) => ({
               header: day.label,
-              render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), day.pastSchoolDay?.(group) ?? false),
+              render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key)),
               align: "center" as const,
             })),
           ],

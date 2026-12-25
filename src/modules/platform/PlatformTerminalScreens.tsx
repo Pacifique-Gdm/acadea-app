@@ -1,7 +1,7 @@
 // Super admin seulement (oui de Pacifique, 22/12/2026) : deux écrans du Menu, en lecture seule.
 // - « Passages des terminaux » : chaque passage, école, matricule (jamais le nom), heure, carte ou empreinte, résultat ;
 //   tous les passages d'une personne le même jour (le premier comme les suivants) ; filtres école et date.
-// - « Terminaux et appareils » : une ligne par école et par appareil, avec une couleur (vert, orange, rouge).
+// - « Terminaux et appareils » : une ligne par école et par appareil, avec une couleur (vert ou rouge).
 // Tout est lu par le serveur (`provision-school-account`, rôle Super admin vérifié) ; rien n'est écrit.
 // Pas de bouton « Actualiser » : la flèche ronde de l'en-tête relit l'écran ouvert.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -134,7 +134,6 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
 
 const STATUS: Record<PlatformTerminalRow["status"], { label: string; tone: Tone; border: string }> = {
   red: { label: "Problème", tone: "bad", border: "border-l-red-500" },
-  orange: { label: "À surveiller", tone: "wait", border: "border-l-amber-500" },
   green: { label: "Tout va bien", tone: "ok", border: "border-l-emerald-500" },
 };
 
@@ -142,7 +141,9 @@ export function terminalReasonText(reason: PlatformTerminalReason, row: Pick<Pla
   switch (reason) {
     case "key_refused": return `Clé refusée ${dateHourText(row.lastKeyRefusedAt, row.timeZone)}`;
     case "nothing_7_days": return "Rien reçu depuis 7 jours";
-    case "not_read_1_day": return "Pas relevé depuis 1 jour";
+    case "not_read_1_day": return "Rien reçu depuis plus de 24 heures";
+    case "unreachable": return "Terminal injoignable : éteint ou débranché du réseau de l'école";
+    case "password_refused": return "Mot de passe du terminal refusé";
     case "never_received": return "Rien reçu encore";
     case "clock": return "Écart d'horloge à vérifier";
     case "time_zone": return "Fuseau du terminal différent de celui de l'école";
@@ -181,15 +182,15 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
     }
   }, []);
   useEffect(() => { if (!initialRows) void load(); }, [load, refreshToken, initialRows]);
-  const counts = useMemo(() => ({ red: rows?.filter((row) => row.status === "red").length ?? 0, orange: rows?.filter((row) => row.status === "orange").length ?? 0, green: rows?.filter((row) => row.status === "green").length ?? 0 }), [rows]);
+  const counts = useMemo(() => ({ red: rows?.filter((row) => row.status === "red").length ?? 0, green: rows?.filter((row) => row.status === "green").length ?? 0 }), [rows]);
 
   return <div className="grid min-w-0 gap-3" data-platform-terminals>
-    <p className="break-words text-sm text-slate-600">Lecture seule. Vert : tout va bien. Orange : pas relevé depuis 1 jour, ou écart d'horloge. Rouge : clé refusée, ou rien reçu depuis 7 jours.</p>
+    <p className="break-words text-sm text-slate-600">Lecture seule. Vert : tout va bien. Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé, ou écart d'horloge. Une école fermée (nuit, week-end, vacances) ne passe pas en rouge.</p>
     {error ? <ErrorNotice error={error} load="Les terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
     {!rows && loading && !error ? <LoadingSkeleton label="Chargement des terminaux…" shape="cards" count={3} /> : null}
     {rows && <>
       <div className="flex min-w-0 flex-wrap gap-2" data-platform-terminals-counts>
-        <Pill tone="bad">{`${counts.red} en rouge`}</Pill><Pill tone="wait">{`${counts.orange} en orange`}</Pill><Pill tone="ok">{`${counts.green} en vert`}</Pill>
+        <Pill tone="bad">{`${counts.red} en rouge`}</Pill><Pill tone="ok">{`${counts.green} en vert`}</Pill>
       </div>
       {checkedAt && <p className="break-words text-xs text-slate-500" data-platform-terminals-read-at>{readAtText(checkedAt)}</p>}
       {rows.length === 0 && <p className="text-sm text-slate-500">Aucun terminal en service.</p>}

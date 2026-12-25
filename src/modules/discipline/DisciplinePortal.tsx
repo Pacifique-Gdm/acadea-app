@@ -12,6 +12,7 @@ import { NewSanctionDrawer } from "../../components/discipline/NewSanctionDrawer
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { AdminDrawer } from "../../components/ui";
 import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
@@ -19,6 +20,7 @@ import { completeDisciplineSanction, createDisciplineSanction, saveDisciplineAud
 import { markConversationUnreadCountRead, persistMessageWithConversation } from "../../services/conversations";
 import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
+import { requestStudentAbsenceNotices } from "../../services/provisioning";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
 import { attendanceRecordId, attendanceStatusText } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
@@ -563,7 +565,8 @@ export function DisciplinePortal({
 
       const parent = findDisciplineSignalParent(student);
       const notificationId = `notif-${recordId}`;
-      if (parent && !existingNotificationIds.has(notificationId)) {
+      // Absence : le serveur prévient le parent à la fin de la vacation (règle 5, 25/12/2026), jamais à la saisie.
+      if (parent && !existingNotificationIds.has(notificationId) && !(resolvedStatus === "absent" && canUseFirestoreData())) {
         const attendanceDate = new Date(`${input.attendanceDate}T00:00:00`);
         const statusText = attendanceStatusText(resolvedStatus);
         notifications.push({
@@ -605,6 +608,13 @@ export function DisciplinePortal({
           auditLogs: [...auditLogs, ...data.auditLogs],
         });
       }
+    }
+
+    if (canUseFirestoreData()) {
+      const absentByDate = new Map<string, string[]>();
+      records.filter((item) => item.status === "absent").forEach((item) => absentByDate.set(item.attendanceDate, [...(absentByDate.get(item.attendanceDate) ?? []), item.studentId]));
+      // Les présences sont enregistrées : un message en échec repart avec les envois du terminal.
+      absentByDate.forEach((studentIds, date) => { requestStudentAbsenceNotices({ schoolId: school.id, schoolYearId: year.id, date, studentIds }).catch((error) => console.warn("Message d'absence non envoyé.", error)); });
     }
 
     return { created: records.length, existing, failed };
@@ -753,6 +763,7 @@ export function DisciplinePortal({
               // Lot 2 présence (maquette P2a validée par Pacifique) : élèves de SES sections seulement.
               { key: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des élèves de vos sections.", icon: Fingerprint, keywords: "empreinte carte terminal passage", onOpen: () => setPresenceDeskOpen(true) },
               { key: "attendanceSettings", title: "Paramètres présence", description: "Heures limites de retard par section ou classe.", icon: Settings, keywords: "retard heure limite", onOpen: () => setAttendanceSettingsOpen(true) },
+              schoolLeaveTool(school),
               { key: "years", title: "Année scolaire", description: "Consulter les archives disciplinaires en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
             ]),
             roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),

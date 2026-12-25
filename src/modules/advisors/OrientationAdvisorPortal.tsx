@@ -4,7 +4,7 @@
 // Retiré : Enseignants, Horaires, création d'enseignant, publication des cotes, périodes, écriture du calendrier,
 // demandes d'indisponibilité. AUCUN accès à l'argent. Rechargement par la flèche ronde de l'en-tête.
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, CalendarCheck, CalendarDays, CalendarRange, GraduationCap, MessageSquare, Library, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CalendarRange, GraduationCap, MessageSquare, Library, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
 import { AdminDrawer, ErrorNotice, LoadingSkeleton, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
@@ -15,12 +15,13 @@ import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { MessagesModule } from "../messages/MessagesModule";
 import { localDateKey } from "../studies/prefectDashboard";
-import { AdvisorCalendarContent, AdvisorStudentsContent, sectionsNote } from "./AdvisorContents";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { AdvisorStudentsContent, sectionsNote } from "./AdvisorContents";
 import { OrientationNotesContent, orientationDashboard, orientationPriorities, ORIENTATION_DIFFICULTY_THRESHOLD } from "./OrientationNotesContent";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote } from "./advisorService";
 import { orientationAdvisorTabs, type OrientationAdvisorTab } from "./advisorNavigation";
 
-type MenuDrawer = "library" | "messages" | "calendar" | "school-years" | null;
+type MenuDrawer = "library" | "messages" | "school-years" | null;
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
 
 function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: string; schoolYearId: string } }) {
@@ -79,8 +80,8 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
-      roleFamily("ecole", "Calendrier et années scolaires.", [
-        { key: "calendar", title: "Calendrier scolaire", description: "Jours de cours, congés et événements.", icon: CalendarDays, onOpen: () => setDrawer("calendar") },
+      roleFamily("ecole", "Vacances, congés et années scolaires.", [
+        schoolLeaveTool(school),
         { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
       ]),
       roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
@@ -95,7 +96,6 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   </main>
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={close} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={close}><MessagesModule user={user} data={appData} yearData={{ parents: [], students: [], messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}
-  {drawer === "calendar" && <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={close}><AdvisorCalendarContent user={user} school={school} year={year} /></AdminDrawer>}
   {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={close} />}
   <MobileBottomNavigation ariaLabel="Navigation Conseiller d'orientation" items={orientationAdvisorTabs} activeId={activeTab} onSelect={setActiveTab} maxWidthClass="max-w-3xl" />
   </div>;

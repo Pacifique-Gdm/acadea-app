@@ -1,3 +1,8 @@
+import { resolveSchoolTimeZone } from "./biometricSync.js";
+import { schoolToday } from "./leaveRules.js";
+import { readLeaves } from "./schoolLeave.js";
+import { AWAY_LABEL, schoolWeekDate, teacherAway } from "./teacherAway.js";
+import { readUnavailabilities } from "./teacherUnavailability.js";
 import { FREE_HOUR_LABEL, composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
 import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { entryClasses, publishedBlockedHours, publishedFreeHours, publishedHourPlans } from "./publishedHourPlan.js";
@@ -31,7 +36,21 @@ async function officialReference(db, collection, id, schoolId, schoolYearId) {
   return snapshot.exists && scoped(snapshot.data(), schoolId, schoolYearId) ? snapshot.data() : undefined;
 }
 
-export async function readPublishedTimetable({ db, caller, schoolYearId }) {
+/** Absences de la semaine en cours, pour écrire « Enseignant en congé » sur ses cours. Non lues : l'horaire s'affiche quand même. */
+async function weekAbsences(db, schoolId, nowMs) {
+  try {
+    const [school, leaves, requests] = await Promise.all([db.collection("schools").doc(schoolId).get(), readLeaves(db, schoolId), readUnavailabilities(db, schoolId)]);
+    const cards = [...leaves.map(({ personId, from, to }) => ({ personId, from, to })), ...requests.map((request) => ({ kind: "unavailability", personId: request.userId, from: request.requestedDate, to: request.requestedDate,
+      ...(request.requestType === "TIME_RANGE" ? { startTime: request.startTime, endTime: request.endTime } : {}) }))];
+    const today = schoolToday(nowMs, resolveSchoolTimeZone(school.data()?.timeZone));
+    return (userId, dayOfWeek, hours) => AWAY_LABEL[teacherAway(cards, userId, schoolWeekDate(today, dayOfWeek), hours)] ?? "";
+  } catch (error) {
+    console.error("[Acadéa horaire publié] Congés non lus.", { code: typeof error?.code === "string" ? error.code : "internal" });
+    return () => "";
+  }
+}
+
+export async function readPublishedTimetable({ db, caller, schoolYearId, nowMs = Date.now() }) {
   if (!READER_ROLES.has(caller?.role) || !identifier(caller?.schoolId) || !identifier(caller?.uid)) fail(403, "permission-denied", "Consultation de l’horaire non autorisée.");
   if (!identifier(schoolYearId)) fail(400, "invalid-argument", "Année scolaire invalide.");
   const schoolId = caller.schoolId;
@@ -119,6 +138,7 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     }
     return teacherName(teacher);
   };
+  const absenceOf = await weekAbsences(db, schoolId, nowMs);
   const rows = await Promise.all(entries.map(async (entry) => {
     const [period, schoolClass, subject, assignment] = await Promise.all([
       reference("schedulePeriods", entry.periodId), reference("classes", entry.classId),
@@ -130,6 +150,7 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     const periodText = text(period?.label);
     const displayTeacherName = await resolvedTeacherName(teacher);
     const displayClassName = await operationalLabels(entry, schoolClass);
+    const absence = absenceOf(teacher?.userId, entry.dayOfWeek, { startTime, endTime });
     const classLabels = planIds.has(entry.scheduleId) ? [...new Set(entryClasses(entry, planClasses).map(className).filter(Boolean))] : undefined;
     return {
       dayOfWeek: DAY_ORDER.has(entry.dayOfWeek) ? entry.dayOfWeek : "unknown",
@@ -138,6 +159,7 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
       classLabel: displayClassName || "Classe opérationnelle indisponible",
       subjectLabel: text(subject?.name) || "Matière indisponible",
       teacherDisplayName: displayTeacherName || (teacher ? "Nom enseignant non renseigné" : "Enseignant indisponible"),
+      ...(absence ? { absence } : {}),
       ...(classLabels ? { kind: "course", endTime: endTime || null, classLabels } : {}),
     };
   }));

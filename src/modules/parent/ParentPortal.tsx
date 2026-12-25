@@ -1,3 +1,5 @@
+import { ParentPausesCard } from "../leave/LeaveNotices";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { plural } from "../../utils/plural";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
@@ -413,6 +415,7 @@ export function ParentPortal({
         },
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+        {activeParentTab === "children" && !selectedParentChild && year.status === "active" && <ParentPausesCard schoolId={school.id} students={yearData.students} refreshToken={headerRefresh} />}
         {activeParentTab === "children" && !selectedParentChild && (
           // Titre gardé seulement pour les lecteurs d'écran : la liste commence sous l'en-tête.
           <h1 className="sr-only">Mes enfants</h1>
@@ -613,7 +616,8 @@ export function ParentPortal({
         {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
         {activeParentTab === "menu" && (
           <RoleMenuFamilies role="parent" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
-            roleFamily("ecole", "Années scolaires de vos enfants.", [
+            roleFamily("ecole", "Vacances et années scolaires de vos enfants.", [
+              schoolLeaveTool(school, "Vacances de la section de vos enfants."),
               { key: "years", title: "Année scolaire", description: "Archives de mes enfants en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setParentArchiveOpen(true) },
             ]),
             roleFamily("pedagogie", "Résultats, santé et ressources pour vos enfants.", [

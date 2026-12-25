@@ -640,16 +640,27 @@ export type BiometricOverview = {
   pending?: BiometricPassageRow[];
   timeZone?: string;
   /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
-  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null } | null };
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
+/** Terminal qui ne répond pas, pour l'Administrateur (règle 6, 25/12/2026). */
+export type TerminalAlert = { kind: "password-refused" | "clock-wrong" | "unreachable" | "silent"; name: string; lastSyncAt: string | null };
 export type StaffPresenceState = {
-  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
+  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "unavailable" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
   leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
 };
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
+}
+/** Présence des élèves (25/12/2026) : état de chaque jour sans présence enregistrée ; les élèves de même situation sont réunis. */
+export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: string; today: string; lastSyncAt: string | null; groups: { students: string[]; days: Record<string, StaffPresenceState["state"]> }[] };
+export function requestStudentPresence(input: { schoolId: string; schoolYearId: string; dates: string[] }) {
+  return provisionSchoolAccount<StudentPresenceWeek>({ action: "student-presence", ...input });
+}
+/** Absences notées à la main : le serveur prévient les parents à la fin de la vacation, tout de suite si elle est finie. */
+export function requestStudentAbsenceNotices(input: { schoolId: string; schoolYearId: string; date: string; studentIds: string[] }) {
+  return provisionSchoolAccount<{ sent: number }>({ action: "student-absence-notices", ...input });
 }
 /** « Horaires du personnel » (25/12/2026) : réglés par l'Administrateur ; jours absents = jours de l'école. */
 export type StaffScheduleRule = { mode: "full_day" | "own_hours" | "manual_only"; start?: string; end?: string; days?: string[] };
@@ -673,10 +684,13 @@ export type LeaveAuthor = { uid: string; name: string; function: string };
 type LeaveTrace = { canDelete?: boolean; version?: number; createdBy?: LeaveAuthor; createdAt?: string; updatedBy?: LeaveAuthor | null; updatedAt?: string | null };
 export type PauseRange = { section: string | null; from: string; to: string };
 export type SchoolPauseCard = LeaveTrace & { id: string; name: string; ranges: (PauseRange & { resume: string })[]; status: LeaveStatus & { rows: (PauseRange & { status: LeaveStatus })[] } };
-export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string };
-export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
-/** Cours du jour dont l'enseignant est en congé (Directeur des études, Administrateur, Secrétaire). */
-export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string };
+export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string;
+  /** Indisponibilité validée d'un enseignant : une seule date, en lecture seule. */
+  kind?: "unavailability"; startTime?: string; endTime?: string; validatedBy?: { name: string; function: string }; validatedAt?: string | null };
+/** Parent : ni congés, ni sections, ni droit de modifier. */
+export type SchoolLeaveView = { today: string; sections?: string[]; canEdit?: boolean; pauses: SchoolPauseCard[]; leaves?: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
+/** Cours du jour dont l'enseignant est en congé ou indisponible (Directeur des études, Administrateur, Secrétaire). */
+export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string; reason: string };
 export function requestSchoolLeave(schoolId: string, options: { withClasses?: boolean } = {}) {
   return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId, ...options });
 }
@@ -700,11 +714,11 @@ export type PlatformPassages = { date: string; schoolId: string | null; limit: n
 export function requestPlatformPassages(input: { date: string; schoolId?: string }) {
   return provisionSchoolAccount<PlatformPassages>({ action: "platform-biometric-passages", ...input });
 }
-export type PlatformTerminalReason = "key_refused" | "nothing_7_days" | "not_read_1_day" | "never_received" | "clock" | "time_zone" | "no_key";
+export type PlatformTerminalReason = "key_refused" | "nothing_7_days" | "not_read_1_day" | "never_received" | "unreachable" | "password_refused" | "clock" | "time_zone" | "no_key";
 export type PlatformTerminalRow = {
   schoolId: string; schoolName: string; terminalId: string; terminalName: string; deviceId: string | null; deviceName: string;
   lastReceivedAt: string | null; passagesToday: number; passagesTodayByResult?: { received: number; unknownNumber: number; toCheck: number }; clockOffsetSeconds: number | null; timeZone: string; lastKeyRefusedAt: string | null;
-  syncVersion: string | null; status: "green" | "orange" | "red"; reasons: PlatformTerminalReason[];
+  syncVersion: string | null; status: "green" | "red"; reasons: PlatformTerminalReason[];
 };
 export function requestPlatformTerminals() {
   return provisionSchoolAccount<{ checkedAt: string; rows: PlatformTerminalRow[] }>({ action: "platform-biometric-terminals" });

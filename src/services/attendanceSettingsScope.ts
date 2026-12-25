@@ -4,7 +4,7 @@
 // ronde de l'en-tête. Aucun bouton « Actualiser » dans le drawer.
 import { getCurrentFirebaseIdToken } from "./auth";
 import { resolveApiUrl } from "../config/apiUrl";
-import type { AttendanceSettings, SchoolSection } from "../types";
+import type { AttendanceSchoolDay, AttendanceSettings, SchoolSection } from "../types";
 
 export type AttendanceSettingsScope = { limited: boolean; sections: SchoolSection[] };
 
@@ -45,15 +45,24 @@ export async function loadAttendanceSettingsScope(uid: string, schoolId: string,
   return scope;
 }
 
+/** H3 (25/12/2026) : heures de cours et limite de chaque classe, et contradictions à montrer aux deux directeurs. */
+export type LateLimitDay = { vacation: string; start: string | null; end: string | null; limit: string | null; source: string | null; ignored: string | null };
+export type LateLimitClass = { id: string; name: string; className: string; option: string | null; section: SchoolSection; days: Partial<Record<AttendanceSchoolDay, LateLimitDay>> };
+export type LateLimitIssue = { type: string; who: string; text: string; classes: string[]; days: AttendanceSchoolDay[] };
+export type LateLimitReport = { classes: LateLimitClass[]; issues: LateLimitIssue[] };
+export function loadAttendanceLimits(input: { schoolId: string; schoolYearId: string }, fetcher: typeof fetch = fetch) {
+  return callServer<LateLimitReport>({ action: "attendance-limits", ...input }, fetcher, "Heures de cours indisponibles.");
+}
+
 /** Le serveur repart du document actuel ; un compte limité ne remplace que ses sections. */
 export async function saveAttendanceSettingsOnServer(input: { schoolId: string; schoolYearId: string; settings: AttendanceSettings; expectedUpdatedAt: string | null }, fetcher: typeof fetch = fetch) {
-  const { schoolDays, sectionSchoolDays, defaultSchedule, sectionSchedule, classSchedule } = input.settings;
+  const { schoolDays, sectionSchoolDays, defaultSchedule, sectionSchedule, classSchedule, vacationSchedule } = input.settings;
   const payload = await callServer<{ settings?: AttendanceSettings }>({
     action: "attendance-settings-save",
     schoolId: input.schoolId,
     schoolYearId: input.schoolYearId,
     expectedUpdatedAt: input.expectedUpdatedAt,
-    settings: { schoolDays, sectionSchoolDays, defaultSchedule, sectionSchedule, classSchedule },
+    settings: { schoolDays, sectionSchoolDays, defaultSchedule, sectionSchedule, classSchedule, ...(vacationSchedule ? { vacationSchedule } : {}) },
   }, fetcher, "Enregistrement des réglages impossible.");
   if (!payload.settings) throw new Error("Enregistrement des réglages impossible.");
   return payload.settings;

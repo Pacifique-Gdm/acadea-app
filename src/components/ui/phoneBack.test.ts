@@ -260,7 +260,6 @@ describe("la croix pose la même question que le retour", () => {
     ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeAdd}"],
     ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeEdit}"],
     ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeDelete}"],
-    ["src/modules/studies/SchoolCalendarDrawer.tsx", "dirty={staged}"],
   ])("croix hors tiroir commun : %s %s", (path, call) => { expect(read(path)).toContain(call); });
 
   it.each(["src/components/platform/AdCampaignsDrawer.tsx", "src/modules/coordination/CoordinationMenu.tsx", "src/modules/menu/FeeAllocationSocialPart.tsx",

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AttendanceRecord } from "../../types";
 import type { BiometricDeskPerson, BiometricPassageRow } from "../../services/provisioning";
 import { buildDaySheet, dayArrival, firstPassagesOnly, passageRoleLabel, passageRoles } from "./presenceDesk";
-import { applyRedText, pastSchoolDayFor, plainCellText, staffArrivalText, staffAttendancePdfSection, staffStatusText, weeklyAttendancePdfSections, weeklyCellText, weeklyDayIsAbsent, weeklyLegend } from "../../utils/attendancePdf";
+import { applyRedText, plainCellText, staffArrivalText, staffAttendancePdfSection, staffStatusText, weeklyAttendancePdfSections, weeklyCellText, weeklyLegend } from "../../utils/attendancePdf";
 
 const NBSP = String.fromCharCode(0xa0);
 let n = 0;
@@ -130,22 +130,23 @@ describe("rouge, « Absent » des jours passés, titre jamais seul (22/12/2026, 
     expect(applyRedText(weeklyCellText(undefined, [student("07:20", "present"), student("15:30", "late")]))).toBe(h("07 h 20"));
   });
 
-  it("hebdomadaire : « Absent » en rouge seulement pour un jour de cours déjà passé ; sinon « — »", () => {
-    expect(applyRedText(weeklyCellText(undefined, undefined, true))).toBe(red("Absent"));
-    expect(weeklyCellText(undefined, undefined, false)).toBe("—");
+  it("hebdomadaire : « Absent » en rouge seulement si le serveur le dit (fin de sa vacation) ; sinon l'état, ou « — »", () => {
+    expect(applyRedText(weeklyCellText(undefined, undefined, "absent"))).toBe(red("Absent"));
+    for (const [state, text] of [["not_arrived", "Pas encore arrivé"], ["waiting", "En attente"], ["unknown_hours", "En attente"], ["to_verify", "À vérifier"], ["paused", "Vacances"], ["not_counted", "Pas compté"], ["no_class", "—"], ["present", "—"], [undefined, "—"]] as const) expect(weeklyCellText(undefined, undefined, state)).toBe(text);
     expect(applyRedText(weeklyCellText({ status: "absent", source: "manual" } as AttendanceRecord, undefined))).toBe(red("Absent (M)"));
     expect(applyRedText(weeklyCellText({ status: "late", source: "biometric" } as AttendanceRecord, undefined))).toBe(red("Retard"));
-    expect(weeklyCellText({ status: "excused", source: "manual" } as AttendanceRecord, undefined, true)).toBe("Excusé (M)");
+    expect(weeklyCellText({ status: "excused", source: "manual" } as AttendanceRecord, undefined, "absent")).toBe("Excusé (M)");
     const [section] = weeklyAttendancePdfSections({
       groups: [{ className: "1ère année primaire", option: "—", students: [{ id: "s1", name: "Élève Fictif" }] }],
       days: [
-        { key: "2026-12-21", label: "Lundi 21/12", pastSchoolDay: () => true },
-        { key: "2026-12-22", label: "Mardi 22/12", pastSchoolDay: () => false },
+        { key: "2026-12-21", label: "Lundi 21/12" },
+        { key: "2026-12-22", label: "Mardi 22/12" },
         { key: "2026-12-24", label: "Jeudi 24/12" },
       ],
       studentName: (pupil) => pupil.name,
       records: new Map(),
       passages: new Map(),
+      stateOf: (_id, date) => (date === "2026-12-21" ? "absent" : undefined),
     });
     expect(section.match(/presence-pdf-rouge">Absent</g)).toHaveLength(1);
     expect(section.match(/cell-inner">—</g)).toHaveLength(2);
@@ -170,16 +171,12 @@ describe("rouge, « Absent » des jours passés, titre jamais seul (22/12/2026, 
     expect(html).toContain("color: #b91c1c");
   });
 
-  it("règle unique : jour de cours passé seulement (avant aujourd'hui, jour réglé dans Présence)", () => {
-    const pupils = [{ className: "1ère année primaire" }] as never[];
-    expect(pastSchoolDayFor("2026-12-21", "2026-12-23", undefined, pupils)).toBe(true);
-    expect(pastSchoolDayFor("2026-12-23", "2026-12-23", undefined, pupils)).toBe(false);
-    expect(pastSchoolDayFor("2026-12-26", "2026-12-23", undefined, pupils)).toBe(false);
-    expect(pastSchoolDayFor("2026-12-20", "2026-12-23", undefined, pupils)).toBe(false);
-    expect(pastSchoolDayFor("2026-12-22", "2026-12-23", { schoolDays: ["monday"] } as never, pupils)).toBe(false);
-    expect(weeklyDayIsAbsent(undefined, undefined, true)).toBe(true);
-    expect(weeklyDayIsAbsent({ status: "present" } as AttendanceRecord, undefined, true)).toBe(false);
-    expect(weeklyDayIsAbsent(undefined, [student("07:20", "present")], true)).toBe(false);
+  it("règle unique : une présence ou un passage passe avant « Absent » ; une pause efface absence et retard", () => {
+    expect(weeklyCellText({ status: "present", source: "biometric" } as AttendanceRecord, undefined, "absent")).toBe("Présent");
+    expect(weeklyCellText(undefined, [student("07:20", "present")], "absent")).toBe(h("07 h 20"));
+    expect(weeklyCellText({ status: "absent", source: "manual" } as AttendanceRecord, undefined, "paused")).toBe("Vacances");
+    expect(weeklyCellText({ status: "late", source: "biometric" } as AttendanceRecord, undefined, "paused")).toBe("Présent");
+    expect(weeklyCellText(undefined, [student("07:55", "late")], "paused")).toBe(h("07 h 55"));
   });
 
   it("titre de classe : cadre « pdf-keep-together » qui réserve la place de l'en-tête et de la 1re ligne", () => {

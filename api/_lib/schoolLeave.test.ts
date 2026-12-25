@@ -104,11 +104,11 @@ describe("Historique et corrections", () => {
 });
 
 describe("Qui voit quoi", () => {
-  it("autres rôles : lecture seule, « En congé » et les dates ; ni type, ni motif, ni auteur", async () => {
-    const { db } = fakeDb(seed());
+  it("autres administratifs : tous les congés en lecture seule, « En congé » et les dates ; ni type, ni motif, ni auteur", async () => {
+    const { db } = fakeDb({ ...seed(), "users/disc": { role: "discipline_director", schoolId: "a", name: "Discipline Fictif" } });
     await call(saveSchoolPause, db, admin, noel);
     await call(saveStaffLeave, db, admin, sick);
-    for (const caller of [who("caisse", "cashier"), who("etudes", "study_director"), who("prof1", "teacher")]) {
+    for (const caller of [who("caisse", "cashier"), who("etudes", "study_director"), who("disc", "discipline_director")]) {
       const seen = await view(db, caller);
       expect(seen).toMatchObject({ canEdit: false, leaves: [{ personName: "Caissier Fictif", from: "2026-12-21", to: null }] });
       expect(seen).not.toHaveProperty("people");
@@ -116,6 +116,48 @@ describe("Qui voit quoi", () => {
       await expect(call(saveSchoolPause, db, caller, noel)).rejects.toMatchObject({ statusCode: 403 });
       await expect(call(saveStaffLeave, db, caller, sick)).rejects.toMatchObject({ statusCode: 403 });
     }
+  });
+
+  it("enseignant : seulement ses propres congés, avec leur motif ; rien d'un collègue, aucune modification", async () => {
+    const { db } = fakeDb({ ...seed(), "users/prof2": { role: "teacher", schoolId: "a", name: "Prof Deux" } });
+    await call(saveStaffLeave, db, admin, sick);
+    await call(saveStaffLeave, db, admin, { personId: "prof1", type: "maternity", reason: "", from: "2026-12-01", to: "2027-03-07" });
+    await call(saveStaffLeave, db, admin, { personId: "prof2", type: "other", reason: "secret du collègue", from: "2026-12-01", to: "2026-12-30" });
+    const seen = await view(db, who("prof1", "teacher"));
+    expect(seen).toMatchObject({ canEdit: false, leaves: [{ personId: "prof1", type: "maternity", from: "2026-12-01", to: "2027-03-07" }] });
+    expect(seen.leaves).toHaveLength(1);
+    for (const secret of ["genou", "Caissier", "Prof Deux", "collègue", "people", "createdBy", "canDelete"]) expect(JSON.stringify(seen)).not.toContain(secret);
+    for (const run of [saveStaffLeave, saveSchoolPause]) await expect(call(run, db, who("prof1", "teacher"), run === saveStaffLeave ? sick : noel)).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("indisponibilité validée : visible en lecture seule avec « Validée par » ; en attente, refusée ou « chaque semaine » : jamais", async () => {
+    const ask = (extra: Row) => ({ schoolId: "a", schoolYearId: "y", teacherId: "t1", userId: "prof1", requestedDate: "2027-01-12", requestType: "TIME_RANGE", startTime: "10:00", endTime: "12:00", reason: "motif privé", recurrence: "SINGLE_DATE", status: "APPROVED", reviewedByName: "Études Fictif", reviewedByFunction: "Directeur des études", reviewedAt: "2026-12-24T09:00:00Z", ...extra });
+    const { db } = fakeDb({ ...seed(), "users/prof2": { role: "teacher", schoolId: "a", name: "Prof Deux" }, "teacherAvailabilityRequests/ok": ask({}), "teacherAvailabilityRequests/attente": ask({ status: "PENDING" }),
+      "teacherAvailabilityRequests/refus": ask({ status: "REJECTED" }), "teacherAvailabilityRequests/semaine": ask({ recurrence: undefined }), "teacherAvailabilityRequests/ailleurs": ask({ schoolId: "b" }) });
+    for (const caller of [admin, secretary, who("caisse", "cashier")]) {
+      const { leaves } = await view(db, caller);
+      expect(leaves).toMatchObject([{ id: "ok", kind: "unavailability", personName: "Prof Un", personFunction: "Enseignant", startTime: "10:00", endTime: "12:00", status: { state: "upcoming", inDays: 18 }, validatedBy: { name: "Études Fictif", function: "Directeur des études" } }]);
+      expect(leaves[0]).not.toHaveProperty("canDelete");
+      expect(JSON.stringify(leaves)).not.toContain("motif privé");
+    }
+    expect((await view(db, who("prof1", "teacher"))).leaves).toMatchObject([{ id: "ok", reason: "motif privé" }]);
+    expect((await view(db, who("prof2", "teacher"))).leaves).toEqual([]);
+    expect(await view(db, who("parent", "parent"))).not.toHaveProperty("leaves");
+  });
+
+  it("classes sans enseignant : congé toute la journée, indisponibilité seulement à ses heures ; jamais une section en vacances", async () => {
+    const TUESDAY = Date.parse("2027-01-12T07:00:00Z");
+    const y = { schoolId: "a", schoolYearId: "y" }, course = (id: string, extra: Row) => [`timetableEntries/${id}`, { ...y, scheduleId: "h", dayOfWeek: "tuesday", classId: "c1", subjectId: "s", active: true, ...extra }] as const;
+    const { db } = fakeDb({ ...seed(), "users/prof2": { role: "teacher", schoolId: "a", name: "Prof Deux" }, "users/etudes": { role: "study_director", schoolId: "a", name: "Études Fictif", sectionIds: ["Primaire", "Secondaire"] }, "timetables/h": { ...y, status: "PUBLISHED", activePublished: true }, "subjects/s": { ...y, name: "Français" },
+      "teachers/t1": { ...y, userId: "prof1" }, "teachers/t2": { ...y, userId: "prof2" }, "classes/c1": { ...y, name: "1ère année primaire", active: true }, "classes/c2": { ...y, name: "1ère Humanités", educationLevel: "Secondaire", active: true },
+      "schedulePeriods/p1": { ...y, startTime: "08:00", endTime: "09:00", active: true }, "schedulePeriods/p2": { ...y, startTime: "10:00", endTime: "11:00", active: true },
+      ...Object.fromEntries([course("e1", { teacherId: "t1", periodId: "p1" }), course("e2", { teacherId: "t1", periodId: "p2" }), course("e3", { teacherId: "t2", periodId: "p1" })]),
+      "teacherAvailabilityRequests/ok": { ...y, teacherId: "t1", userId: "prof1", requestedDate: "2027-01-12", requestType: "TIME_RANGE", startTime: "10:00", endTime: "12:00", recurrence: "SINGLE_DATE", status: "APPROVED" } });
+    await call(saveStaffLeave, db, admin, { personId: "prof2", type: "sickness", reason: "", from: "2027-01-11", to: null });
+    const seen = () => call(readSchoolLeave, db, who("etudes", "study_director"), { withClasses: true }, TUESDAY) as Promise<Row>;
+    expect((await seen()).uncovered).toMatchObject([{ id: "e3", start: "08:00", teacherName: "Prof Deux", reason: "Enseignant en congé" }, { id: "e2", start: "10:00", teacherName: "Prof Un", reason: "Enseignant indisponible" }]);
+    await call(saveSchoolPause, db, admin, { name: "Journée pédagogique", ranges: [{ section: "Primaire", from: "2027-01-12", to: "2027-01-12" }] });
+    expect((await seen()).uncovered).toEqual([]);
   });
 
   it("parent : seulement les vacances de la section de son enfant, avec la reprise ; jamais un congé", async () => {
@@ -143,5 +185,56 @@ describe("Qui voit quoi", () => {
     const { id } = await call(saveSchoolPause, db, admin, noel);
     for (const caller of [who("adminb", "school_admin", "b"), who("ancien", "secretary"), who("caisse", "school_admin")]) await expect(view(db, caller)).rejects.toMatchObject({ statusCode: 403 });
     await expect(call(saveSchoolPause, db, who("adminb", "school_admin", "b"), { schoolId: "b", name: "x", ranges: [{ section: null, from: "2027-01-10", to: "2027-01-10" }], id, version: 1 })).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+// 25/12/2026 (Pacifique) : un essai par rôle, refus compris. Le serveur décide seul : ce que l'écran envoie ne change rien.
+describe("Chaque rôle, refus compris", () => {
+  const LOCKED = ["cashier", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor", "prefect", "librarian", "parent"];
+  const forbidden = ["genou", "sickness", "Maladie", "reason", "\"type\"", "createdBy", "updatedBy"];
+  const prepared = async (role: string) => {
+    const { db, rows } = fakeDb({ ...seed(), "users/lui": { role, schoolId: "a", name: "Compte Fictif", ...(role === "parent" ? { parentId: "par" } : {}) } });
+    const pause = await call(saveSchoolPause, db, admin, { ...noel, ranges: [{ section: null, from: "2027-02-08", to: "2027-02-12" }] });
+    const leave = await call(saveStaffLeave, db, admin, { ...sick, from: "2027-02-08", to: "2027-02-12" });
+    return { db, rows, pause: pause.id, leave: leave.id, caller: who("lui", role) };
+  };
+
+  for (const role of LOCKED) it(`${role} : ni ajouter, ni modifier, ni supprimer ; rien ne change dans la base`, async () => {
+    const { db, rows, pause, leave, caller } = await prepared(role), before = JSON.stringify([...rows]);
+    for (const [run, body] of [
+      [saveSchoolPause, noel], [saveSchoolPause, { ...noel, id: pause, version: 1 }], [deleteSchoolLeave, { kind: "schoolPauses", id: pause, version: 1 }],
+      [saveStaffLeave, sick], [saveStaffLeave, { ...sick, id: leave, version: 1 }], [saveStaffLeave, { ...sick, personId: "lui" }], [deleteSchoolLeave, { kind: "staffLeaves", id: leave, version: 1 }],
+    ] as const) await expect(call(run, db, caller, { ...body }), JSON.stringify(body)).rejects.toMatchObject({ statusCode: 403 });
+    expect(JSON.stringify([...rows])).toBe(before);
+    // Une autre école, demandée par l'écran : refusée aussi en lecture.
+    await expect(call(readSchoolLeave, db, caller, { schoolId: "b" })).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  for (const role of LOCKED.filter((item) => item !== "teacher" && item !== "parent")) it(`${role} : voit les dates, jamais le type, le motif ni l'auteur`, async () => {
+    const { db, caller } = await prepared(role), seen = await view(db, caller);
+    expect(seen).toMatchObject({ canEdit: false, leaves: [{ personName: "Caissier Fictif", from: "2027-02-08", to: "2027-02-12" }] });
+    expect(seen.pauses).toHaveLength(1);
+    for (const secret of forbidden) expect(JSON.stringify(seen), secret).not.toContain(secret);
+  });
+
+  for (const role of ["teacher", "parent"]) it(`${role} : le congé d'un autre n'arrive jamais, même avec un identifiant envoyé par l'écran`, async () => {
+    const { db, caller } = await prepared(role);
+    for (const extra of [{}, { personId: "caisse" }, { userId: "caisse", uid: "caisse" }, { role: "school_admin", withClasses: true }]) {
+      const seen = JSON.stringify(await call(readSchoolLeave, db, caller, extra));
+      for (const secret of [...forbidden.filter((word) => word !== "reason"), "Caissier", "uncovered", "people"]) expect(seen, secret).not.toContain(secret);
+    }
+  });
+
+  it("parent de plusieurs enfants : les sections de tous ses enfants, jamais celles d'un autre", async () => {
+    const { db } = fakeDb({ ...seed(), "schools/a": { ...seed()["schools/a"], educationLevels: ["Maternelle", "Primaire", "Secondaire"] },
+      "students/e2": { schoolId: "a", schoolYearId: "y", parentId: "par", status: "ACTIVE", className: "1ère Maternelle" }, "students/e3": { schoolId: "a", schoolYearId: "y", parentId: "autre", status: "ACTIVE", className: "3e Humanités" } });
+    await call(saveSchoolPause, db, admin, { name: "Repos", ranges: ["Maternelle", "Primaire", "Secondaire"].map((section, index) => ({ section, from: `2027-02-0${index + 1}`, to: `2027-02-0${index + 1}` })) });
+    const { pauses } = await view(db, who("parent", "parent"));
+    expect((pauses[0].ranges as Row[]).map((range) => range.section).sort()).toEqual(["Maternelle", "Primaire"]);
+  });
+
+  it("Coordination, Sous-coordination et Super admin : aucun accès ouvert", async () => {
+    const { db } = fakeDb({ ...seed(), ...Object.fromEntries(["coordination_admin", "sub_coordination_admin", "super_admin"].map((role) => [`users/${role}`, { role, schoolId: "a", name: role }])) });
+    for (const role of ["coordination_admin", "sub_coordination_admin", "super_admin"]) await expect(view(db, who(role, role))).rejects.toMatchObject({ statusCode: 403 });
   });
 });

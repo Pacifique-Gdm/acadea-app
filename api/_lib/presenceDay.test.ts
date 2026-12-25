@@ -126,6 +126,19 @@ describe("Fiche de présence du personnel", () => {
     expect(seen.states.find((item) => item.personId === "caisse")).toEqual({ personId: "caisse", state: "on_leave", time: null, passageId: null, lateAfter: "07:30", hours: { start: "07:30", end: "17:00" }, leave: { from: "2026-12-14", to: null } });
     expect(JSON.stringify(seen)).not.toContain("secret");
   });
+  it("indisponibilité validée : ni absence ni retard à ces heures, même validée après coup ; en attente ou refusée, tout reste normal", async () => {
+    const ask = (extra: Row = {}) => ({ "teacherAvailabilityRequests/r": { ...year, teacherId: "tm", userId: "mixte", requestedDate: DAY, requestType: "FULL_DAY", recurrence: "SINGLE_DATE", status: "APPROVED", ...extra } });
+    expect(await states(ask())).toMatchObject({ mixte: "unavailable", caisse: "absent" });
+    for (const status of ["PENDING", "REJECTED"]) expect(await states(ask({ status }))).toMatchObject({ mixte: "absent" });
+    expect(await states(ask({ requestedDate: "2026-12-14" }))).toMatchObject({ mixte: "absent" });
+    // Le matin seulement : son cours de 13 h reste attendu, et 13 h 00 devient sa première heure.
+    const morning = ask({ requestType: "TIME_RANGE", startTime: "07:30", endTime: "12:30" });
+    expect(await states(morning)).toMatchObject({ mixte: "absent" });
+    expect(await states({ ...morning, "biometricPassages/m": passage("mixte", "12:55") })).toMatchObject({ mixte: "present" });
+    expect(await states({ "biometricPassages/m": passage("mixte", "12:55") })).toMatchObject({ mixte: "late" });
+    // Congé le même jour : une seule fois, « En congé ».
+    expect(await states({ ...ask(), "staffLeaves/c": { schoolId: "a", personId: "mixte", from: DAY, to: DAY } })).toMatchObject({ mixte: "on_leave" });
+  });
   it("présence manuelle : dernier mot, sans heure ni retard, même avec un passage", async () => {
     const seen = await overview({ "biometricPassages/1": passage("mixte", "09:00"), "staffAttendance/m": { schoolId: "a", date: DAY, personId: "mixte", status: "present", reason: "doigt blessé", recordedByName: "Admin", recordedAt: "x" } });
     expect(seen.states.find((item) => item.personId === "mixte")).toMatchObject({ state: "manual_present", time: null, reason: "doigt blessé", recordedByName: "Admin" });
@@ -151,5 +164,24 @@ describe("Élèves : jour sans présence enregistrée", () => {
     expect(classPresence(context, { date: DAY, schoolClass: null, section: "Primaire", passages } as never).state()).toBe("unknown_hours");
     expect(studentClass(context, { className: "1ère Primaire", subClassId: "pb", status: "ACTIVE" })?.id).toBe("pb");
     expect(studentClass(context, { className: "1ère Primaire", status: "ACTIVE" })?.id).toBe("p");
+  });
+});
+
+describe("Terminal qui ne répond pas : message à l'Administrateur (règle 6)", () => {
+  type Alerts = { alerts: { kind: string; name: string }[] };
+  const kinds = async (state: string, nowMs: number, lastSyncAt = "2026-12-15T17:00:00Z", extra: Record<string, Row> = {}) => ((await overview({ "biometricTerminalCoverage/t": { ...covered(), state },
+    "biometricTerminals/t": { schoolId: "a", name: "Entrée", status: "connected", lastSyncAt, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, ...extra }, nowMs)).terminal as unknown as Alerts).alerts.map((item) => item.kind);
+  const saturdayNight = Date.parse("2026-12-19T22:00:00Z");
+  it("injoignable : dit pendant les heures de cours, jamais la nuit ni pendant les vacances", async () => {
+    expect(await kinds("unreachable", MORNING, "2026-12-15T06:00:00Z")).toEqual(["unreachable"]);
+    expect(await kinds("unreachable", Date.parse("2026-12-15T22:00:00Z"))).toEqual([]);
+    expect(await kinds("unreachable", MORNING, "2026-12-15T06:00:00Z", { "schoolPauses/n": { schoolId: "a", name: "Vacances", ranges: [{ section: null, from: DAY, to: DAY }] } })).toEqual([]);
+  });
+  it("rien reçu depuis plus de 24 heures ; un dimanche ne compte pas ; mot de passe et horloge toujours dits", async () => {
+    expect(await kinds("ok", AFTER)).toEqual([]);
+    expect(await kinds("ok", Date.parse("2026-12-16T18:00:00Z"))).toEqual(["silent"]);
+    expect(await kinds("ok", Date.parse("2026-12-21T05:00:00Z"), new Date(saturdayNight).toISOString())).toEqual([]);
+    expect(await kinds("password-refused", saturdayNight, "2026-12-19T21:00:00Z")).toEqual(["password-refused"]);
+    expect(await kinds("clock-wrong", saturdayNight, "2026-12-19T21:00:00Z")).toEqual(["clock-wrong"]);
   });
 });

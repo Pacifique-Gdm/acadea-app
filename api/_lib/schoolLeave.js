@@ -1,11 +1,15 @@
 // « Vacances et congés » (oui de Pacifique, 25/12/2026). Deux espaces, écrits et lus par le serveur seulement (règle générale
 // « tout refuser » de firestore.rules, inchangée) : « schoolPauses » et « staffLeaves ».
 // Administrateur et Secrétaire : mêmes droits, motif compris. Tous les autres : « En congé » et les dates, jamais le type ni le
-// motif (« Maladie » en dit déjà trop). Parents : seulement les pauses des sections de leurs enfants.
+// motif (« Maladie » en dit déjà trop). Enseignant : seulement ses propres congés, avec leur motif (Pacifique, 25/12/2026, VC6).
+// Parents : seulement les pauses des sections de leurs enfants. Les indisponibilités validées s'ajoutent en lecture seule.
 import { BiometricSyncError, attendanceSettingsId, listDeskPeople, resolveSchoolTimeZone } from "./biometricSync.js";
 import { LEAVE_TYPES, canDelete, leaveOn, pauseOn, periodStatus, pauseStatus, resumeDate, schoolToday, validDay } from "./leaveRules.js";
 import { staffFunctionName, weekDayOf } from "./presenceRules.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
+import { AWAY_LABEL, teacherAway } from "./teacherAway.js";
+import { readUnavailabilities } from "./teacherUnavailability.js";
+import { unavailabilityCard } from "./teacherUnavailabilityRules.js";
 import { composePublishedEntries, getClassSection, resolveAttendanceSchoolDays, studyClassSection } from "./timetableValidationBundle.js";
 
 export const SCHOOL_PAUSES = "schoolPauses";
@@ -62,42 +66,48 @@ export async function readSchoolLeave({ db, caller, body, nowMs = Date.now() }) 
   const sections = getSchoolSections(actor.school);
   const [pauses, days] = await Promise.all([readPauses(db, actor.schoolId), courseDays(db, actor)]);
   if (actor.role === "parent") return { today, pauses: await parentPauses(db, actor, pauses, today, days) };
-  const [leaves, people] = await Promise.all([readLeaves(db, actor.schoolId), schoolStaff(db, actor)]);
+  const [leaves, requests, people] = await Promise.all([readLeaves(db, actor.schoolId), readUnavailabilities(db, actor.schoolId), schoolStaff(db, actor)]);
   const byId = new Map(people.map((person) => [person.personId, person]));
-  const canEdit = Boolean(EDITORS[actor.role]);
-  const leaveRows = leaves.map((leave) => {
+  const canEdit = Boolean(EDITORS[actor.role]), ownOnly = actor.role === "teacher";
+  const mine = (personId) => !ownOnly || personId === actor.uid;
+  const leaveRows = leaves.filter((leave) => mine(leave.personId)).map((leave) => {
     const person = byId.get(leave.personId);
     const seen = { id: leave.id, personId: leave.personId, personName: person?.name || leave.personName, personFunction: person ? personFunction(person) : leave.personFunction, from: leave.from, to: leave.to, status: periodStatus(leave, today) };
-    return canEdit ? { ...seen, type: leave.type, reason: leave.reason, canDelete: canDelete(leave, today), ...trace(leave) } : seen;
+    if (canEdit) return { ...seen, type: leave.type, reason: leave.reason, canDelete: canDelete(leave, today), ...trace(leave) };
+    return ownOnly ? { ...seen, type: leave.type, reason: leave.reason } : seen;
   });
+  const unavailable = requests.map((request) => ({ ...unavailabilityCard(request, { personName: byId.get(request.userId)?.name || "Enseignant", today, leaves }), ...(ownOnly ? { reason: request.reason ?? "" } : {}) }));
   return {
     today, sections, canEdit,
     pauses: ordered(pauses.map((pause) => ({ ...pauseView(pause, pauses, today, days), ...(canEdit ? { canDelete: canDelete(pause, today), ...trace(pause) } : {}) }))),
-    leaves: ordered(leaveRows),
-    ...(body?.withClasses === true && CLASS_READERS.has(actor.role) ? { uncovered: await classesWithoutTeacher(db, actor, { pauses, leaves, today }) } : {}),
+    leaves: ordered([...leaveRows, ...unavailable.filter((card) => mine(card.personId))]),
+    ...(body?.withClasses === true && CLASS_READERS.has(actor.role) ? { uncovered: await classesWithoutTeacher(db, actor, { pauses, cards: [...leaves, ...unavailable], today }) } : {}),
     ...(canEdit ? { people: people.map((person) => ({ personId: person.personId, name: person.name, function: personFunction(person) })) } : {}),
   };
 }
 
 const CLASS_READERS = new Set(["school_admin", "secretary", "study_director"]);
-/** Cours d'aujourd'hui (horaire publié) dont l'enseignant est en congé ; jamais une section en vacances ni hors de ses sections. */
-async function classesWithoutTeacher(db, actor, { pauses, leaves, today }) {
-  const away = leaves.filter((leave) => leaveOn([leave], leave.personId, today));
+/** Cours d'aujourd'hui (horaire publié) dont l'enseignant est en congé ou indisponible à cette heure ; jamais une section en vacances ni hors de ses sections. */
+async function classesWithoutTeacher(db, actor, { pauses, cards, today }) {
+  const away = cards.filter((card) => leaveOn([card], card.personId, today));
   const yearId = actor.school.activeSchoolYearId;
   if (!away.length || !yearId || !resolveSectionAuthority(actor.user, actor.school).sections.length) return [];
   const scoped = (name) => db.collection(name).where("schoolId", "==", actor.schoolId).where("schoolYearId", "==", yearId);
   const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
   const [published, teachers] = await Promise.all([scoped("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf), scoped("teachers").get().then(rowsOf)]);
-  const leaveByTeacher = new Map(teachers.flatMap((teacher) => { const leave = away.find((item) => item.personId === teacher.userId); return leave ? [[teacher.id, leave]] : []; }));
-  if (!published.length || !leaveByTeacher.size) return [];
+  const cardByTeacher = new Map(teachers.flatMap((teacher) => { const card = away.find((item) => item.personId === teacher.userId); return card ? [[teacher.id, card]] : []; }));
+  if (!published.length || !cardByTeacher.size) return [];
   const day = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date(`${today}T12:00:00Z`).getUTCDay()];
   const [classes, periods, subjects, ...lists] = await Promise.all([scoped("classes").get().then(rowsOf), scoped("schedulePeriods").get().then(rowsOf), scoped("subjects").get().then(rowsOf),
     ...published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf))]);
   const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
   const classById = byId(classes), periodById = byId(periods), subjectById = byId(subjects), { sections, wholeSchool } = resolveSectionAuthority(actor.user, actor.school);
-  return composePublishedEntries({ published, classes, entries: lists.flat() }).filter((entry) => entry.active !== false && entry.dayOfWeek === day && leaveByTeacher.has(entry.teacherId) && classById.has(entry.classId) && periodById.has(entry.periodId))
+  return composePublishedEntries({ published, classes, entries: lists.flat() }).filter((entry) => entry.active !== false && entry.dayOfWeek === day && cardByTeacher.has(entry.teacherId) && classById.has(entry.classId) && periodById.has(entry.periodId))
     .filter((entry) => { const section = studyClassSection(classById.get(entry.classId)); return (wholeSchool || sections.includes(section)) && !pauseOn(pauses, section, today); })
-    .map((entry) => ({ id: entry.id, className: classById.get(entry.classId).name, subject: subjectById.get(entry.subjectId)?.name ?? "", start: periodById.get(entry.periodId).startTime, end: periodById.get(entry.periodId).endTime, teacherName: leaveByTeacher.get(entry.teacherId).personName }))
+    .flatMap((entry) => {
+      const period = periodById.get(entry.periodId), person = cardByTeacher.get(entry.teacherId), reason = teacherAway(away, person.personId, today, period);
+      return reason ? [{ id: entry.id, className: classById.get(entry.classId).name, subject: subjectById.get(entry.subjectId)?.name ?? "", start: period.startTime, end: period.endTime, teacherName: person.personName, reason: AWAY_LABEL[reason] }] : [];
+    })
     .sort((left, right) => `${left.start}${left.className}`.localeCompare(`${right.start}${right.className}`, "fr"));
 }
 

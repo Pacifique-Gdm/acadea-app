@@ -7,7 +7,7 @@ import type { AppUser, School, SchoolYear } from "../../types";
 import { subscribeToActivePublishedTimetable } from "./publishedTimetableService";
 import type { PublishedTimetableSnapshot } from "./publishedTimetableService";
 import { STUDY_DAYS, studyDayLabel } from "./studySchedule";
-import { TimetableLegend, TimetableWeekGrid, type TimetableGridCell } from "./TimetableWeekGrid";
+import { AbsenceTag, TimetableLegend, TimetableWeekGrid, type TimetableGridCell } from "./TimetableWeekGrid";
 import { emptyPublishedTimetableFilters, exportPublishedTimetablePdf, filterPublishedTimetable, type PublishedTimetableFilters, type PublishedTimetableFilterType } from "./publishedTimetableView";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -48,7 +48,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   // Une classe choisie : la semaine en grille. Un ancien horaire (sans heures réservées ni libres) garde son tableau.
   const hasHours = Boolean(value?.rows.some((row) => row.kind === "blocked" || row.kind === "free"));
   const gridCells: TimetableGridCell[] = view && view.filters.type === "class" && view.filters.value ? view.rows.flatMap((row): TimetableGridCell[] => row.kind && row.startTime && row.endTime && row.dayOfWeek !== "unknown"
-    ? [{ kind: row.kind, dayOfWeek: row.dayOfWeek, startTime: row.startTime, endTime: row.endTime, title: row.subjectLabel, subtitle: row.teacherDisplayName }] : []) : [];
+    ? [{ kind: row.kind, dayOfWeek: row.dayOfWeek, startTime: row.startTime, endTime: row.endTime, title: row.subjectLabel, subtitle: row.teacherDisplayName, absence: row.absence }] : []) : [];
   const showGrid = Boolean(view?.rows.length) && gridCells.length === view?.rows.length;
   const gridDays = STUDY_DAYS.filter((day) => value?.rows.some((row) => row.dayOfWeek === day));
   const updateFilters = (next: PublishedTimetableFilters) => {
@@ -111,7 +111,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
       </div>
       {hasHours && <div className="p-2 sm:p-3"><TimetableLegend free={value?.rows.some((row) => row.kind === "free")} /></div>}
       {showGrid ? <div className="p-2 sm:p-3"><TimetableWeekGrid cells={gridCells} days={gridDays} label="Horaire publié de la classe" /></div> : <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" {...linked}>
-        <table className="w-full min-w-[1024px] xl:min-w-[960px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Jour", "Période", "Classe", "Matière", "Enseignant"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{view?.rows.map((row, index) => <tr key={index} className={`border-t border-slate-100 ${row.kind === "blocked" ? "horaire-bloquee" : row.kind === "free" ? "horaire-libre" : ""}`}><td className="px-3 py-3">{row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek)}</td><td className="px-3 py-3">{row.periodLabel}</td><td className="px-3 py-3">{row.classLabel}</td><td className="px-3 py-3">{row.subjectLabel}{row.kind === "blocked" && <span className="block text-xs">Heure réservée</span>}</td><td className="px-3 py-3">{row.teacherDisplayName || "—"}</td></tr>)}{view?.rows.length === 0 && <tr><td colSpan={5} className="px-3 py-5 text-center text-slate-500">Aucun cours pour ces filtres.</td></tr>}</tbody></table>
+        <table className="w-full min-w-[1024px] xl:min-w-[960px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Jour", "Période", "Classe", "Matière", "Enseignant"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{view?.rows.map((row, index) => <tr key={index} className={`border-t border-slate-100 ${row.kind === "blocked" ? "horaire-bloquee" : row.kind === "free" ? "horaire-libre" : ""}`}><td className="px-3 py-3">{row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek)}</td><td className="px-3 py-3">{row.periodLabel}</td><td className="px-3 py-3">{row.classLabel}</td><td className="px-3 py-3">{row.subjectLabel}{row.kind === "blocked" && <span className="block text-xs">Heure réservée</span>}</td><td className="px-3 py-3">{row.teacherDisplayName || "—"}{row.absence && <AbsenceTag text={row.absence} />}</td></tr>)}{view?.rows.length === 0 && <tr><td colSpan={5} className="px-3 py-5 text-center text-slate-500">Aucun cours pour ces filtres.</td></tr>}</tbody></table>
       </div></TimetableBar>}
     </div>}
     {footerNode && value && !showGrid && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} {...linked}>

@@ -1,7 +1,7 @@
 // Lot 2 présence par empreintes (maquettes P2a, P2b et P3 validées par Pacifique, 19/12/2026).
 // Calculs seulement, sans écran : libellés, passages à traiter, numéros inconnus, fiche de présence du jour.
 // Les droits sont vérifiés par le serveur : ces fonctions ne reçoivent que ce que le compte peut voir.
-import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState } from "../../services/provisioning";
+import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState, TerminalAlert } from "../../services/provisioning";
 import { dateHourText, DEFAULT_SCHOOL_TIME_ZONE, hourText } from "../../utils/schoolTime.js";
 import { personFunctionLabel } from "../../utils/roleLabels";
 
@@ -60,6 +60,7 @@ export function outcomeLabel(outcome: BiometricOutcome | "absent" | string | nul
     case "info_only": return "À noter à la main";
     case "not_counted": return "Pas compté";
     case "on_leave": return "En congé";
+    case "unavailable": return "Indisponible";
     case "paused": return "Vacances";
     case "no_class": return "Pas de cours";
     default: return "—";
@@ -150,6 +151,17 @@ export function lastTerminalSend(terminals: ReadonlyArray<{ lastSyncAt?: string 
   return { lastSync, nothingReceived: !lastSync && passageCount === 0 };
 }
 
+/** Message simple, avec quoi faire (règle 6, Pacifique, 25/12/2026). */
+export function terminalAlertText({ kind, name, lastSyncAt }: TerminalAlert, timeZone?: string) {
+  const terminal = name ? `Le terminal « ${name} »` : "Le terminal";
+  switch (kind) {
+    case "unreachable": return `${terminal} ne répond pas. Vérifiez qu'il est allumé et branché au réseau de l'école.`;
+    case "password-refused": return `${terminal} refuse le mot de passe d'Acadéa Sync. Prévenez l'assistance Acadéa.`;
+    case "clock-wrong": return `${terminal} n'est pas à l'heure. Réglez son heure : les passages restent « À vérifier » en attendant.`;
+    default: return `${terminal} n'a rien envoyé depuis le ${dateHourText(lastSyncAt, timeZone).replace(/^le\s/, "")}. Vérifiez que le terminal et l'ordinateur d'Acadéa Sync sont allumés et reliés à Internet.`;
+  }
+}
+
 /** Passages à vérifier (heure du terminal fausse, vérification incomplète), encore à traiter, tous jours confondus. */
 export function passagesToCheck(pending: BiometricPassageRow[]) {
   return pending.filter((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && passage.personId && !passage.resolution);
@@ -166,7 +178,7 @@ export function acceptedPassages(passages: BiometricPassageRow[]) {
 /** « not_counted » (24/12/2026) : aucun passage un jour d'avant le premier envoi du terminal ; jamais « Absent ». */
 export type DayState = "present" | "late" | "to_check" | "absent" | "not_school_day" | "not_counted"
   /** États des règles définitives (25/12/2026), donnés par le serveur. */
-  | "to_verify" | "not_arrived" | "waiting" | "unknown_hours" | "info_only" | "on_leave" | "paused" | "no_class";
+  | "to_verify" | "not_arrived" | "waiting" | "unknown_hours" | "info_only" | "on_leave" | "unavailable" | "paused" | "no_class";
 export type DaySheetRow = {
   person: BiometricDeskPerson;
   state: DayState;
@@ -183,7 +195,9 @@ export type DaySheetTotals = { members: number; present: number; late: number; t
 
 /** Personnel sans heure d'arrivée connue (horaire pas publié, vacations pas réglées) : « Présent », avec cette note. */
 export const lateRuleNote = (passage: Pick<BiometricPassageRow, "personType" | "flags">) =>
-  (passage.personType === "teacher" || passage.personType === "staff") && passage.flags.includes("late_rule_missing") ? "heure de travail pas encore réglée" : "";
+  !passage.flags.includes("late_rule_missing") ? "" : passage.personType === "student" ? "heure limite de retard pas encore réglée" : passage.personType === "teacher" || passage.personType === "staff" ? "heure de travail pas encore réglée" : "";
+/** Horloge du terminal fausse : le jour du passage n'est pas sûr, il n'est jamais deviné (25/12/2026). */
+export const dayUnknown = (passage: Pick<BiometricPassageRow, "flags">) => passage.flags.includes("clock_unreliable");
 const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 
@@ -285,7 +299,7 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     if (!absencesCounted) return { person, state: "not_counted", time: null, verification: null, passage: null, origin: "—" };
     return { person, state: "absent", time: null, verification: null, passage: null, origin: "Aucun passage" };
   });
-  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, to_verify: 0, not_school_day: 1, absent: 2, not_counted: 2, not_arrived: 3, waiting: 3, unknown_hours: 3, info_only: 3, on_leave: 4, paused: 4, no_class: 4 };
+  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, to_verify: 0, not_school_day: 1, absent: 2, not_counted: 2, not_arrived: 3, waiting: 3, unknown_hours: 3, info_only: 3, on_leave: 4, unavailable: 4, paused: 4, no_class: 4 };
   rows.sort((left, right) => order[left.state] - order[right.state] || String(left.time ?? "").localeCompare(String(right.time ?? "")) || left.person.name.localeCompare(right.person.name, "fr"));
   const totals: DaySheetTotals = {
     members: rows.length,
@@ -308,6 +322,7 @@ function stateNote(state: StaffPresenceState, terminal: NonNullable<BiometricOve
     case "to_verify": return "Terminal injoignable ou sans passage ce jour-là";
     case "info_only": return state.time ? `Passage à ${hourText(state.time)}, pour information` : "Présence notée par l'Administrateur ou le Secrétaire";
     case "on_leave": return state.leave ? (state.leave.to ? `Du ${dayText(state.leave.from)} au ${dayText(state.leave.to)}` : `Depuis le ${dayText(state.leave.from)}, fin pas encore fixée`) : "En congé";
+    case "unavailable": return "Indisponibilité validée par le Directeur des études";
     case "paused": return "Pause de l'école";
     case "no_class": return "Aucun cours ou travail prévu ce jour-là";
     default: return "Aucun passage";
@@ -328,10 +343,10 @@ export function buildStaffDaySheet(people: BiometricDeskPerson[], passages: Biom
     if (known.state === "present" || known.state === "late") return { ...row, state: known.state, time: known.time };
     return { person: row.person, state: known.state, time: known.state === "info_only" ? known.time : null, verification: null, passage: null, origin: stateNote(known, presence.terminal, timeZone) };
   });
-  const order = (state: DayState) => (["present", "late", "to_check", "to_verify"].includes(state) ? 0 : state === "absent" ? 1 : ["on_leave", "paused", "no_class"].includes(state) ? 3 : 2);
+  const order = (state: DayState) => (["present", "late", "to_check", "to_verify"].includes(state) ? 0 : state === "absent" ? 1 : ["on_leave", "unavailable", "paused", "no_class"].includes(state) ? 3 : 2);
   rows.sort((left, right) => order(left.state) - order(right.state) || String(left.time ?? "99").localeCompare(String(right.time ?? "99")) || left.person.name.localeCompare(right.person.name, "fr"));
   const count = (...wanted: DayState[]) => rows.filter((row) => wanted.includes(row.state)).length;
-  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
+  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Indisponibles", value: count("unavailable") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
   const tiles = [{ label: "Membres", value: rows.length }, { label: "Présents", value: count("present") }, { label: "En retard", value: count("late") }, { label: "À vérifier", value: count("to_check", "to_verify") }, { label: "Absents", value: count("absent") }, ...optional.filter((tile) => tile.value > 0)];
   return { rows, tiles };
 }

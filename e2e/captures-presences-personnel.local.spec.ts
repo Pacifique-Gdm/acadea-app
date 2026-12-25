@@ -185,3 +185,37 @@ for (const [width, height] of [[320, 720], [1440, 900]] as const) test(`Présenc
   await page.screenshot({ path: join(OUT, `hors-ligne-${width}.png`), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Alertes du terminal (règle 6, 25/12/2026) : message simple pour l'école, tableau vert ou rouge pour le Super admin.
+const COVER = { terminalId: "t", schoolId: "a", covered: [], unreachable: [] };
+const ALERTS: [string, Row, Row, RegExp][] = [
+  ["injoignable", {}, { state: "unreachable" }, /Le terminal « Entrée » ne répond pas\. Vérifiez/],
+  ["mot-de-passe", {}, { state: "password-refused" }, /refuse le mot de passe d'Acadéa Sync\. Prévenez/],
+  ["horloge", {}, { state: "clock-wrong" }, /n'est pas à l'heure\. Réglez/],
+  ["muet", { lastSyncAt: "2026-12-14T07:00:00Z" }, { state: "ok" }, /n'a rien envoyé depuis le/],
+];
+for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
+  for (const [name, terminal, coverage, text] of ALERTS) test(`Alerte du terminal, ${name}, ${width}`, async ({ page }) => {
+    const { db, rows } = seeded(), morning = Date.parse(`${DAY}T09:00:00Z`);
+    rows.set("biometricTerminals/t", { ...rows.get("biometricTerminals/t"), lastSyncAt: `${DAY}T08:55:00Z`, ...terminal });
+    rows.set("biometricTerminalCoverage/t", { ...COVER, ...coverage });
+    await open(page, db, "fiche", width, height, "clair", morning);
+    await expect(page.locator("[data-terminal-alerte]")).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.locator("[data-terminal-alerte]")).toHaveText(text);
+    await check(page, `alerte-${name}-${width}`);
+  });
+  test(`Alerte du terminal, jamais la nuit, ${width}`, async ({ page }) => {
+    const { db, rows } = seeded();
+    rows.set("biometricTerminalCoverage/t", { ...COVER, state: "unreachable" });
+    await open(page, db, "fiche", width, height, "clair", Date.parse(`${DAY}T22:00:00Z`));
+    await expect(page.locator("[data-sheet-totals]")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("[data-terminal-alerte]")).toHaveCount(0);
+  });
+  test(`Super admin, terminaux en vert ou en rouge, ${width}`, async ({ page }) => {
+    await open(page, seeded().db, "terminaux", width, height, "clair", Date.parse(`${DAY}T09:00:00Z`));
+    await expect(page.getByText("2 en rouge")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("1 en vert")).toBeVisible();
+    await expect(page.getByText(/orange/i)).toHaveCount(0);
+    await check(page, `super-admin-terminaux-${width}`);
+  });
+}

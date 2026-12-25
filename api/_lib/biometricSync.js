@@ -11,11 +11,13 @@
 // L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
-import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
+import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
+import { pickLateLimit } from "./attendanceLimits.js";
 import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
-import { loadPresenceContext, staffPassageRows, staffPresence, terminalNotice } from "./presenceDay.js";
-import { readClassHours, schoolClosedPeriods } from "./schoolClosed.js";
+import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
+import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
+import { sendAbsenceNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
@@ -164,7 +166,7 @@ export async function findPersonByNumber(db, schoolId, schoolYearId, number) {
     const found = await db.collection("students").where("schoolId", "==", schoolId).where("matricule", "==", matricule.matricule).get();
     const active = found.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId && student.status === "ACTIVE" && !student.deletedAt);
-    return active.length === 1 ? { type: "student", id: active[0].id, className: active[0].className, option: active[0].option, schoolYearId: active[0].schoolYearId, matricule: matricule.matricule } : null;
+    return active.length === 1 ? { type: "student", id: active[0].id, className: active[0].className, subClassId: active[0].subClassId, option: active[0].option, schoolYearId: active[0].schoolYearId, matricule: matricule.matricule } : null;
   }
   if (matricule?.kind === "staff") {
     const found = await db.collection("personnelProfiles").where("schoolId", "==", schoolId).where("matricule", "==", matricule.matricule).get();
@@ -186,7 +188,7 @@ export async function findPersonByNumber(db, schoolId, schoolYearId, number) {
     const student = await db.doc(`students/${data.personId}`).get();
     const value = student.exists ? student.data() : null;
     if (value && value.schoolId === schoolId && value.schoolYearId === schoolYearId && value.status === "ACTIVE" && !value.deletedAt) {
-      return { type: "student", id: data.personId, className: value.className, option: value.option, schoolYearId: value.schoolYearId };
+      return { type: "student", id: data.personId, className: value.className, subClassId: value.subClassId, option: value.option, schoolYearId: value.schoolYearId };
     }
   } else if (data.personType === "teacher") {
     const user = await db.doc(`users/${data.personId}`).get();
@@ -347,22 +349,9 @@ export function resolveArrivalRule(settings, person, schoolDay) {
   const concerned = person?.sections?.length ? person.sections : [section];
   if (!concerned.some((item) => schoolDaysFor(settings, item).includes(schoolDay))) return { schoolDay: false, lateAfter: null };
   if (!settings) return { schoolDay: true, lateAfter: null };
-  const pick = (schedule) => (schedule?.lateAfter || schedule?.normalArrival ? schedule.lateAfter ?? schedule.normalArrival : null);
-  if (person?.className) {
-    const classKey = person.option ? `${person.className}__${person.option}` : person.className;
-    const fromClass = pick(settings.classSchedule?.[classKey]?.[schoolDay]);
-    if (fromClass) return { schoolDay: true, lateAfter: fromClass };
-    const fromSection = pick(settings.sectionSchedule?.[section]?.[schoolDay]);
-    if (fromSection) return { schoolDay: true, lateAfter: fromSection };
-  }
-  const fromDefault = pick(settings.defaultSchedule?.[schoolDay]);
-  if (fromDefault) return { schoolDay: true, lateAfter: fromDefault };
-  if (person?.className) {
-    const classKey = person.option ? `${person.className}__${person.option}` : person.className;
-    if (settings.classLateAfter?.[classKey]) return { schoolDay: true, lateAfter: settings.classLateAfter[classKey] };
-    if (settings.sectionLateAfter?.[section]) return { schoolDay: true, lateAfter: settings.sectionLateAfter[section] };
-  }
-  return { schoolDay: true, lateAfter: settings.defaultLateAfter || null };
+  // Limite par classe, section, vacation, puis école ; jamais la limite du matin pour une classe de l'après-midi (H2).
+  if (person?.className) return { schoolDay: true, lateAfter: pickLateLimit(settings, { className: person.className, option: person.option, section, day: schoolDay, shift: person.shift }).lateAfter };
+  return { schoolDay: true, lateAfter: settings.defaultSchedule?.[schoolDay]?.lateAfter || settings.defaultSchedule?.[schoolDay]?.normalArrival || settings.defaultLateAfter || null };
 }
 
 /** Sections d'un enseignant : celles de son compte (sinon de sa fiche) et celles de ses classes attribuées. Aucune lecture si aucune section n'a ses propres jours. */
@@ -521,7 +510,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      rule = resolveArrivalRule(settings, person.type === "student" ? person : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
+      rule = resolveArrivalRule(settings, person.type === "student" ? { ...person, shift: hours && studentShift({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate) } : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
       else {
         const computed = arrivalStatus(time.minutes, rule.lateAfter);
@@ -612,6 +601,9 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
+  // Fin d'une vacation : messages d'absence aux parents. Un problème ici ne gêne jamais la réception du terminal.
+  if (report?.ok && hours) await sendAbsenceNotices({ db, schoolId, school, schoolYearId, ...hours, settings, pauses, nowMs })
+    .catch((error) => console.error("Messages d'absence non envoyés.", error instanceof Error ? error.message : error));
   return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
@@ -1155,7 +1147,9 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
   const nowIso = new Date(nowMs).toISOString();
   const passageRef = db.doc(`biometricPassages/${body.passageId}`);
 
-  const pauses = await readPauses(db, schoolId);
+  const [pauses, stored] = await Promise.all([readPauses(db, schoolId), passageRef.get()]);
+  const yearId = stored.exists ? stored.data().schoolYearId : "";
+  const hours = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
 
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(passageRef);
@@ -1175,7 +1169,7 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
     const settingsSnapshot = await transaction.get(db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, passage.schoolYearId)}`));
     const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
     const teacher = passage.personType === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: passage.personId, settings }) } : null;
-    const rule = resolveArrivalRule(settings, student ? { className: student.className, option: student.option } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
+    const rule = resolveArrivalRule(settings, student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId, ...hours, settings }, student, passage.correctedLocalDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
     const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
 
     let attendanceWritten = false;
@@ -1279,7 +1273,7 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     if (!verificationOk) outcome = rule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
       const teacher = person.type === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: person.id, settings: settingsCache.get(passage.schoolYearId) }) } : null;
-      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
+      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
       if (!arrival.schoolDay) outcome = "not_school_day";
       else {
         const [h, m] = String(passage.localTime).split(":").map(Number);
@@ -1416,22 +1410,24 @@ const localDateIn = (timeZone, nowMs) => new Intl.DateTimeFormat("en-CA", { time
 
 /**
  * Couleur d'une ligne « Terminaux et appareils ».
- * Rouge : clé refusée (après le dernier envoi reçu, depuis moins de 7 jours) ou rien reçu depuis 7 jours.
- * Orange : pas relevé depuis 1 jour, écart d'horloge ou de fuseau, aucune clé active, rien reçu encore.
- * Vert : tout va bien.
+ * Vert ou rouge seulement (Pacifique, 25/12/2026). Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé,
+ * écart d'horloge ou de fuseau, aucune clé active, rien reçu encore. closed : l'école est restée fermée depuis le dernier envoi
+ * (nuit, week-end, vacances), un terminal muet est alors normal.
  */
-export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs }) {
+export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs, closed = false, state = null }) {
   const reasons = [];
   if (lastKeyRefusedMs !== null && nowMs - lastKeyRefusedMs < 7 * DAY_MS && (lastReceivedMs === null || lastKeyRefusedMs > lastReceivedMs)) reasons.push("key_refused");
-  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  if (closed) { /* école fermée : rien à signaler sur l'absence d'envoi */ }
+  else if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
   else if (lastReceivedMs === null && createdMs !== null && nowMs - createdMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
-  const red = reasons.length > 0;
-  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
+  if (!closed && lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
   if (lastReceivedMs === null && !reasons.includes("nothing_7_days")) reasons.push("never_received");
-  if (clockNeedsCheck) reasons.push("clock");
+  if (state === "unreachable" && reasons.includes("not_read_1_day")) reasons.push("unreachable");
+  if (state === "password-refused") reasons.push("password_refused");
+  if (clockNeedsCheck || state === "clock-wrong") reasons.push("clock");
   if (timeZoneMismatch) reasons.push("time_zone");
   if (!hasKey) reasons.push("no_key");
-  return { status: red ? "red" : reasons.length ? "orange" : "green", reasons };
+  return { status: reasons.length ? "red" : "green", reasons };
 }
 
 /** Passages d'un terminal pour un jour : total, et le détail par résultat (mêmes mots que « Passages des terminaux »). */
@@ -1440,6 +1436,15 @@ async function countPassagesByResult(query) {
   const counts = { total: docs.length, received: 0, unknown_number: 0, to_check: 0 };
   for (const doc of docs) counts[platformPassageResult(doc.data()?.outcome)] += 1;
   return counts;
+}
+
+/** L'école est-elle restée fermée depuis cet envoi ? Lu seulement pour un terminal muet depuis plus de 24 heures. */
+async function closedSince(db, schoolId, fromMs, nowMs) {
+  const snapshot = await db.doc(`schools/${schoolId}`).get(), school = snapshot.exists ? snapshot.data() : null;
+  const schoolYearId = school?.activeSchoolYearId;
+  if (!schoolYearId) return false;
+  const [hours, pauses, settings] = await Promise.all([readClassHours({ db, schoolId, schoolYearId, nowMs }), readPauses(db, schoolId), db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, schoolYearId)}`).get()]);
+  return !schoolOpenBetween({ ...hours, pauses, settings: settings.exists ? settings.data() : undefined, sections: getSchoolSections(school), timeZone: resolveSchoolTimeZone(school.timeZone), fromMs, toMs: nowMs });
 }
 
 /** « Terminaux et appareils » : une ligne par école et par appareil (clé active), avec sa couleur. */
@@ -1468,8 +1473,12 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
     const hasKey = devices.length > 0;
     if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt), syncVersion: null });
     const lastKeyRefusedMs = toMs(terminal.lastKeyRefusedAt);
+    const coverage = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get();
+    const state = coverageOf(coverage.exists ? coverage.data() : null, schoolId).state;
     for (const device of devices) {
-      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
+      const silent = device.lastSyncMs !== null && nowMs - device.lastSyncMs >= DAY_MS;
+      const closed = silent && await closedSince(db, schoolId, device.lastSyncMs, nowMs).catch(() => false);
+      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs, closed, state });
       rows.push({
         schoolId, schoolName: school.name, terminalId: terminal.id, terminalName: String(terminal.name ?? ""),
         deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday, passagesTodayByResult,
@@ -1480,7 +1489,7 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
       });
     }
   }
-  const order = { red: 0, orange: 1, green: 2 };
+  const order = { red: 0, green: 1 };
   rows.sort((left, right) => order[left.status] - order[right.status] || left.schoolName.localeCompare(right.schoolName, "fr") || left.terminalName.localeCompare(right.terminalName, "fr") || left.deviceName.localeCompare(right.deviceName, "fr"));
   return { checkedAt: new Date(nowMs).toISOString(), rows };
 }

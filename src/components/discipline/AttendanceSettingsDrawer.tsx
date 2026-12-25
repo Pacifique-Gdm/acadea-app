@@ -10,6 +10,7 @@ import { userSectionIds } from "../../utils/userSections";
 import { userFacingError } from "../../utils/userFacingError";
 import { ModifiedBy } from "../ui/ModifiedBy";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
+import { LateLimitAlerts, courseHours, useLateLimits } from "./LateLimitAlerts";
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
@@ -28,11 +29,15 @@ const shortDayLabels: Record<AttendanceSchoolDay, string> = {
   saturday: "Sam",
 };
 
+type SchoolVacation = "morning" | "afternoon";
+type VacationSchedule = NonNullable<AttendanceSettings["vacationSchedule"]>;
+const VACATIONS: [SchoolVacation, string][] = [["morning", "Avant-midi"], ["afternoon", "Après-midi"]];
 type SectionSchoolDays = Partial<Record<SchoolSection, AttendanceSchoolDay[]>>;
 
 type ResetTarget =
   | { scope: "default"; day: AttendanceSchoolDay; label: string }
   | { scope: "section"; day: AttendanceSchoolDay; section: SchoolSection; label: string }
+  | { scope: "vacation"; day: AttendanceSchoolDay; vacation: SchoolVacation; label: string }
   | { scope: "class"; day: AttendanceSchoolDay; classKey: string; label: string };
 
 export function AttendanceSettingsDrawer({
@@ -60,6 +65,9 @@ export function AttendanceSettingsDrawer({
   );
   const [classSchedule, setClassSchedule] = useState<Record<string, Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>>(() => buildClassSchedule(settings));
   const [sectionSchoolDays, setSectionSchoolDays] = useState<SectionSchoolDays>(() => buildSectionSchoolDays(settings));
+  // H2 (Pacifique, 25/12/2026) : une limite pour l'avant-midi et une pour l'après-midi.
+  const [vacationSchedule, setVacationSchedule] = useState<VacationSchedule>(() => settings?.vacationSchedule ?? {});
+  const limits = useLateLimits(school.id, year.id, settings?.updatedAt);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [resetTarget, setResetTarget] = useState<ResetTarget | null>(null);
@@ -73,6 +81,7 @@ export function AttendanceSettingsDrawer({
     setSectionSchedule(buildSectionSchedule(settings));
     setClassSchedule(buildClassSchedule(settings));
     setSectionSchoolDays(buildSectionSchoolDays(settings));
+    setVacationSchedule(settings?.vacationSchedule ?? {});
   }, [settings]);
 
   useEffect(() => {
@@ -117,8 +126,10 @@ export function AttendanceSettingsDrawer({
     nextSectionSchedule: Partial<Record<SchoolSection, Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>>,
     nextClassSchedule: Record<string, Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>,
     nextSectionSchoolDays: SectionSchoolDays,
+    nextVacationSchedule: VacationSchedule = vacationSchedule,
   ) {
-    return buildSettings(nextSchoolDays, nextDefaultSchedule, nextSectionSchedule, nextClassSchedule, nextSectionSchoolDays, school.id, year.id, user.id);
+    const vacations = Object.fromEntries(Object.entries(nextVacationSchedule).map(([key, value]) => [key, cleanSchedule(value ?? {})]).filter(([, value]) => Object.keys(value).length > 0)) as VacationSchedule;
+    return { ...(Object.keys(vacations).length > 0 ? { vacationSchedule: vacations } : {}), ...buildSettings(nextSchoolDays, nextDefaultSchedule, nextSectionSchedule, nextClassSchedule, nextSectionSchoolDays, school.id, year.id, user.id) };
   }
 
   /** Sans section : écriture directe d'aujourd'hui. Avec sections : le serveur ne garde que ce que le compte peut modifier. */
@@ -209,7 +220,9 @@ export function AttendanceSettingsDrawer({
       const nextDefaultSchedule = resetTarget.scope === "default" ? removeScheduleDay(defaultSchedule, resetTarget.day) : defaultSchedule;
       const nextSectionSchedule = resetTarget.scope === "section" ? removeSectionScheduleDay(sectionSchedule, resetTarget.section, resetTarget.day) : sectionSchedule;
       const nextClassSchedule = resetTarget.scope === "class" ? removeClassScheduleDay(classSchedule, resetTarget.classKey, resetTarget.day) : classSchedule;
-      await persist(composeSettings(schoolDays, nextDefaultSchedule, nextSectionSchedule, nextClassSchedule, sectionSchoolDays));
+      const nextVacationSchedule = resetTarget.scope === "vacation" ? { ...vacationSchedule, [resetTarget.vacation]: removeScheduleDay(vacationSchedule[resetTarget.vacation] ?? {}, resetTarget.day) } : vacationSchedule;
+      await persist(composeSettings(schoolDays, nextDefaultSchedule, nextSectionSchedule, nextClassSchedule, sectionSchoolDays, nextVacationSchedule));
+      setVacationSchedule(nextVacationSchedule);
       setDefaultSchedule(nextDefaultSchedule);
       setSectionSchedule(nextSectionSchedule);
       setClassSchedule(nextClassSchedule);
@@ -289,6 +302,7 @@ export function AttendanceSettingsDrawer({
       {usesServer && !scope && scopeError && (
         <ErrorNotice error={scopeError} load="Vos droits sur ces réglages n'ont pas pu être chargés" />
       )}
+      <LateLimitAlerts issues={limits?.issues} />
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <h2 className="font-bold text-ink">Jours scolaires</h2>
@@ -346,13 +360,14 @@ export function AttendanceSettingsDrawer({
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <h2 className="font-bold text-ink">Règle générale</h2>
-          <p className="mt-1 text-sm text-slate-500">Utilisée quand aucune règle de classe ou de section ne s'applique.</p>
+          <p className="mt-1 text-sm text-slate-500">Utilisée quand aucune règle de classe, de section ou de vacation ne s'applique.</p>
           {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : réglée par un Directeur de discipline sans section.</p>}
         </div>
         <ScheduleGrid
           days={displayedSchoolDays}
           readOnly={sectionLimited}
           schedule={defaultSchedule}
+          hours={(day) => courseHours(limits, day)}
           onChange={updateDefaultSchedule}
           onReset={(day) => openResetConfirmation({ scope: "default", day, label: "Règle générale" })}
           resetTarget={resetTarget?.scope === "default" ? resetTarget : null}
@@ -365,6 +380,36 @@ export function AttendanceSettingsDrawer({
             setResetConfirmation("");
           }}
         />
+      </section>
+
+      <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+        <div>
+          <h2 className="font-bold text-ink">Par vacation</h2>
+          <p className="mt-1 text-sm text-slate-500">Utilisée si aucune règle de classe ou de section n'existe. Une classe de l'après-midi n'est jamais en retard à cause de la limite du matin.</p>
+          {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : réglée par un Directeur de discipline sans section.</p>}
+        </div>
+        {VACATIONS.map(([vacation, label]) => (
+          <div key={vacation} className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3" data-late-vacation={vacation}>
+            <p className="text-sm font-bold text-ink">{label}</p>
+            <ScheduleGrid
+              days={displayedSchoolDays}
+              readOnly={sectionLimited}
+              schedule={vacationSchedule[vacation] ?? {}}
+              hours={(day) => courseHours(limits, day, (item) => (item.days[day]?.vacation === "afternoon") === (vacation === "afternoon"))}
+              onChange={(day, field, value) => setVacationSchedule((current) => ({ ...current, [vacation]: updateScheduleMap(current[vacation] ?? {}, day, field, value) }))}
+              onReset={(day) => openResetConfirmation({ scope: "vacation", day, vacation, label: `Par vacation - ${label}` })}
+              resetTarget={resetTarget?.scope === "vacation" && resetTarget.vacation === vacation ? resetTarget : null}
+              resetConfirmation={resetConfirmation}
+              saving={saving}
+              onResetConfirmationChange={setResetConfirmation}
+              onConfirmReset={resetDaySchedules}
+              onCancelReset={() => {
+                setResetTarget(null);
+                setResetConfirmation("");
+              }}
+            />
+          </div>
+        ))}
       </section>
 
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
@@ -397,6 +442,7 @@ export function AttendanceSettingsDrawer({
                 days={sectionDays(section)}
                 readOnly={!canEditSection(section)}
                 schedule={sectionSchedule[section] ?? {}}
+                hours={(day) => courseHours(limits, day, (item) => item.section === section)}
                 onChange={(day, field, value) => updateSectionSchedule(section, day, field, value)}
                 onReset={(day) => openResetConfirmation({ scope: "section", day, section, label: `Par section - ${schoolSectionLabels[section]}` })}
                 resetTarget={resetTarget?.scope === "section" && resetTarget.section === section ? resetTarget : null}
@@ -431,6 +477,7 @@ export function AttendanceSettingsDrawer({
                   days={sectionDays(rule.section)}
                   readOnly={!canEditSection(rule.section)}
                   schedule={classSchedule[rule.key] ?? {}}
+                  hours={(day) => courseHours(limits, day, (item) => item.className === rule.className && (item.option ?? "") === (rule.option ?? ""))}
                   onChange={(day, field, value) => updateClassSchedule(rule.key, day, field, value)}
                   onReset={(day) => openResetConfirmation({ scope: "class", day, classKey: rule.key, label: `Par classe - ${rule.option ? `${rule.className} - ${rule.option}` : rule.className}` })}
                   resetTarget={resetTarget?.scope === "class" && resetTarget.classKey === rule.key ? resetTarget : null}
@@ -462,6 +509,7 @@ function ScheduleGrid({
   days,
   readOnly = false,
   schedule,
+  hours,
   onChange,
   onReset,
   resetTarget,
@@ -474,6 +522,8 @@ function ScheduleGrid({
   days: AttendanceSchoolDay[];
   readOnly?: boolean;
   schedule: Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>;
+  /** Heures de cours de la Direction des études, à côté de la limite. */
+  hours?: (day: AttendanceSchoolDay) => string;
   onChange: (day: AttendanceSchoolDay, field: keyof AttendanceDaySchedule, value: string) => void;
   onReset: (day: AttendanceSchoolDay) => void;
   resetTarget: ResetTarget | null;
@@ -497,6 +547,7 @@ function ScheduleGrid({
             <label className="grid gap-1 text-xs font-semibold text-slate-500">
               Heure limite
               <input type="time" value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} onChange={(event) => onChange(day, "lateAfter", event.target.value)} disabled={readOnly} className="input" aria-label={`Heure limite ${attendanceSchoolDayLabels[day]}`} />
+              {hours?.(day) && <span className="font-normal">{hours(day)}</span>}
             </label>
           </div>
           {!readOnly && resetTarget?.day === day && (
