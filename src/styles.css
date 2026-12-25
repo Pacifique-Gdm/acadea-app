@@ -1338,7 +1338,7 @@ html.dark {
 .barre-tableau > .relief-barre-place { margin: 6px 0; }
 .relief-barre { position: relative; height: 12px; border-radius: 99px; background: var(--relief-creux); cursor: pointer; touch-action: none; }
 .relief-barre--fixe { position: fixed; z-index: 10; }
-.relief-barre > div { position: absolute; top: 2px; bottom: 2px; border-radius: 99px; background: var(--relief-poignee); }
+.relief-barre > div { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 99px; background: var(--relief-poignee); }
 @media (min-width: 640px) {
   .relief-page { --relief-espace: 16px; }
   .relief-camemberts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

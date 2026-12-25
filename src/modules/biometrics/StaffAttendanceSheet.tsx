@@ -3,6 +3,7 @@
 // secrétaire, sentinelle, personnel de service…), un état par personne et par jour, chiffres justes :
 // Présents + En retard + À vérifier + Absents (+ jour sans classe) = Membres. Lecture seule, par le serveur.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
 import { requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
 import type { School } from "../../types";
@@ -121,7 +122,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
             <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></div>
           </div>)}
         </div>
-        {rows.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
+        {rows.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Nom", "Fonction", "Numéro pour le terminal", "Arrivée", "État", "Origine"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
@@ -135,7 +136,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
               <td className="px-3 py-2">{row.origin}</td>
             </tr>)}</tbody>
           </table>
-        </div>}
+        </div></ReliefTable>}
         <ErrorNotice error={pdfError} onRetry={() => void exportPdf()} />
         {/* Demande de Pacifique : « PDF du jour » sur toute la largeur, à 320 comme sur ordinateur. */}
         <button type="button" className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()}>
