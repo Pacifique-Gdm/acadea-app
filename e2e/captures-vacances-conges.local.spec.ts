@@ -108,7 +108,7 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await expect(page.getByText("Modifié par Mukendi Alain, Administrateur, le 25/12/2026")).toBeVisible();
     await button(page, "+ Ajouter").click();
     await page.getByLabel("Personne").selectOption({ label: "Kasongo Marie · Directeur des études" });
-    await page.getByLabel("Type").selectOption({ label: "Autre" });
+    await page.getByRole("combobox", { name: /^Type/ }).selectOption({ label: "Autre" });
     await page.getByLabel("Du", { exact: true }).fill("16112026");
     await page.getByLabel("Au", { exact: true }).fill("18112026");
     await button(page, "Enregistrer").click();
