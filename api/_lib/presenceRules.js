@@ -1,6 +1,7 @@
 // RÈGLES DÉFINITIVES DES PRÉSENCES (Pacifique, 25/12/2026) : un seul fichier pour le serveur, les écrans, les PDF,
 // les compteurs et les messages aux parents. Aucun accès à la base ici. Rien n'est créé en double : vacations et
-// périodes de la Direction des études, jours de cours du Directeur de discipline, horaire publié, Calendrier scolaire.
+// périodes de la Direction des études, jours de cours du Directeur de discipline, horaire publié, « Vacances et congés ».
+import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { periodAppliesToClass, studyClassSchoolDays, studyClassSection } from "./timetableValidationBundle.js";
 
 const WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -10,10 +11,10 @@ export const ARRIVAL_MARGIN_MS = 60 * 60_000;
 
 /**
  * manual_* : saisie manuelle (dernier mot) ; present, late : passage compté ; info_only : gardien, vigile, sentinelle ;
- * no_class : jour sans cours ; not_arrived : avant la fin de sa vacation ; waiting : le terminal n'a pas tout envoyé ;
+ * no_class : jour sans cours ; paused : pause de l'école ; on_leave : en congé ; not_arrived : avant la fin de sa vacation ; waiting : le terminal n'a pas tout envoyé ;
  * to_verify : terminal injoignable, ou aucun passage de la journée ; unknown_hours : heures non réglées ; absent.
  */
-export const PRESENCE_STATES = Object.freeze(["manual_present", "manual_absent", "present", "late", "info_only", "no_class", "not_arrived", "waiting", "to_verify", "unknown_hours", "absent"]);
+export const PRESENCE_STATES = Object.freeze(["manual_present", "manual_absent", "present", "late", "info_only", "no_class", "paused", "on_leave", "not_arrived", "waiting", "to_verify", "unknown_hours", "absent"]);
 
 export const weekDayOf = (date) => WEEK[new Date(`${date}T12:00:00Z`).getUTCDay()];
 
@@ -24,29 +25,22 @@ const range = (periods) => {
 };
 const coursePeriods = (periods) => (periods ?? []).filter((period) => period.active !== false && (period.type ?? "course") === "course");
 
-/**
- * Le Calendrier scolaire suspend-il les cours toute la journée pour cette section ? `events` : { from, to } en jours
- * AAAA-MM-JJ. Une suspension de quelques heures (startTime) ne ferme pas la journée.
- */
-export function coursesSuspended(events, section, date) {
-  return (events ?? []).some((event) => event.suspendsCourses === true && !event.startTime && event.from <= date && date <= event.to
-    && (!event.sectionIds?.length || (Boolean(section) && event.sectionIds.includes(section))));
-}
-
-/** Vacation d'une classe ce jour-là. hours null = périodes non réglées (jamais « Absent »). */
-export function classDay({ schoolClass, periods, settings, events, date }) {
+/** Vacation d'une classe ce jour-là. hours null = périodes non réglées (jamais « Absent »). paused = pause de sa section. */
+export function classDay({ schoolClass, periods, settings, pauses, date }) {
   const day = weekDayOf(date);
-  if (!studyClassSchoolDays(schoolClass, settings).includes(day) || coursesSuspended(events, studyClassSection(schoolClass), date)) return { works: false, hours: null };
+  if (pauseOn(pauses, studyClassSection(schoolClass), date)) return { works: false, hours: null, paused: true };
+  if (!studyClassSchoolDays(schoolClass, settings).includes(day)) return { works: false, hours: null };
   const vacation = schoolClass.dayVacations?.[day] ?? (day === "saturday" && schoolClass.saturdayEnabled === false ? "none" : null);
   if (vacation === "none") return { works: false, hours: null };
   return { works: true, hours: range(coursePeriods(periods).filter((period) => periodAppliesToClass(period, schoolClass, day))) };
 }
 
 /** « Journée complète » de l'école : ouverture de la vacation du matin → fin de la vacation de l'après-midi. */
-export function schoolFullDay({ classes, periods, settings, events, date }) {
-  const days = (classes ?? []).filter((item) => item.active !== false).map((schoolClass) => classDay({ schoolClass, periods, settings, events, date }));
+export function schoolFullDay({ classes, periods, settings, pauses, sections, date }) {
+  if (schoolPauseOn(pauses, sections, date)) return { works: false, hours: null, paused: true };
+  const days = (classes ?? []).filter((item) => item.active !== false).map((schoolClass) => classDay({ schoolClass, periods, settings, pauses, date }));
   const open = days.filter((item) => item.works);
-  if (days.length && !open.length) return { works: false, hours: null };
+  if (days.length && !open.length) return { works: false, hours: null, ...(days.some((item) => item.paused) ? { paused: true } : {}) };
   return { works: true, hours: range(open.filter((item) => item.hours).map((item) => ({ startTime: item.hours.start, endTime: item.hours.end }))) };
 }
 
@@ -54,18 +48,21 @@ export function schoolFullDay({ classes, periods, settings, events, date }) {
  * Enseignant. Horaire publié : retard après le début de SA première heure ; sans cours ce jour-là, ni retard ni absence.
  * Sinon : fin de la vacation de ses classes attribuées, jamais de retard. entries : ses cases de l'horaire publié.
  */
-export function teacherDay({ published, entries, assignedClasses, periods, classes, settings, events, date }) {
+export function teacherDay({ published, entries, assignedClasses, periods, classes, settings, pauses, sections, date }) {
+  if (schoolPauseOn(pauses, sections, date)) return { works: false, hours: null, lateAfter: null, paused: true };
   const day = weekDayOf(date);
   if (published) {
     const byClass = new Map((classes ?? []).map((item) => [item.id, item]));
     const periodById = new Map((periods ?? []).map((item) => [item.id, item]));
-    const own = (entries ?? []).filter((entry) => entry.active !== false && entry.dayOfWeek === day && !(byClass.has(entry.classId)
-      && !classDay({ schoolClass: byClass.get(entry.classId), periods, settings, events, date }).works));
-    if (!own.length) return { works: false, hours: null, lateAfter: null };
+    const dayOf = (entry) => (byClass.has(entry.classId) ? classDay({ schoolClass: byClass.get(entry.classId), periods, settings, pauses, date }) : { works: true });
+    const planned = (entries ?? []).filter((entry) => entry.active !== false && entry.dayOfWeek === day);
+    // Cas mixte : ses cours d'une section en vacances sont suspendus, ceux d'une section ouverte restent.
+    const own = planned.filter((entry) => dayOf(entry).works);
+    if (!own.length) return { works: false, hours: null, lateAfter: null, ...(planned.some((entry) => dayOf(entry).paused) ? { paused: true } : {}) };
     const hours = range(own.map((entry) => periodById.get(entry.periodId)));
     return { works: true, hours, lateAfter: hours?.start ?? null };
   }
-  const whole = schoolFullDay({ classes: assignedClasses?.length ? assignedClasses : classes, periods, settings, events, date });
+  const whole = schoolFullDay({ classes: assignedClasses?.length ? assignedClasses : classes, periods, settings, pauses, sections, date });
   return { ...whole, lateAfter: null };
 }
 
@@ -96,8 +93,9 @@ export function staffRule(schedule, { personId, functionName, date, onlyExceptio
 }
 
 export function staffDay(rule, fullDay) {
+  if (fullDay.paused) return { ...fullDay, lateAfter: null };
   if (rule.mode === "manual_only") return { works: true, manualOnly: true, hours: null, lateAfter: null };
-  if (!fullDay.works) return { works: false, hours: null, lateAfter: null };
+  if (!fullDay.works) return { ...fullDay, lateAfter: null };
   const hours = rule.mode === "own_hours" ? range([{ startTime: rule.start, endTime: rule.end }]) : fullDay.hours;
   return { works: true, hours, lateAfter: hours?.start ?? null };
 }
@@ -129,8 +127,12 @@ export function terminalProof({ terminals, dayStartMs, startMs, endMs }) {
 /**
  * État d'une personne pour un jour. arrival : { time: "HH:MM", late? } (late déjà décidé pour un élève). ended : sa vacation
  * est finie. proof : fonction appelée seulement si la question d'une absence se pose.
+ * Un congé l'emporte sur tout, même saisi après coup sur une absence manuelle ; une pause efface seulement les absences et les
+ * retards : quelqu'un venu à l'école ce jour-là reste « Présent ».
  */
-export function presenceState({ manual, arrival, day, counted, ended, proof }) {
+export function presenceState({ manual, arrival, day, leave, counted, ended, proof }) {
+  if (leave) return "on_leave";
+  if (day.paused) return manual?.status === "present" ? "manual_present" : arrival ? "present" : "paused";
   if (manual) return manual.status === "absent" ? "manual_absent" : "manual_present";
   if (day.manualOnly) return "info_only";
   if (arrival) {

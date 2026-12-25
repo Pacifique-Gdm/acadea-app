@@ -1,0 +1,139 @@
+// « Vacances et congés » (Pacifique, 25/12/2026) : qui écrit, qui voit quoi, historique, collaboration.
+import { describe, expect, it } from "vitest";
+import { deleteSchoolLeave, readSchoolLeave, saveSchoolPause, saveStaffLeave } from "./schoolLeave.js";
+
+type Row = Record<string, unknown>;
+const NOW = Date.parse("2026-12-25T09:00:00Z");
+
+function fakeDb(seed: Record<string, Row>) {
+  const rows = new Map(Object.entries(seed));
+  const snap = (path: string) => ({ exists: rows.has(path), id: path.split("/").pop(), ref: { path }, data: () => rows.get(path) });
+  const doc = (path: string) => ({ path, get: async () => snap(path) });
+  const query = (name: string, filters: [string, unknown][]) => ({
+    where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
+    doc: () => doc(`${name}/auto-${rows.size}`),
+  });
+  const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
+  return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path?: string; get: () => Promise<unknown> }) => ref.path ? snap(ref.path) : ref.get(), set: write, create: write, delete: (ref: { path: string }) => { rows.delete(ref.path); } }) } };
+}
+
+const seed = (): Record<string, Row> => ({
+  "schools/a": { status: "active", timeZone: "Africa/Lubumbashi", activeSchoolYearId: "y", educationLevels: ["Primaire", "Secondaire"] }, "schools/b": { status: "active", educationLevels: ["Primaire"] },
+  "users/admin": { role: "school_admin", schoolId: "a", name: "Admin Fictif" }, "users/sec": { role: "secretary", schoolId: "a", name: "Secrétaire Fictif" },
+  "users/ancien": { role: "secretary", schoolId: "a", name: "Ancien", status: "inactive" }, "users/adminb": { role: "school_admin", schoolId: "b", name: "Admin B" },
+  "users/caisse": { role: "cashier", schoolId: "a", name: "Caissier Fictif" }, "users/etudes": { role: "study_director", schoolId: "a", name: "Études Fictif" },
+  "users/prof1": { role: "teacher", schoolId: "a", name: "Prof Un" }, "users/parent": { role: "parent", schoolId: "a", parentId: "par", name: "Parent Fictif" },
+  "students/e1": { schoolId: "a", schoolYearId: "y", parentId: "par", status: "ACTIVE", className: "1ère année primaire" },
+});
+const who = (uid: string, role: string, schoolId = "a") => ({ uid, role, schoolId, name: uid });
+const admin = who("admin", "school_admin"), secretary = who("sec", "secretary");
+const call = (run: (input: never) => Promise<unknown>, db: unknown, caller: unknown, body: Row, nowMs = NOW) => run({ db, caller, body: { schoolId: "a", ...body }, nowMs } as never) as Promise<Row>;
+const noel = { name: "Vacances de Noël", ranges: [{ section: "Primaire", from: "2026-12-24", to: "2027-01-04" }, { section: "Secondaire", from: "2026-12-24", to: "2027-01-02" }] };
+const sick = { personId: "caisse", type: "sickness", reason: "opération du genou", from: "2026-12-21", to: null };
+type View = { pauses: Row[]; leaves: Row[]; canEdit: boolean };
+const view = (db: unknown, caller: unknown, nowMs = NOW) => call(readSchoolLeave, db, caller, {}, nowMs) as unknown as Promise<View>;
+const notes = (rows: Map<string, Row>) => [...rows.entries()].filter(([key]) => key.startsWith("notifications/")).map(([, value]) => value);
+
+describe("Administrateur et Secrétaire : mêmes droits, en collaboration", () => {
+  it("chacun ajoute et modifie ; la carte dit par qui et quand ; l'autre est prévenu, sans le type ni le motif", async () => {
+    const { db, rows } = fakeDb(seed());
+    const { id } = await call(saveSchoolPause, db, secretary, noel);
+    await call(saveSchoolPause, db, admin, { ...noel, name: "Noël", id, version: 1 });
+    await call(saveStaffLeave, db, secretary, sick);
+    const { pauses, leaves } = await view(db, admin);
+    expect(pauses[0]).toMatchObject({ name: "Noël", version: 2, createdBy: { name: "Secrétaire Fictif", function: "Secrétaire" }, updatedBy: { name: "Admin Fictif", function: "Administrateur" }, updatedAt: new Date(NOW).toISOString() });
+    expect(leaves[0]).toMatchObject({ personName: "Caissier Fictif", type: "sickness", reason: "opération du genou", status: { state: "current", day: 5, total: null }, updatedBy: null });
+    expect(await view(db, secretary)).toEqual(await view(db, admin));
+    expect(notes(rows).map((note) => [note.recipientUserId, note.body])).toEqual([
+      ["admin", "Secrétaire Fictif (Secrétaire) a ajouté : Vacances de Noël, Primaire du 24/12/2026 au 04/01/2027 ; Secondaire du 24/12/2026 au 02/01/2027."],
+      ["sec", "Admin Fictif (Administrateur) a modifié : Noël, Primaire du 24/12/2026 au 04/01/2027 ; Secondaire du 24/12/2026 au 02/01/2027."],
+      ["admin", "Secrétaire Fictif (Secrétaire) a ajouté : congé de Caissier Fictif, depuis le 21/12/2026, fin pas encore fixée."],
+    ]);
+    const readable = JSON.stringify([...rows.entries()].filter(([key]) => key.startsWith("notifications/") || key.startsWith("auditLogs/")));
+    for (const secret of ["genou", "sickness", "Maladie"]) expect(readable).not.toContain(secret);
+  });
+
+  it("le Secrétaire enregistre le congé de l'Administrateur, et l'inverse", async () => {
+    const { db } = fakeDb(seed());
+    await call(saveStaffLeave, db, secretary, { ...sick, personId: "admin" });
+    await call(saveStaffLeave, db, admin, { ...sick, personId: "sec" });
+    expect((await view(db, admin)).leaves.map((leave) => leave.personId).sort()).toEqual(["admin", "sec"]);
+  });
+
+  it("deux modifications en même temps : la seconde est refusée avec le nom de l'autre, rien n'est effacé", async () => {
+    const { db } = fakeDb(seed());
+    const { id } = await call(saveSchoolPause, db, admin, noel);
+    await call(saveSchoolPause, db, secretary, { ...noel, name: "Version du Secrétaire", id, version: 1 });
+    await expect(call(saveSchoolPause, db, admin, { ...noel, name: "Version en retard", id, version: 1 })).rejects.toMatchObject({ statusCode: 409, code: "stale-card", message: expect.stringContaining("Secrétaire Fictif (Secrétaire) vient de modifier") });
+    await expect(call(deleteSchoolLeave, db, admin, { kind: "schoolPauses", id, version: 1 })).rejects.toMatchObject({ code: "stale-card" });
+    expect((await view(db, admin)).pauses[0].name).toBe("Version du Secrétaire");
+  });
+});
+
+describe("Historique et corrections", () => {
+  it("à venir : supprimable ; en cours ou terminé : jamais, mais corrigeable", async () => {
+    const { db } = fakeDb(seed());
+    const jour = (from: string) => ({ name: "Journée pédagogique", ranges: [{ section: null, from, to: from }] });
+    const next = await call(saveSchoolPause, db, admin, jour("2027-01-15")), old = await call(saveSchoolPause, db, admin, jour("2026-11-02")), current = await call(saveSchoolPause, db, admin, noel);
+    for (const { id } of [old, current]) await expect(call(deleteSchoolLeave, db, secretary, { kind: "schoolPauses", id, version: 1 })).rejects.toMatchObject({ code: "already-started" });
+    await call(deleteSchoolLeave, db, secretary, { kind: "schoolPauses", id: next.id, version: 1 });
+    await call(saveSchoolPause, db, secretary, { ...jour("2026-11-03"), id: old.id, version: 1 });
+    expect((await view(db, admin)).pauses.map((item) => [item.name, (item.status as Row).state, item.canDelete])).toEqual([["Vacances de Noël", "current", false], ["Journée pédagogique", "ended", false]]);
+  });
+
+  it("fixer la fin d'un congé, congé après coup, congé d'un seul jour ; deux congés ne se croisent pas", async () => {
+    const { db } = fakeDb(seed());
+    const { id } = await call(saveStaffLeave, db, admin, sick);
+    await expect(call(saveStaffLeave, db, admin, { ...sick, from: "2027-02-01", to: "2027-02-02" })).rejects.toMatchObject({ code: "leave-overlap" });
+    await call(saveStaffLeave, db, admin, { ...sick, id, version: 1, to: "2026-12-28" });
+    await call(saveStaffLeave, db, admin, { ...sick, from: "2027-02-01", to: "2027-02-01" });
+    await call(saveStaffLeave, db, admin, { personId: "prof1", type: "bereavement", from: "2026-11-16", to: "2026-11-18" });
+    expect((await view(db, admin)).leaves.map((leave) => leave.status)).toEqual([{ state: "current", day: 5, total: 8, percent: 63 }, { state: "upcoming", inDays: 38, total: 1 }, { state: "ended", total: 3 }]);
+  });
+
+  it("saisies refusées : « Autre » sans motif, dates à l'envers, section inconnue ou double, personne d'une autre école", async () => {
+    const { db, rows } = fakeDb(seed());
+    const before = rows.size;
+    for (const patch of [{ type: "other", reason: " " }, { type: "vacances" }, { from: "2026-12-30", to: "2026-12-29" }, { from: "30/12/2026" }]) await expect(call(saveStaffLeave, db, admin, { ...sick, ...patch })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(call(saveStaffLeave, db, admin, { ...sick, personId: "adminb" })).rejects.toMatchObject({ statusCode: 404 });
+    const range = { section: "Primaire", from: "2027-01-10", to: "2027-01-12" };
+    for (const patch of [{ name: "" }, { ranges: [] }, { ranges: [{ ...range, section: "CTEB" }] }, { ranges: [range, range] }, { ranges: [range, { ...range, section: null }] }, { ranges: [{ ...range, to: null }] }]) await expect(call(saveSchoolPause, db, admin, { ...noel, ...patch })).rejects.toMatchObject({ statusCode: 400 });
+    expect(rows.size).toBe(before);
+  });
+});
+
+describe("Qui voit quoi", () => {
+  it("autres rôles : lecture seule, « En congé » et les dates ; ni type, ni motif, ni auteur", async () => {
+    const { db } = fakeDb(seed());
+    await call(saveSchoolPause, db, admin, noel);
+    await call(saveStaffLeave, db, admin, sick);
+    for (const caller of [who("caisse", "cashier"), who("etudes", "study_director"), who("prof1", "teacher")]) {
+      const seen = await view(db, caller);
+      expect(seen).toMatchObject({ canEdit: false, leaves: [{ personName: "Caissier Fictif", from: "2026-12-21", to: null }] });
+      expect(seen).not.toHaveProperty("people");
+      for (const secret of ["genou", "sickness", "reason", "\"type\"", "createdBy"]) expect(JSON.stringify(seen)).not.toContain(secret);
+      await expect(call(saveSchoolPause, db, caller, noel)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(call(saveStaffLeave, db, caller, sick)).rejects.toMatchObject({ statusCode: 403 });
+    }
+  });
+
+  it("parent : seulement les vacances de la section de son enfant, avec la reprise ; jamais un congé", async () => {
+    const { db } = fakeDb(seed());
+    await call(saveSchoolPause, db, admin, noel);
+    await call(saveSchoolPause, db, admin, { name: "Examens", ranges: [{ section: "Secondaire", from: "2027-02-01", to: "2027-02-03" }] });
+    await call(saveStaffLeave, db, admin, sick);
+    const seen = await view(db, who("parent", "parent"));
+    expect(seen).not.toHaveProperty("leaves");
+    expect(seen.pauses).toHaveLength(1);
+    expect(seen.pauses[0]).toMatchObject({ name: "Vacances de Noël", ranges: [{ section: "Primaire", from: "2026-12-24", to: "2027-01-04", resume: "2027-01-05" }] });
+    expect(JSON.stringify(seen)).not.toContain("Secondaire");
+  });
+
+  it("jamais une autre école, ni un compte désactivé, ni un rôle emprunté", async () => {
+    const { db } = fakeDb(seed());
+    const { id } = await call(saveSchoolPause, db, admin, noel);
+    for (const caller of [who("adminb", "school_admin", "b"), who("ancien", "secretary"), who("caisse", "school_admin")]) await expect(view(db, caller)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(call(saveSchoolPause, db, who("adminb", "school_admin", "b"), { schoolId: "b", name: "x", ranges: [{ section: null, from: "2027-01-10", to: "2027-01-10" }], id, version: 1 })).rejects.toMatchObject({ statusCode: 404 });
+  });
+});

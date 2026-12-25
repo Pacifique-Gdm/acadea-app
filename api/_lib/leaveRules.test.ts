@@ -1,0 +1,65 @@
+// Calculs de « Vacances et congés » : jours comptés, statuts, reprise, minuit à l'heure de l'école.
+import { describe, expect, it } from "vitest";
+import { canDelete, daysBetween, leaveOn, pauseOn, pauseStatus, periodStatus, resumeDate, schoolPauseOn, schoolPauseUntil, schoolToday, validDay } from "./leaveRules.js";
+
+const noel = { name: "Vacances de Noël", ranges: [{ section: "Primaire", from: "2026-12-24", to: "2027-01-04" }, { section: "Secondaire", from: "2026-12-24", to: "2027-01-02" }] };
+
+describe("Nombre de jours et statuts", () => {
+  it("premier et dernier jour compris, au-delà du mois, de l'année et d'un 29 février", () => {
+    expect([["2026-12-24", "2027-01-04"], ["2026-12-24", "2027-01-02"], ["2027-01-15", "2027-01-15"], ["2026-12-01", "2027-03-07"], ["2028-02-28", "2028-03-01"]].map(([from, to]) => daysBetween(from, to))).toEqual([12, 10, 1, 97, 3]);
+  });
+  it("à venir, en cours (premier et dernier jour), terminé", () => {
+    const at = (today: string) => periodStatus({ from: "2026-12-24", to: "2027-01-04" }, today);
+    expect(at("2026-12-23")).toEqual({ state: "upcoming", inDays: 1, total: 12 });
+    expect(at("2026-12-24")).toEqual({ state: "current", day: 1, total: 12, percent: 8 });
+    expect(at("2027-01-04")).toEqual({ state: "current", day: 12, total: 12, percent: 100 });
+    expect(at("2027-01-05")).toEqual({ state: "ended", total: 12 });
+    expect(periodStatus({ from: "2027-01-15", to: "2027-01-15" }, "2026-12-25")).toMatchObject({ state: "upcoming", inDays: 21, total: 1 });
+  });
+  it("fin pas encore fixée : en cours, sans total ni barre", () => {
+    expect(periodStatus({ from: "2026-12-21", to: null }, "2026-12-25")).toEqual({ state: "current", day: 5, total: null, percent: null });
+  });
+  it("une pause aux dates différentes reste en cours tant qu'une section est en pause", () => {
+    expect(pauseStatus(noel, "2027-01-03")).toMatchObject({ state: "current", day: 11, total: 12, rows: [{ status: { state: "current" } }, { status: { state: "ended" } }] });
+    expect(pauseStatus(noel, "2027-01-05").state).toBe("ended");
+    expect(pauseStatus(noel, "2026-12-20")).toMatchObject({ state: "upcoming", inDays: 4 });
+  });
+  it("on supprime seulement ce qui est à venir pour toutes les sections", () => {
+    expect([canDelete(noel, "2026-12-23"), canDelete(noel, "2026-12-24"), canDelete({ from: "2026-12-21", to: null }, "2026-12-25")]).toEqual([true, false, false]);
+  });
+  it("dates impossibles refusées", () => {
+    expect(["2026-02-30", "2026-13-01", "24/12/2026", "", null].map(validDay)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("Heure de l'école", () => {
+  it("le jour change à minuit à Lubumbashi (UTC+2), une heure avant Kinshasa (UTC+1)", () => {
+    const now = Date.parse("2026-12-23T22:30:00Z");
+    expect(schoolToday(now, "Africa/Lubumbashi")).toBe("2026-12-24");
+    expect(schoolToday(now, "Africa/Kinshasa")).toBe("2026-12-23");
+    expect(schoolToday(Date.parse("2026-12-23T22:00:00Z"), "Africa/Lubumbashi")).toBe("2026-12-24");
+    expect(schoolToday(Date.parse("2026-12-23T21:59:59Z"), "Africa/Lubumbashi")).toBe("2026-12-23");
+  });
+});
+
+describe("Qui est en pause ou en congé", () => {
+  const sections = ["Primaire", "Secondaire"];
+  it("chaque section a ses dates ; l'école est fermée seulement si toutes le sont", () => {
+    expect([pauseOn([noel], "Primaire", "2027-01-03"), pauseOn([noel], "Secondaire", "2027-01-03")].map(Boolean)).toEqual([true, false]);
+    expect([schoolPauseOn([noel], sections, "2027-01-02"), schoolPauseOn([noel], sections, "2027-01-03")].map(Boolean)).toEqual([true, false]);
+    expect(schoolPauseUntil([noel], sections, "2026-12-25")).toBe("2027-01-02");
+    expect(schoolPauseUntil([noel], sections, "2027-01-03")).toBeNull();
+    expect(Boolean(schoolPauseOn([{ name: "x", ranges: [{ section: null, from: "2026-12-25", to: "2026-12-25" }] }], sections, "2026-12-25"))).toBe(true);
+  });
+  it("congé sans fin : la personne reste en congé ; jamais une autre personne", () => {
+    const leaves = [{ personId: "p", from: "2026-12-21", to: null }];
+    expect([leaveOn(leaves, "p", "2027-03-01"), leaveOn(leaves, "p", "2026-12-20"), leaveOn(leaves, "q", "2027-03-01")].map(Boolean)).toEqual([true, false, false]);
+  });
+  it("reprise : ni samedi, ni dimanche, ni jour d'une autre pause", () => {
+    expect(resumeDate([noel], "Primaire", "2027-01-04")).toBe("2027-01-05");
+    expect(resumeDate([noel], "Secondaire", "2027-01-02")).toBe("2027-01-04"); // samedi 2 → lundi 4
+    expect(resumeDate([noel], "Secondaire", "2027-01-01")).toBe("2027-01-04"); // vendredi 1 → lundi 4
+    const autre = { name: "Journée pédagogique", ranges: [{ section: null, from: "2027-01-05", to: "2027-01-05" }] };
+    expect(resumeDate([noel, autre], "Primaire", "2027-01-04")).toBe("2027-01-06");
+  });
+});

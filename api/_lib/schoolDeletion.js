@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 export const SCHOOL_OWNED_COLLECTIONS = Object.freeze([
   "users", "schoolYears", "students", "teachers", "parents", "classes", "feeTypes",
   "payments", "expenses", "cashInflows", "financialCounters", "financialCashTotals", "financialIdempotency", "grades", "attendance",
-  "attendanceSettings", "biometricTerminals", "biometricTerminalKeys", "biometricTerminalCoverage", "biometricPassages", "biometricPersonNumbers", "staffAttendance", "staffSchedules", "bulletins", "documents", "announcements", "messages",
+  "attendanceSettings", "biometricTerminals", "biometricTerminalKeys", "biometricTerminalCoverage", "biometricPassages", "biometricPersonNumbers", "staffAttendance", "staffSchedules", "schoolPauses", "staffLeaves", "bulletins", "documents", "announcements", "messages",
   "notifications", "auditLogs", "valves", "conversations", "parentDailyMessageLimits",
   "disciplineSanctions", "correspondences", "secretaryReports", "secretaryCounters",
   "studentMedicalRecords", "aiUsageLogs", "schoolLogos", "studentChangeLogs",
