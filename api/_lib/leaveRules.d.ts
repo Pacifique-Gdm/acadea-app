@@ -1,0 +1,17 @@
+type Range = { from: string; to: string | null };
+type SectionRange = { section: string | null; from: string; to: string };
+type Status = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };
+type Pause = { name: string; ranges: SectionRange[] };
+export const LEAVE_TYPES: Readonly<{ maternity: string; sickness: string; accident: string; bereavement: string; other: string }>;
+export function addDays(date: string, count: number): string;
+export function daysBetween(from: string, to: string): number;
+export function validDay(value: unknown): boolean;
+export function schoolToday(nowMs: number, timeZone: string): string;
+export function periodStatus(range: Range, today: string): Status;
+export function pauseStatus(pause: Pause, today: string): Status & { rows: (SectionRange & { status: Status })[] };
+export function canDelete(item: Range | Pause, today: string): boolean;
+export function pauseOn(pauses: Pause[] | undefined, section: string | null | undefined, date: string): Pause | null;
+export function schoolPauseOn(pauses: Pause[] | undefined, sections: string[] | undefined, date: string): Pause | null;
+export function leaveOn<T extends { personId: string; from: string; to: string | null }>(leaves: T[] | undefined, personId: string, date: string): T | null;
+export function resumeDate(pauses: Pause[], section: string | null, to: string, options?: { sections?: string[]; hasCourse?: (section: string | null, date: string) => boolean }): string | null;
+export function schoolPauseUntil(pauses: Pause[], sections: string[], date: string): string | null;

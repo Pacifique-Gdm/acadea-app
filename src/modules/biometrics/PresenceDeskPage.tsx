@@ -17,7 +17,7 @@ import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
   acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
-  deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
+  deletedTerminalText, lastTerminalSend, lateRuleNote, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -327,7 +327,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
             const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
               <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
-                <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : "", deletedTerminalText(passage)].filter(Boolean).join(" · ")}</small></div>
+                <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : "", lateRuleNote(passage), deletedTerminalText(passage)].filter(Boolean).join(" · ")}</small></div>
               <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></div>
             </div>;
           })}
@@ -345,7 +345,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
                 <td className="whitespace-nowrap px-3 py-2 font-mono">{passage.personNumber}</td>
                 <td className="px-3 py-2">{nameOf(passage)}</td>
                 <td className="px-3 py-2">{detailOf(passage) || "—"}</td>
-                <td className="px-3 py-2">{verificationLabel(passage.verification)}{deletedTerminalText(passage) && <small className="block text-xs text-slate-600">{deletedTerminalText(passage)}</small>}</td>
+                <td className="px-3 py-2">{verificationLabel(passage.verification)}{lateRuleNote(passage) && <small className="block text-xs text-slate-600">{lateRuleNote(passage)}</small>}{deletedTerminalText(passage) && <small className="block text-xs text-slate-600">{deletedTerminalText(passage)}</small>}</td>
                 <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></td>
               </tr>;
             })}</tbody>
