@@ -13,13 +13,13 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Élèves : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé ; sinon « Pas encore arrivé », « En attente », « À vérifier » ou « Vacances » (écran, PDF, Accueil)
 - Parents : message d'absence seulement à la fin de la vacation
 
+## [1.101.1] — 2026-12-25 — Correction
+- Fiche de présence : l'état de la présence par terminal est vérifié d'abord, sans faux chargement ; message plus clair ; boutons jamais coupés à 320
+
 ## [1.101.0] — 2026-12-25 — Fonctionnalité
 - Indisponibilité des enseignants : « Chaque semaine » ou « Une seule date », avec l'effet sur les cours avant l'envoi
 - « Chaque semaine » se demande avant la publication de l'horaire ; ensuite, seule « Une seule date » est possible, et une demande « Chaque semaine » encore en attente ne peut plus être validée
 - Directeur des études : les classes à remplacer se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
-
-## [1.100.1] — 2026-12-25 — Correction
-- Fiche de présence : l'état de la présence par terminal est vérifié d'abord, sans faux chargement ; message plus clair ; boutons jamais coupés à 320
 
 ## [1.100.0] — 2026-12-25 — Fonctionnalité
 - Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
