@@ -14,7 +14,7 @@ describe("Accueil : petites icônes, 3 cartes par rangée (téléphone et ordina
   it("Conseiller pédagogique : les 6 cartes ont une icône", () => {
     const portal = read("./PedagogicalAdvisorPortal.tsx");
     expect((between(portal, "const cards = [", "] as const;").match(/, [A-Z][A-Za-z]+\],/g) ?? []).length).toBe(5);
-    expect(portal).toContain("...cards.map(([label, value, tone, icon]) => ({ label, value: value ?? (overview.error ? \"—\" : undefined), tone, icon }))");
+    expect(portal).toContain("...cards.map(([label, value, tone, icon]) => ({ label, value, missing: overview.error ? \"—\" : undefined, tone, icon }))");
     expect(portal).toContain('icon: ClipboardCheck, onClick: () => setActiveTab("visits")');
   });
 

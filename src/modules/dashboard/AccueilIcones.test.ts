@@ -27,11 +27,11 @@ describe("Accueil de l'école : icônes des cartes", () => {
   });
 
   it("le chiffre reste le même, l'icône est décorative ; sans icône, rien ne change", () => {
-    const html = renderToStaticMarkup(createElement(SphereGrid, { items: [{ label: "Nombre total d'élèves", value: 18642, tone: "bleu", icon: GraduationCap }] }));
+    const html = renderToStaticMarkup(createElement(SphereGrid, { memory: "", items: [{ label: "Nombre total d'élèves", value: 18642, tone: "bleu", icon: GraduationCap }] }));
     expect(html).toContain('class="sphere-block sphere-block--icones"');
     expect(html).toContain('<span class="sphere-icone" aria-hidden="true"><svg');
     expect(html).toContain(`<span class="sphere-value">${formatCount(18642)}</span>`);
-    const plain = renderToStaticMarkup(createElement(SphereGrid, { items: [{ label: "Caissiers", value: 3, tone: "ciel" }] }));
+    const plain = renderToStaticMarkup(createElement(SphereGrid, { memory: "", items: [{ label: "Caissiers", value: 3, tone: "ciel" }] }));
     expect(plain).toContain('<div class="sphere-block" data-testid="sphere-grid">');
     expect(plain).not.toContain("sphere-icone");
   });
