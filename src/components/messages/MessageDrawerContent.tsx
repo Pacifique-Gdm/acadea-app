@@ -313,7 +313,7 @@ export function MessageDrawerContent({
         <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
         </p>
-        <p className="msg-texte msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+        <p data-texte-libre className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
         <MessageAttachments message={message} />
         <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} senderRole={senderRoleOf(message)} />
         <p className="msg-texte-doux mt-2 text-xs">{formatFeedDate(message.createdAt)}</p>
@@ -331,7 +331,7 @@ export function MessageDrawerContent({
           </span>
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
-        <p className="msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        <p data-texte-libre className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
         <ButtonBar phoneOnly className="mt-3">
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>

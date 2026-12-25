@@ -34,7 +34,3 @@ html.dark .msg-carte .msg-texte-doux { color: #cbd5e1; }
 html.dark .msg-badge-recu { background-color: #bfdbfe; color: #172554; }
 html.dark .msg-badge-envoye { background-color: #cbd5e1; color: #0f172a; }
 html.dark .msg-transfert { border-color: #64748b; }
-
-/* 19/12/2026 (lot « Petits défauts », demande de Pacifique) : le texte des messages de la Messagerie est
- * JUSTIFIÉ (aligné à gauche et à droite), téléphone et ordinateur ; les mots longs sont coupés proprement. */
-.msg-texte-justifie { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }

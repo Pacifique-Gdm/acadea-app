@@ -1,3 +1,0 @@
-/* 21/12/2026 (demande de Pacifique) : dans la fenêtre « Supprimer le terminal », le texte du cadre rouge est
- * JUSTIFIÉ, avec des coupures de mots en français ; le nom et le numéro de série ne sont jamais coupés (voir la fenêtre). */
-.terminal-suppression-justifiee { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }

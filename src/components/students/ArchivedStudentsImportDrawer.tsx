@@ -17,7 +17,6 @@ import { traceLabel } from "./yearPassageTrace";
 import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
 import { Matricule } from "../ui/Matricule";
-import "./passageExplication.css";
 import { ButtonBar } from "../ui/ButtonBar";
 export { traceLabel };
 
@@ -206,7 +205,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       </ButtonBar>
       {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
       {view === "passage" && <>
-      <Notice tone="info" className="passage-explication-justifiee">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
+      <Notice tone="info">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
       {!canImport ? <Notice tone="error" role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</Notice>
         : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
           : <>

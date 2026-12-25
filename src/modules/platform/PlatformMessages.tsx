@@ -214,7 +214,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         return <article key={message.id} className={`rounded border p-3 text-sm ${received ? "border-blue-100 bg-blue-50" : "border-slate-100 bg-slate-50"}`}>
           <p className="min-w-0 font-semibold">{received ? <SenderNameAndFunction name={sender.name} role={sender.role} /> : "Envoyé"}</p>
           <p className="mt-1 font-semibold text-slate-700">{message.subject}</p>
-          <p className="msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-slate-600">{message.body}</p>
+          <p data-texte-libre className="mt-1 whitespace-pre-wrap break-words text-slate-600">{message.body}</p>
           {received && <ReplyToSender onSend={(text) => submit([message.senderId], text, `Re : ${message.subject}`)} />}
         </article>;
       })}

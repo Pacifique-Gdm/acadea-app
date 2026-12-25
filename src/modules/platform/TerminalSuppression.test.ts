@@ -64,7 +64,7 @@ describe("écran du Super admin : bouton « Supprimer » d'un terminal", () => {
 
   it("texte du cadre rouge justifié, coupures de mots en français, nom et numéro de série jamais coupés", () => {
     const dialog = platform.slice(platform.indexOf("{terminalDeleteTarget && ("), platform.indexOf("{schoolDeleteTarget && ("));
-    expect(dialog).toContain('<p lang="fr" className="terminal-suppression-justifiee" data-terminal-delete-warning>');
+    expect(dialog).toContain("<p data-texte-libre data-terminal-delete-warning>"); // Règle commune du 25/12/2026 (textesJustifies.css).
     expect(dialog).toContain('<span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span>');
     expect(dialog.match(/<span className="whitespace-nowrap \[-webkit-hyphens:none\] \[hyphens:none\]">\{terminalDeleteTarget\.serialNumber\}<\/span>/g)).toHaveLength(2);
   });
