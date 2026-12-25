@@ -7,7 +7,7 @@ import { ActivityHistoryContent } from "../../components/history/ActivityHistory
 import { TeacherBottomNavigation } from "../../components/layout/TeacherBottomNavigation";
 import type { TeacherTab } from "../../components/layout/teacherNavigation";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { orderedStudyDays, schoolCivilDateLabel, schoolStudyDay, teacherNextAvailableCourse, studyDayLabels, teacherEntriesForDay, weeklyWorkload } from "./teacherPortalData";
+import { orderedStudyDays, courseSuspension, schoolCivilDateLabel, schoolStudyDay, teacherNextAvailableCourse, studyDayLabels, teacherEntriesForDay, weeklyWorkload } from "./teacherPortalData";
 import { useTeacherPortalData } from "./useTeacherPortalData";
 import { TeacherAvailabilityRequestsDrawer } from "./TeacherAvailabilityRequestsDrawer";
 import { TeacherGradingDrawer } from "./TeacherGradingDrawer";
@@ -16,8 +16,9 @@ import { GradeValidationContent } from "../studies/GradeValidationContent";
 import { teacherClassScopeLabel } from "./teacherCourseLabels";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
-import { schoolCivilDate, schoolCourseSuspended } from "../studies/schoolCalendar";
-import { useSchoolCalendar } from "../studies/useSchoolCalendar";
+import { schoolCivilDate } from "../studies/schoolCalendar";
+import { useSchoolLeave } from "../leave/useSchoolLeave";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { studyClassSection } from "../studies/teacherAssignmentScope";
 import { teacherDashboardYear } from "./teacherDashboardYear";
 import { useTeacherSchoolYears } from "./useTeacherSchoolYears";
@@ -58,8 +59,8 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const dashboardYear = resolvedYear?.status === "active" ? resolvedYear.year : undefined;
   const displayedYearId = activeTab === "dashboard" ? dashboardYear?.id ?? "" : year.id;
   const data = useTeacherPortalData(user, school.id, displayedYearId, refreshToken);
-  const calendarState = useSchoolCalendar(user, school.id, dashboardYear?.id);
-  const calendar = !calendarState.loading && !calendarState.error && (calendarState.calendar?.status === "validated" || calendarState.calendar?.sectionStatus) ? calendarState.calendar : undefined;
+  const schoolLeave = useSchoolLeave(school.id, { refreshToken });
+  const away = useMemo(() => schoolLeave.view && { personId: user.id, pauses: schoolLeave.view.pauses, leaves: schoolLeave.view.leaves }, [schoolLeave.view, user.id]);
   const dashboardMessage = schoolYears.loading ? "Chargement de l’année scolaire active…"
     : schoolYears.error ? "Impossible de charger l’année scolaire active."
     : resolvedYear?.status === "missing" ? "Aucune année scolaire active n'est définie pour cet établissement."
@@ -75,14 +76,14 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const canShowCourses = !dashboardMessage && data.activeTimetable?.schoolYearId === dashboardYear?.id;
   const periods = useMemo(() => [...data.periods].filter((item) => item.active).sort((left, right) => left.order - right.order), [data.periods]);
   const today = useMemo(() => canShowCourses ? teacherEntriesForDay(data.entries, periods, schoolStudyDay(now, school.timeZone)) : [], [canShowCourses, data.entries, periods, now, school.timeZone]);
-  const next = useMemo(() => teacherNextAvailableCourse(canShowCourses ? data.entries : [], periods, now, school.timeZone, Boolean(data.activeTimetable), calendar, data.classes), [canShowCourses, data.entries, periods, now, school.timeZone, data.activeTimetable, calendar, data.classes]);
+  const next = useMemo(() => teacherNextAvailableCourse(canShowCourses ? data.entries : [], periods, now, school.timeZone, Boolean(data.activeTimetable), away, data.classes), [canShowCourses, data.entries, periods, now, school.timeZone, data.activeTimetable, away, data.classes]);
   // Lot 26b : le Menu reste toujours affiché ; seuls les boutons liés au profil pédagogique attendent.
   const menuProfile = teacherMenuProfileState(data);
   const feeAllocationVisible = useFeeAllocationVisible(user);
   const label = (items: Array<{ id: string; name: string }>, id: string, fallback: string) => items.find((item) => item.id === id)?.name ?? fallback;
   const classLabel = (classId: string, assignmentId: string) => { const name = label(data.classes, classId, "Classe non renseignée"); const assignment = data.assignments.find((item) => item.id === assignmentId); return assignment ? teacherClassScopeLabel(name, assignment, data.classes) : name; };
   const periodLabel = (id: string) => { const period = periods.find((item) => item.id === id); return period ? `${period.label} · ${period.startTime}–${period.endTime}` : "Période indisponible"; };
-  const courseDetails = (entry: (typeof data.entries)[number], suspended = false) => <div key={entry.id} className="border-t border-slate-100 py-2 first:border-t-0 first:pt-0 last:pb-0"><p className="font-bold text-ink">{label(data.subjects, entry.subjectId, "Matière non renseignée")}{suspended && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Suspendu</span>}</p><p className="mt-1 text-sm text-slate-600">{classLabel(entry.classId, entry.assignmentId)} · {periodLabel(entry.periodId)}</p>{data.rooms.find((room) => room.id === entry.roomId)?.name && <p className="mt-1 text-xs font-semibold text-blue-700">Salle : {label(data.rooms, entry.roomId ?? "", "")}</p>}</div>;
+  const courseDetails = (entry: (typeof data.entries)[number], suspended = "") => <div key={entry.id} className="border-t border-slate-100 py-2 first:border-t-0 first:pt-0 last:pb-0"><p className="font-bold text-ink">{label(data.subjects, entry.subjectId, "Matière non renseignée")}{suspended && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{suspended}</span>}</p><p className="mt-1 text-sm text-slate-600">{classLabel(entry.classId, entry.assignmentId)} · {periodLabel(entry.periodId)}</p>{data.rooms.find((room) => room.id === entry.roomId)?.name && <p className="mt-1 text-xs font-semibold text-blue-700">Salle : {label(data.rooms, entry.roomId ?? "", "")}</p>}</div>;
   const courseCard = (entry: (typeof data.entries)[number]) => <article key={entry.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">{courseDetails(entry)}</article>;
 
   return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); }, retryFailed: data.retry })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
@@ -98,7 +99,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         { label: "Affectations actives", value: figuresLoading ? undefined : data.assignments.length, tone: "vert" },
       ]} memory={`enseignant|${user.id}|${school.id}|${school.activeSchoolYearId ?? ""}|${currentSchoolDay?.weekday ?? ""}`} />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-        <DashboardCard title={currentSchoolDay?.weekday ? `Cours aujourd'hui – ${currentSchoolDay.weekday}` : "Cours aujourd'hui"} icon={CalendarDays}>{dashboardMessage ? dashboardNotice : !canShowCourses ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : today.length ? <div className="grid gap-2">{today.map((entry) => { const period = periods.find((item) => item.id === entry.periodId); const studyClass = data.classes.find((item) => item.id === entry.classId); const section = studyClass ? studyClassSection(studyClass, data.classes) : undefined; return courseDetails(entry, Boolean(civilDate && period && schoolCourseSuspended(calendar, civilDate, period.startTime, period.endTime, section))); })}</div> : <p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p>}</DashboardCard>
+        <DashboardCard title={currentSchoolDay?.weekday ? `Cours aujourd'hui – ${currentSchoolDay.weekday}` : "Cours aujourd'hui"} icon={CalendarDays}>{dashboardMessage ? dashboardNotice : !canShowCourses ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : today.length ? <div className="grid gap-2">{today.map((entry) => { const studyClass = data.classes.find((item) => item.id === entry.classId); const section = studyClass ? studyClassSection(studyClass, data.classes) : undefined; return courseDetails(entry, civilDate ? courseSuspension(away, civilDate, section) : ""); })}</div> : <p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p>}</DashboardCard>
         <DashboardCard title="Prochain cours" icon={Clock3} tone="bg-violet-50 text-violet-700">{dashboardMessage ? dashboardNotice : next.status === "before" || next.status === "during" || next.status === "between" || next.status === "future" ? <><p className="mb-2 text-sm font-semibold text-violet-700">{next.status === "during" ? "Cours en cours" : next.status === "future" ? `Prochain cours le : ${schoolCivilDateLabel(next.date)?.weekday} – ${schoolCivilDateLabel(next.date)?.date}` : next.status === "before" ? `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}` : `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}`}</p>{courseDetails(next.entry)}</> : <p className="text-sm text-slate-500">{next.status === "finished" ? "Vos cours de la journée sont terminés." : next.status === "no-courses" ? "Aucun prochain cours disponible." : next.status === "unpublished" ? "Aucun horaire publié pour cette année scolaire." : next.status === "overlap" ? "Des cours se chevauchent dans l’horaire publié. Contactez la Direction des études." : next.status === "incomplete" ? "Certaines périodes de l’horaire publié sont indisponibles." : "Fuseau horaire de l’établissement non configuré ou invalide."}</p>}</DashboardCard>
       </div>
     </section>}
@@ -111,6 +112,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
       families={[
         roleFamily("ecole", "Années scolaires de l’établissement.", [
           { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
+          schoolLeaveTool(school),
         ]),
         roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
         roleFamily("pedagogie", "Cotes, élèves, visites, demandes et ressources.", [

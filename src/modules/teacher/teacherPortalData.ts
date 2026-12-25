@@ -3,7 +3,9 @@ import type { AppUser } from "../../types";
 import { isSectionAllowed } from "../../utils/userSections";
 import { studyClassSection } from "../studies/teacherAssignmentScope";
 import { assignmentsForClasses, subjectsReferencedByAssignments } from "../studies/studyAssignments";
-import { schoolCivilDate, schoolCourseSuspended, type SchoolCalendar } from "../studies/schoolCalendar";
+import { schoolCivilDate } from "../studies/schoolCalendar";
+import { leaveOn, pauseOn } from "../../../api/_lib/leaveRules.js";
+import type { PauseRange } from "../../services/provisioning";
 
 export type TeacherPortalData = {
   teacher?: StudyTeacher;
@@ -97,15 +99,24 @@ export function teacherEntriesForDay(entries: TimetableEntry[], periods: Schedul
   return entries.filter((entry) => entry.active !== false && entry.dayOfWeek === day).sort((left, right) => (order.get(left.periodId) ?? Number.MAX_SAFE_INTEGER) - (order.get(right.periodId) ?? Number.MAX_SAFE_INTEGER));
 }
 
+/** Pauses de l'école et congés, vus par un enseignant (« Vacances et congés », 25/12/2026). */
+export type TeacherAway = { personId: string; pauses: { name: string; ranges: PauseRange[] }[]; leaves: { personId: string; from: string; to: string | null }[] };
+/** Cours suspendu ce jour-là : vacances de la section de la classe, ou congé de l'enseignant. Le cours reste dans l'horaire. */
+export function courseSuspension(away: TeacherAway | undefined, date: string, section: string | undefined): "Vacances" | "En congé" | "" {
+  if (!away) return "";
+  if (leaveOn(away.leaves, away.personId, date)) return "En congé";
+  return pauseOn(away.pauses, section, date) ? "Vacances" : "";
+}
+
 export type TeacherNextCourse = TeacherCourseState | { status: "future"; entry: TimetableEntry; date: string };
 
-export function teacherNextAvailableCourse(entries: TimetableEntry[], periods: SchedulePeriod[], now: Date, timeZone: string | undefined, hasPublished: boolean, calendar?: SchoolCalendar, classes: StudyClass[] = []): TeacherNextCourse {
+export function teacherNextAvailableCourse(entries: TimetableEntry[], periods: SchedulePeriod[], now: Date, timeZone: string | undefined, hasPublished: boolean, away?: TeacherAway, classes: StudyClass[] = []): TeacherNextCourse {
   if (!hasPublished) return { status: "unpublished" };
   const today = schoolCivilDate(now, timeZone);
   if (!today) return { status: "timezone-missing" };
   const byId = new Map(periods.map((period) => [period.id, period]));
   let hadCoursesToday = false;
-  for (let offset = 0; offset <= 7; offset++) {
+  for (let offset = 0; offset <= (away ? 400 : 7); offset++) {
     const date = new Date(`${today}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() + offset);
     const civil = date.toISOString().slice(0, 10);
@@ -117,7 +128,7 @@ export function teacherNextAvailableCourse(entries: TimetableEntry[], periods: S
     const available = raw.filter((entry) => {
       const period = byId.get(entry.periodId);
       const studyClass = classes.find((item) => item.id === entry.classId);
-      return period && !schoolCourseSuspended(calendar, civil, period.startTime, period.endTime, studyClass ? studyClassSection(studyClass, classes) : undefined);
+      return period && !courseSuspension(away, civil, studyClass ? studyClassSection(studyClass, classes) : undefined);
     });
     if (!available.length) continue;
     if (offset === 0) {
