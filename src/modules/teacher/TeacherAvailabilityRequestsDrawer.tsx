@@ -52,10 +52,11 @@ export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher,
 
   if (form) return <AdminDrawer key="demande" title="Nouvelle demande" closeLabel="Fermer" onClose={() => !busy && closeForm()}>
     <div className="grid gap-3">
-      <ButtonBar className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pour quand ?">
+      {/* Sous 360 de large, le rond laisse sa place au texte : les deux choix tiennent à égalité, le cadre vert montre le choix. */}
+      <ButtonBar className="grid grid-cols-2 gap-1 sm:gap-2" role="radiogroup" aria-label="Pour quand ?">
         {KINDS.map(([value, label]) => { const chosen = recurrence === value; return <button key={value} type="button" role="radio" aria-checked={chosen} onClick={() => { setRecurrence(value); setError(""); }}
-          className={`inline-flex min-h-[2.625rem] min-w-0 items-center justify-center gap-2 rounded border px-2 py-2 text-sm font-semibold ${chosen ? "border-mint bg-teal-50 text-ink ring-1 ring-mint" : "border-slate-200 bg-white text-slate-600"}`}>
-          <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full bg-white ${chosen ? "border-[5px] border-mint" : "border-2 border-slate-400"}`} />{label}</button>; })}
+          className={`inline-flex min-h-[2.625rem] min-w-0 items-center justify-center gap-1 rounded border px-2 py-2 text-sm font-semibold sm:gap-2 ${chosen ? "border-mint bg-teal-50 text-ink ring-1 ring-mint" : "border-slate-200 bg-white text-slate-600"}`}>
+          <span aria-hidden="true" className={`h-3 w-3 shrink-0 max-[359px]:hidden rounded-full bg-white sm:h-4 sm:w-4 ${chosen ? "border-4 border-mint sm:border-[5px]" : "border-2 border-slate-400"}`} />{label}</button>; })}
       </ButtonBar>
       <label className="grid gap-1 text-sm font-semibold">Date<input className="input" type="date" min={availabilityToday(school.timeZone)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold">Type d’indisponibilité<select className="input" value={type} onChange={(e) => setType(e.target.value as AvailabilityRequestType)}><option value="FULL_DAY">Journée complète</option><option value="TIME_RANGE">Plage horaire</option></select></label>
