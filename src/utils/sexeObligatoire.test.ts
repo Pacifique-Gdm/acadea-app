@@ -1,14 +1,12 @@
-// 23/12/2026 (Pacifique, « Sexe obligatoire ») : écran des élèves, marque « sexe à vérifier », message de
-// l'Administrateur et du Secrétaire, règle commune du personnel.
-import { readFileSync } from "node:fs";
+// 23/12/2026 (Pacifique, « Sexe obligatoire ») : écran des élèves, règle commune du personnel.
+// 24/12/2026 (Pacifique) : plus aucun avertissement « sexe à vérifier » ; les fiches restent comme elles sont.
+import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { emptyStudent, validateStudentForSave } from "./studentUtils";
 import { personnelGenderProblem, SEX_REQUIRED_MESSAGE } from "../../api/_lib/personName.js";
-import { SexToVerifyMark, SexToVerifyNotice, sexToVerifyMessage } from "../components/ui/SexToVerifyMark";
 import { PersonnelProfileReadOnly } from "../components/personnel/PersonnelProfileReadOnly";
-import { studentsWithSexToVerifyLocally } from "../services/studentSexToVerify";
 import type { Student } from "../types";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -22,10 +20,10 @@ describe("élèves : sexe obligatoire à l'écran", () => {
     }
   });
 
-  it("fiche « sexe à vérifier » : il faut choisir le sexe avant d'enregistrer ; le choix retire la marque", () => {
-    expect(validateStudentForSave({ ...valid(), sexToVerify: true }, "school-a", "year-a")).toContain("Sexe à vérifier");
+  it("fiche déjà « Masculin » par défaut : affichée et enregistrée telle quelle, sans avertissement", () => {
+    expect(validateStudentForSave({ ...valid(), sexToVerify: true }, "school-a", "year-a")).toBe("");
     const form = read("src/components/students/StudentForm.tsx");
-    expect(form).toContain('value={form.sexToVerify ? "" : form.sexe}');
+    expect(form).toContain("value={form.sexe} required");
     expect(form).toContain("sexToVerify: undefined })");
   });
 
@@ -36,40 +34,17 @@ describe("élèves : sexe obligatoire à l'écran", () => {
   });
 });
 
-describe("marque et message « sexe à vérifier »", () => {
-  it("marque visible dans la fiche de l'élève et dans la fiche du personnel", () => {
-    expect(renderToStaticMarkup(createElement(SexToVerifyMark, { who: "student" }))).toContain("Sexe à vérifier");
-    expect(read("src/components/students/StudentDetailPage.tsx")).toContain('{student.sexToVerify && <SexToVerifyMark who="student" />}');
-    expect(read("src/modules/menu/PersonnelDrawerContent.tsx")).toContain('{hasSexToVerify(selected, profile) && <SexToVerifyMark who="personnel" />}');
+describe("24/12/2026 : plus aucun avertissement « sexe à vérifier »", () => {
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((item) => item.isDirectory() ? files(`${dir}/${item.name}`)
+    : /\.tsx?$/.test(item.name) && !/\.test\./.test(item.name) ? [`${dir}/${item.name}`] : []);
+  it("aucun écran, PDF ni export ne montre l'avertissement", () => {
+    for (const path of files("src")) {
+      const code = read(path).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/[^\n]*/g, "");
+      expect(code, path).not.toMatch(/sexe à vérifier|SexToVerifyNotice|SexToVerifyMark|pas de sexe et/i);
+    }
   });
-
-  it("message demandé, au singulier et au pluriel, élèves et personnel", () => {
-    expect(sexToVerifyMessage("student", 3)).toBe("3 élèves n'avaient pas de sexe et ont été mis «\u00a0Masculin\u00a0» par défaut\u00a0: vérifiez et corrigez.");
-    expect(sexToVerifyMessage("personnel", 1)).toBe("1 membre du personnel n'avait pas de sexe et a été mis «\u00a0Masculin\u00a0» par défaut\u00a0: vérifiez et corrigez.");
-  });
-
-  it("le message montre la liste et disparaît quand il n'y a plus de fiche à vérifier", () => {
-    const html = renderToStaticMarkup(createElement(SexToVerifyNotice, { kind: "student", items: [{ id: "a", label: "Kabuya Aline" }, { id: "b", label: "Mbala Joseph" }] }));
-    expect(html).toContain("2 élèves");
-    expect(html).toContain("Kabuya Aline");
-    expect(html).toContain("Mbala Joseph");
-    expect(renderToStaticMarkup(createElement(SexToVerifyNotice, { kind: "student", items: [] }))).toBe("");
-  });
-
-  it("élèves à vérifier : école et année seulement, élèves actifs seulement", () => {
-    const s = (id: string, extra: Partial<Student>) => ({ ...valid(), id, nom: id, ...extra }) as Student;
-    const list = studentsWithSexToVerifyLocally([
-      s("b", { sexToVerify: true }), s("a", { sexToVerify: true }), s("c", {}), s("d", { sexToVerify: true, schoolId: "autre" }),
-      s("e", { sexToVerify: true, schoolYearId: "autre" }), s("f", { sexToVerify: true, status: "ARCHIVED" as Student["status"] }),
-    ], "school-a", "year-a");
-    expect(list.map((item) => item.id)).toEqual(["a", "b"]);
-  });
-
-  it("Administrateur et Secrétaire seulement ; l'ancienne alerte « élèves actifs sans sexe » a disparu", () => {
-    const module = read("src/modules/students/StudentsModule.tsx");
-    expect(module).toContain('const showSexToVerify = ["school_admin", "secretary"].includes(user.role) && year.status === "active";');
-    expect(module).toContain('<SexToVerifyNotice kind="student"');
-    expect(module).not.toContain("missingSexNotice");
+  it("l'ancienne alerte « élèves actifs sans sexe » ne revient pas", () => {
+    expect(read("src/modules/students/StudentsModule.tsx")).not.toContain("missingSexNotice");
     expect(read("src/modules/coordination/CoordinationStudents.tsx")).not.toContain("missingSexNotice");
     expect(read("src/hooks/useStudentStatusCounts.ts")).not.toContain("sans sexe renseigné :");
   });
@@ -95,7 +70,7 @@ describe("personnel : sexe obligatoire (règle commune du serveur)", () => {
   });
 
   it("ancienne fiche d'élève sans sexe : liste vide à choisir, jamais « Masculin » affiché sans être choisi", () => {
-    expect(read("src/components/students/StudentForm.tsx")).toContain('{(form.sexToVerify || !form.sexe) && <option value="" disabled>Sexe à vérifier : choisissez</option>}');
+    expect(read("src/components/students/StudentForm.tsx")).toContain('{!form.sexe && <option value="" disabled>Choisissez le sexe</option>}');
   });
 
   it("fiche du personnel (écran) : sans fiche administrative, le sexe gardé sur le compte est affiché", () => {

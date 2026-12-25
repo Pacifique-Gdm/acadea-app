@@ -149,6 +149,9 @@ export function weeklyCellText(record: AttendanceRecord | undefined, passages: B
 
 export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage un jour de cours déjà passé ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
 
+/** 24/12/2026 : semaine sans aucun jour où les absences comptent (école sans terminal connecté, ou avant le premier envoi). */
+export const weeklyLegendWithoutAbsence = "« Retard » en rouge ; « — » = aucune présence enregistrée ; (M) = présence saisie à la main.";
+
 type WeeklyGroup<S> = { className: string; option: string; students: S[] };
 
 export function weeklyAttendancePdfSections<S extends { id: string }>(options: {
@@ -158,8 +161,9 @@ export function weeklyAttendancePdfSections<S extends { id: string }>(options: {
   studentName: (student: S) => string;
   records: Map<string, AttendanceRecord>;
   passages: Map<string, BiometricPassageRow[]>;
+  legend?: string;
 }) {
-  const { groups, days, studentName, records, passages } = options;
+  const { groups, days, studentName, records, passages, legend = weeklyLegend } = options;
   return groups.map((group, index) =>
     presenceSection(
       `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} · ${group.students.length} élève${group.students.length > 1 ? "s" : ""}`,
@@ -177,7 +181,7 @@ export function weeklyAttendancePdfSections<S extends { id: string }>(options: {
           ],
           group.students,
           "Aucun élève pour cette sélection.", { fitContent: true }),
-        index === groups.length - 1 ? `<p class="presence-pdf-note">${weeklyLegend}</p>` : "",
+        index === groups.length - 1 ? `<p class="presence-pdf-note">${legend}</p>` : "",
       ].map(applyRedText).join(""),
     ),
   );

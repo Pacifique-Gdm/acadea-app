@@ -1,4 +1,6 @@
 import { authoritySections, comparableSection } from "./studySectionScope.js";
+import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, readAttendanceConnection } from "./attendanceConnection.js";
+import { resolveSchoolTimeZone } from "./biometricSync.js";
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 
@@ -35,6 +37,16 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     attendanceDate, status, manualReason: manualReason.trim(), expectedAttendanceVersion })).digest("hex");
   const ref = db.doc(`attendance/${id}`);
   const receiptRef = db.doc(`offlineOperationReceipts/${receiptId}`);
+  // 24/12/2026 (Pacifique) : aucune absence pour une école sans terminal connecté, ni avant le jour du premier envoi.
+  if (ABSENCE_STATUSES.includes(status)) {
+    const known = await db.doc(`offlineOperationReceipts/${receiptId}`).get();
+    const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
+    const connection = known.exists ? null : await readAttendanceConnection({ db, schoolId, timeZone: resolveSchoolTimeZone(schoolSnapshot.data()?.timeZone) });
+    if (connection && !absenceCountedOn(connection, attendanceDate)) {
+      throw new OfflineAttendanceError(409, "attendance-not-connected", connection.connected
+        ? "Absence refusée : ce jour est avant le premier envoi du terminal." : `Absence refusée. ${NOT_CONNECTED_MESSAGE}`);
+    }
+  }
   return db.runTransaction(async (transaction) => {
     const [receipt, user, school, year, student, prior] = await Promise.all([
       transaction.get(receiptRef), transaction.get(db.doc(`users/${caller.uid}`)),

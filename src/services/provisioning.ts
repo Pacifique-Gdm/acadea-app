@@ -1,3 +1,4 @@
+import type { AttendanceConnection } from "../../api/_lib/attendanceConnection.js";
 import { getCurrentFirebaseIdToken } from "./auth";
 import type { AppUser, AuditLog, ParentProfile, School, SchoolSection, SchoolYear, Student } from "../types";
 import { resolveApiUrl } from "../config/apiUrl";
@@ -630,6 +631,8 @@ export type BiometricDeskPerson = {
   terminalNumber: string | null; fingerprintAt: string | null; cardAt: string | null; last: BiometricLastPassage | null;
 };
 export type BiometricOverview = {
+  /** 24/12/2026 : école connectée à un terminal, et depuis quel jour les absences comptent. */
+  connection?: AttendanceConnection;
   scope: "students" | "teachers";
   numbers: { number: string; personType: string; personId: string }[];
   people: BiometricDeskPerson[];
@@ -640,6 +643,9 @@ export type BiometricOverview = {
 };
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
+}
+export function requestBiometricConnection(schoolId: string) {
+  return provisionSchoolAccount<AttendanceConnection>({ action: "biometric-connection", schoolId });
 }
 // Super admin seulement (oui de Pacifique, 22/12/2026) : lecture seule, matricule seul, jamais de nom ni d'argent.
 export type PlatformPassageResult = "received" | "unknown_number" | "to_check";
