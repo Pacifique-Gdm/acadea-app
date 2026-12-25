@@ -39,7 +39,7 @@ export async function parcourirRangees(p) {
   const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : STABLE ? 'stable' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecransVides: vides, ecrituresCoupees: cut, lignes: lines }));
   async function record(tab, path, st) {
     const vue = `${tab}|${st.layers.join('>')}|${st.heads}|${st.buttons.map((b) => b.genre).join(';')}`; if (views.has(vue)) return; views.add(vue);
-    if (STABLE) { lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers }); return save(); }
+    if (STABLE) { lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers }); await p.stable.controle([tab, ...path].join(' > ')); return save(); }
     if (ESPACE) return recordEspace(tab, path, st);
     const rangees = {}; for (const text of [100, 125]) for (const [w, h] of [[320, 720], [360, 780], [390, 844], [430, 932]]) { await size(w, h, text); rangees[`${w}-${text}`] = await page.evaluate(() => window.__espace.rows()); }
     await page.evaluate(() => { if (!document.getElementById('sans-transition')) { const x = document.createElement('style'); x.id = 'sans-transition'; x.textContent = '*{transition:none!important}'; document.head.append(x); } }); await size(320, 720, 100); const shot = `${key}${SUITE}-${String(lines.length + 1).padStart(3, '0')}`;

@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, test, type Browser } from "@playwright/test";
 import { activerRepartition, pageTools, ROLES, seed, serveApi, type Fixture } from "./support/ecolesFictives";
 import { fixture, origin } from "./support/emulatorRecipe";
+import { outilBarres, type DefautBarre } from "./support/controleBarres";
 import { releverMouvements, retarderDonnees, suivreBoutons, type Mouvement } from "./support/mouvements";
 import { parcourirRangees } from "./support/parcoursRangees.mjs";
 
@@ -20,16 +21,24 @@ test.use({ launchOptions: TAILLES.every((taille) => taille >= 1024) ? { ignoreDe
 const roles = (process.env.ACADEA_STABLES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]).filter((_, i) => i % PARTS === PART - 1);
 const passages = TAILLES.flatMap((taille) => roles.map((key) => ({ key, taille, nom: `${key}-${taille}` })));
 type Trouve = Mouvement & { etape: string };
-type Bilan = { vues: number; retards: number; onglets: string[]; rates: string[]; mouvements: Trouve[]; notes: string[]; erreur: string };
+type Defaut = DefautBarre & { etape: string };
+type Bilan = { barres: number; defauts: Defaut[]; vues: number; retards: number; onglets: string[]; rates: string[]; mouvements: Trouve[]; notes: string[]; erreur: string };
 
 async function parcours(browser: Browser, f: Fixture, key: string, taille: number, nom: string): Promise<Bilan> {
   let donnees!: Awaited<ReturnType<typeof retarderDonnees>>;
   const { page, context } = await f.session(browser, key, {}, undefined, async (target) => { await serveApi(target); donnees = await retarderDonnees(target, DELAI); });
   await page.setViewportSize({ width: taille, height: taille < 640 ? 800 : 900 });
   await page.addInitScript(`(${suivreBoutons.toString()})();`);
+  await page.addInitScript(`(${outilBarres.toString()})();`);
+  let barres = 0; const defauts: Defaut[] = [], vus = new Set<string>();
   const mouvements: Trouve[] = [], rates = new Set<string>(), connus = new Set<string>();
   const noter = (etape: string, list: Mouvement[]) => { for (const item of list) { const cle = [item.sorte, item.fichier, item.avant, item.apres].join("|").replace(/\d+/g, "#"); if (!connus.has(cle)) { connus.add(cle); mouvements.push({ etape, ...item }); } } };
   const stable = {
+    controle: async (etape: string) => {
+      const vu = await page.evaluate(() => (window as unknown as { __barres: () => { barres: number; defauts: DefautBarre[] } }).__barres());
+      barres += vu.barres;
+      for (const item of vu.defauts) { const cle = [item.sorte, item.fichier, item.texte].join("|").replace(/\d+/g, "#"); if (!vus.has(cle)) { vus.add(cle); defauts.push({ etape, ...item }); } }
+    },
     calme: () => donnees.calme(),
     releve: async (etape: string, charge: boolean) => { noter(etape, await releverMouvements(page).catch(() => [])); if (charge) rates.delete(etape); else rates.add(etape); },
   };
@@ -46,7 +55,7 @@ async function parcours(browser: Browser, f: Fixture, key: string, taille: numbe
     } });
   await context.close().catch(() => undefined);
   const { onglets, notes } = JSON.parse(await readFile(`${OUT}/stable-${key}-${taille}.json`, "utf8")) as { onglets: string[]; notes: string[] };
-  return { vues: result.vues, retards: donnees.total, onglets, rates: [...rates], mouvements, notes, erreur: result.erreur };
+  return { barres, defauts, vues: result.vues, retards: donnees.total, onglets, rates: [...rates], mouvements, notes, erreur: result.erreur };
 }
 
 // Largeur, place de côté, défilement et boutons ajoutés : jamais aucun écart permis.
@@ -77,7 +86,7 @@ test.beforeAll(async ({ browser }) => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const { key, taille, nom } = next;
       const bilan = await (async () => { const f = fixture(); await seed(f); await activerRepartition(f); return parcours(browser, f, key, taille, nom); })()
-        .catch((error): Bilan => ({ vues: 0, retards: 0, onglets: [], rates: [], mouvements: [], notes: [], erreur: String(error).slice(0, 900) }));
+        .catch((error): Bilan => ({ barres: 0, defauts: [], vues: 0, retards: 0, onglets: [], rates: [], mouvements: [], notes: [], erreur: String(error).slice(0, 900) }));
       await writeFile(`${OUT}/mouvements-${nom}.json`, JSON.stringify(bilan, null, 1));
       console.log(`${nom} : ${bilan.vues} vues, ${bilan.retards} réponses retardées, ${bilan.mouvements.length} mouvements, ${bilan.rates.length} écrans non chargés ${bilan.erreur}`);
       settled.get(nom)!(bilan);
