@@ -28,6 +28,7 @@ const ACTIONS = { "school-leave": readSchoolLeave, "save-school-pause": saveScho
 async function seeded() {
   const base = fakeDb({ "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
     ...Object.fromEntries(names.map(([id, role, name]) => [`users/${id}`, { role, name, schoolId: "a", status: "active", parentId: "par", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }])),
+    "attendanceSettings/attendance-settings__a__y": { schoolId: "a", schoolYearId: "y", schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"] },
     "students/e1": { schoolId: "a", schoolYearId: "y", parentId: "par", status: "ACTIVE", className: "1ère année primaire" },
     "teacherAvailabilityRequests/r": { schoolId: "a", schoolYearId: "y", teacherId: "t", userId: "luc", requestedDate: "2027-01-12", requestType: "TIME_RANGE", startTime: "10:00", endTime: "12:00", reason: "rendez-vous médical", recurrence: "SINGLE_DATE", status: "APPROVED", reviewedByName: "Kasongo Marie", reviewedByFunction: "Directeur des études", reviewedAt: "2026-12-24T09:00:00Z" } });
   const add = (action: "save-school-pause" | "save-staff-leave", by: string, body: Row) => ACTIONS[action]({ db: base.db, caller: caller(by), body: { schoolId: "a", ...body }, nowMs: NOW } as never);
@@ -211,6 +212,7 @@ for (const [width, height] of [[320, 720], [1440, 900]] as const) {
     await check(page, `role-parent-${width}-menu`);
     await page.goto("/e2e/fixtures/vacances-conges.html?vue=parent");
     await expect(page.getByText("Du 24/12/2026 au 04/01/2027, reprise le 05/01/2027")).toBeVisible();
+    await expect(page.getByText("Le 15/01/2027, reprise le 18/01/2027")).toBeVisible(); // jamais un samedi pour une école à 5 jours
     await check(page, `role-parent-${width}-accueil`);
   });
   test(`horaire : « Enseignant en congé », ${width}`, async ({ page }) => {

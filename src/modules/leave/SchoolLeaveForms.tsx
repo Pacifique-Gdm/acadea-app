@@ -64,7 +64,7 @@ export function PauseForm({ pause, sections, busy, error, onCancel, onSave }: Fo
     <label className="grid min-w-0 gap-1 text-sm font-semibold">Nom<input className="input" maxLength={80} value={name} placeholder="Ex. : Vacances de Noël" onChange={(event) => setName(event.target.value)} /></label>
     <fieldset className="grid min-w-0 gap-2"><legend className="mb-1 text-sm font-semibold">Sections concernées</legend>
       <CheckLine checked={all} onChange={(checked) => { setAll(checked); setChosen(checked ? sections : []); }}>Toutes les sections</CheckLine>
-      {sections.length > 1 && <div className="grid min-w-0 grid-cols-2 gap-2">{sections.map((section) => <CheckLine key={section} checked={all || chosen.includes(section)}
+      {sections.length > 1 && <div className="grid min-w-0 gap-2 min-[360px]:grid-cols-2">{sections.map((section) => <CheckLine key={section} checked={all || chosen.includes(section)}
         onChange={(checked) => { const next = checked ? [...selected, section] : selected.filter((item) => item !== section); setChosen(next); setAll(next.length === sections.length); }}>{section}</CheckLine>)}</div>}
     </fieldset>
     <CheckLine checked={oneDay} onChange={setOneDay}>Un seul jour</CheckLine>
