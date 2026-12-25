@@ -33,17 +33,19 @@ describe("Répartition des frais : « Consulter les versions »", () => {
 
 describe("Parents / Tuteurs sur téléphone", () => {
   const source = read("src/components/parents/ParentsDirectoryDrawer.tsx");
-  it("recherche sur toute la ligne, « Créer » et « Supp. » dans la barre commune dessous (24/12/2026), puis classes et « PDF » moitié-moitié", () => {
+  it("recherche sur toute la ligne, puis « Créer », « Supprimer », classes et « PDF » dans UNE seule barre commune (25/12/2026)", () => {
     const phone = block("/* Parents / Tuteurs sur téléphone");
     expect(phone).toContain("@media screen and (max-width: 639.98px)");
-    expect(phone).toContain("div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }");
-    expect(phone).toContain("div[data-parents-boutons], div[data-parents-ligne]:has(> [data-parents-boutons]) > label { grid-column: 1 / -1; }");
+    expect(phone).toContain("div[data-parents-recherche] input { height: 2.5rem;");
     expect(source).toMatch(/<ButtonBar className="[^"]*" data-drawer-line-group data-parents-boutons>/);
-    expect(source.match(/data-parents-ligne/g)).toHaveLength(2);
+    expect(source.match(/<ButtonBar/g)).toHaveLength(1);
+    const bar = source.slice(source.indexOf("<ButtonBar"), source.indexOf("</ButtonBar>"));
+    for (const item of ["onCreateParent", "onDeleteParent", "Toutes les classes", "printDirectory"]) expect(bar).toContain(item);
+    expect(bar).not.toContain('data-line="search"');
   });
   it("noms courts au téléphone seulement ; le nom complet reste pour l'ordinateur et les lecteurs d'écran", () => {
     expect(source).toContain('{phone ? "Créer" : "Créer un parent"}');
-    expect(source).toContain('{phone ? "Supp." : "Supprimer un parent"}');
+    expect(source).toContain('{phone ? "Supprimer" : "Supprimer un parent"}');
     expect(source).toContain('aria-label="Créer un parent"');
     expect(source).toContain('aria-label="Supprimer un parent"');
     expect(source).toContain('phone ? "Rechercher" : "Nom, téléphone ou enfant…"');

@@ -71,17 +71,30 @@ const roles = new Set(["school_admin", "cashier", "coordination_admin", "sub_coo
 /** Lot « Deux onglets » : le personnel voit le drawer seulement si une rubrique lui est partagée. */
 const staffRoles = new Set(["discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 const myShares = new Map<string, Promise<string[]>>();
+/** Dernière réponse reçue pour ce compte : l'outil est à sa place dès l'ouverture du Menu (25/12/2026). La vérification repart quand même. */
+const SHARED_KEY = "acadea-repartition-partagee:";
+const lastShared = {
+  get(uid: string) { try { const value = localStorage.getItem(SHARED_KEY + uid); return value === null ? undefined : value === "1"; } catch { return undefined; } },
+  set(uid: string, shown: boolean) { try { localStorage.setItem(SHARED_KEY + uid, shown ? "1" : "0"); } catch { /* sans stockage : l'outil arrive après la réponse */ } },
+};
+/** Réponse demandée dès la connexion, avant l'ouverture du Menu (Secrétaire). */
+export async function prepareAllocationVisibility(user: AppUser) {
+  if (!staffRoles.has(user.role) || lastShared.get(user.id) !== undefined) return;
+  const answer = await loadMySharedRubrics().catch(() => undefined);
+  if (answer) lastShared.set(user.id, answer.rubricIds.length + (answer.lineKeys ?? []).length > 0);
+}
 function useHasSharedRubrics(user: AppUser) {
   const staff = staffRoles.has(user.role);
-  const [shared, setShared] = useState<boolean | null>(staff ? null : false);
+  const [shared, setShared] = useState<boolean | null>(staff ? lastShared.get(user.id) ?? null : false);
   useEffect(() => {
     if (!staff) return;
     let alive = true;
     // Vérifié à chaque affichage du Menu : un partage retiré fait disparaître le drawer.
     // Lot « Arbre complet » : une seule ligne partagée suffit pour voir le drawer.
-    const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => [] as string[]);
-    myShares.set(user.id, pending);
-    void pending.then((ids) => { if (alive) setShared(ids.length > 0); });
+    const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => null);
+    myShares.set(user.id, pending.then((ids) => ids ?? []));
+    // Réponse ratée (réseau) : la dernière réponse connue reste ; le contenu, lui, est toujours vérifié par le serveur.
+    void pending.then((ids) => { if (ids) lastShared.set(user.id, ids.length > 0); if (alive) setShared(ids ? ids.length > 0 : lastShared.get(user.id) ?? false); });
     return () => { alive = false; };
   }, [staff, user.id]);
   return shared;
@@ -210,18 +223,22 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   // Lot 27c-1 : trois tableaux sur le même modèle (1 = élèves normaux, 2 = cas sociaux, 3 = ensemble).
   // Petit lot 1.53.5 (décision de Pacifique) : lignes « ↳ » / « ↳↳ » toutes à 0 et « Reste » à 0 % cachées, à l'écran seulement.
   const tables = useMemo(() => withHiddenZeroLines(buildAllocationTables(projection.rows)), [projection.rows]);
-  const ready = !loading && !error && !projection.error && workspaces.length > 0;
+  const loaded = !loading && !error && !projection.error && workspaces.length > 0;
   // Tant que la vérification n'a pas confirmé les données affichées : pas d'export ni de modification.
-  const current = ready && !checking;
+  const current = loaded && !checking;
   const operational = workspaces.some(w => w.ledger);
   const configurable = user.role === "school_admin" && workspaces.length === 1 && workspaces[0].canConfigure;
+  // 25/12/2026 (Pacifique) : les boutons de l'Administrateur sont là dès l'ouverture, sans attendre les données.
+  const commandsShown = configurable || (user.role === "school_admin" && loading && !workspaces.length);
   // Règle du propriétaire : la « Partie 2 — cas sociaux » n'est visible que pour l'Administrateur de l'école.
   const socialPartAllowed = user.role === "school_admin";
   // Lot « Deux onglets » : « Répartition annuelle » / « Partage répartition » (Administrateur seulement).
   const [tab, setTab] = useState<"annual" | "sharing">("annual");
   const sharing = useAllocationShares(workspaces[0]?.school.id ?? "", configurable);
   // Lot 8 : modèle de la coordination, pour l'Administrateur seulement ; sans modèle, rien ne s'affiche.
-  const { model, reload: reloadModel } = useAllocationModel(configurable ? workspaces[0].school.id : "");
+  // La carte du modèle arrive avec le tableau : elle ne pousse aucun bouton (25/12/2026).
+  const { model, checked: modelChecked, reload: reloadModel } = useAllocationModel(configurable ? workspaces[0].school.id : "");
+  const ready = loaded && (!configurable || modelChecked);
   const [useModel, setUseModel] = useState(false);
   const rubricNames = useMemo(() => new Map((workspaces[0]?.rubricCatalog ?? []).map((r) => [r.id, r.name] as const)), [workspaces]);
   // Lot « Arbre complet » : noms complets des lignes partagées seules (« R ↳ S ↳↳ C ») pour l'onglet « Partage répartition ».
@@ -286,24 +303,24 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   // 1.73.1 (Pacifique) : le contenu prend toute la hauteur visible du drawer ; la barre de défilement des tableaux
   // (dernier élément, « mt-auto ») est donc TOUJOURS collée en bas de la partie visible, tableau court ou long.
   return <div className="flex min-h-full min-w-0 flex-col gap-4 text-left" aria-label="Configuration préparatoire des répartitions" data-allocation-content>
-    {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
-    {configurable && <div className="sticky top-0 z-20 -mt-1 border-b border-slate-200 bg-white pt-1"><ButtonBar role="tablist" aria-label="Onglets de la répartition" className="grid grid-cols-2">
+    {commandsShown && <div className="sticky top-0 z-20 -mt-1 border-b border-slate-200 bg-white pt-1"><ButtonBar role="tablist" aria-label="Onglets de la répartition" className="grid grid-cols-2">
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
         className={`min-w-0 px-2 py-2 text-center text-sm ${tab === key ? "border-b-2 border-ink font-semibold text-ink" : "text-slate-600"}`} onClick={() => setTab(key)}>{label}</button>)}
     </ButtonBar></div>}
     {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={shareNames} onChanged={sharing.setShares} />}
     {!(configurable && tab === "sharing") && <>
     {/* 1.73.2 : l'état de la Répartition dans l'école (étiquette verte ou grise), pas l'année. */}
-    {ready && user.role !== 'school_admin' && <p className="flex flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
+    {(ready || loading && !staffView) && user.role !== 'school_admin' && <p className="flex min-h-5 flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
+    {commandsShown && !configurable && <><section className="rounded border p-3"><StatusLoading inline label="Chargement…" /></section><p className="rounded border p-3 text-sm font-semibold">Rubriques de l'année</p></>}
     {user.role === "school_admin" && workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation workspace={workspaces[0]} onChanged={() => void refresh("reload")}/>}
     {configurable && <RubricCatalogPanel schoolId={workspaces[0].school.id} onChanged={() => void refresh("reload")} order={rubricOrder} shares={sharing.shares} onSharesChanged={sharing.setShares} />}
     {/* Dates au choix, sur ordinateur : Du et Au sur la même ligne que les commandes (data-drawer-line, styles.css). */}
     <div className="grid min-w-0 gap-4" data-drawer-line={filter.kind === "period" && filter.value === "custom" ? "" : undefined}>
     <div className="min-w-0 max-w-full pb-1" role="region" aria-label="Commandes de répartition" data-drawer-line-group>
       {/* Version 1.15.2 : une seule ligne à parts égales, sur téléphone comme sur ordinateur ; rien ne dépasse le bord droit. */}
-      <ButtonBar className={`grid min-w-0 items-center gap-1 sm:gap-2 ${configurable ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'}`} data-allocation-commands data-drawer-line-group>
-        {configurable && <button type="button" className="primary-button button-text min-h-11 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
+      <ButtonBar className={`grid min-w-0 items-center gap-1 sm:gap-2 ${commandsShown ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'}`} data-allocation-commands data-drawer-line-group>
+        {commandsShown && <button type="button" className="primary-button button-text min-h-11 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
         <label className="min-w-0" data-line="list"><span className="sr-only">Filtre</span><select aria-label="Filtre" className="input h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" value={filter.kind} onChange={event => setFilter({ kind: event.target.value as AllocationFilter["kind"], value: event.target.value === "period" ? "year" : "", from: "", to: "" })}><option value="fee">Frais</option><option value="class">Classe</option><option value="period">Période</option></select></label>
         <label className="min-w-0" data-line="list"><span className="sr-only">Valeur du filtre</span><select aria-label="Valeur correspondante" className="input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm" value={filter.value} onChange={event => setFilter({ ...filter, value: event.target.value })}>{filter.kind === "period" ? periods.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="">{allAllocationChoiceLabel(filter.kind === "fee" ? "fee" : "class", narrowScreen)}</option>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>}</select></label>
         <Action busy={pdfBusy} busyLabel="Génération du PDF…" busyShortLabel="PDF…" disabled={!current || !hasConfiguration} className="secondary-button button-text w-full min-w-0 justify-items-center px-1 sm:px-3" onClick={() => void exportPdf()}>PDF</Action>
@@ -313,8 +330,9 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {filter.kind === "period" && <p className="text-xs text-slate-600" data-line="full">Prévu total de l’année active, indépendamment des dates sélectionnées. Encaissé sur la période : dates de comptabilisation. Le disponible cumule toutes les écritures jusqu’à sa fin, ouverture incluse.</p>}
     {filter.kind === "period" && filter.value === "custom" && <ButtonBar className="flex flex-wrap gap-2" data-drawer-line-group><label className="grid gap-1 text-sm" data-line="date">Du<input className="input" type="date" value={filter.from} onChange={(event) => setFilter({ ...filter, from: event.target.value })}/></label><label className="grid gap-1 text-sm" data-line="date">Au<input className="input" type="date" value={filter.to} onChange={(event) => setFilter({ ...filter, to: event.target.value })}/></label></ButtonBar>}
     </div>
+    {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
     {ready && hasConfiguration && <details className="text-sm"><summary className="cursor-pointer">Comprendre les montants</summary><p>Le prévu total de l’année additionne les frais nets des élèves actifs concernés, réductions et exonérations comprises, même sans paiement. Chaque paiement d'un ancien élève y est ajouté du même montant qu'à l'encaissé. Les filtres Frais et Classe réduisent ce périmètre ; les dates filtrent uniquement les encaissements. Une prise en charge non réglée n’est pas un encaissement.</p><p>La situation globale reste commune à la rubrique, jamais propre à une classe ou à un frais. Solde disponible = ouverture + encaissements cumulés − dépenses nettes cumulées. Les dépenses nettes incluent les corrections et annulations compensatoires.</p></details>}
-    {loading && <LoadingSkeleton label="Chargement de la répartition…" shape="rows" />}
+    {(loading || loaded && !ready) && <LoadingSkeleton label="Chargement de la répartition…" shape="rows" />}
     {slowCheck && checking && !loading && <div className="grid gap-1 text-xs text-slate-600"><StatusLoading label="Vérification des montants…" /><p>Les montants affichés sont en cours de vérification ; l'export attend la confirmation.</p></div>}
     {(error || projection.error) && <><ErrorNotice error={error || projection.error} onRetry={() => refresh("reload")} load="La répartition des frais n'a pas pu être chargée" />{workspaces.length > 0 && <Notice tone="wait">Les données conservées ne sont pas revérifiées. L'export et les modifications sont bloqués.</Notice>}</>}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}

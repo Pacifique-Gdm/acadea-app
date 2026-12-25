@@ -369,7 +369,7 @@ export function ParentFormEditor({
             onToggle={() => setShowParentPassword(!showParentPassword)}
           />
         )}
-        <button type="button" onClick={() => setStudentSelectorOpen(true)} className="secondary-button w-full justify-center">
+        <button type="button" onClick={() => setStudentSelectorOpen(true)} className="secondary-button button-text w-full justify-center whitespace-nowrap px-2">
           <Link2 className="h-4 w-4" /> Lier à un élève <span className="font-normal text-slate-500">(facultatif)</span>
         </button>
         {studentSelectorOpen && (

@@ -77,6 +77,6 @@ describe("Super admin en vertical : un élément par ligne", () => {
   it("deux boutons ensemble restent côte à côte, même sur téléphone (jamais un bouton seul sur sa ligne)", () => {
     for (const path of superAdminFiles) expect(read(path), path).not.toContain("grid-cols-1 gap-2 sm:grid-cols-2");
     expect(read("src/components/platform/AdCampaignsDrawer.tsx")).toContain('<ButtonBar className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>');
-    expect(read("src/modules/platform/CoordinationAdminActions.tsx")).toContain('<ButtonBar className="grid min-w-0 grid-cols-3 gap-2" data-coordinator-actions>');
+    expect(read("src/modules/platform/CoordinationAdminActions.tsx")).toContain('<ButtonBar className="flex min-w-0 gap-2" data-coordinator-actions>');
   });
 });

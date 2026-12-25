@@ -94,6 +94,13 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
     {!classes && !loadError && <LoadingSkeleton label="Chargement des classes…" shape="rows" />}
     {classes?.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Vous n'êtes titulaire d'aucune classe. Seul le titulaire valide les cotes de sa classe.</p>}
     {selected && <>
+      {/* Téléphone (24/12/2026) : Classe et Période dans la barre commune, une ligne. Ordinateur : sur une ligne. */}
+      <div className="grid gap-4" data-drawer-line><ButtonBar phoneOnly>
+        {!direction && <ChoiceList label="Classe" floating value={classId} options={classes!.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => { setClassId(value); setReport(undefined); setShowReport(false); setError(""); }} />}
+        <label className="grid content-start self-start gap-1 text-sm font-semibold" data-line="list">Période<select className="input font-normal" value={slot} onChange={(event) => { setSlot(event.target.value as EditableGradingSlot); setError(""); }}>
+          {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
+        </select></label></ButtonBar>
+      </div>
       {status && <p className="text-sm text-slate-600">{status.titular ? `${status.titular.name}, titulaire de la classe ${selected.name}` : `${selected.name} · classe sans titulaire`}</p>}
       {status && direction && status.titular && <GradeNotice tone="warning" title="Cette classe a maintenant un titulaire.">Lui seul valide les cotes.</GradeNotice>}
       {status && period && (state?.validated
@@ -105,13 +112,6 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
         : !period.canValidate ? <GradeNotice tone="warning" title="Aucun élève n'a toutes ses cotes pour cette période.">La validation est possible dès qu'un élève a un résultat complet.</GradeNotice>
         : state?.stale ? <GradeNotice tone="warning" title="Des cotes ont changé depuis votre validation.">Vérifiez la fiche, puis validez de nouveau.</GradeNotice>
         : <GradeNotice tone="warning" title="Cotes prêtes à valider.">Vérifiez la fiche, puis validez.</GradeNotice>)}
-      {/* Téléphone (24/12/2026) : Classe et Période dans la barre commune, une ligne. Ordinateur : sur une ligne. */}
-      <div className="grid gap-4" data-drawer-line><ButtonBar phoneOnly>
-        {!direction && <ChoiceList label="Classe" floating value={classId} options={classes!.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => { setClassId(value); setReport(undefined); setShowReport(false); setError(""); }} />}
-        <label className="grid content-start self-start gap-1 text-sm font-semibold" data-line="list">Période<select className="input font-normal" value={slot} onChange={(event) => { setSlot(event.target.value as EditableGradingSlot); setError(""); }}>
-          {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
-        </select></label></ButtonBar>
-      </div>
       {!status && !loadError && <LoadingSkeleton label="Chargement de l'état des cotes…" shape="rows" />}
       {status && courses.length > 0 && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
         <h3 className="font-bold">Cours de la classe · {courses.length - missing.length} sur {courses.length} encodés</h3>

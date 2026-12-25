@@ -74,7 +74,7 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     const page = admin.page;
     await page.setViewportSize(WIDE);
 
-    // 1. Sous-classe : fiche d'un nouvel élève → 7ème CTEB → « Supp. sous-classe » → A.
+    // 1. Sous-classe : fiche d'un nouvel élève → 7ème CTEB → « Supprimer sous-classe » → A.
     await students(page);
     await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "Inscrire un élève" });
@@ -83,7 +83,7 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     // (A et B) avant de cliquer, sinon la fiche répond « Cette classe n'a pas de sous-classe ».
     const subclassChoice = drawer.getByRole("combobox", { name: /^Sous-classe/ });
     await expect(subclassChoice.locator("option")).toHaveText(["Choisir une sous-classe", "A", "B"], { timeout: 30_000 });
-    await drawer.getByRole("button", { name: "Supp. sous-classe", exact: true }).click();
+    await drawer.getByRole("button", { name: "Supprimer sous-classe", exact: true }).click();
     await drawer.getByRole("button", { name: "Supprimer la sous-classe A", exact: true }).click();
     const subclassDialog = drawer.getByRole("dialog", { name: "Confirmer la suppression de sous-classe" });
     await subclassDialog.getByLabel("Confirmation de la suppression").fill("SUPPRIMER CETTE SOUS-CLASSE");

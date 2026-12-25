@@ -138,8 +138,8 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
         <Pill tone="ambre">confidentielle</Pill>
         <p className="whitespace-pre-line break-words text-left text-sm">{note.content}</p>
         {ownWrite
-          ? <>{pdf && <VisitButton icon={Download} className="mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
-            <TwoButtons><VisitButton icon={Pencil} onClick={() => { setNotice(""); setEditing({ id: note.id, studentLabel: `${note.studentName} · ${note.className}`, input: { studentId: note.studentId, noteDate: note.noteDate, kind: note.kind, content: note.content } }); }}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons></>
+          ? <TwoButtons bottom>{pdf && <VisitButton icon={Download} onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
+            <VisitButton icon={Pencil} onClick={() => { setNotice(""); setEditing({ id: note.id, studentLabel: `${note.studentName} · ${note.className}`, input: { studentId: note.studentId, noteDate: note.noteDate, kind: note.kind, content: note.content } }); }}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
           : mayDelete(note)
             ? <TwoButtons bottom>{pdf ? <VisitButton icon={Download} onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton> : <span />}<VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
             : pdf && <VisitButton icon={Download} className="mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}

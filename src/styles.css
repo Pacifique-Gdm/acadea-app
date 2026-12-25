@@ -25,6 +25,13 @@ body {
   margin: 0;
 }
 
+/* Ordinateur (Pacifique, 25/12/2026) : la place de la barre de défilement est gardée dès l’ouverture. Avant, elle
+   apparaissait avec les données et tous les boutons sautaient de 15 px. Téléphone : elle flotte, rien ne change. */
+@media screen and (min-width: 640px) {
+  html:has([aria-label="Navigation Super Administrateur"]) { scrollbar-gutter: stable; }
+  #root main.overflow-y-auto, [data-drawer-body] { scrollbar-gutter: stable; }
+}
+
 button,
 input,
 select,
@@ -529,16 +536,11 @@ html.dark .acadea-shimmer::after {
   div[data-accueil-filtres] > * { grid-column: 1 / -1; }
   div[data-accueil-filtres] > :is(button, input, .dashboard-date-field) { grid-column: auto; height: 2.625rem; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 }
-/* Parents / Tuteurs sur téléphone (15/12/2026) : recherche 50 % | « Créer » 25 % | « Supp. » 25 %, puis classes | « PDF »
-   moitié-moitié ; même hauteur, chacun sur une ligne. Rien ne change à partir de 640 px. */
+/* Parents / Tuteurs sur téléphone (25/12/2026) : la recherche seule, puis « Créer », « Supprimer », les classes et « PDF » sur
+   une seule ligne qui défile (barre commune). Rien ne change à partir de 640 px. */
 @media screen and (max-width: 639.98px) {
-  div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  div[data-parents-ligne] > :only-child { grid-column: 1 / -1; }
-  div[data-parents-boutons], div[data-parents-ligne]:has(> [data-parents-boutons]) > label { grid-column: 1 / -1; }
-  div[data-parents-ligne] :is(button, input, select) { height: 2.5rem; min-width: 0; font-size: var(--button-text-size); white-space: nowrap; }
-  div[data-parents-ligne] :is(button, select) { padding: 0 0.5rem; }
-  div[data-parents-ligne] input { padding-left: 2rem; padding-right: 0.25rem; }
-  div[data-parents-ligne] label svg { left: 0.625rem; }
+  div[data-parents-recherche] input { height: 2.5rem; min-width: 0; padding-left: 2rem; padding-right: 0.25rem; font-size: var(--button-text-size); }
+  div[data-parents-recherche] label svg { left: 0.625rem; }
 }
 /* Répartition des frais, « Consulter les versions » (15/12/2026) : un texte trop long passe sur deux lignes, centré, dans
    son bouton ; les boutons côte à côte gardent la même hauteur. */
@@ -1190,6 +1192,11 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .horaire-semaine { display: none; }
 @container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
 
+/* Place réservée à un nombre qui arrive après coup, téléphone et ordinateur : voir Reserved.tsx. */
+.reserved { display: inline-grid; justify-items: center; }
+.reserved > *, .reserved::after { grid-area: 1 / 1; }
+.reserved::after { content: attr(data-longest); visibility: hidden; height: 0; overflow: hidden; }
+
 /* Barre de boutons (demande de Pacifique, 24/12/2026), voir ButtonBar.tsx. Téléphone seulement.
    Une seule taille de texte pour les boutons des écrans : --button-text-size. Elle suit le texte agrandi.
    Colonnes « au moins le texte entier, sinon parts égales » : deux boutons qui tiennent sont à 50/50, les autres défilent. */
@@ -1210,8 +1217,15 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar] :is(button, a, label, select, input, [role="button"]),
   :root [data-button-bar] :is(button, a, label, [role="button"]) :not(svg, svg *, .sr-only) { font-size: var(--button-text-size) !important; line-height: 1.25rem; white-space: nowrap !important; }
   :root [data-button-bar] .truncate { overflow: visible; }
+  /* Groupes d'une barre (BarGroup) : effacés, leurs boutons suivent les règles de la barre. */
+  :root [data-button-bar] [data-bar-group] { display: contents !important; }
+  :root [data-bar-group] > :not(.sr-only, [data-bar-group]) { grid-area: auto !important; width: 100% !important; min-width: var(--button-min, max-content) !important; max-width: none !important; min-height: 2.5rem; margin: 0 !important; }
+  :root [data-button-bar]:has([data-bar-group] > label.grid) { align-items: end !important; }
+  :root [data-bar-group] > label:has(> :is(select, input:not([type="checkbox"], [type="radio"]))) { padding: 0 !important; }
   /* Filtres dans la barre : listes, dates et champs gardent leur valeur entière (field-sizing : la largeur suit la valeur choisie). */
   :root [data-button-bar] :is(select, input):not([type="checkbox"], [type="radio"], [type="file"]) { width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; padding-left: calc(0.5rem + var(--bar-room, 0px)); padding-right: calc(0.5rem + var(--bar-room, 0px)); field-sizing: content; }
+  /* Place réservée dès l'ouverture (buttonBarScroll.ts) : un nombre ou une année qui arrive ne pousse rien. Un texte plus long reste entier. */
+  :root [data-button-bar] select[data-reserved] { min-width: calc(var(--field-min, 0em) + 2 * var(--bar-room, 0px)) !important; }
   :root [data-button-bar] input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]) { min-width: calc(6rem + 2 * var(--bar-room, 0px)) !important; max-width: max(55vw, 100% - 8rem) !important; }
   :root [data-button-bar]:has(> label.grid) { align-items: end !important; }
   /* Dates de l'Accueil dans la barre : même hauteur que les autres filtres (40 px), sans marge ajoutée en haut et en bas. */
@@ -1224,10 +1238,18 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar][data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); }
   :root [data-button-bar][data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); }
   :root [data-button-bar][data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); }
-  /* Bouton à icône seule (Modifier, Supprimer) : l'icône reste au milieu. */
-  :root [data-button-bar] :is(button, a) > svg:only-child { margin-left: auto; margin-right: auto; }
+  /* Icône et texte collés au centre du bouton (25/12/2026). « svg:only-child » ne voit pas un texte écrit sans balise : des marges
+     automatiques sur l'icône l'éloignaient du texte. Une icône seule reste au milieu, elle aussi. */
+  :root [data-button-bar] :is(button, a):not(.hidden, [aria-haspopup]):has(> svg) { display: inline-flex !important; align-items: center; justify-content: center; gap: 0.5rem; }
   /* Bouton seul : même police, forme inchangée. */
   :root .button-text { font-size: var(--button-text-size) !important; }
+}
+/* Tablette et ordinateur (25/12/2026) : les boutons d'une barre « flex » couvrent toute la largeur quand ils tiennent ; sinon la
+   barre défile, sur une seule ligne. Les tableaux et les lignes de tiroir (« data-line ») gardent leurs largeurs. */
+@media screen and (min-width: 640px) {
+  :root [data-button-bar].flex:not(td *) { flex-direction: row; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  :root [data-button-bar].flex:not(td *) > :is(button, a, label, [role="button"]):not([data-line]) { flex: 1 0 auto; justify-content: center; text-align: center; white-space: nowrap; }
+  :root [data-button-bar].flex:not(td *) > :focus-visible { outline-offset: -2px; }
 }
 
 /* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : boutons à parts égales, même hauteur par rangée,
@@ -1256,7 +1278,8 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .sphere-block { --sphere-fond: #ffffff; --sphere-bord: #e2e8f0; --sphere-chiffre: #14213d; --sphere-muted: #64748b; min-width: 0; }
 html.dark .sphere-block { --sphere-fond: #1e293b; --sphere-bord: #334155; --sphere-chiffre: #f1f5f9; --sphere-muted: #94a3b8; }
 .sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.sphere-item { display: flex; min-width: 0; }
+/* « relative » : le texte lu seulement par les lecteurs d'écran reste dans sa carte et n'allonge pas la page. */
+.sphere-item { position: relative; display: flex; min-width: 0; }
 .sphere-content { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid var(--sphere-bord); border-radius: 4px; background: var(--sphere-fond); text-align: left; }
 button.sphere-content { cursor: pointer; }
 button.sphere-content:hover { border-color: #2a9d8f; }

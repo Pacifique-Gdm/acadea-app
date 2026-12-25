@@ -1,9 +1,10 @@
 // Défilement et fondu de la barre de boutons (voir ButtonBar.tsx). Séparé de React : l'Aperçu PDF (utils/pdf.ts) s'en sert aussi.
-const CHOSEN = '[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]';
-
-const OPENED = '[aria-expanded="true"]';
-
 export type BarEdges = { left: number; right: number };
+
+/** Boutons d'une barre ; un groupe (BarGroup) s'efface, ses boutons comptent comme ceux de la barre. */
+export function barItems(bar: Element): Element[] {
+  return [...bar.children].flatMap((child) => child.hasAttribute("data-bar-group") ? barItems(child) : [child]);
+}
 
 /** Côtés où il reste des boutons à voir (« left », « right », « left right » ou rien). */
 export function hiddenSides(scrollLeft: number, visibleWidth: number, fullWidth: number) {
@@ -39,45 +40,85 @@ export function hintRoom(visibleWidth: number, items: BarEdges[], rem: number) {
   return Math.min(rem, (visibleWidth + rem - whole[whole.length - 1].right) / (2 * whole.length));
 }
 
-/** Suit une barre : fondu au bord où il reste des boutons, bouton choisi ou atteint toujours visible. Rend la fonction qui arrête. */
+/** Place réservée d'une liste (« data-reserve » : son plus long texte attendu, par exemple « Tous (0000) »). La barre donne
+ * tout de suite cette largeur : le nombre ou l'année qui arrive plus tard ne pousse rien. Le texte est mesuré par la liste
+ * elle-même, le temps d'une mesure (attribut « label » du choix affiché, que React n'utilise pas), sans rien montrer. */
+function reservePlace(bar: HTMLElement) {
+  const room = bar.style.getPropertyValue("--bar-room"), left = bar.scrollLeft;
+  bar.style.setProperty("--bar-room", "0px");
+  for (const select of bar.querySelectorAll<HTMLSelectElement>("select[data-reserve]")) {
+    const text = select.dataset.reserve ?? "", shown = select.options[select.selectedIndex], size = parseFloat(getComputedStyle(select).fontSize);
+    if (!shown || !(size > 0) || select.dataset.reserved === text) continue;
+    const label = shown.getAttribute("label");
+    shown.setAttribute("label", text);
+    select.style.setProperty("min-width", "0", "important");
+    select.style.setProperty("width", "max-content", "important");
+    const width = select.getBoundingClientRect().width;
+    if (label === null) shown.removeAttribute("label"); else shown.setAttribute("label", label);
+    select.style.removeProperty("width");
+    select.style.removeProperty("min-width");
+    if (width <= 1) continue; // barre pas encore affichée : on mesurera quand elle aura une largeur
+    select.dataset.reserved = text;
+    select.style.setProperty("--field-min", `${Math.ceil(width / size * 100) / 100}em`); // en « em » : suit le texte agrandi
+  }
+  bar.style.setProperty("--bar-room", room || "0px");
+  if (bar.scrollLeft !== left) bar.scrollLeft = left;
+}
+
+/** Suit une barre : place réservée, fondu au bord où il reste des boutons. Rend la fonction qui arrête.
+ * Pacifique, 25/12/2026 : la barre reste au début tant qu'on ne la fait pas défiler, et la largeur des boutons est fixée dès
+ * le premier affichage. Seul le clavier (touche Tab) la déplace, pour montrer le bouton atteint ; plus jamais le bouton choisi. */
 export function followBar(bar: HTMLElement): () => void {
+  const root = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
   const mark = () => {
     const sides = hiddenSides(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
     if (bar.getAttribute("data-more") !== sides) bar.setAttribute("data-more", sides);
     if (!sides) return;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const edges = bar.getBoundingClientRect(), items = [...bar.children].map((child) => child.getBoundingClientRect());
+    const rem = root();
+    const edges = bar.getBoundingClientRect(), items = barItems(bar).map((child) => child.getBoundingClientRect());
     for (const side of ["left", "right"] as const) bar.style.setProperty(`--fade-${side}`, `${fadeWidth(edges, items, side, rem)}px`);
   };
   const hint = () => {
+    const left = bar.scrollLeft;
+    reservePlace(bar);
     bar.style.setProperty("--bar-room", "0px");
     if (bar.scrollWidth <= bar.clientWidth + 1) return;
     const start = bar.getBoundingClientRect().left - bar.scrollLeft;
-    const items = [...bar.children].map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
-    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth, items, parseFloat(getComputedStyle(document.documentElement).fontSize))}px`);
+    const items = barItems(bar).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
+    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth, items, root())}px`);
+    if (bar.scrollLeft !== left) bar.scrollLeft = left;
   };
-  const show = (item: Element | null) => {
-    if (item && bar.scrollWidth > bar.clientWidth + 1) {
-      const fade = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      bar.scrollLeft += scrollToShow(bar.getBoundingClientRect(), item.getBoundingClientRect(), fade);
-    }
+  // La marge « on devine que la barre défile » est calculée à l'ouverture, puis seulement si le téléphone tourne, si le texte
+  // est agrandi ou si un bouton s'ajoute : jamais parce qu'un texte ou un nombre vient d'arriver.
+  let width = -1, rem = 0;
+  const place = (again = false) => {
+    if (again || Math.abs(bar.clientWidth - width) > 1 || root() !== rem) { width = bar.clientWidth; rem = root(); hint(); }
     mark();
   };
-  const firstChosen = () => { hint(); show(bar.querySelector(CHOSEN)); };
-  firstChosen();
+  place();
   let frame = 0;
-  const resized = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(firstChosen); };
+  const resized = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place()); };
   bar.addEventListener("scroll", mark, { passive: true });
   const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resized);
-  const watchSizes = () => { sizes?.disconnect(); sizes?.observe(bar); for (const child of bar.children) sizes?.observe(child); };
+  const watchSizes = () => { sizes?.disconnect(); sizes?.observe(bar); for (const child of barItems(bar)) sizes?.observe(child); };
   watchSizes();
   const changes = typeof MutationObserver === "undefined" ? undefined : new MutationObserver((records) => {
-    if (records.some((record) => record.type === "childList")) watchSizes();
-    const chosen = records.find(({ type, target }) => type === "attributes" && (target as Element).matches(`${CHOSEN}, ${OPENED}`))?.target;
-    if (chosen) show(chosen as Element); else mark();
+    if (records.some(({ type, target }) => type === "childList" && (target === bar || (target as Element).hasAttribute("data-bar-group")))) { watchSizes(); place(true); } else { reservePlace(bar); mark(); }
   });
-  changes?.observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected", "aria-checked", "aria-expanded"] });
-  const focused = (event: FocusEvent) => { if ((event.target as Element).matches(":focus-visible")) show(event.target as Element); };
+  changes?.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-reserve"] });
+  let keyboard = false;
+  const key = () => { keyboard = true; }, touch = () => { keyboard = false; };
+  const focused = (event: FocusEvent) => {
+    if (keyboard && bar.scrollWidth > bar.clientWidth + 1) bar.scrollLeft += scrollToShow(bar.getBoundingClientRect(), (event.target as Element).getBoundingClientRect(), 2 * root());
+    mark();
+  };
+  addEventListener("keydown", key, true);
+  addEventListener("pointerdown", touch, true);
   bar.addEventListener("focusin", focused);
-  return () => { cancelAnimationFrame(frame); bar.style.removeProperty("--bar-room"); bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused); sizes?.disconnect(); changes?.disconnect(); bar.removeAttribute("data-more"); };
+  return () => {
+    cancelAnimationFrame(frame); sizes?.disconnect(); changes?.disconnect();
+    removeEventListener("keydown", key, true); removeEventListener("pointerdown", touch, true);
+    bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused);
+    bar.style.removeProperty("--bar-room"); bar.removeAttribute("data-more");
+  };
 }

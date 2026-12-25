@@ -1468,6 +1468,7 @@ export default function App() {
   if (validateSecretary(user)) {
     return (
       <FinancialReadinessProvider value={financialReadiness}><SecretaryPortal
+        user={user}
         initialTab={secretaryBiometricView ? "menu" : "students"}
         onActiveTabChange={setSecretaryActiveTab}
         renderHeader={() => (

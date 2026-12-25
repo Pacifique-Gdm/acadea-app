@@ -72,14 +72,15 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
         <div className="grid min-w-0 gap-1">
           <h3 className="break-words font-bold">{item.name}</h3>
           {item.option && <p className="text-sm text-slate-600">Option : {schoolOptionDisplayName(school, item.option)}</p>}
-          {state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="rows" count={1} />}
+          <div className="grid min-h-14 content-start gap-1">{state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="line" />}</div>
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
         <div className="grid gap-2">
-          <ButtonBar className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
+          {/* Les boutons arrivent avec l'état de la classe, à leur taille définitive (25/12/2026) ; leur place est gardée. */}
+          {!statuses && !error ? <div className="h-10" aria-hidden /> : <ButtonBar className={status && !status.titular ? "flex gap-2" : "button-pair"}><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
             ? <button type="button" className="primary-button" disabled={archived} onClick={() => onValidate(item.id)}>Valider</button>
-            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</ButtonBar>
-          {status && !status.titular && <button type="button" className="secondary-button w-full justify-center" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>}
+            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}
+          {status && !status.titular && <button type="button" className="secondary-button" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>}</ButtonBar>}
         </div>
       </article>;
     })}</div>

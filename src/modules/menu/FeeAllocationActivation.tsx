@@ -13,7 +13,7 @@ import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { openingPlan, reasonReady } from "./feeAllocationOpeningPlan";
 import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocationProofPhoto";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
-import { FileChooserButton, LoadingSkeleton } from "../../components/ui";
+import { FileChooserButton, LoadingSkeleton, StatusLoading } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
@@ -275,7 +275,8 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   // Version 1.15.2 : « Actualiser » devient un bouton icône, à droite de l'action principale, sur la même ligne.
   // Petit lot 1.53.4 : plus de bouton rond « Actualiser » à côté de « Active » : la flèche ronde de l'en-tête recharge.
   // Lot du 21/11 : l'icône « Actualiser » passe à l'extrémité droite de la ligne du statut.
-  const actionRow = (node: ReactNode) => <div className="flex min-w-0 flex-wrap items-center gap-2" data-allocation-action-row>{node}</div>;
+  // Rangée vide non affichée : elle ajoutait 12 px et poussait les boutons du dessous (25/12/2026).
+  const actionRow = (node: ReactNode) => node && <div className="flex min-w-0 flex-wrap items-center gap-2" data-allocation-action-row>{node}</div>;
   // Description du chargement de chaque action principale (bouton de la répartition).
   const PRIMARY_BUSY: Record<string, [string, string]> = {
     'continue': ['Vérification de la répartition…', 'Vérification…'],
@@ -287,8 +288,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   };
   const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} busyLabel={PRIMARY_BUSY[key]?.[0] ?? 'Traitement de la demande…'} busyShortLabel={PRIMARY_BUSY[key]?.[1] ?? 'Traitement…'} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
-    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
-    {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement de l'activation…" shape="rows" />}
+    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? <StatusLoading inline label="Chargement…" /> : 'État à vérifier'}</h3></div>
     {!view && actionBusy !== 'initial' && <ErrorNotice error={error} onRetry={() => void refresh()} load="L'état de la répartition n'a pas pu être chargé" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="L'état de la répartition n'a pas pu être chargé" />{view && <ErrorNotice error={error} />}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}

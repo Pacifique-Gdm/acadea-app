@@ -15,7 +15,7 @@ const FINAL = /^(enregistrer|créer$|créer l'|confirmer|publier|envoyer|valider
  * outils = texte de la fonction posée dans la page (state, measure, rows) ; connexion = ouvre la session.
  */
 export async function parcourirRangees(p) {
-  const ESPACE = p.mesure === 'espace';
+  const ESPACE = p.mesure === 'espace', STABLE = p.mesure === 'stable'; // stable (25/12/2026) : une seule taille, on note ce qui bouge sans geste
   const { page, key } = p, OUT = p.sortie, SHOTS = p.captures, SUITE = p.suite ?? '', VERSION = p.version, cut = p.coupees ?? {}, ctx = { foreign: p.foreign ?? [], photos: p.photos ?? new Set(), ...p.noms };
   const lines = [], notes = [], tried = [], skipped = new Set(), tabsSeen = [], end = Date.now() + p.budget, late = () => Date.now() > end; let failure = '', step = 'connexion';
   page.setDefaultTimeout(20000);
@@ -28,16 +28,18 @@ export async function parcourirRangees(p) {
     const seen = new Set(); st.buttons = st.buttons.map((b) => ({ ...b, genre: b.label.replace(/Eleve\w*#?( Fictif)?( Essai)?|Compte fictif[ \w-]*|Cours \w\b|Maternelle #|#ère Primaire|#ème CTEB|#ère Humanité( \w+)?|Agent fictif|(?<=^Partager ).+/g, '§') })).filter((b) => !seen.has(b.genre) && seen.add(b.genre));
     return st;
   }, { foreign: ctx.foreign });
-  async function settle(max = 40) { await page.waitForTimeout(200); let cur = await read(), last = ''; for (let i = 0; i < max; i++) { const sig = JSON.stringify([cur.layers, cur.buttons.length, cur.heads]); if (!cur.loading && sig === last) return cur; last = sig; await page.waitForTimeout(180); cur = await read(); } return cur; }
+  async function settle(max = 40) { if (!STABLE) return attendre(max); await page.waitForTimeout(120); await p.stable.calme(); let st = await attendre(max); await p.stable.calme(); if (st.loading) { await page.waitForTimeout(3000); await p.stable.calme(); st = await attendre(max); } await p.stable.releve(step, !st.loading); return st; }
+  async function attendre(max) { await page.waitForTimeout(200); let cur = await read(), last = ''; for (let i = 0; i < max; i++) { const sig = JSON.stringify([cur.layers, cur.buttons.length, cur.heads]); if (!cur.loading && sig === last) return cur; last = sig; await page.waitForTimeout(180); cur = await read(); } return cur; }
   async function size(width, height, text) { await page.setViewportSize({ width, height }); await page.evaluate((v) => { Object.defineProperty(screen, 'orientation', { configurable: true, get: () => ({ type: 'portrait-primary', angle: 0, addEventListener() {}, removeEventListener() {} }) }); document.documentElement.style.fontSize = v === 100 ? '' : `${v}%`; window.dispatchEvent(new Event('resize')); }, text); await page.waitForTimeout(130); }
-  const base = async () => { if (!ESPACE) return size(390, 844, 100); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(130); };
+  const base = async () => { if (STABLE) return; if (!ESPACE) return size(390, 844, 100); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(130); };
   // Écrans d'onglet restés vides : la preuve est gardée, jamais cachée (demande du 25/12/2026).
   const vides = [], incidents = [];
   if (ESPACE) { page.on('console', (m) => { if (m.type() === 'error') incidents.push(`console : ${m.text().slice(0, 200)}`); }); page.on('pageerror', (e) => incidents.push(`erreur : ${String(e).slice(0, 200)}`)); page.on('requestfailed', (r) => incidents.push(`requête : ${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''}`)); }
   const views = new Set();
-  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecransVides: vides, ecrituresCoupees: cut, lignes: lines }));
+  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : STABLE ? 'stable' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecransVides: vides, ecrituresCoupees: cut, lignes: lines }));
   async function record(tab, path, st) {
     const vue = `${tab}|${st.layers.join('>')}|${st.heads}|${st.buttons.map((b) => b.genre).join(';')}`; if (views.has(vue)) return; views.add(vue);
+    if (STABLE) { lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers }); await p.stable.controle([tab, ...path].join(' > ')); return save(); }
     if (ESPACE) return recordEspace(tab, path, st);
     const rangees = {}; for (const text of [100, 125]) for (const [w, h] of [[320, 720], [360, 780], [390, 844], [430, 932]]) { await size(w, h, text); rangees[`${w}-${text}`] = await page.evaluate(() => window.__espace.rows()); }
     await page.evaluate(() => { if (!document.getElementById('sans-transition')) { const x = document.createElement('style'); x.id = 'sans-transition'; x.textContent = '*{transition:none!important}'; document.head.append(x); } }); await size(320, 720, 100); const shot = `${key}${SUITE}-${String(lines.length + 1).padStart(3, '0')}`;
@@ -97,7 +99,13 @@ export async function parcourirRangees(p) {
     if (v(C.case).length) out.push('(case) 0|'); return out; }, CHAMPS);
   async function agir(jeton) { const [, sorte, i, valeur] = jeton.match(JETON); await page.evaluate((q) => { document.querySelectorAll('[data-champ]').forEach((x) => x.removeAttribute('data-champ')); const top = [...document.querySelectorAll('[data-drawer-panel],[role="dialog"]')].filter((x) => x.getClientRects().length).at(-1) ?? document; [...top.querySelectorAll(q)].filter((x) => x.getClientRects().length && !x.disabled).forEach((x, n) => x.setAttribute('data-champ', String(n))); }, CHAMPS[sorte]);
     const f = page.locator(`[data-champ="${i}"]`).first(); if (!(await f.count())) return null; if (sorte === 'recherche') { await f.fill(valeur, { timeout: 4000 }); await page.waitForTimeout(1300); } else if (sorte === 'liste') await f.selectOption({ index: Number(valeur) }, { timeout: 4000 }); else await f.click({ timeout: 4000, force: true }); return settle(); }
-  async function open() { await page.goto(p.accueil, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.locator('.mobile-bottom-navigation__item').first().waitFor({ timeout: 60000 }); await base(); }
+  async function open() {
+    await page.goto(p.accueil, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // Émulateurs trop lents : l'écran « Votre session reste active » propose « Réessayer ». Trois essais au plus, puis la mesure est ratée.
+    const barre = page.locator('.mobile-bottom-navigation__item').first();
+    for (let essai = 0; essai < 3; essai++) { if (await barre.waitFor({ timeout: 40000 }).then(() => true, () => false)) break; await page.getByRole('button', { name: 'Réessayer', exact: true }).click({ timeout: 2000 }).catch(() => {}); }
+    await barre.waitFor({ timeout: 40000 }); await base();
+  }
   async function replay(tab, path, reload) { if (reload || !(await closeAll())) await open(); else if (tabsSeen.length > 1) { await toTab(tabsSeen.find((t) => t !== tab)); } let st = await toTab(tab);
     for (const label of path) { if (JETON.test(label)) { st = await agir(label).catch(() => null); if (!st) return null; continue; } let f = st.buttons.find((b) => b.label === label); for (let i = 0; !f && i < 6; i++) { await page.waitForTimeout(400); st = await settle(); f = st.buttons.find((b) => b.label === label); } if (!f) return reload ? null : replay(tab, path, true); await press(f.id); st = await settle(); } return st; }
   const same = (a, b) => a.layers.join('>') === b.layers.join('>') && a.heads === b.heads, done = new Set();

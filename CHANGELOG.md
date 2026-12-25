@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.9] — 2026-12-25 — Correction
+- Boutons : ils ne bougent plus à l'ouverture d'un écran ; barres sur une seule ligne qui défile, mots entiers et icône près du texte
+
 ## [1.98.8] — 2026-12-25 — Correction
 - Tableaux qui défilent de côté : le tableau suit exactement le doigt, sans retour en arrière (la barre du bas de « Horaire publié » le ramenait en arrière)
 - Tableaux qui défilent de côté : les colonnes gardent la même largeur du début à la fin du geste

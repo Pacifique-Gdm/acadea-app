@@ -25,8 +25,6 @@ export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
 const twoButtons = { className: "grid min-w-0 grid-cols-2 gap-2", style: { gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" } };
 const pairButton = "w-full justify-center whitespace-nowrap px-2";
 /** « Ajouter une sous-rubrique » / « Retirer la rubrique » : 50/50  ; au téléphone, la barre commune défile si la place manque (24/12/2026). */
-const rubricPair = "grid min-w-0 grid-cols-2 gap-2";
-const rubricButton = "secondary-button w-full min-w-0 justify-center whitespace-nowrap px-2 text-center";
 
 /** Mode d'une rubrique dans un type de frais. Modèle ECP : aussi « selon la catégorie » et « Tout ce qui reste » (un seul par type). */
 function ModeSelect({ label, mode, restTaken, onChange }: { label: string; mode: RowMode; restTaken: boolean; onChange: (mode: RowMode) => void }) {
@@ -233,7 +231,10 @@ export function AllocationTemplateEditor() {
           {rubric.subRubrics.length > 0 && <div className="grid min-w-0 border-t border-slate-100">{groupLines(index, null, 2)}</div>}
           {rubric.subRubrics.length > 0 && <p className="text-right text-xs font-bold text-emerald-700">{groupTotalText(rubric.subRubrics)}</p>}
           {rubric.subRubrics.length > 0 && <p className="italic text-slate-600" data-template-sub-rest>↳ Reste ({rubric.name || "rubrique"}) : {restText(rubric)}</p>}
-          {rubric.subRubrics.length > 0 && <LineButtons mergeCount={mergeCount} addTo={addTarget ? addTarget.name.trim() || "sous-rubrique" : null}
+          <LineButtons lines={rubric.subRubrics.length > 0} canRemove={form.rubrics.length > 1}
+            onAddSub={() => update((d) => { d.rubrics[index].subRubrics.push({ id: newTemplateId(), name: "", percent: "" }); return d; })}
+            onRemove={() => { setSelection(null); update((d) => removeRubric(d, rubric.id)); }}
+            mergeCount={mergeCount} addTo={addTarget ? addTarget.name.trim() || "sous-rubrique" : null}
             onMerge={() => {
               if (!selection || mergeCount < 2) return;
               const { parentId, ids } = selection;
@@ -243,11 +244,7 @@ export function AllocationTemplateEditor() {
             onAdd={() => {
               if (!addTarget) return;
               update((d) => { const parent = d.rubrics[index].subRubrics.find((sub) => sub.id === addTarget.id); if (parent) parent.children = [...(parent.children ?? []), { id: newTemplateId(), name: "", percent: "" }]; return d; });
-            }} />}
-          <ButtonBar className={rubricPair}>
-            <button type="button" className={rubricButton} onClick={() => update((d) => { d.rubrics[index].subRubrics.push({ id: newTemplateId(), name: "", percent: "" }); return d; })}>Ajouter une sous-rubrique</button>
-            <button type="button" className={rubricButton} disabled={form.rubrics.length <= 1} onClick={() => { setSelection(null); update((d) => removeRubric(d, rubric.id)); }}>Retirer la rubrique</button>
-          </ButtonBar>
+            }} />
         </div>;
       })}
       <ButtonBar {...twoButtons}>

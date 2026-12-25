@@ -1,5 +1,5 @@
 // Écoles et comptes fictifs des 15 rôles, vrais codes serveur et outils de mesure posés dans la page.
-// Partagés par les essais qui ouvrent TOUS les écrans (captures-tous-ecrans-barre, captures-boutons-stables). Émulateurs uniquement.
+// Partagés par les essais qui ouvrent TOUS les écrans (captures-tous-ecrans-barre, boutons-stables, defilement-tous-ecrans). Émulateurs uniquement.
 import { randomUUID } from "node:crypto";
 import { Timestamp } from "firebase-admin/firestore";
 import type { BrowserContext } from "@playwright/test";

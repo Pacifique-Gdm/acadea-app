@@ -19,7 +19,7 @@ import { canonicalAnnualClassName, isEligibleForAnnualTransition, isImmediatelyP
 import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { useStudentPage } from "../../hooks/useStudentPage";
 import { countStudentStatusesWithFallback, loadAllStudentResults, STUDENT_SOURCE_PAGE_SIZE, studentQueryKey, type StudentArchiveFilter, type StudentQueryFilters } from "../../services/studentPagination";
-import { studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
+import { studentStatusChoices, studentStatusLabel, studentStatusReserve, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
 import { studentOptionFilterChoices } from "./studentOptionFilterChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -347,7 +347,7 @@ export function StudentsModule({
             </div>
           )}
           {!onPhone && searchField}
-          <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
+          <select data-reserve={studentStatusReserve(archiveFilter)} value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             {/* Ordre voulu partout : Tous, Actifs, Archivés, Filles, Garçons. */}
             {studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}
           </select>
@@ -372,7 +372,7 @@ export function StudentsModule({
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
-          <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
+          <select data-reserve="Aucune option" value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">{filterOptionChoices.length ? phone ? "Options" : "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { FileText, GraduationCap, Mail, Menu as MenuIcon, MessageSquare } from "lucide-react";
 import type { SecretaryTab } from "../../components/layout/SecretaryBottomNavigation";
+import type { AppUser } from "../../types";
 import { SectionTitle } from "../../components/ui";
 import { MENU_OPEN_EVENT } from "../../utils/menuIntent";
 
@@ -13,6 +14,7 @@ const tabContent: Record<Exclude<SecretaryTab, "students">, { title: string; des
 };
 
 export function SecretaryPortal({
+  user,
   renderHeader,
   renderStudents,
   renderCorrespondence,
@@ -23,6 +25,7 @@ export function SecretaryPortal({
   initialTab = "students",
   onActiveTabChange,
 }: {
+  user?: AppUser;
   renderHeader: () => ReactNode;
   renderStudents?: () => ReactNode;
   renderCorrespondence?: () => ReactNode;
@@ -35,6 +38,8 @@ export function SecretaryPortal({
 }) {
   const [activeTab, setActiveTab] = useState<SecretaryTab>(initialTab);
   useEffect(() => onActiveTabChange?.(activeTab), [activeTab, onActiveTabChange]);
+  // 25/12/2026 : « Répartition des frais » (si une rubrique est partagée) est à sa place dès l'ouverture du Menu.
+  useEffect(() => { if (user) void import("../menu/FeeAllocationDrawer").then((module) => module.prepareAllocationVisibility(user)).catch(() => undefined); }, [user]);
   // Rappel « Élèves à placer » : toucher le rappel ouvre le Menu.
   useEffect(() => {
     const openMenu = () => setActiveTab("menu");

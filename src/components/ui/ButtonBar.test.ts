@@ -36,10 +36,31 @@ describe("une ligne, même police, au téléphone seulement", () => {
     expect(block).toContain(':root [data-button-bar] :is(button, a, label, select, input, [role="button"]),');
     expect(block).toMatch(/\[data-button-bar\] :is\(select, input\)[^{]*\{[^}]*min-width: max-content !important;[^}]*field-sizing: content;/);
   });
-  it("rien ne change à partir de 640 px : toute la règle est réservée au téléphone", () => {
+  it("à partir de 640 px, une seule autre règle : une barre « flex » couvre la largeur ou défile, sur une ligne (25/12/2026)", () => {
     expect(block).toContain("@media screen and (max-width: 639.98px) {");
-    expect(css.replace(block, "")).not.toContain("data-button-bar");
+    const start = css.indexOf("/* Tablette et ordinateur (25/12/2026)"), wide = css.slice(start, css.indexOf("\n}\n", start) + 3);
+    expect(start).toBeGreaterThan(-1);
+    expect(wide).toContain("@media screen and (min-width: 640px) {");
+    expect(wide).toContain("flex-wrap: nowrap;");
+    expect(wide).toContain("overflow-x: auto;");
+    expect(wide).toContain("flex: 1 0 auto;");
+    for (const rule of wide.split("\n").filter((row) => row.includes("data-button-bar"))) expect(rule.trim()).toMatch(/^:root \[data-button-bar\]\.flex:not\(td \*\)/);
+    expect(css.replace(block, "").replace(wide, "")).not.toContain("data-button-bar");
     expect(css.replace(block, "")).not.toContain(".button-text");
+  });
+});
+
+describe("demandes du 25/12/2026", () => {
+  it("icône collée au texte : jamais de marge automatique sur l'icône d'un bouton de la barre", () => {
+    expect(block).not.toMatch(/svg[^{]*\{[^}]*margin-(left|right): auto/);
+    expect(block).toMatch(/:has\(> svg\) \{ display: inline-flex !important; align-items: center; justify-content: center;/);
+  });
+  it("mots entiers : aucun bouton abrégé dans les écrans", () => {
+    const files = (readdirSync("src", { recursive: true, encoding: "utf8" })).filter((file) => file.endsWith(".tsx"));
+    for (const file of files) expect(readFileSync(`src/${file}`, "utf8"), file).not.toMatch(/[>"'](Supp|Modif|Enreg|Annul|Ajout|Impr|Télé|Réinit)\./);
+  });
+  it("un groupe s'efface au téléphone : ses boutons sont sur la même ligne", () => {
+    expect(block).toContain(":root [data-button-bar] [data-bar-group] { display: contents !important; }");
   });
 });
 
@@ -137,7 +158,7 @@ const ROWS: Record<string, number> = {
   "modules/biometrics/PresenceDeskPage": 4,
   "modules/control/ControlModule": 6,
   "modules/coordination/AllocationTemplateCategories": 1,
-  "modules/coordination/AllocationTemplateEditor": 4,
+  "modules/coordination/AllocationTemplateEditor": 3,
   "modules/coordination/AllocationTemplateLines": 1,
   "modules/coordination/CoordinationControl": 1,
   "modules/coordination/CoordinationMenu": 2,

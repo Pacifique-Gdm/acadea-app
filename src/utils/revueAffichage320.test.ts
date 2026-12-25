@@ -100,7 +100,7 @@ describe("revue à 320 px : composants", () => {
     expect(lire("../modules/coordination/CoordinationMessage.tsx")).toContain('className="mt-1 shrink-0"');
   });
 
-  it("« Supp. sous-classe » attend la fin du chargement des classes", () => {
+  it("« Supprimer sous-classe » attend la fin du chargement des classes", () => {
     expect(lire("../components/students/StudentForm.tsx")).toContain("!onDeleteSubclass || !structuredClassesLoaded");
     expect(lire("../components/students/StudentRecordDrawer.tsx")).toContain("structuredClassesLoaded={structuredClassesLoaded}");
   });

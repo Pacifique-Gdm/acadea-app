@@ -126,7 +126,6 @@ export function ActivityHistoryContent({
       {!loading && <ErrorNotice error={error} onRetry={onRetry} load="L'historique n'a pas pu être chargé" />}
       {!loading && !error && <>
       <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} load="Les activités pédagogiques n'ont pas pu être chargées" /><ErrorNotice error={pedagogicalError} />
-      {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}
       {/* Administrateur, sur ordinateur : les 5 filtres sur une seule ligne (data-drawer-line, styles.css). */}
       <div className="grid min-w-0 gap-4" data-drawer-line={role === "admin" ? "tight" : undefined}>
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_160px]" data-drawer-line-group>
@@ -163,6 +162,7 @@ export function ActivityHistoryContent({
       </ButtonBar>}
       </div>
 
+      {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}
       <div className="min-w-0 max-w-full space-y-2">
         {filteredItems.length === 0 && (
           <p className="rounded border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">{role === "admin" && fromDate && fromDate === toDate && fromDate === localDateInputValue() ? "Aucune activité aujourd’hui. Changez les dates pour voir les jours précédents." : "Aucune activité disponible."}</p>

@@ -20,7 +20,7 @@ describe("drawer « Répartition des frais » (lot du 19/11)", () => {
   });
   it("sur téléphone, les commandes tiennent sur une ligne, sans défilement horizontal (1.15.2)", () => {
     expect(drawer).not.toContain("min-w-[640px]");
-    expect(drawer).toContain("configurable ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'");
+    expect(drawer).toContain("commandsShown ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'");
   });
   it("phrases exactes pour partager et retirer ; bouton désactivé sinon", () => {
     expect(SHARE_PHRASE).toBe("PARTAGER AVEC CE PERSONNEL");

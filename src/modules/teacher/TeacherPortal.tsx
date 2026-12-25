@@ -84,7 +84,8 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const courseCard = (entry: (typeof data.entries)[number]) => <article key={entry.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">{courseDetails(entry)}</article>;
 
   return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); }, retryFailed: data.retry })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
-    {data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}
+    {/* Menu : l'attente s'affiche dessous, les boutons ne descendent pas (25/12/2026). */}
+    {data.loading && activeTab !== "menu" && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}
     <ErrorNotice error={data.error} onRetry={data.retry} load="Vos cours et vos classes n'ont pas pu être chargés" />
     {!data.loading && !data.error && data.teacher && data.assignments.length === 0 && <section role="status" className="rounded border border-blue-200 bg-white p-4 text-sm text-slate-700"><h2 className="font-bold text-ink">Aucune affectation pour l'année scolaire en cours</h2><p className="mt-2 whitespace-pre-line">{"Votre compte Enseignant est actif. Aucun cours ni aucune classe ne vous ont encore été attribués.\n\nVeuillez contacter l'administration de votre établissement pour connaître vos nouvelles affectations."}</p></section>}
     {activeTab === "dashboard" && <section className="grid gap-4">
@@ -104,7 +105,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {activeTab === "children" && <StaffChildrenContent school={school} />}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils ; ceux liés au profil pédagogique restent grisés tant qu'il n'est pas prêt. */}
     {activeTab === "menu" && <RoleMenuFamilies role="teacher" onLogout={onLogout} top={<PushNotificationSettings user={user} />}
-      notices={!menuProfile.ready && <Notice tone="wait" role="status">{menuProfile.message}</Notice>}
+      notices={!menuProfile.ready && !data.loading && <Notice tone="wait" role="status">{menuProfile.message}</Notice>}
       families={[
         roleFamily("ecole", "Années scolaires de l’établissement.", [
           { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
@@ -122,7 +123,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
           { key: "history", title: "Historique", description: "Vos activités.", icon: Clock3, onOpen: () => setHistoryOpen(true) },
         ]),
         myOwnSpaceFamily({ user, school }),
-      ]} />}
+      ]}>{data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}</RoleMenuFamilies>}
     {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setArchiveOpen(false)} />}
     {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}

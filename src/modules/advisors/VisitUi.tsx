@@ -17,7 +17,7 @@ export const Pill = ({ tone, children }: { tone: VisitTone; children: ReactNode 
 
 /** Deux boutons côte à côte, en parts égales. */
 export const TwoButtons = ({ children, bottom = false }: { children: ReactNode; bottom?: boolean }) =>
-  <ButtonBar className={`grid grid-cols-2 gap-2 ${bottom ? "mt-auto" : ""}`} data-two-buttons>{children}</ButtonBar>;
+  <ButtonBar className={`grid auto-cols-fr grid-flow-col gap-2 ${bottom ? "mt-auto" : ""}`} data-two-buttons>{children}</ButtonBar>;
 
 export function VisitButton({ primary = false, danger = false, icon: Icon, children, onClick, disabled = false, type = "button", className = "" }: {
   primary?: boolean; danger?: boolean; icon?: LucideIcon; children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; className?: string;

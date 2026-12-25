@@ -1,0 +1,89 @@
+name: boutons-stables
+
+# 25/12/2026 (Pacifique : « les boutons ne doivent plus bouger à l'ouverture d'un écran »).
+# Données retardées sur émulateurs (projet demo-acadea, aucun service distant), 15 rôles, 320, 390 et 1440 px.
+# Une partie par rôle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/components/ui/ButtonBar.tsx'
+      - 'src/components/ui/buttonBarScroll.ts'
+      - 'src/components/ui/Reserved.tsx'
+      - 'src/styles.css'
+      - 'e2e/boutons-stables.local.spec.ts'
+      - 'e2e/support/mouvements.ts'
+      - 'e2e/support/parcoursRangees.mjs'
+      - '.github/workflows/boutons-stables.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boutons-stables:
+    name: boutons-stables (${{ matrix.role }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [super-admin, coordination, sous-coordination, administrateur, secretaire, caissier, directeur-etudes, prefet, directeur-primaire, directrice-maternelle, directeur-discipline, conseiller-pedagogique, conseiller-orientation, enseignant, parent]
+    env:
+      ACADEA_E2E_LOCAL_EMULATORS: 'YES'
+      ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
+      VITE_LOCAL_EMULATORS: 'true'
+      VITE_FIREBASE_PROJECT_ID: demo-acadea
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+      ACADEA_CAPTURES_DIR: test-results/captures
+      ACADEA_STABLES_ROLES: ${{ matrix.role }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Outils de test gardés (émulateurs Firebase et navigateur)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: outils-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firebase-15.25.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Application en mode émulateurs
+        run: |
+          npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/acadea-preview.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Boutons mesurés avant et après l'arrivée des données
+        run: >-
+          npx --yes firebase-tools@15.25.0 emulators:exec
+          --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
+          "bash scripts/ci/boutons-stables.sh"
+      - name: Nom du résultat
+        if: always()
+        run: echo "NOM=boutons-stables-${{ matrix.role }}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.NOM }}
+          path: |
+            test-results/**/*.png
+            test-results/**/*.json
+          retention-days: 7
