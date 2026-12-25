@@ -8,6 +8,7 @@ import { BUTTON_ROW } from "./FeeAllocationSharing";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
@@ -73,10 +74,10 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
       <label className="grid gap-1">Tapez exactement «&nbsp;{SUB_REST_PHRASE}&nbsp;»&nbsp;:
         <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label={`Tapez exactement « ${SUB_REST_PHRASE} »`} /></label>
       <p className={`text-xs ${exact ? "text-emerald-700" : "text-red-700"}`}>{exact ? "Texte exact : « Répartir » est activé." : "Le texte n'est pas exact : « Répartir » reste désactivé."}</p>
-      <div className={BUTTON_ROW}>
+      <ButtonBar className={BUTTON_ROW}>
         <button type="button" className="secondary-button min-h-11 w-full justify-center" disabled={busy} onClick={() => { setPreview(null); setTyped(""); }}>Annuler</button>
         <button type="button" className="primary-button min-h-11 w-full justify-center" disabled={busy || !exact} onClick={() => void confirm()}>Répartir</button>
-      </div>
+      </ButtonBar>
     </section>}
   </div></AdminDrawer>;
 }

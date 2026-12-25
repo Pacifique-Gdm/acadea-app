@@ -51,8 +51,8 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
       {editing?.id === rubric.id
         ? <span className="grid gap-2"><input className="input w-full" aria-label="Nouveau nom" maxLength={80} value={editing.name} onChange={(event) => setEditing({ id: rubric.id, name: event.target.value })}/>
           <HandTypedPhraseField phrase={RENAME_PHRASE} value={renameTyped} onChange={setRenameTyped} />
-          <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" onClick={() => setEditing(null)}>Annuler</button>
-          <button type="button" className="primary-button w-full justify-center" disabled={!!busy || !editing.name.trim() || renameTyped !== RENAME_PHRASE} onClick={() => { if (renameTyped !== RENAME_PHRASE) return; void run(`rename-${rubric.id}`, async () => { await renameRubric(schoolId, rubric.id, editing.name); setEditing(null); }); }}>Enregistrer</button></span></span>
+          <ButtonBar as="span" className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" onClick={() => setEditing(null)}>Annuler</button>
+          <button type="button" className="primary-button w-full justify-center" disabled={!!busy || !editing.name.trim() || renameTyped !== RENAME_PHRASE} onClick={() => { if (renameTyped !== RENAME_PHRASE) return; void run(`rename-${rubric.id}`, async () => { await renameRubric(schoolId, rubric.id, editing.name); setEditing(null); }); }}>Enregistrer</button></ButtonBar></span>
         : <><span className="font-semibold">{rubric.name}{shareLabel(rubric.id) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareLabel(rubric.id)}</span>}</span>
           <ButtonBar as="span" className={BUTTON_ROW}>
             <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => { setEditing({ id: rubric.id, name: rubric.name }); setRenameTyped(""); }}>Renommer</button>

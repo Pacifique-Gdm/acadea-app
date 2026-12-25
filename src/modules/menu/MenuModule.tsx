@@ -986,12 +986,12 @@ export function MenuModule({
                 </p>
                 <input aria-label="Phrase de confirmation de la section" value={schoolSectionConfirmation} onChange={(event) => setSchoolSectionConfirmation(event.target.value)} className="input min-w-0 w-full max-w-full" autoComplete="off" disabled={schoolSectionSaving} />
                 <ErrorNotice error={schoolSectionError} onRetry={() => void confirmSchoolSectionChange()} />
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
                   <button type="button" className="secondary-button min-w-0 w-full justify-center" onClick={closeSchoolSectionConfirmation} disabled={schoolSectionSaving}>Annuler</button>
                   <button type="button" className="primary-button min-w-0 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void confirmSchoolSectionChange()} disabled={!isSchoolSectionConfirmation(schoolSectionPending.action, schoolSectionConfirmation) || schoolSectionSaving}>
                     <ButtonLoading busy={schoolSectionSaving} label="Enregistrement des sections…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
                   </button>
-                </div>
+                </ButtonBar>
               </div>
             )}
           </fieldset>
@@ -1285,16 +1285,16 @@ export function MenuModule({
             </label>
             <FeeArrearsCarrySwitch fee={editingFee} feeLabel={editingFee ? `${editingFee.name} - ${formatFeeTargetLabel(editingFee)}` : ""} schoolYearId={selectedYear.id} canEdit={canAdmin && !feePendingConfirmation}
               onChanged={(feeTypeId, carryArrears) => updateData({ feeTypes: data.feeTypes.map((item) => item.id === feeTypeId ? { ...item, carryArrears } : item) }, { persist: false })} />
-            <div className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
+            <ButtonBar className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
               {editingFeeId && <button onClick={cancelFeeEdit} disabled={feeSubmitting || feePendingConfirmation} className="secondary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">Annuler</button>}
               <button onClick={() => void saveFee()} disabled={(feeClassNames.length === 0 && !feePendingConfirmation) || feeSubmitting} className="primary-button w-full min-w-0 justify-center disabled:opacity-50" type="button"><ButtonLoading busy={feeSubmitting} label="Enregistrement du frais…" shortLabel="Enregistrement…">{feePendingConfirmation ? "Vérifier l'enregistrement" : "Enregistrer"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </div>
           {showNewFeeForm && (
             <div ref={newFeeFormRef} className="rounded border border-slate-100 bg-slate-50 p-3">
               <p className="mb-2 text-sm font-semibold text-ink">Nouveau frais</p>
               <ErrorNotice error={newFeeError} onRetry={() => void addFeeKind()} />
-              <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input
                   value={newFeeName}
                   disabled={newFeeSaving || newFeePending}
@@ -1309,7 +1309,7 @@ export function MenuModule({
                 <button onClick={() => void addFeeKind()} disabled={newFeeSaving || !newFeeName.trim()} type="button" className="primary-button w-full justify-center sm:w-auto disabled:opacity-50">
                   <Plus className="h-4 w-4" /> <ButtonLoading busy={newFeeSaving} label="Ajout du frais…" shortLabel="Ajout…">{newFeePending ? "Vérifier l'ajout" : "Ajouter le frais"}</ButtonLoading>
                 </button>
-              </div>
+              </ButtonBar>
             </div>
           )}
           <div className="min-w-0 space-y-4" data-testid="fee-groups">

@@ -82,6 +82,6 @@ describe("3 à 11. présentation", () => {
     expect(drawer).toContain("<div className=\"mt-4 grid w-full grid-cols-2 gap-2\" data-editor-actions>");
   });
   it("11. « Annuler » et « OK » de l'archivage moitié-moitié", () => {
-    expect(students).toContain("<div className=\"grid w-full grid-cols-2 gap-2\" data-archive-actions>");
+    expect(students).toContain("<ButtonBar className=\"grid w-full grid-cols-2 gap-2\" data-archive-actions>");
   });
 });

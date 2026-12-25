@@ -226,7 +226,8 @@ test('export multipage et disposition mobile',async({page})=>{
  await page.addInitScript(()=>{const original=URL.createObjectURL;URL.createObjectURL=function(blob){if(blob instanceof Blob&&blob.type==='application/pdf')void blob.text().then(text=>{(window as unknown as {__pdf:string}).__pdf=text;});return original(blob);};});
  await page.setViewportSize({width:390,height:844});await page.goto(`${origin}?rows=35`);
  const search=page.getByLabel('Rechercher les décisions'),button=page.getByRole('button',{name:'PDF',exact:true});
- const a=await search.boundingBox(),b=await button.boundingBox();expect(a).not.toBeNull();expect(b).not.toBeNull();expect(b!.x).toBeGreaterThanOrEqual(a!.x+a!.width);expect(b!.x+b!.width).toBeLessThanOrEqual(391);
+ const a=await search.boundingBox(),b=await button.boundingBox();expect(a).not.toBeNull();expect(b).not.toBeNull();// 24/12/2026 (Pacifique) : au téléphone, la recherche seule au-dessus, puis la barre commune ; « PDF » visible sans défiler.
+ expect(b!.y).toBeGreaterThanOrEqual(a!.y+a!.height);expect(b!.x+b!.width).toBeLessThanOrEqual(391);
  await button.click();await expect.poll(()=>page.evaluate(()=>((window as unknown as {__pdf?:string}).__pdf?.match(/\/Type \/Page\b/g)||[]).length),{timeout:45000}).toBeGreaterThan(1);
 });
 
