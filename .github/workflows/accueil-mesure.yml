@@ -1,0 +1,55 @@
+name: accueil-mesure
+on:
+  push:
+    branches: [claude/accueil-fixe-mesure]
+permissions:
+  contents: read
+concurrency: { group: accueil-mesure, cancel-in-progress: true }
+jobs:
+  accueil:
+    name: ${{ matrix.etape }} ${{ matrix.role }} ${{ matrix.taille }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        etape: [apres]
+        taille: [320, 1440]
+        role: [super-admin, coordination, sous-coordination, administrateur, caissier, directeur-etudes, prefet, directeur-primaire, directrice-maternelle, conseiller-pedagogique, conseiller-orientation, enseignant]
+        include:
+          - { etape: avant, role: administrateur, taille: 320 }
+          - { etape: avant, role: administrateur, taille: 1440 }
+    env: { ACADEA_E2E_LOCAL_EMULATORS: 'YES', ACADEA_E2E_BASE_URL: 'http://127.0.0.1:4173', VITE_LOCAL_EMULATORS: 'true', VITE_FIREBASE_PROJECT_ID: demo-acadea, FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080', FIREBASE_STORAGE_EMULATOR_HOST: '127.0.0.1:9199' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: outils-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firebase-15.25.0
+          restore-keys: outils-e2e-${{ runner.os }}-
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Ancien code (avant)
+        if: matrix.etape == 'avant'
+        run: git checkout origin/main -- src
+      - name: Essai
+        run: |
+          (exec npx vite --mode test --host 127.0.0.1 --port 4173 --strictPort > /tmp/vite.log 2>&1) &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/version.json && break; sleep 1; done
+          ETAPE=${{ matrix.etape }} ACCUEIL_ROLES=${{ matrix.role }} npx --yes firebase-tools@15.25.0 emulators:exec --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage "npx playwright test e2e/accueil-fixe.local.spec.ts --grep ${{ matrix.taille }} --workers=1 --retries=0 --output=test-results/essais"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accueil-${{ matrix.etape }}-${{ matrix.role }}-${{ matrix.taille }}
+          path: |
+            test-results/accueil
+            test-results/essais
+          retention-days: 7
