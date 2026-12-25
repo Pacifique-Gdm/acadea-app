@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { Notice } from "../../components/ui/Notice";
 import type { School, SchoolYear } from "../../types";
@@ -11,7 +11,12 @@ import { classesWithoutTitular, missingTitularsTitle, type TitularData } from ".
 export function MissingTitularsCard({ school, year, data }: { school: School; year: SchoolYear; data: TitularData & { titularsReady: boolean } }) {
   const [open, setOpen] = useState(false);
   const [classId, setClassId] = useState("");
-  const missing = useMemo(() => data.titularsReady ? classesWithoutTitular(data) : [], [data]);
+  // 25/12/2026 : pendant une relecture, l'alerte garde ce qu'elle disait ; elle ne disparaît plus un instant.
+  const scope = `${school.id}:${year.id}`;
+  const known = useRef<{ scope: string; missing: ReturnType<typeof classesWithoutTitular> }>({ scope, missing: [] });
+  const current = useMemo(() => data.titularsReady ? classesWithoutTitular(data) : undefined, [data]);
+  if (current) known.current = { scope, missing: current };
+  const missing = current ?? (known.current.scope === scope ? known.current.missing : []);
   const selected = missing.find((item) => item.id === classId);
   if (year.status !== "active" || (!missing.length && !open)) return null;
   return <>

@@ -13,12 +13,15 @@ export function applyTeacherSnapshot(current: TeacherPortalData, teacher: Teache
 }
 
 export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0) {
-  const [data, setData] = useState<TeacherPortalData>(emptyData);
+  // 25/12/2026 : la fiche dit pour quelle école et quelle année elle est ; jamais les cours d'une autre année, même un instant.
+  const key = `${user.id}:${schoolId}:${schoolYearId}`;
+  const [stored, setData] = useState<TeacherPortalData & { key?: string }>(emptyData);
+  const data = stored.key === key ? stored : emptyData;
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(data.error));
   useTrackLoading(data.loading);
   useEffect(() => {
-    setData(emptyData);
-    if (!schoolYearId) { setData({ ...emptyData, loading: false }); return; }
+    setData({ ...emptyData, key });
+    if (!schoolYearId) { setData({ ...emptyData, key, loading: false }); return; }
     try {
       return subscribeToTeacherPortalData({ user, schoolId, schoolYearId,
         onTeacher: (teacher) => setData((current) => applyTeacherSnapshot(current, teacher)),
@@ -33,6 +36,6 @@ export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYear
         onError: (error) => setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })),
       });
     } catch (error) { setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })); return undefined; }
-  }, [refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
+  }, [key, refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
   return useMemo(() => ({ ...scopeTeacherPortalData(user, data), retry }), [data, retry, user]);
 }
