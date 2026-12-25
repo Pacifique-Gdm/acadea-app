@@ -1,6 +1,7 @@
 // Présence manuelle du personnel (oui de Pacifique, 25/12/2026) : exception pour une école connectée à un terminal
 // (panne, oubli, doigt non reconnu…). On choisit le JOUR, « Présent » ou « Absent », et un motif obligatoire.
-// Jamais d'heure d'arrivée ni de retard. Une présence déjà là (terminal ou manuelle) n'est jamais remplacée.
+// Jamais d'heure d'arrivée ni de retard. Elle a le DERNIER MOT : possible même si le terminal a un passage ce jour-là,
+// et une fois saisie elle n'est jamais changée, ni par le terminal ni par une autre saisie.
 // Espace « staffAttendance » : écrit et lu par le serveur seulement (règle générale « tout refuser » de firestore.rules).
 import { readAttendanceConnection, NOT_CONNECTED_MESSAGE } from "./attendanceConnection.js";
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor, resolveSchoolTimeZone } from "./biometricSync.js";
@@ -24,12 +25,6 @@ function validDay(value) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
 }
 
-/** Heure déjà comptée (ou acceptée) par le terminal ce jour-là : la saisie manuelle ne la remplace pas. */
-export function countedByTerminal(passage) {
-  if (passage?.resolution?.action === "ignored") return false;
-  return ["present", "late"].includes(passage?.outcome) || ["present", "late"].includes(passage?.acceptedOutcome);
-}
-
 export async function recordStaffManualAttendance({ db, caller, body, nowMs = Date.now() }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
   const actor = await resolveDeskActor(db, caller, schoolId);
@@ -47,26 +42,23 @@ export async function recordStaffManualAttendance({ db, caller, body, nowMs = Da
     throw refuse(400, "invalid-argument", `Choisissez de 1 à ${MANUAL_PEOPLE_MAX} personnes.`);
   }
 
-  const [connection, people, passages] = await Promise.all([
+  const [connection, people] = await Promise.all([
     readAttendanceConnection({ db, schoolId, timeZone }),
     listDeskPeople(db, actor, schoolId, new Map()),
-    db.collection("biometricPassages").where("schoolId", "==", schoolId).where("localDate", "==", date).get(),
   ]);
   if (!connection.connected) throw refuse(409, "failed-precondition", NOT_CONNECTED_MESSAGE);
   if (date < connection.since) throw refuse(409, "failed-precondition", "Ce jour est avant le premier envoi du terminal : aucune présence n'y est comptée.");
   const byId = new Map(people.map((person) => [person.personId, person]));
   if (ids.some((id) => !byId.has(id))) throw refuse(404, "not-found", "Membre du personnel introuvable dans l'école.");
-  const passed = new Set(passages.docs.map((doc) => doc.data()).filter((passage) => passage.personType !== "student" && countedByTerminal(passage)).map((passage) => passage.personId));
 
   const nowIso = new Date(nowMs).toISOString();
   return db.runTransaction(async (transaction) => {
-    const free = ids.filter((id) => !passed.has(id));
-    const refs = free.map((id) => db.doc(`${STAFF_ATTENDANCE}/${staffAttendanceId(schoolId, date, id)}`));
+    const refs = ids.map((id) => db.doc(`${STAFF_ATTENDANCE}/${staffAttendanceId(schoolId, date, id)}`));
     const known = await Promise.all(refs.map((ref) => transaction.get(ref)));
     let created = 0;
     refs.forEach((ref, index) => {
       if (known[index].exists) return;
-      const person = byId.get(free[index]);
+      const person = byId.get(ids[index]);
       transaction.create(ref, { id: ref.path.split("/")[1], schoolId, date, personType: person.personType, personId: person.personId,
         status: body.status, reason, source: "manual", recordedAt: nowIso, recordedBy: actor.uid, recordedByRole: actor.role, recordedByName: actor.name });
       created += 1;

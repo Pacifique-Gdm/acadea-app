@@ -62,10 +62,11 @@ describe("Présence manuelle du personnel", () => {
     for (const patch of [{ status: "late" }, { status: "excused" }, { reason: "   " }, { reason: undefined }, { reason: "x".repeat(121) }, { date: "2026-12-16" }, { date: "2026-02-31" }, { personIds: [] }, { personIds: ["../users"] }]) await expect(save(db, admin, patch), JSON.stringify(patch)).rejects.toMatchObject({ statusCode: 400 });
     expect([...rows.keys()].some((key) => key.startsWith("staffAttendance/"))).toBe(false);
   });
-  it("ne remplace ni un passage compté par le terminal, ni une saisie déjà faite", async () => {
+  it("a le dernier mot : possible malgré un passage du terminal (jamais effacé), et jamais changée ensuite", async () => {
     const passage = (personId: string, extra: Row) => ({ schoolId: "a", localDate: "2026-12-15", personType: "teacher", personId, ...extra });
     const { db, rows } = fakeDb(seed({ "biometricPassages/p1": passage("prof1", { outcome: "late" }), "biometricPassages/p2": passage("prof2", { outcome: "to_check" }) }));
-    await expect(save(db, admin, { personIds: ["prof1", "prof2"] })).resolves.toEqual({ created: 1, existing: 1 });
+    await expect(save(db, admin, { personIds: ["prof1", "prof2"] })).resolves.toEqual({ created: 2, existing: 0 });
+    expect(rows.get("biometricPassages/p1")).toMatchObject({ outcome: "late" });
     await expect(save(db, admin, { personIds: ["prof2"], status: "absent", reason: "malade" })).resolves.toEqual({ created: 0, existing: 1 });
     expect(rows.get("staffAttendance/a__2026-12-15__prof2")).toMatchObject({ status: "present", reason: "terminal en panne" });
   });
