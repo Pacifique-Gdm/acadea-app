@@ -144,7 +144,8 @@ test("Directeur des études AVEC ses sections : voit les demandes d'indisponibil
       await page.locator('[data-menu-family="personnes"] > button').click(); // 14/12/2026 : Menu en familles.
       await page.getByRole("button", { name: /Demandes d’indisponibilité/ }).first().click();
       const drawer = page.getByRole("dialog", { name: "Demandes d’indisponibilité" });
-      await expect(drawer.getByRole("button", { name: /Compte fictif prof 11\/08\/2099/ })).toBeVisible({ timeout: 45_000 });
+      await expect(drawer.getByRole("button", { name: /Compte fictif prof Chaque semaine · le mardi/ })).toBeVisible({ timeout: 45_000 }); // 25/12/2026 : une ancienne demande est « Chaque semaine ».
+      await expect(drawer.getByText("Motif fictif de la recette")).toBeVisible();
       await shots(page, null, "4-directeur-avec-sections-demandes");
     } finally { await context.close(); }
   } finally { await f.cleanup(); }

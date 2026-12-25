@@ -1,3 +1,4 @@
+import { requestLine } from "../modules/studies/availabilityRequestTexts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isTypedTextField } from "../components/ui/typedFields";
@@ -30,8 +31,10 @@ describe("petits défauts d'affichage", () => {
 
   it("détail d'une demande d'indisponibilité : date en français", () => {
     const drawer = source("modules/studies/StudyAvailabilityRequestsDrawer.tsx");
-    expect(drawer).toContain("<p>{formatFrenchDay(selected.requestedDate)} · ");
-    expect(drawer).not.toContain("<p>{selected.requestedDate} · ");
+    // 25/12/2026 : l'écran écrit le jour par requestLine ; on vérifie le texte obtenu.
+    expect(drawer).toContain("{requestLine(item)}");
+    expect(drawer).not.toContain("{item.requestedDate}");
+    expect(requestLine({ requestedDate: "2027-01-12", requestType: "FULL_DAY", recurrence: "SINGLE_DATE" })).toBe("Une seule date · mardi 12/01/2027");
   });
 
   it("exemples de recherche courts (lisibles à 320 px), toujours reconnus comme recherche", () => {
