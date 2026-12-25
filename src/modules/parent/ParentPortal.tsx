@@ -1,3 +1,4 @@
+import { ParentPausesCard } from "../leave/LeaveNotices";
 import { plural } from "../../utils/plural";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
@@ -413,6 +414,7 @@ export function ParentPortal({
         },
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+        {activeParentTab === "children" && !selectedParentChild && year.status === "active" && <ParentPausesCard schoolId={school.id} students={yearData.students} refreshToken={headerRefresh} />}
         {activeParentTab === "children" && !selectedParentChild && (
           // Titre gardé seulement pour les lecteurs d'écran : la liste commence sous l'en-tête.
           <h1 className="sr-only">Mes enfants</h1>

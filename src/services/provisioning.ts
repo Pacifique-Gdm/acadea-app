@@ -652,9 +652,11 @@ type LeaveTrace = { canDelete?: boolean; version?: number; createdBy?: LeaveAuth
 export type PauseRange = { section: string | null; from: string; to: string };
 export type SchoolPauseCard = LeaveTrace & { id: string; name: string; ranges: (PauseRange & { resume: string })[]; status: LeaveStatus & { rows: (PauseRange & { status: LeaveStatus })[] } };
 export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string };
-export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[] };
-export function requestSchoolLeave(schoolId: string) {
-  return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId });
+export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
+/** Cours du jour dont l'enseignant est en congé (Directeur des études, Administrateur, Secrétaire). */
+export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string };
+export function requestSchoolLeave(schoolId: string, options: { withClasses?: boolean } = {}) {
+  return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId, ...options });
 }
 export function saveSchoolPauseRequest(input: { schoolId: string; id?: string; version?: number; name: string; ranges: PauseRange[] }) {
   return provisionSchoolAccount<{ id: string }>({ action: "save-school-pause", ...input });

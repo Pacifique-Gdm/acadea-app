@@ -2,6 +2,7 @@ import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { BarChart3, BookOpen, CalendarClock, CalendarRange, CheckCircle2, Clock3, Fingerprint, Settings, Library } from "lucide-react";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { DisciplineAttendanceDrawer } from "../../components/discipline/DisciplineAttendanceDrawer";
 import { AttendanceSettingsDrawer } from "../../components/discipline/AttendanceSettingsDrawer";
@@ -760,6 +761,7 @@ export function DisciplinePortal({
               // Lot 2 présence (maquette P2a validée par Pacifique) : élèves de SES sections seulement.
               { key: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des élèves de vos sections.", icon: Fingerprint, keywords: "empreinte carte terminal passage", onOpen: () => setPresenceDeskOpen(true) },
               { key: "attendanceSettings", title: "Paramètres présence", description: "Heures limites de retard par section ou classe.", icon: Settings, keywords: "retard heure limite", onOpen: () => setAttendanceSettingsOpen(true) },
+              schoolLeaveTool(school),
               { key: "years", title: "Année scolaire", description: "Consulter les archives disciplinaires en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
             ]),
             roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),

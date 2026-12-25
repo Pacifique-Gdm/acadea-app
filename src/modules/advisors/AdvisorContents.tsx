@@ -10,7 +10,6 @@ import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilt
 import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui";
-import { useSchoolCalendar } from "../studies/useSchoolCalendar";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -114,17 +113,5 @@ export function AdvisorGradesContent({ scope }: { scope: Scope }) {
       <p className="font-semibold text-ink">{item.className} <span className="text-xs font-normal text-slate-500">· {item.section} · {countLabel(item.students, "élève")}</span></p>
       {item.slots.length === 0 ? <p className="text-sm text-slate-500">Aucune période complète.</p> : <ul className="mt-1 grid gap-1 text-sm">{item.slots.map((slot) => <li key={slot.slot}>{slot.label} · moyenne {slot.average ?? "—"} % · {countLabel(slot.evaluated, "évalué")}</li>)}</ul>}
     </article>)}
-  </div>;
-}
-
-/** Calendrier scolaire en lecture seule (aucune modification possible). */
-export function AdvisorCalendarContent({ user, school, year }: { user: AppUser; school: School; year: SchoolYear }) {
-  const { calendar, loading, error, retry } = useSchoolCalendar(user, school.id, year.id);
-  const events = calendar?.events ?? [];
-  return <div className="grid gap-2">
-    <ErrorNotice error={error} onRetry={retry} load="Le calendrier n'a pas pu être chargé" />
-    {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
-    {!loading && !error && events.length === 0 && <p className={card}>Aucun événement enregistré.</p>}
-    {events.map((event) => <article key={event.id} className={card}><p className="font-semibold">{event.title}</p><p className="text-sm text-slate-600">{formatDay(event.startsAt)} — {formatDay(event.endsAt)}{event.suspendsCourses === true ? " · cours suspendus" : ""}</p></article>)}
   </div>;
 }

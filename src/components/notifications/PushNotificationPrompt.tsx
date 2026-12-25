@@ -81,7 +81,7 @@ export function PushNotificationPrompt({ user }: { user: AppUser }) {
   if (!pushPromptVisible(status, device, visible)) return null;
   const later = () => { writeSnooze(user.id); setVisible(false); };
   return <div role="region" aria-label="Activer les notifications" className="mx-auto mt-2 grid max-w-6xl gap-2 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-    <p className="font-semibold">Activez les notifications pour recevoir vos messages et paiements, même quand l'application est fermée.</p>
+    <p className="font-semibold">{user.role === "teacher" ? "Activez les notifications pour être prévenu au moins 30 minutes avant votre premier cours et recevoir vos messages, même quand l'application est fermée." : "Activez les notifications pour recevoir vos messages et paiements, même quand l'application est fermée."}</p>
     <PushNotificationHelp status={status} device={device} />
     <ErrorNotice error={error} />
     <ButtonBar className="flex flex-wrap gap-2">

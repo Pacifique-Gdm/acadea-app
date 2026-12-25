@@ -1651,6 +1651,7 @@ export function MenuModule({
     <RoleMenuFamilies role={user.role} onLogout={onLogout} notices={schoolSaveNotice} families={[
       roleFamily("ecole", "Horaire et années scolaires.", [
         ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
+        ...(user.role === "cashier" ? [schoolLeaveTool(school)] : []),
         { key: "years", title: "Année scolaire", description: user.role === "cashier" ? "Archives financières en lecture seule." : "Année active et archives scolaires.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => user.role === "cashier" ? setCashierArchiveOpen(true) : setActiveMenuSection("years") },
       ]),
       roleFamily("argent", "Prises en charge et répartition des frais.", [
