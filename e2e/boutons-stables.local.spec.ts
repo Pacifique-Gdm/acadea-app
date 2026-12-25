@@ -74,6 +74,7 @@ const permis = (item: Trouve) => item.sorte === "hauteur" && (Math.abs(item.a - 
 const RANGEES_VOULUES: Array<[RegExp, string]> = [
   [/^Voir la fiche \| Valider \/\/ Tableau de cotes/, "les onglets appartiennent à la fiche ouverte dessous"],
   [/^Lier à un élève \(facultatif\) \/\/ Annuler/, "partie du formulaire à déplier, puis les boutons du formulaire"],
+  [/^(Sélectionnez d’abord les classes|Aucune classe titulaire) \/\/ Annuler \| Enregistrer$/, "champ « Titulaire de la classe » du formulaire, puis les boutons du formulaire"],
   [/^Motif \| Ajouter \/\/ Type de sanction \| Ajouter$/, "deux champs différents, chacun avec son bouton"],
   [/\| Ajouter l'option \/\/ Supprimer la catégorie/, "champ à remplir, puis les boutons du bas"],
   [/^Retirer \/\/ .*Ajouter$/, "lien de la ligne, puis un champ à remplir"],

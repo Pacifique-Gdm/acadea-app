@@ -312,7 +312,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {/* 1.73.2 : l'état de la Répartition dans l'école (étiquette verte ou grise), pas l'année. */}
     {(ready || loading && !staffView) && user.role !== 'school_admin' && <p className="flex min-h-5 flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
-    {commandsShown && !configurable && <><section className="rounded border p-3"><StatusLoading inline label="Chargement de l'activation…" /></section><p className="rounded border p-3 text-sm font-semibold">Rubriques de l'année</p></>}
+    {commandsShown && !configurable && <><section className="rounded border p-3"><StatusLoading inline label="Chargement…" /></section><p className="rounded border p-3 text-sm font-semibold">Rubriques de l'année</p></>}
     {user.role === "school_admin" && workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation workspace={workspaces[0]} onChanged={() => void refresh("reload")}/>}
     {configurable && <RubricCatalogPanel schoolId={workspaces[0].school.id} onChanged={() => void refresh("reload")} order={rubricOrder} shares={sharing.shares} onSharesChanged={sharing.setShares} />}
     {/* Dates au choix, sur ordinateur : Du et Au sur la même ligne que les commandes (data-drawer-line, styles.css). */}
