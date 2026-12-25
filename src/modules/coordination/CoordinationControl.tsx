@@ -233,7 +233,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     </div>
     <SectionTitle title="Contrôle" subtitle="Frais, paiements, historique et soldes (lecture seule)." compactSubtitle />
     {/* Téléphone (décision de Pacifique, 24/12/2026) : les 5 filtres et les boutons sont dans la barre commune, sur une ligne. Rien ne change à partir de 640 px. */}
-    <div data-barre-haut className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(7rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
+    <div data-barre-haut className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(9.75rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
       <ButtonBar phoneOnly className="col-span-full" data-control-buttons>
       <select className="input min-w-0 w-full" aria-label="Statut des élèves" value={page.status} onChange={(event) => page.setStatus(event.target.value as CoordinationStudentStatus)}><option value="all">Tous</option><option value="active">Actifs</option><option value="archived">Archivés</option></select>
       <select aria-label="Classe" className="input min-w-0 w-full" value={classKey} disabled={!page.classChoicesReady} onChange={(event) => setClassKey(event.target.value)}><option value="">Toutes</option>{classChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
