@@ -6,4 +6,6 @@ export function touchesPeriod(request: Hours, period: { startTime: string; endTi
 export function coursesInRequest<T extends { teacherId: string; dayOfWeek: string; periodId: string; active?: boolean }>(input: {
   request: Hours & { requestedDate: string; teacherId: string }; entries: T[]; periods: { id: string; startTime: string; endTime: string }[];
 }): T[];
-export function weeklyBlockMessage(request: { recurrence?: string }, courses: { time: string; className: string }[]): string;
+export const WEEKLY_CLOSED_TEACHER: string;
+export const WEEKLY_CLOSED_DIRECTOR: string;
+export function publishedForTeacher(publishedSections: string[], teacherSections: string[]): boolean;

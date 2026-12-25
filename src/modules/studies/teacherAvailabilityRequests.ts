@@ -23,6 +23,8 @@ export interface TeacherAvailabilityRequest {
   reviewedBy?: string;
   /** « Validée par [nom, fonction] le [date] ». */
   reviewedByName?: string;
+  /** Donné par la liste du serveur : « chaque semaine » en attente alors que l'horaire est publié. */
+  weeklyClosed?: boolean;
   reviewedByFunction?: string;
   reviewComment?: string;
   appliedAvailabilityIds?: string[];

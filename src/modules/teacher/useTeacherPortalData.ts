@@ -34,6 +34,7 @@ export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYear
       return subscribeToTeacherPortalData({ user, schoolId, schoolYearId,
         onTeacher: (teacher) => setData((current) => applyTeacherSnapshot(current, teacher)),
         onTimetable: (activeTimetable) => setData((current) => ({ ...current, activeTimetable })),
+        onPublishedSections: (publishedSections) => setData((current) => ({ ...current, publishedSections })),
         onAssignments: (assignments) => { setData((current) => ({ ...current, assignments })); arrived("affectations"); },
         onSubjects: (subjects) => setData((current) => ({ ...current, subjects })),
         onClasses: (classes) => { setData((current) => ({ ...current, classes })); arrived("classes"); },

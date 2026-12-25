@@ -1,5 +1,5 @@
 // Textes des demandes d'indisponibilité (maquette acceptée par Pacifique, 25/12/2026) : les mêmes pour l'enseignant et le Directeur des études.
-import { SINGLE_DATE, coursesInRequest, recurrenceOf } from "../../../api/_lib/unavailabilityCourses.js";
+import { SINGLE_DATE, WEEKLY_CLOSED_DIRECTOR, coursesInRequest, recurrenceOf } from "../../../api/_lib/unavailabilityCourses.js";
 import { formatFrenchDay } from "../../utils/frenchDay";
 import type { SchedulePeriod, TimetableEntry } from "./studyTypes";
 import type { TeacherAvailabilityRequest } from "./teacherAvailabilityRequests";
@@ -36,7 +36,7 @@ const others = (request: When) => (request.requestType === "FULL_DAY" ? "" : " V
 /** Dans le formulaire, avant l'envoi. "" tant que la date ou les heures manquent. */
 export function previewText(request: When, courses: RequestCourse[]) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(request.requestedDate) || (request.requestType === "TIME_RANGE" && !(request.startTime && request.endTime && request.startTime < request.endTime))) return "";
-  if (!isSingleDate(request)) return `Chaque ${weekday(request.requestedDate)}, ${request.requestType === "FULL_DAY" ? "journée complète" : `de ${requestHours(request)}`}. Sert à construire l’horaire ; l’horaire publié ne change pas.`;
+  if (!isSingleDate(request)) return `Chaque ${weekday(request.requestedDate)}, ${request.requestType === "FULL_DAY" ? "journée complète" : `de ${requestHours(request)}`}. Sert à construire l’horaire.`;
   return courses.length ? `Si la demande est validée, vous n’êtes pas attendu à ${courses.length} cours : ${listed(courses)}.${others(request)}` : "Aucun de vos cours publiés n’est à ces heures.";
 }
 
@@ -48,16 +48,13 @@ export function effectText(request: When & Pick<TeacherAvailabilityRequest, "sta
   return courses.length ? `Vous n’êtes pas attendu à : ${listed(courses)}.${others(request)}` : "Aucun de vos cours publiés n’est à ces heures.";
 }
 
-/** Pour le Directeur des études : classes à remplacer, ou cours déjà placés. */
-export function directorNotice(request: When, courses: RequestCourse[]) {
+/** Pour le Directeur des études : classes à remplacer, ou « chaque semaine » encore possible ou non. */
+export function directorNotice(request: When & Pick<TeacherAvailabilityRequest, "weeklyClosed">, courses: RequestCourse[]) {
   if (isSingleDate(request)) {
     const classes = new Set(courses.map((course) => course.classId)).size;
     return classes ? `${classes} classe${classes > 1 ? "s" : ""} à remplacer ce jour-là` : "Aucune classe à remplacer : aucun cours publié à ces heures.";
   }
-  if (!courses.length) return "Aucun cours n’est placé à ces heures dans l’horaire publié.";
-  return courses.length > 1
-    ? `Attention : ${courses.length} cours sont déjà placés à ces heures. Déplacez-les d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.`
-    : "Attention : 1 cours est déjà placé à cette heure. Déplacez-le d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.";
+  return request.weeklyClosed ? WEEKLY_CLOSED_DIRECTOR : "Sert à construire l’horaire : à décider avant de le générer.";
 }
 
 /** « Validée par Kasongo Marie, Directeur des études, le 24/12/2026 » ; sans nom pour les anciennes décisions. */

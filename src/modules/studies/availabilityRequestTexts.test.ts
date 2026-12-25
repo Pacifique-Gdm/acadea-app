@@ -18,7 +18,7 @@ describe("demandes d'indisponibilité : textes", () => {
   });
   it("avant l'envoi : l'effet sur les cours, et rien tant que les heures manquent ou sont inversées", () => {
     expect(previewText(single, two)).toBe("Si la demande est validée, vous n’êtes pas attendu à 2 cours : 10:00, 6e A et 11:00, 5e B. Vos autres cours restent normaux.");
-    expect(previewText(weekly, two)).toBe("Chaque mardi, de 10:00 à 12:00. Sert à construire l’horaire ; l’horaire publié ne change pas.");
+    expect(previewText(weekly, two)).toBe("Chaque mardi, de 10:00 à 12:00. Sert à construire l’horaire.");
     expect(previewText(single, [])).toBe("Aucun de vos cours publiés n’est à ces heures.");
     for (const extra of [{ requestedDate: "" }, { endTime: "" }, { endTime: "09:00" }]) expect(previewText({ ...single, ...extra }, two)).toBe("");
   });
@@ -29,12 +29,11 @@ describe("demandes d'indisponibilité : textes", () => {
     expect(effectText({ ...single, requestType: "FULL_DAY", status: "APPROVED" }, two)).not.toContain("autres cours");
     expect(effectText({ ...weekly, status: "APPROVED" }, two)).toBe("Sert à construire le prochain horaire. L’horaire publié ne change pas.");
   });
-  it("Directeur des études : classes à remplacer, chacune une fois, ou cours déjà placés", () => {
+  it("Directeur des études : classes à remplacer, chacune une fois, ou « chaque semaine » avant et après publication", () => {
     expect(directorNotice(single, two)).toBe("2 classes à remplacer ce jour-là");
     expect(directorNotice(single, [course("10:00", "6e A"), course("11:00", "6e A")])).toBe("1 classe à remplacer ce jour-là");
-    expect(directorNotice(weekly, two)).toBe("Attention : 2 cours sont déjà placés à ces heures. Déplacez-les d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.");
-    expect(directorNotice(weekly, [two[0]!])).toContain("1 cours est déjà placé");
-    expect(directorNotice(single, []) + directorNotice(weekly, [])).not.toContain("Attention");
+    expect(directorNotice(weekly, two)).toBe("Sert à construire l’horaire : à décider avant de le générer.");
+    expect(directorNotice({ ...weekly, weeklyClosed: true }, two)).toBe("L’horaire est déjà publié : une demande « Chaque semaine » ne peut plus être validée, seulement refusée.");
   });
   it("« Validée par », jour lu à l'heure de l'école ; ancienne décision sans nom", () => {
     const reviewed = { status: "APPROVED", reviewedAt: "2026-12-24T22:30:00.000Z", reviewedByName: "Kasongo Marie", reviewedByFunction: "Directeur des études" } as const;

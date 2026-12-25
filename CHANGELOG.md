@@ -5,7 +5,8 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.100.0] — 2026-12-25 — Fonctionnalité
 - Indisponibilité des enseignants : « Chaque semaine » ou « Une seule date », avec l'effet sur les cours avant l'envoi
-- Directeur des études : une demande « Chaque semaine » ne peut pas être validée si des cours sont déjà placés à ces heures ; les cours touchés se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
+- « Chaque semaine » se demande avant la publication de l'horaire ; ensuite, seule « Une seule date » est possible, et une demande « Chaque semaine » encore en attente ne peut plus être validée
+- Directeur des études : les classes à remplacer se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
 
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
 - Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
