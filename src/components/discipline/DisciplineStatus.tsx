@@ -119,7 +119,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="input min-w-0 sm:max-md:px-1.5 sm:max-md:text-xs"
-            placeholder={compact && !phone ? "Nom" : "Rechercher nom ou matricule"}
+            placeholder={phone ? "Nom ou matricule" : compact ? "Nom" : "Rechercher nom ou matricule"}
             aria-label="Rechercher nom ou matricule"
           />
           <ButtonBar phoneOnly>

@@ -68,9 +68,9 @@ type SecretaryMenuModuleProps = {
 export function secretaryYearSelector({ data, school, year, onYearChange }: { data: Pick<AppData, "schoolYears">; school: School; year: SchoolYear; onYearChange: (id: string) => void }) {
   return <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
     Année affichée dans l’application
-    <select aria-label="Année scolaire" className="input w-full min-w-0" value={year.id} onChange={(event) => onYearChange(event.target.value)}>
+    <ButtonBar as="span" phoneOnly><select aria-label="Année scolaire" className="input w-full min-w-0" value={year.id} onChange={(event) => onYearChange(event.target.value)}>
       {orderSchoolYears(data.schoolYears.filter((item) => item.schoolId === school.id && (item.status === "active" || item.status === "archived")), school.activeSchoolYearId).map((item) => <option key={item.id} value={item.id}>{item.name}{item.status === "active" ? " (année active)" : ""}{item.status === "archived" ? " — Archivée (lecture seule)" : " — Active"}</option>)}
-    </select>
+    </select></ButtonBar>
   </label>;
 }
 

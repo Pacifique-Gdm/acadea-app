@@ -41,7 +41,9 @@ function textesCoupes(page: Page, selecteur: string) {
       const fleche = field instanceof HTMLSelectElement && style.appearance !== "none" ? 20 : 0;
       const place = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - fleche;
       const largeur = canvas.measureText(text).width;
-      return largeur + marge > place ? [`${text} (${Math.round(largeur)} > ${Math.round(place)})`] : [];
+      // Dans la barre commune, la largeur suit le texte (field-sizing) : elle ne dépend plus de la police, donc sans marge.
+      const exigee = field.closest("[data-button-bar]") && style.getPropertyValue("field-sizing") === "content" ? -0.5 : marge;
+      return largeur + exigee > place ? [`${text} (${Math.round(largeur)} > ${Math.round(place)})`] : [];
     });
   }, [selecteur, MARGE] as const);
 }

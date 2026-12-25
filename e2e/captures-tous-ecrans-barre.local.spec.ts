@@ -358,7 +358,17 @@ async function activerRepartition(f: Fixture) {
 async function census(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
   const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-emulateurs", version: "1.98.4, émulateurs", photosEnPlus: true, mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
-    onglets: process.env.ACADEA_RECENSEMENT_ONGLETS, noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => { await page.goto(`${origin}/`); } });
+    onglets: process.env.ACADEA_RECENSEMENT_ONGLETS, noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
+      // GitHub très chargé : l'écran « Votre session reste active » demande de réessayer. On réessaie, trois fois au plus.
+      for (let essai = 0; essai < 3; essai++) {
+        await page.goto(`${origin}/`);
+        const barre = page.locator(".mobile-bottom-navigation__item").first();
+        const ouvert = await barre.waitFor({ timeout: 60_000 }).then(() => true, () => false);
+        await page.waitForTimeout(4_000);
+        if (ouvert && await barre.isVisible()) return;
+        console.log(`${key} : écran non chargé, nouvel essai`);
+      }
+    } });
   await context.close().catch(() => undefined);
   return { count: result.vues, failure: result.erreur };
 }
