@@ -1,7 +1,8 @@
 // Page d'essai locale (24/12/2026) : présences d'une école SANS terminal connecté, puis connectée. Composants réels, données
-// fictives ; les réponses du serveur sont remplacées par l'essai. ?ecran=eleves|personnel&theme=clair|sombre
+// fictives ; les réponses du serveur sont remplacées par l'essai. ?ecran=eleves|personnel&theme=clair|sombre&tiroir=1 (dans un tiroir, comme dans le Menu)
 import { createRoot } from "react-dom/client";
 import { DisciplineAttendanceDrawer } from "../../src/components/discipline/DisciplineAttendanceDrawer";
+import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { StaffAttendanceSheet } from "../../src/modules/biometrics/StaffAttendanceSheet";
 import type { AttendanceRecord, School, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
@@ -15,6 +16,6 @@ const students = ["Kabeya", "Ilunga", "Mwamba", "Ngalula"].map((nom, index) => (
 const attendance = [["e0", "present"], ["e1", "absent"]].map(([studentId, status], index) => ({ id: `a${index}`, schoolId: "ecole-essai", schoolYearId: "annee-essai", studentId, attendanceDate: "2026-12-21", status, source: "manual", recordedAt: "2026-12-21T07:00:00Z" })) as unknown as AttendanceRecord[];
 
 createRoot(document.getElementById("root")!).render(<main className="grid min-w-0 gap-4 bg-[#f6f8fb] px-3 py-5 sm:px-6">
-  {params.get("ecran") === "personnel" ? <StaffAttendanceSheet school={school} />
+  {params.get("tiroir") ? <AdminDrawer title="Fiche de présence" width="full" onClose={() => undefined}><StaffAttendanceSheet school={school} /></AdminDrawer> : params.get("ecran") === "personnel" ? <StaffAttendanceSheet school={school} />
     : <DisciplineAttendanceDrawer students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []} />}
 </main>);
