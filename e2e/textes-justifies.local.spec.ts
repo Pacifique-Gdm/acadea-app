@@ -19,10 +19,19 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
   await page.setViewportSize({ width: taille, height: 800 });
   await page.addInitScript(`(${outilTextes.toString()})();`);
   const defauts = new Map<string, DefautTexte & { etape: string }>(), images: { etape: string; image: string }[] = [], vus = new Set<string>();
-  let ecrans = 0, justifies = 0, coupes = 0;
+  let ecrans = 0, justifies = 0, coupes = 0, temoins = 0;
   const stable = {
     controle: async (etape: string) => {
       const vu = await page.evaluate(() => (window as unknown as { __textes(): { justifies: number; coupes: number; defauts: DefautTexte[] } }).__textes());
+      // Témoin : sur chaque écran, un paragraphe long posé puis retiré doit être justifié, et le même texte dans un bouton jamais.
+      temoins += await page.evaluate(() => {
+        const bloc = document.createElement("div"), texte = "Un texte de plusieurs lignes doit être justifié sur cet écran. ".repeat(4);
+        bloc.style.cssText = "position:absolute;left:0;top:0;width:220px"; bloc.innerHTML = `<p>${texte}</p><button type="button"><p>${texte}</p></button>`;
+        document.body.append(bloc);
+        const [libre, bouton] = [...bloc.querySelectorAll("p")].map((p) => getComputedStyle(p).textAlign), haut = bloc.querySelector("p")!.getClientRects()[0]?.height ?? 0;
+        bloc.remove();
+        return libre === "justify" && bouton !== "justify" && haut > 40 ? 1 : 0;
+      });
       ecrans++; justifies += vu.justifies; coupes += vu.coupes;
       for (const item of vu.defauts) defauts.set([item.sorte, item.balise, item.texte].join("|").replace(/\d+/g, "#"), { etape, ...item });
       if (vu.justifies && images.length < 60 && !vus.has(etape)) { vus.add(etape); images.push({ etape, image: (await page.screenshot({ type: "jpeg", quality: 60 })).toString("base64") }); }
@@ -49,6 +58,9 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
   console.log(`${key} ${taille} : ${ecrans} écrans, ${justifies} textes justifiés, ${coupes} mots coupés, ${liste.length} défauts ${result.erreur}`);
   await context.close().catch(() => undefined);
   expect.soft(result.erreur, "parcours sans arrêt").toBe("");
-  expect.soft(justifies, "textes justifiés mesurés").toBeGreaterThan(0);
+  // Sur ordinateur, un rôle peut n'avoir aucun texte de deux lignes : le témoin prouve la règle sur chaque écran.
+  expect.soft(ecrans, "écrans parcourus").toBeGreaterThan(10);
+  expect.soft(temoins, "règle active sur chaque écran").toBe(ecrans);
+  if (taille === 320) expect.soft(justifies, "textes justifiés mesurés").toBeGreaterThan(0);
   expect.soft(liste.map((item) => `${item.sorte} · ${item.etape} · « ${item.texte} » · ${item.fichier} · ${item.balise}`), "défauts").toEqual([]);
 });
