@@ -31,7 +31,8 @@ describe("passages et présences d'un terminal supprimé", () => {
     const [normal] = buildDaySheet([person], [passage()]).rows;
     expect(normal.origin).toBe("Empreinte");
     // Point C (22/12/2026, demande de Pacifique) : plus de colonne « Origine » dans le PDF ; la mention reste à l'écran.
-    expect(sheet).toContain('<td className="px-3 py-2">{row.origin}</td>');
+    expect(sheet).toContain('<td className="px-3 py-2"><OriginText row={row} /></td>');
+    expect(sheet).toMatch(/const OriginText = [^]*?: row\.origin\}<\/small>;/);
     expect(read("../../utils/attendancePdf.ts")).not.toContain('header: "Origine"');
   });
 

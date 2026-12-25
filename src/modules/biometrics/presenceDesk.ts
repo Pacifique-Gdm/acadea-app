@@ -1,8 +1,8 @@
 // Lot 2 présence par empreintes (maquettes P2a, P2b et P3 validées par Pacifique, 19/12/2026).
 // Calculs seulement, sans écran : libellés, passages à traiter, numéros inconnus, fiche de présence du jour.
 // Les droits sont vérifiés par le serveur : ces fonctions ne reçoivent que ce que le compte peut voir.
-import type { BiometricDeskPerson, BiometricOutcome, BiometricPassageRow, BiometricVerification } from "../../services/provisioning";
-import { DEFAULT_SCHOOL_TIME_ZONE, hourText } from "../../utils/schoolTime.js";
+import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState } from "../../services/provisioning";
+import { dateHourText, DEFAULT_SCHOOL_TIME_ZONE, hourText } from "../../utils/schoolTime.js";
 import { personFunctionLabel } from "../../utils/roleLabels";
 
 const NBSP = String.fromCharCode(0xa0);
@@ -54,13 +54,21 @@ export function outcomeLabel(outcome: BiometricOutcome | "absent" | string | nul
     case "incomplete": return "Incomplet";
     case "not_school_day": return "Jour sans classe";
     case "absent": return gender === "F" ? "Absente" : "Absent";
+    case "to_verify": return "À vérifier";
+    case "not_arrived": return "Pas encore arrivé";
+    case "waiting": case "unknown_hours": return "En attente";
+    case "info_only": return "À noter à la main";
+    case "not_counted": return "Pas compté";
+    case "on_leave": return "En congé";
+    case "paused": return "Vacances";
+    case "no_class": return "Pas de cours";
     default: return "—";
   }
 }
 
 export function outcomeTone(outcome: string | null | undefined): Tone {
   if (outcome === "present") return "ok";
-  if (outcome === "late" || outcome === "to_check") return "wait";
+  if (outcome === "late" || outcome === "to_check" || outcome === "to_verify") return "wait";
   if (outcome === "absent") return "bad";
   return "grey";
 }
@@ -156,7 +164,9 @@ export function acceptedPassages(passages: BiometricPassageRow[]) {
 // Fiche de présence du jour (P3) : tout le personnel de l'école, un état par personne.
 // ---------------------------------------------------------------------------
 /** « not_counted » (24/12/2026) : aucun passage un jour d'avant le premier envoi du terminal ; jamais « Absent ». */
-export type DayState = "present" | "late" | "to_check" | "absent" | "not_school_day" | "not_counted";
+export type DayState = "present" | "late" | "to_check" | "absent" | "not_school_day" | "not_counted"
+  /** États des règles définitives (25/12/2026), donnés par le serveur. */
+  | "to_verify" | "not_arrived" | "waiting" | "unknown_hours" | "info_only" | "on_leave" | "paused" | "no_class";
 export type DaySheetRow = {
   person: BiometricDeskPerson;
   state: DayState;
@@ -166,6 +176,8 @@ export type DaySheetRow = {
   passage: BiometricPassageRow | null;
   /** Texte de l'origine : « Empreinte », « Empreinte · heure acceptée par … », « Terminal 07 h 25, écart +10 min ». */
   origin: string;
+  /** Saisie manuelle : sans heure ni retard, avec son motif et son auteur. */
+  manual?: { reason: string; byName: string | null };
 };
 export type DaySheetTotals = { members: number; present: number; late: number; toCheck: number; absent: number; notSchoolDay: number };
 
@@ -273,7 +285,7 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     if (!absencesCounted) return { person, state: "not_counted", time: null, verification: null, passage: null, origin: "—" };
     return { person, state: "absent", time: null, verification: null, passage: null, origin: "Aucun passage" };
   });
-  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, not_school_day: 1, absent: 2, not_counted: 2 };
+  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, to_verify: 0, not_school_day: 1, absent: 2, not_counted: 2, not_arrived: 3, waiting: 3, unknown_hours: 3, info_only: 3, on_leave: 4, paused: 4, no_class: 4 };
   rows.sort((left, right) => order[left.state] - order[right.state] || String(left.time ?? "").localeCompare(String(right.time ?? "")) || left.person.name.localeCompare(right.person.name, "fr"));
   const totals: DaySheetTotals = {
     members: rows.length,
@@ -284,6 +296,44 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     notSchoolDay: rows.filter((row) => row.state === "not_school_day").length,
   };
   return { rows, totals };
+}
+
+/** Pourquoi cet état, en français simple, quand il n'y a ni passage compté ni saisie manuelle. */
+function stateNote(state: StaffPresenceState, terminal: NonNullable<BiometricOverview["presence"]>["terminal"], timeZone?: string) {
+  switch (state.state) {
+    case "waiting": return terminal?.lastSyncAt ? `Données du terminal attendues (dernier envoi : ${dateHourText(terminal.lastSyncAt, timeZone)})` : "Données du terminal attendues";
+    case "not_arrived": return state.hours ? `Fin de sa journée à ${hourText(state.hours.end)}` : "Journée en cours";
+    case "unknown_hours": return "Heures de travail pas encore réglées";
+    case "not_counted": return "Premier jour du terminal : sa journée avait déjà commencé";
+    case "to_verify": return "Terminal injoignable ou sans passage ce jour-là";
+    case "info_only": return state.time ? `Passage à ${hourText(state.time)}, pour information` : "Présence notée par l'Administrateur ou le Secrétaire";
+    case "on_leave": return state.leave ? (state.leave.to ? `Du ${dayText(state.leave.from)} au ${dayText(state.leave.to)}` : `Depuis le ${dayText(state.leave.from)}, fin pas encore fixée`) : "En congé";
+    case "paused": return "Pause de l'école";
+    case "no_class": return "Aucun cours ou travail prévu ce jour-là";
+    default: return "Aucun passage";
+  }
+}
+
+/** Fiche du personnel selon les règles définitives (25/12/2026) : l'état vient du serveur, l'origine vient du passage. */
+export function buildStaffDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[], presence: NonNullable<BiometricOverview["presence"]>, timeZone?: string) {
+  const states = new Map(presence.states.map((state) => [state.personId, state]));
+  const base = buildDaySheet(people, passages, true).rows;
+  const rows = base.map((row): DaySheetRow => {
+    const known = states.get(row.person.personId);
+    if (!known) return { ...row, state: "waiting", time: null, passage: null, verification: null, origin: "Données du terminal attendues" };
+    if (known.state === "manual_present" || known.state === "manual_absent") return { person: row.person, state: known.state === "manual_present" ? "present" : "absent", time: null, verification: null, passage: null,
+      origin: `Manuelle · ${known.reason ?? ""}`, manual: { reason: known.reason ?? "", byName: known.recordedByName ?? null } };
+    // Un passage encore à vérifier garde son heure proposée et son écart d'horloge.
+    if (known.state === "to_verify" && row.state === "to_check") return row;
+    if (known.state === "present" || known.state === "late") return { ...row, state: known.state, time: known.time };
+    return { person: row.person, state: known.state, time: known.state === "info_only" ? known.time : null, verification: null, passage: null, origin: stateNote(known, presence.terminal, timeZone) };
+  });
+  const order = (state: DayState) => (["present", "late", "to_check", "to_verify"].includes(state) ? 0 : state === "absent" ? 1 : ["on_leave", "paused", "no_class"].includes(state) ? 3 : 2);
+  rows.sort((left, right) => order(left.state) - order(right.state) || String(left.time ?? "99").localeCompare(String(right.time ?? "99")) || left.person.name.localeCompare(right.person.name, "fr"));
+  const count = (...wanted: DayState[]) => rows.filter((row) => wanted.includes(row.state)).length;
+  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
+  const tiles = [{ label: "Membres", value: rows.length }, { label: "Présents", value: count("present") }, { label: "En retard", value: count("late") }, { label: "À vérifier", value: count("to_check", "to_verify") }, { label: "Absents", value: count("absent") }, ...optional.filter((tile) => tile.value > 0)];
+  return { rows, tiles };
 }
 
 /** Heure limite du jour (règle générale de l'école) lue sur les passages comptés ; inconnue sinon. */
@@ -334,4 +384,28 @@ export function searchText(value: string) {
 export function byTerminalNumber(left: Pick<BiometricDeskPerson, "terminalNumber" | "name">, right: Pick<BiometricDeskPerson, "terminalNumber" | "name">) {
   if (!left.terminalNumber !== !right.terminalNumber) return left.terminalNumber ? 1 : -1;
   return (left.terminalNumber ?? "").localeCompare(right.terminalNumber ?? "", "fr", { numeric: true }) || left.name.localeCompare(right.name, "fr");
+}
+
+export const WEEK_DAYS = [["monday", "Lundi"], ["tuesday", "Mardi"], ["wednesday", "Mercredi"], ["thursday", "Jeudi"], ["friday", "Vendredi"], ["saturday", "Samedi"]] as const;
+/** « Lundi à vendredi », « Lundi, samedi » : jours qui se suivent réunis. */
+/** « 2 personnes, dont 1 avec un horaire spécial » (mots de Pacifique, 25/12/2026). */
+export function peopleCountText(people: number, special: number) {
+  const count = `${people} personne${people > 1 ? "s" : ""}`;
+  return !special ? count : people === 1 ? `${count}, avec un horaire spécial` : `${count}, dont ${special} avec un horaire spécial`;
+}
+
+/** Cadre bleu des horaires : toujours la date du jour, donnée par le serveur à l'heure de l'école ; jamais un autre jour sans le dire. */
+export function fullDayNotice({ today, fullDay }: { today: string; fullDay: { date: string; hours: { start: string; end: string } | null } | null }) {
+  const now = `Aujourd'hui, ${weekdayDayText(today)}`;
+  if (!fullDay) return `${now}. Aucun jour de cours dans les deux semaines qui viennent.`;
+  const day = fullDay.date === today ? `${now}.` : `${now} : pas de cours. Prochain jour de cours : ${weekdayDayText(fullDay.date)}.`;
+  return `${day} ${fullDay.hours ? "De la première à la dernière heure de cours de l'école." : "Le Directeur des études n'a pas encore réglé les périodes de cours : ni retard ni absence ne sont comptés pour le personnel en journée complète."}`;
+}
+
+export function daysText(days: readonly string[]) {
+  const indexes = WEEK_DAYS.map(([key], index) => (days.includes(key) ? index : -1)).filter((index) => index >= 0);
+  const names = indexes.map((index) => WEEK_DAYS[index][1]);
+  const follows = indexes.every((index, position) => !position || index === indexes[position - 1] + 1);
+  const text = names.length > 2 && follows ? `${names[0]} à ${names.at(-1)}` : names.join(", ");
+  return text.charAt(0) + text.slice(1).toLowerCase();
 }

@@ -20,6 +20,13 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
       ],
+      "modules/biometrics/StaffManualAttendance": [
+        "date {day} · liste {status} · liste {reason}",
+      ],
+      "modules/biometrics/StaffSchedulePage": [
+        "case {days.includes(key)}",
+        "date {from} · date {to}",
+      ],
       "components/discipline/NewSanctionDrawer": [
         "date {startDate} · champ {duration}",
       ],

@@ -12,7 +12,7 @@ import { LoadingSkeleton } from "../ui/Skeleton";
 import { attendanceStatusLabels } from "../../utils/attendancePdf";
 import { countLabel, isPluralCount } from "../../utils/plural";
 import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
-import { MANUAL_REASONS, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
+import { MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ButtonBar } from "../ui/ButtonBar";
@@ -190,7 +190,8 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Statut
           <select value={status} onChange={(event) => setStatus(event.target.value as AttendanceStatus)} className="input min-w-0" disabled={saving}>
-            {Object.entries(attendanceStatusLabels).filter(([value]) => canMarkAbsent || !ABSENCE_STATUSES.includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {/* Règle définitive (25/12/2026) : « Présent » ou « Absent » seulement, jamais d'heure ni de retard à la main. */}
+            {MANUAL_STATUSES.filter((value) => canMarkAbsent || !ABSENCE_STATUSES.includes(value)).map((value) => <option key={value} value={value}>{attendanceStatusLabels[value]}</option>)}
           </select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
@@ -202,7 +203,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
           {reasonMissing && <span className="text-xs font-semibold text-red-700">Choisissez le motif avant d'enregistrer.</span>}
         </label>
       </div>
-      <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
+      <p className="text-xs font-semibold text-slate-500">Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
       </>}
 
       {/* Retour d'un seul niveau (règle commune, 1.96.6) : la question posée par-dessus la liste compte comme un niveau ;

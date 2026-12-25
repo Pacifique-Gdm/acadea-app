@@ -19,8 +19,10 @@ describe("Fiche de présence du personnel", () => {
     const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
     const early = sheet.slice(sheet.indexOf("if (overview && !connected) return"), sheet.indexOf("return <div className=\"grid min-w-0 gap-4\" data-staff-attendance-sheet>", sheet.indexOf("if (overview && !connected) return") + 60));
     expect(early).toContain("{NOT_CONNECTED_MESSAGE}");
-    expect(sheet).toContain("buildDaySheet(shownPeople, passages, absencesCounted)");
-    expect(sheet).toContain("...(absencesCounted ? [{ label: \"Absents\"");
+    // Règles définitives (25/12/2026) : l'état vient du serveur ; avant le premier envoi du terminal, il ne dit jamais « Absent ».
+    expect(sheet).toContain("buildStaffDaySheet(shownPeople, passages, presence, overview?.timeZone)");
+    expect(sheet).toContain("withStates: true");
+    expect(sheet).toContain("disabled={pdfBusy || rows.length === 0}");
   });
 });
 
@@ -35,7 +37,7 @@ describe("présence des élèves", () => {
     expect(screen.match(/absenceCountedOn\(connection, \w+\) && pastSchoolDayFor\(/g)).toHaveLength(2);
     expect(screen.match(/pastSchoolDayFor\(/g)).toHaveLength(2);
     expect(screen).toContain("onSave={saveManualAttendance}");
-    expect(read("components/discipline/ManualAttendanceClassDrawer.tsx")).toContain(".filter(([value]) => canMarkAbsent || !ABSENCE_STATUSES.includes(value))");
+    expect(read("components/discipline/ManualAttendanceClassDrawer.tsx")).toContain("MANUAL_STATUSES.filter((value) => canMarkAbsent || !ABSENCE_STATUSES.includes(value))");
     expect(read("components/offline/OfflineDraftForms.tsx")).toContain('{canMarkAbsent && <option value="absent">Absent</option>}');
   });
 });

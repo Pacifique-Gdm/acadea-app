@@ -20,7 +20,7 @@ import { markConversationUnreadCountRead, persistMessageWithConversation } from 
 import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
-import { attendanceRecordId, attendanceStatusText, resolveAttendanceStatusForArrival } from "../../utils/attendance";
+import { attendanceRecordId, attendanceStatusText } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
 import { disciplineClassName, disciplineSignalBody, disciplineStudentName, normalizeDisciplineReason } from "../../utils/discipline";
 import { buildDisciplineStats } from "../../utils/disciplineStats";
@@ -516,7 +516,6 @@ export function DisciplinePortal({
   saveManualAttendanceRef.current = saveManualAttendance;
   async function saveManualAttendance(inputs: { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string }[]) {
     const now = new Date().toISOString();
-    const recordedAt = new Date(now);
     const existingAttendanceIds = new Set(data.attendance.map((item) => item.id));
     // Lot lectures 2 : une fiche plus ancienne que la fenêtre chargée n'est pas en mémoire. On vérifie son existence
     // par son identifiant avant de créer : une fiche existante n'est jamais écrasée.
@@ -543,8 +542,8 @@ export function DisciplinePortal({
         existing += 1;
         continue;
       }
-      const attendanceDateForStatus = new Date(`${input.attendanceDate}T${recordedAt.toTimeString().slice(0, 8)}`);
-      const resolvedStatus = resolveAttendanceStatusForArrival(student, input.status, attendanceSettings, attendanceDateForStatus);
+      // Règle définitive (25/12/2026) : le statut choisi est gardé tel quel ; l'heure de la saisie ne crée jamais un retard.
+      const resolvedStatus = input.status;
 
       const record: AttendanceRecord = {
         id: recordId,
@@ -576,15 +575,9 @@ export function DisciplinePortal({
           studentId: student.id,
           studentName: disciplineStudentName(student),
           type: "attendance",
-          ...(resolvedStatus === "absent" || resolvedStatus === "late"
-            ? {
-                module: "attendance" as const,
-                event: resolvedStatus === "absent" ? ("student_absent" as const) : ("student_late" as const),
-                attendanceId: record.id,
-              }
-            : {}),
+          ...(resolvedStatus === "absent" ? { module: "attendance" as const, event: "student_absent" as const, attendanceId: record.id } : {}),
           title: "Présence enregistrée",
-          body: `Votre enfant ${disciplineStudentName(student)} a été enregistré ${statusText} le ${attendanceDate.toLocaleDateString("fr-FR")} à ${recordedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.`,
+          body: `Votre enfant ${disciplineStudentName(student)} a été enregistré ${statusText} le ${attendanceDate.toLocaleDateString("fr-FR")}.`,
           createdAt: now,
           read: false,
         });

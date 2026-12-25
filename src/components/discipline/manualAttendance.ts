@@ -4,6 +4,9 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 
 export const MANUAL_REASONS = ["panne du terminal", "coupure d'électricité", "doigt blessé", "empreinte non reconnue", "élève non enrôlé", "autre"];
 
+/** Une présence manuelle n'a ni heure ni retard (règle définitive, 25/12/2026). */
+export const MANUAL_STATUSES = ["present", "absent"] as const satisfies readonly AttendanceStatus[];
+
 export type ManualAttendanceInput = { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string };
 export type ManualAttendanceSaveResult = { created: number; existing: number; failed: number };
 

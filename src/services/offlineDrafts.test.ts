@@ -37,6 +37,18 @@ describe("préparation hors connexion sans effet serveur", () => {
     expect(queueOfflineOperation).not.toHaveBeenCalled();
   });
 
+  it("présence du personnel : Administrateur et Secrétaire seulement, motif obligatoire, jamais de retard, une seule par jour", async () => {
+    const draft = { personId: "p1", personName: "Mbala", date: "2026-12-11", status: "present", reason: "Oubli de pointer" } as const;
+    await expect(captureOfflineDraft("teacher-a", "staff_attendance", draft)).rejects.toThrow("rôle");
+    vi.mocked(readOfflineAccess).mockResolvedValue({ ...teacher, role: "secretary" });
+    const kept = await captureOfflineDraft("teacher-a", "staff_attendance", draft);
+    expect(kept.payload).toEqual(draft);
+    vi.mocked(listOfflineOperations).mockResolvedValue([kept]);
+    await expect(captureOfflineDraft("teacher-a", "staff_attendance", { ...draft, status: "absent" })).rejects.toThrow("existe déjà");
+    expect(() => validateOfflineDraft("staff_attendance", { ...draft, reason: " " })).toThrow("motif");
+    expect(() => validateOfflineDraft("staff_attendance", { ...draft, status: "late" as never })).toThrow();
+  });
+
   it("refuse une cote au-delà du maximum et une absence transformée en zéro", () => {
     expect(() => validateOfflineDraft("grade", { ...grade, score: 21 })).toThrow();
     expect(() => validateOfflineDraft("grade", { ...grade, status: "absent", score: 0 })).toThrow();
