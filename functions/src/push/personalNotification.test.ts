@@ -55,6 +55,18 @@ const messaging = (responses?: Array<{ success: boolean; error?: { code: string 
 const message = { type: "message", recipientUserId: "parent-a", schoolId: "school-a", schoolYearId: "y", messageId: "m1" };
 
 describe("lot 24 : push personnels", () => {
+  it("25/12/2026 : rappel du premier cours, jamais livré à moins de 30 minutes du cours", async () => {
+    const db = memoryDatabase(seed()), fcm = messaging(), body = "Votre premier cours commence à 07:30 : 6e A, Mathématiques.";
+    const note = (seconds: number) => ({ type: "first_course", recipientUserId: "parent-a", schoolId: "school-a", body, sendBefore: new Date(Date.now() + seconds * 1000).toISOString() });
+    expect(await handlePersonalNotification("tard", note(-1), db as never, fcm as never)).toEqual({ status: "ignored" });
+    expect(await handlePersonalNotification("sans-heure", { ...note(1), sendBefore: undefined }, db as never, fcm as never)).toEqual({ status: "ignored" });
+    expect(fcm.sendEachForMulticast).not.toHaveBeenCalled();
+    expect(await handlePersonalNotification("juste", note(600), db as never, fcm as never)).toMatchObject({ status: "completed" });
+    const payload = fcm.sendEachForMulticast.mock.calls[0]![0] as unknown as { notification: object; webpush: { headers: Record<string, string> } };
+    expect(payload.notification).toEqual({ title: "Votre premier cours", body });
+    expect(Number(payload.webpush.headers.TTL)).toBeLessThanOrEqual(600);
+  });
+
   it("envoie au seul destinataire, sur tous ses appareils actifs, avec nom et rôle de l'expéditeur et le badge", async () => {
     const db = memoryDatabase(seed()), fcm = messaging();
     expect(await handlePersonalNotification("n1", message, db as never, fcm as never)).toMatchObject({ status: "completed", successCount: 2 });
@@ -97,6 +109,8 @@ describe("lot 24 : push personnels", () => {
     expect(personalEvent({ recipientUserId: "u", type: "financial_correction", event: "payment_corrected" })).toBe("payment_corrected");
     expect(personalEvent({ recipientUserId: "u", type: "financial_correction", event: "payment_cancelled" })).toBe("payment_cancelled");
     expect(personalEvent({ recipientUserId: "u", type: "grade_publication" })).toBe("grades_published");
+    expect(personalEvent({ recipientUserId: "u", type: "first_course" })).toBe("first_course");
+    expect(personalEvent({ recipientUserId: "u", type: "school_leave" })).toBeNull();
     expect(personalEvent({ recipientUserId: "u", type: "message", messageId: "m", module: "discipline" })).toBeNull();
     expect(personalEvent({ type: "message", messageId: "m" })).toBeNull();
     for (const event of ["payment_corrected", "payment_cancelled", "grades_published"] as const) expect(JSON.stringify(personalText(event))).not.toMatch(/\d|USD|FC|motif/i);
