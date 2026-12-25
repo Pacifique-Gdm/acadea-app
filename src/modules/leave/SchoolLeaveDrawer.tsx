@@ -1,7 +1,7 @@
 // « Vacances et congés » (oui de Pacifique, 25/12/2026) : pauses de l'école et congés du personnel.
 // Administrateur et Secrétaire : mêmes droits. Autres rôles : lecture seule ; le serveur choisit ce que chacun reçoit (administratifs :
 // « En congé » et les dates ; enseignant : ses propres congés ; parent : seulement les pauses de ses enfants, sans onglets).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
@@ -10,6 +10,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { deleteSchoolLeaveRequest, requestSchoolLeave, saveSchoolPauseRequest, saveStaffLeaveRequest, type LeaveStatus, type SchoolLeaveView, type SchoolPauseCard, type StaffLeaveCard } from "../../services/provisioning";
+import { publicServerMessage } from "../../services/requestFailure";
 import type { School } from "../../types";
 import { renderAcadPdfPreview } from "../../utils/pdf";
 import { datesText, frenchDay, leaveDatesText, leavePdfSection, leaveTypeText, progressText, sameDates, sectionText, STATUS_LABEL, traceText, type LeaveTab } from "./leaveView";
@@ -78,6 +79,9 @@ function LeaveBody({ leave }: { leave: StaffLeaveCard }) {
   return <p className="break-words">{leaveDatesText(leave)}{leave.status.state === "current" && <> · <b>{progressText(leave.status)}</b></>}<span className="block">Fin pas encore fixée</span>{leave.status.state === "upcoming" && <b className="block">{progressText(leave.status)}</b>}</p>;
 }
 
+/** Au téléphone, les deux onglets sont à 50/50 dès 320 (maquette acceptée) : sans marge autour du texte ; sur une police trop large, la barre défile. */
+const TAB_ROOM = { "--bar-room": "-0.5rem" } as CSSProperties;
+
 type OpenForm = { tab: LeaveTab; id?: string; fixEnd?: boolean };
 
 export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose: () => void }) {
@@ -104,7 +108,7 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
     setBusy(key); setError(null);
     try { await action(); setForm(null); await load(); }
     catch (failure) {
-      setError(failure);
+      setError(publicServerMessage(failure) || failure); // jamais le code technique du serveur
       // L'autre personne vient de changer cette carte : rien n'est écrasé, la carte est relue et le message reste affiché.
       if (isStale(failure)) { const next = await load(); if (form?.id && next && !(next[form.tab] ?? []).some((item) => item.id === form.id)) setForm(null); }
     } finally { setBusy(""); }
@@ -126,8 +130,8 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
       : form ? <LeaveForm key={`${form.id}:${leave?.version}`} leave={leave} fixEnd={form.fixEnd} view={view} busy={busy === "save"} error={error} onCancel={() => open(null)}
         onSave={(value) => void run("save", () => saveStaffLeaveRequest({ schoolId: school.id, ...value, ...(leave ? { id: leave.id, version: leave.version } : {}) }))} />
       : <div className="grid min-w-0 gap-3" data-school-leave>
-        {view.leaves && <div className="sticky -top-4 z-20 -mt-4 border-b border-slate-200 bg-white pt-2"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2" data-leave-tabs>
-          {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => chooseTab(item.key)}
+        {view.leaves && <div className="sticky -top-4 z-20 -mr-1 -mt-4 border-b border-slate-200 bg-white pt-2"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2 !gap-0 max-[359px]:[--button-text-size:0.8125rem]" data-leave-tabs>
+          {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} style={TAB_ROOM} onClick={() => chooseTab(item.key)}
             className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-1 py-2 text-center text-sm ${tab === item.key ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{item.label}</button>)}
         </ButtonBar></div>}
         <ButtonBar className={`grid gap-2 ${view.canEdit ? "grid-cols-2" : ""}`}>

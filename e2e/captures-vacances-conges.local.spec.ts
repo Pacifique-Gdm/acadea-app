@@ -55,6 +55,8 @@ async function connect(page: Page, db: unknown, uid: string) {
 }
 /** Rien ne dépasse, et les paires de boutons sont bien 50/50. */
 async function check(page: Page, name: string) {
+  // Le serveur GitHub n'a qu'une police très large ; celle-ci a la largeur des polices de téléphone (Roboto, Arial).
+  await page.addStyleTag({ content: "*, ::before, ::after { font-family: 'Liberation Sans', Arial, sans-serif !important; }" });
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
   const seen = await page.evaluate(() => {
@@ -102,7 +104,7 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await check(page, `${name}-3-fixer-la-fin`);
     await page.getByLabel("Au", { exact: true }).fill("28/12/2026");
     await button(page, "Enregistrer").click();
-    await expect(page.getByText("Jour 5 sur 8")).toBeVisible();
+    await expect(page.getByRole("dialog")).toContainText("Jour 5 sur 8");
     await expect(page.getByText("Modifié par Mukendi Alain, Administrateur, le 25/12/2026")).toBeVisible();
     await button(page, "+ Ajouter").click();
     await page.getByLabel("Personne").selectOption({ label: "Kasongo Marie · Directeur des études" });
