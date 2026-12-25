@@ -40,10 +40,10 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const [score, setScore] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [attendanceStatus, setAttendanceStatus] = useState<"present" | "absent" | "late">("present");
+  const [attendanceStatus, setAttendanceStatus] = useState<"present" | "absent">("present");
   const [reason, setReason] = useState("");
   // 24/12/2026 (Pacifique) : pas d'absence sans terminal connecté, ni avant le premier envoi (le serveur le revérifie).
-  const canMarkAbsent = role === "discipline_director" && absenceCountedOn(rememberedAttendanceConnection(scope.schoolId), attendanceDate);
+  const canMarkAbsent = role !== "teacher" && role !== "cashier" && absenceCountedOn(rememberedAttendanceConnection(scope.schoolId), attendanceDate);
   useEffect(() => { if (!canMarkAbsent && attendanceStatus === "absent") setAttendanceStatus("present"); }, [attendanceStatus, canMarkAbsent]);
   const [classId, setClassId] = useState("");
   const [chosenSection, setChosenSection] = useState<SchoolSection | "">("");
@@ -55,6 +55,9 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const [feeTypeId, setFeeTypeId] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  // Présence manuelle du personnel (Pacifique, 25/12/2026) : possible sans Internet, envoyée au retour du réseau.
+  const [staffMode, setStaffMode] = useState(false);
+  const [personId, setPersonId] = useState("");
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [message, setMessage] = useState("");
@@ -88,6 +91,8 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const fee = fees.find((item) => item.id === feeTypeId);
   const students = sortedOfflineStudents(role === "teacher" ? course?.students ?? [] : context?.students ?? []);
 
+  const forStaff = (role === "school_admin" || role === "secretary") && staffMode && Boolean(context?.staff?.length);
+
   async function save() {
     if (!context || savingRef.current) return;
     savingRef.current = true;
@@ -107,6 +112,11 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
         }
         await captureOfflineDraft(scope.userId, "attendance", { studentId, attendanceDate,
           status: attendanceStatus, manualReason: reason, expectedAttendanceVersion: null });
+      } else if ((role === "school_admin" || role === "secretary") && forStaff) {
+        const person = context.staff?.find((item) => item.id === personId);
+        if (!person) throw new Error("Choisissez un membre du personnel.");
+        await captureOfflineDraft(scope.userId, "staff_attendance", { personId: person.id, personName: person.name, date: attendanceDate, status: attendanceStatus, reason: reason.trim() });
+        setPersonId("");
       } else if (role === "school_admin" || role === "secretary") {
         if (!selectedClass || !parentClass) throw new Error("Classe préchargée indisponible.");
         if (!enrollmentSection) throw new Error(`La section de la classe « ${parentClass.name} » est inconnue : choisissez la section de l’élève (${UNKNOWN_SECTION_CHOICES}).`);
@@ -127,7 +137,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
         setStudentId(""); setFeeTypeId("");
       }
       setMessage("Brouillon local enregistré. Aucune opération n'est encore confirmée par le serveur.");
-      if (role === "school_admin" || role === "secretary") {
+      if ((role === "school_admin" || role === "secretary") && !forStaff) {
         setNom(""); setPostnom(""); setPrenom(""); setSexe("M"); setBirthDate(""); setClassId(""); setChosenSection("");
       }
       setConfirmation(""); setScore(""); setReason(""); setAmount(""); setNote("");
@@ -151,10 +161,17 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
     {role === "discipline_director" && <>
       <select className="input" aria-label="Élève" value={studentId} onChange={(event) => setStudentId(event.target.value)}><option value="">Choisir un élève</option>{students.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
       <input className="input" aria-label="Date de présence" type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
-      <select className="input" aria-label="Présence" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}<option value="late">En retard</option></select>
+      <select className="input" aria-label="Présence" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}</select>
       <input className="input" aria-label="Motif manuel" value={reason} onChange={(event) => setReason(event.target.value)} />
     </>}
-    {(role === "school_admin" || role === "secretary") && <>
+    {(role === "school_admin" || role === "secretary") && Boolean(context.staff?.length) && <select className="input" aria-label="Opération à préparer" value={staffMode ? "staff" : "enrollment"} onChange={(event) => { setStaffMode(event.target.value === "staff"); setMessage(""); }}><option value="enrollment">Inscription d'élève</option><option value="staff">Présence manuelle du personnel</option></select>}
+    {forStaff && <>
+      <select className="input" aria-label="Membre du personnel" value={personId} onChange={(event) => setPersonId(event.target.value)}><option value="">Choisir une personne</option>{context.staff?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+      <input className="input" aria-label="Jour concerné" type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
+      <select className="input" aria-label="Statut" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}</select>
+      <input className="input" aria-label="Motif obligatoire" placeholder="Motif (obligatoire)" maxLength={120} value={reason} onChange={(event) => setReason(event.target.value)} />
+    </>}
+    {(role === "school_admin" || role === "secretary") && !forStaff && <>
       <select className="input" aria-label="Classe préchargée" value={classId} onChange={(event) => { setClassId(event.target.value); setChosenSection(""); }}><option value="">Choisir une classe</option>{enrollmentClasses.map((item) => <option key={item.id} value={item.id}>{item.label ?? item.name}</option>)}</select>
       {selectedClass && !knownSection && <label className="grid min-w-0 gap-1 font-medium">
         <span className="text-amber-800">Section de l’élève, à choisir</span>

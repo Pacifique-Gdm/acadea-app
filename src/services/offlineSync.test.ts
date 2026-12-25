@@ -36,6 +36,20 @@ describe("rejeu sécurisé des opérations locales", () => {
     expect(mocks.transition.mock.calls.map((call) => call[2])).toEqual(["SYNCING", "SERVER_CONFIRMED"]);
   });
 
+  it("présence du personnel gardée hors ligne : même envoi qu'en ligne, sans heure ; confirmée après l'accusé, conflit gardé", async () => {
+    const payload = { personId: "p1", personName: "Mbala", date: "2026-10-28", status: "present", reason: "Terminal en panne" };
+    mocks.list.mockResolvedValue([{ ...base, kind: "staff_attendance", payload }]);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ created: 1, existing: 0 }), { status: 200 }));
+    await syncOfflineOperations(scope);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/provision-school-account");
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ action: "record-staff-manual-attendance", schoolId: "school-a", date: "2026-10-28", status: "present", reason: "Terminal en panne", personIds: ["p1"] });
+    expect(mocks.transition.mock.calls.map((call) => call[2])).toEqual(["SYNCING", "SERVER_CONFIRMED"]);
+    mocks.transition.mockClear();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed-precondition", error: "École non connectée" }), { status: 409 }));
+    await syncOfflineOperations(scope);
+    expect(mocks.transition.mock.calls.map((call) => call[2])).toEqual(["SYNCING", "CONFLICT"]);
+  });
+
   it("conserve un conflit sans confirmer ni écraser la cote", async () => {
     mocks.list.mockResolvedValue([{ ...base, kind: "grade", payload: { studentId: "p" } }]);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ code: "offline-conflict", error: "Maximum modifié" }), { status: 409 }));

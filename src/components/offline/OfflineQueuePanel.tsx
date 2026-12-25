@@ -26,7 +26,7 @@ import { useBackLevel } from "../ui/drawerLevel";
 import { ButtonBar } from "../ui/ButtonBar";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
-  grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
+  grade: "Cote", attendance: "Présence", staff_attendance: "Présence du personnel", student_enrollment: "Inscription d'élève",
   payment_proposal: "Proposition provisoire de paiement",
 };
 const statusLabel: Record<OfflineOperation["status"], string> = {

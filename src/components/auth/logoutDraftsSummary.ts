@@ -9,9 +9,10 @@ const KIND_NAMES: Record<OfflineOperationKind, { one: string; many: string; mone
   payment_proposal: { one: "paiement", many: "paiements", money: true },
   student_enrollment: { one: "inscription d'élève", many: "inscriptions d'élèves", money: false },
   attendance: { one: "présence", many: "présences", money: false },
+  staff_attendance: { one: "présence du personnel", many: "présences du personnel", money: false },
   grade: { one: "cote", many: "cotes", money: false },
 };
-const KIND_ORDER: readonly OfflineOperationKind[] = ["payment_proposal", "student_enrollment", "attendance", "grade"];
+const KIND_ORDER: readonly OfflineOperationKind[] = ["payment_proposal", "student_enrollment", "attendance", "staff_attendance", "grade"];
 const REFUSED: readonly OfflineOperation["status"][] = ["CONFLICT", "REJECTED"];
 
 export const DRAFT_MONEY_WARNING = "Attention : de l'argent reçu n'est pas encore dans la caisse d'Acadéa.";

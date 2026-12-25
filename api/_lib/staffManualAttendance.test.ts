@@ -12,6 +12,7 @@ function fakeDb(seed: Record<string, Row>) {
   const doc = (path: string) => ({ path, get: async () => snap(path) });
   const query = (name: string, filters: [string, unknown][]) => ({
     where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    limit: () => query(name, filters),
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
     doc: () => doc(`${name}/auto-${rows.size}`),
   });
@@ -26,6 +27,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "users/dd": { role: "discipline_director", schoolId: "a", name: "Directeur Fictif" }, "users/caisse": { role: "cashier", schoolId: "a", name: "Caissier Fictif" },
   "users/prof1": { role: "teacher", schoolId: "a", name: "Prof Un" }, "users/prof2": { role: "teacher", schoolId: "a", name: "Prof Deux" },
   "users/profb": { role: "teacher", schoolId: "b", name: "Prof Autre École" },
+  "biometricPassages/vrai": { schoolId: "a", terminalId: "t", localDate: "2026-12-10", receivedAt: "2026-12-10T06:00:00Z" }, // un vrai passage (T1)
   "biometricTerminals/t": { schoolId: "a", status: "active", lastSyncAt: "2026-12-14T06:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } },
   "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
   ...extra,
