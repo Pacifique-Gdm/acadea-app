@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AdminDrawer } from "../../components/ui";
-import { weeklyBlockMessage } from "../../../api/_lib/unavailabilityCourses.js";
+import { WEEKLY_CLOSED_DIRECTOR } from "../../../api/_lib/unavailabilityCourses.js";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
@@ -48,9 +48,8 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
     if (!selected || busy) return;
     if (action === "REJECT" && !comment.trim()) { setError("Le motif du refus est obligatoire : écrivez-le dans « Commentaire »."); return; }
     // Le bouton reste visible ; le serveur relit l'horaire et refuse aussi.
-    const blocked = action === "APPROVE" ? weeklyBlockMessage(selected, coursesOf(selected)) : "";
-    if (blocked) { setError(blocked); return; }
-    if (action === "APPROVE" && !window.confirm(isSingleDate(selected) ? "Valider cette indisponibilité ? L’enseignant ne sera pas attendu à ces heures, pour cette date seulement." : "Valider cette indisponibilité pour chaque semaine ? Elle servira à construire l’horaire. L’horaire publié ne sera pas modifié automatiquement.")) return;
+    if (action === "APPROVE" && selected.weeklyClosed) { setError(WEEKLY_CLOSED_DIRECTOR); return; }
+    if (action === "APPROVE" && !window.confirm(isSingleDate(selected) ? "Valider cette indisponibilité ? L’enseignant ne sera pas attendu à ces heures, pour cette date seulement." : "Valider cette indisponibilité pour chaque semaine ? Elle servira à construire l’horaire.")) return;
     setBusy(true); setError("");
     try { await reviewTeacherAvailabilityRequest({ requestId: selected.id, action, reviewComment: comment }); setSelected(undefined); setComment(""); void load(); }
     catch (cause) { setError(userFacingError(cause, "Traitement impossible.")); } finally { setBusy(false); }
@@ -63,14 +62,15 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
     {error && <ErrorNotice error={error} />}
     {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
     <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone);
-      // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine » déjà validée.
-      const showCourses = item.status === "PENDING" || (item.status === "APPROVED" && isSingleDate(item)), courses = showCourses ? coursesOf(item) : []; return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
+      // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine ».
+      const single = isSingleDate(item), courses = single && item.status !== "REJECTED" ? coursesOf(item) : [];
+      const notice = single ? item.status !== "REJECTED" : item.status === "PENDING"; return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
       <button type="button" aria-expanded={open} onClick={() => { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }} className="flex min-w-0 items-start justify-between gap-2 text-left">
         <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestLine(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
         <AvailabilityStatusPill status={item.status} />
       </button>
       <p className="break-words">{item.reason}</p>
-      {showCourses && <Notice tone={courses.length ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>}
+      {notice && <Notice tone={courses.length || item.weeklyClosed ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>}
       {courses.map((course) => <p key={course.id} className="break-words border-t border-slate-100 pt-2"><b className="block text-ink">{course.time} · {course.className}</b><span className="text-slate-600">{course.subject}</span></p>)}
       {open && <>
         {item.status === "PENDING" ? <>

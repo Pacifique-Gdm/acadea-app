@@ -27,7 +27,8 @@ function fakeDb(seed: Record<string, Row>) {
 const year = { schoolId: "s", schoolYearId: "y" };
 const teacher = { uid: "u", role: "teacher", schoolId: "s" }, director = { uid: "d", role: "study_director", schoolId: "s" };
 const demand = (id: string, extra: Row) => ({ id, ...year, teacherId: "t", userId: "u", createdBy: "u", requestType: "TIME_RANGE", startTime: "10:00", endTime: "12:00", recurrence: "SINGLE_DATE", reason: "Rendez-vous médical", status: "PENDING", createdAt: new Date().toISOString(), ...extra });
-async function seeded() {
+/** published : l'horaire est publié après l'envoi des demandes. */
+async function seeded(published = true) {
   const db = fakeDb({
     "schools/s": { timeZone: "Africa/Kinshasa", educationLevels: ["Primaire"] }, "schoolYears/y": { id: "y", schoolId: "s", status: "active" },
     "teachers/t": { ...year, userId: "u", status: "active" }, "users/u": { schoolId: "s", role: "teacher", name: "Kabeya Mwamba Luc", sectionIds: ["Primaire"] }, "users/d": { schoolId: "s", role: "study_director", name: "Kasongo Marie", sectionIds: ["Primaire"] },
@@ -43,6 +44,7 @@ async function seeded() {
   await add(demand("refus", { requestedDate: later(1), startTime: "08:00", endTime: "09:00" }), "REJECT", "Examen ce jour-là.");
   await add(demand("attente", { requestedDate: later(7) }));
   await add(demand("attente-semaine", { requestedDate: later(14), recurrence: "WEEKLY", reason: "Cours à l’université" }));
+  if (published) db.rows.set("timetables/h", { ...year, id: "h", status: "PUBLISHED", activePublished: true });
   return db;
 }
 /** Les vrais fichiers sont gardés ; seuls le jeton de connexion et l'écoute de la base sont remplacés. */
@@ -70,13 +72,17 @@ async function check(page: Page, name: string) {
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
-    const pairs = [...document.querySelectorAll("[data-button-bar]:not([role=radiogroup][data-more*=t])")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
+    const pairs = [...document.querySelectorAll("[data-button-bar]:not([role=radiogroup][data-more*=t])")].filter((bar) => bar.children.length === 2).map((bar) => [bar.matches("[role=radiogroup]"), bar.children[0]!.getBoundingClientRect(), bar.children[1]!.getBoundingClientRect()] as const);
     return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => !el.closest("[role=radiogroup][data-more*=t]")).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
-      pairs: pairs.map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top), height: Math.abs(left!.height - right!.height) })), text: document.body.innerText };
+      pairs: pairs.map(([choice, left, right]) => ({ choice, width: Math.abs(left.width - right.width), row: Math.abs(left.top - right.top), height: Math.abs(left.height - right.height) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
   expect(seen.outside, name).toEqual([]);
-  for (const pair of seen.pairs) for (const gap of [pair.width, pair.row, pair.height]) expect(gap, `${name} : boutons 50/50 sur une ligne`).toBeLessThanOrEqual(2);
+  for (const pair of seen.pairs) {
+    // Les deux choix, au téléphone : la police de GitHub, plus large, prend jusqu'à 9 px de plus d'un côté ; 0 avec celle d'Android (mesuré).
+    expect(pair.width, `${name} : boutons 50/50`).toBeLessThanOrEqual(pair.choice && page.viewportSize()!.width < 640 ? 9 : 2);
+    for (const gap of [pair.row, pair.height]) expect(gap, `${name} : boutons sur une ligne`).toBeLessThanOrEqual(2);
+  }
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|WEEKLY|SINGLE_DATE|PENDING|APPROVED|FULL_DAY|study_director|\d{4}-\d{2}-\d{2}/);
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -101,7 +107,7 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await expect(page.getByText("Choisissez « Chaque semaine » ou « Une seule date ».")).toBeVisible();
     await page.getByRole("radio", { name: "Chaque semaine" }).click();
     await page.getByLabel("Date", { exact: true }).fill(later(21));
-    await expect(page.getByText("Chaque mardi, journée complète. Sert à construire l’horaire ; l’horaire publié ne change pas.")).toBeVisible();
+    await expect(page.getByText("Chaque mardi, journée complète. Sert à construire l’horaire.")).toBeVisible();
     await check(page, `${name}-3-chaque-semaine`);
     await page.getByRole("radio", { name: "Une seule date" }).click();
     await page.getByLabel("Type d’indisponibilité").selectOption("TIME_RANGE");
@@ -110,11 +116,41 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await page.getByLabel("Motif").fill("Mariage de ma sœur");
     await expect(page.getByText(/^Si la demande est validée, vous n’êtes pas attendu à 2 cours : 10:00, 6e A et 11:00, 5e B\./)).toBeVisible();
     await check(page, `${name}-4-une-seule-date`);
+    await expect(page.getByText("Maladie, maternité, accident ou deuil : c’est un congé. Prévenez l’Administrateur ou le Secrétaire.")).toBeVisible();
     await button(page, "Envoyer").scrollIntoViewIfNeeded();
     await check(page, `${name}-5-envoyer`);
     await button(page, "Envoyer").click();
     await expect(page.locator("[data-availability-request]")).toHaveCount(6);
     expect([...db.rows.values()].find((row) => row.reason === "Mariage de ma sœur")).toMatchObject({ recurrence: "SINGLE_DATE", requestedDate: later(21), startTime: "10:00", endTime: "12:00", status: "PENDING" });
+  });
+  test(`Enseignant après publication, ${width}, ${theme}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await connect(page, await seeded());
+    await page.goto(`/e2e/fixtures/indisponibilite.html?ecran=enseignant&theme=${theme}&horaire=publie`);
+    await button(page, "Nouvelle demande").click({ timeout: 60_000 });
+    const weekly = page.getByRole("radio", { name: "Chaque semaine" }), notice = page.getByText("L’horaire est déjà publié. Vos jours de repos et vos disponibilités se règlent avant la génération de l’horaire. Pour un empêchement d’un jour, choisissez « Une seule date ». En cas de maladie, prévenez l’Administrateur.");
+    await weekly.click();
+    await expect(notice).toBeVisible();
+    await expect(weekly).toHaveAttribute("aria-checked", "false");
+    await check(page, `enseignant-${width}-${theme}-6-apres-publication`);
+    await page.getByRole("radio", { name: "Une seule date" }).click();
+    await expect(notice).toHaveCount(0);
+  });
+  test(`Directeur des études avant publication, ${width}, ${theme}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const db = await seeded(false);
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.setViewportSize({ width, height });
+    await connect(page, db);
+    await page.goto(`/e2e/fixtures/indisponibilite.html?ecran=etudes&theme=${theme}`);
+    const weekly = page.locator("[data-availability-request]").filter({ hasText: "Chaque semaine" });
+    await weekly.getByRole("button").first().click({ timeout: 60_000 });
+    await expect(weekly.getByText("Sert à construire l’horaire : à décider avant de le générer.")).toBeVisible();
+    await check(page, `etudes-${width}-${theme}-4-avant-publication`);
+    await button(page, "Valider").click();
+    await expect(weekly).toHaveCount(0);
+    expect(db.rows.get("teacherAvailabilityRequests/attente-semaine")).toMatchObject({ status: "APPROVED" });
   });
   test(`Directeur des études, ${width}, ${theme}`, async ({ page }) => {
     test.setTimeout(90_000);
@@ -131,9 +167,9 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await expect(cards.filter({ hasText: "Une seule date" }).getByText("10:00 · 6e A")).toBeVisible();
     await check(page, `${name}-0-cartes`);
     await cards.filter({ hasText: "Chaque semaine" }).getByRole("button").first().click();
-    await expect(page.getByText(/^Attention : 2 cours sont déjà placés à ces heures\./)).toBeVisible();
+    await expect(page.getByText(/ne peut plus être validée, seulement refusée/)).toBeVisible();
     await button(page, "Valider").click();
-    await expect(page.getByText("Impossible de valider : 2 cours sont placés à ces heures (6e A à 10 h, 5e B à 11 h). Déplacez-les d’abord dans l’horaire, ou refusez la demande.")).toBeVisible();
+    await expect(page.getByRole("alert").getByText("L’horaire est déjà publié : une demande « Chaque semaine » ne peut plus être validée, seulement refusée.")).toBeVisible();
     expect(db.rows.get("teacherAvailabilityRequests/attente-semaine")).toMatchObject({ status: "PENDING" });
     await check(page, `${name}-1-chaque-semaine`);
     await cards.filter({ hasText: "Une seule date" }).getByRole("button").first().click();

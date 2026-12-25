@@ -214,19 +214,6 @@ function resolveAllAttendanceSchoolDays(settings) {
 function studyClassSection(item) {
   return normalizeSchoolSection(item.section) ?? getClassSection(item.name);
 }
-function normalizedClassLabel(value) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("fr");
-}
-function operationalClassLabel(item) {
-  const option = item.option?.trim();
-  const subclass = item.subClassLabel?.trim();
-  const normalizedName = normalizedClassLabel(item.name);
-  return [
-    item.name,
-    option && !normalizedName.includes(normalizedClassLabel(option)) ? option : "",
-    subclass && !normalizedName.endsWith(normalizedClassLabel(subclass)) ? subclass : ""
-  ].filter(Boolean).join(" ");
-}
 function periodAppliesToClass(period, schoolClass, day) {
   if (period.targetPairs && !period.targetPairs.includes(`${schoolClass.id}|${day}`)) return false;
   if (!schoolClass.dayVacations?.[day] && !period.targetPairs && !schoolClass.vacation && !period.vacation && !period.dayScope) return true;
@@ -598,7 +585,6 @@ export {
   groupMembers,
   logicalStudyClasses,
   normalizedAssignmentScope,
-  operationalClassLabel,
   parseFreeHour,
   periodAppliesToClass,
   resolveAllAttendanceSchoolDays,

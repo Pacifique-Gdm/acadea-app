@@ -27,7 +27,7 @@ describe("createAvailabilityRequest", () => {
     const writes: Array<{ path: string; data: Value }> = [];
     const collection = (name: string) => ({
       doc: (id: string) => ({ path: `${name}/${id}` }),
-      where: () => ({ where: () => ({ collection: name }) }),
+      where() { return { collection: name, where: this.where }; },
     });
     const db = {
       collection,
@@ -38,6 +38,7 @@ describe("createAvailabilityRequest", () => {
             { id: "foreign", data: () => ({ role: "study_director", schoolId: "other", active: true }) },
             { id: "inactive", data: () => ({ role: "study_director", schoolId: "s", active: false }) },
           ] };
+          if (target.collection) return { docs: [] }; // aucun horaire publié
           const path = target.path as keyof typeof values;
           return { exists: path in values, data: () => values[path] };
         },

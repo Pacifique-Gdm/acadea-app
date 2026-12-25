@@ -8,6 +8,8 @@ import { TeacherBottomNavigation } from "../../components/layout/TeacherBottomNa
 import type { TeacherTab } from "../../components/layout/teacherNavigation";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { orderedStudyDays, schoolCivilDateLabel, schoolStudyDay, teacherNextAvailableCourse, studyDayLabels, teacherEntriesForDay, weeklyWorkload } from "./teacherPortalData";
+import { publishedForTeacher } from "../../../api/_lib/unavailabilityCourses.js";
+import { userSectionIds } from "../../utils/userSections";
 import { useTeacherPortalData } from "./useTeacherPortalData";
 import { TeacherAvailabilityRequestsDrawer } from "./TeacherAvailabilityRequestsDrawer";
 import { TeacherGradingDrawer } from "./TeacherGradingDrawer";
@@ -127,7 +129,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         myOwnSpaceFamily({ user, school }),
       ]}>{data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}</RoleMenuFamilies>}
     {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setArchiveOpen(false)} />}
-    {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} timetable={{ entries: data.entries, periods, className: (entry) => classLabel(entry.classId, entry.assignmentId), subject: (entry) => label(data.subjects, entry.subjectId, "Matière non renseignée") }} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
+    {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} weeklyClosed={publishedForTeacher(data.publishedSections ?? [], [...userSectionIds(user), ...data.assignments.flatMap((item) => { const schoolClass = data.classes.find((row) => row.id === item.classId); return schoolClass ? [studyClassSection(schoolClass)] : []; })])} timetable={{ entries: data.entries, periods, className: (entry) => classLabel(entry.classId, entry.assignmentId), subject: (entry) => label(data.subjects, entry.subjectId, "Matière non renseignée") }} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
     {validationOpen&&<AdminDrawer title="Validation des cotes" closeLabel="Fermer la validation des cotes" onClose={()=>setValidationOpen(false)}><GradeValidationContent school={school} year={year} /></AdminDrawer>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}

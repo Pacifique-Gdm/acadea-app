@@ -1,5 +1,5 @@
 // Page d'essai locale (25/12/2026) : demandes d'indisponibilité. Écrans réels, données fictives ; l'essai répond avec le VRAI code
-// du serveur sur une base en mémoire. ?ecran=enseignant|etudes&theme=clair|sombre
+// du serveur sur une base en mémoire. ?ecran=enseignant|etudes&theme=clair|sombre&horaire=publie
 import { createRoot } from "react-dom/client";
 import { StudyAvailabilityRequestsDrawer } from "../../src/modules/studies/StudyAvailabilityRequestsDrawer";
 import type { SchedulePeriod, StudyClass, StudySubject, StudyTeacher, Timetable, TimetableEntry } from "../../src/modules/studies/studyTypes";
@@ -23,5 +23,5 @@ const user = (role: string, id: string) => ({ id, role, schoolId: "s", name: "Es
 
 createRoot(document.getElementById("root")!).render(<main className="min-h-screen bg-[#f6f8fb]">{params.get("ecran") === "etudes"
   ? <StudyAvailabilityRequestsDrawer user={user("study_director", "d")} school={school} year={year} teachers={teachers} availabilities={[]} timetables={timetables} entries={entries} periods={periods} subjects={subjects} classes={classes} onClose={close} />
-  : <TeacherAvailabilityRequestsDrawer user={user("teacher", "u")} school={school} year={year} teacher={teachers[0]!} onClose={close}
+  : <TeacherAvailabilityRequestsDrawer user={user("teacher", "u")} weeklyClosed={params.get("horaire") === "publie"} school={school} year={year} teacher={teachers[0]!} onClose={close}
     timetable={{ entries, periods, className: (entry) => { const item = classes.find((row) => row.id === entry.classId)!; return `${item.name} ${item.subClassLabel}`; }, subject: () => "Mathématiques" }} />}</main>);

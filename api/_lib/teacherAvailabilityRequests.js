@@ -1,8 +1,8 @@
 import { authoritySections, teacherInSectionsWithReads, teacherUserIdsInSections } from "./studySectionScope.js";
 import { resolveSchoolTimeZone } from "./biometricSync.js";
 import { schoolToday, validDay } from "./leaveRules.js";
-import { publishedCourses } from "./teacherUnavailability.js";
-import { SINGLE_DATE, WEEKLY, recurrenceOf, weeklyBlockMessage } from "./unavailabilityCourses.js";
+import { countPublishedCourses, timetablePublishedForTeacher } from "./teacherUnavailability.js";
+import { SINGLE_DATE, WEEKLY, WEEKLY_CLOSED_DIRECTOR, WEEKLY_CLOSED_TEACHER, recurrenceOf } from "./unavailabilityCourses.js";
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -38,7 +38,7 @@ export async function createAvailabilityRequest({ db, caller, request, nowMs = D
   if (singleDate && request.requestType === "TIME_RANGE" && !(TIME.test(request.startTime) && TIME.test(request.endTime))) fail(400, "invalid-argument", "Les heures sont invalides.");
   if (singleDate && isSunday(request.requestedDate)) fail(400, "invalid-argument", "Il n’y a pas cours le dimanche : choisissez un autre jour.");
   // La demande part même si l'horaire publié n'a pas pu être lu : le message ne parle alors pas des cours.
-  const courses = await publishedCourses({ db, schoolId: caller.schoolId, request }).then((items) => items.length).catch((error) => {
+  const courses = await countPublishedCourses({ db, schoolId: caller.schoolId, request }).catch((error) => {
     console.error("[Acadéa indisponibilités] Horaire publié non lu.", { code: typeof error?.code === "string" ? error.code : "internal" });
     return 0;
   });
@@ -61,6 +61,8 @@ export async function createAvailabilityRequest({ db, caller, request, nowMs = D
     if (!yearSnapshot.exists || year?.schoolId !== caller.schoolId || year?.status !== "active" || year.id !== request.schoolYearId) fail(403, "permission-denied", "Année scolaire invalide.");
     if (!teacherSnapshot.exists || teacher?.schoolId !== caller.schoolId || teacher?.schoolYearId !== request.schoolYearId || teacher?.userId !== caller.uid || teacher?.status === "inactive") fail(403, "permission-denied", "Profil Enseignant invalide.");
     if (!userSnapshot.exists || !activeUser(user) || user?.schoolId !== caller.schoolId || user?.role !== "teacher") fail(403, "permission-denied", "Compte Enseignant inactif ou incohérent.");
+    // « Chaque semaine » se règle avant la génération de l'horaire : refusée dès qu'un horaire publié concerne l'enseignant.
+    if (!singleDate && await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, teacherId: request.teacherId, teacher, teacherUser: user, read: (target) => transaction.get(target) })) fail(409, "timetable-published", WEEKLY_CLOSED_TEACHER);
     const activeDirectors = (directorsSnapshot.docs ?? []).filter(item => {
       const director = item.data();
       return activeUser(director) && director.schoolId === caller.schoolId;
@@ -154,9 +156,8 @@ export async function reviewAvailabilityRequest({ db, caller, requestId, action,
     }
     const dayOfWeek = DAYS[new Date(`${request.requestedDate}T12:00:00Z`).getUTCDay()];
     if (dayOfWeek === "sunday") fail(400, "invalid-argument", "Le dimanche ne fait pas partie des jours pédagogiques configurables.");
-    // « Chaque semaine » : refusée tant qu'un cours publié est à ces heures (Pacifique, 25/12/2026), relu ici au moment de valider.
-    const blocked = weeklyBlockMessage(request, await publishedCourses({ db, schoolId: caller.schoolId, request, read: (query) => transaction.get(query) }));
-    if (blocked) fail(409, "courses-placed", blocked);
+    // « Chaque semaine » en attente à la publication : plus jamais validée, seulement refusée (Pacifique, 25/12/2026). Relu au moment de valider.
+    if (await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, teacherId: request.teacherId, teacher, teacherUser, read: (target) => transaction.get(target) })) fail(409, "timetable-published", WEEKLY_CLOSED_DIRECTOR);
     const availabilityQuery = db.collection("teacherAvailabilities").where("schoolId", "==", request.schoolId).where("schoolYearId", "==", request.schoolYearId).where("teacherId", "==", request.teacherId).where("dayOfWeek", "==", dayOfWeek).where("active", "==", true);
     const availabilitySnapshot = await transaction.get(availabilityQuery);
     const active = availabilitySnapshot.docs.map(item => ({ id: item.id, ...item.data() }));
@@ -199,5 +200,12 @@ export async function listAvailabilityRequests({ db, caller, schoolYearId }) {
     const allowedUserIds = await teacherUserIdsInSections({ db, sections, schoolId: caller.schoolId, schoolYearId });
     requests = requests.filter((item) => allowedUserIds.has(item.userId));
   }
+  // « Chaque semaine » encore en attente : l'écran sait si un horaire publié empêche de la valider.
+  const waiting = requests.filter((item) => item.status === "PENDING" && recurrenceOf(item) === WEEKLY);
+  const closed = new Map(await Promise.all([...new Map(waiting.map((item) => [item.teacherId, item.userId]))].map(async ([teacherId, userId]) => {
+    const [teacher, teacherUser] = await Promise.all([db.collection("teachers").doc(teacherId).get(), db.collection("users").doc(userId).get()]);
+    return [teacherId, await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId, teacherId, teacher: teacher.data(), teacherUser: teacherUser.data() })];
+  })));
+  requests = requests.map((item) => (waiting.includes(item) && closed.get(item.teacherId) ? { ...item, weeklyClosed: true } : item));
   return requests.sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdminDrawer, ButtonLoading, LoadingSkeleton } from "../../components/ui";
+import { WEEKLY_CLOSED_TEACHER } from "../../../api/_lib/unavailabilityCourses.js";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
@@ -16,12 +17,13 @@ import { availabilityToday, createAvailabilityRequest, subscribeToOwnAvailabilit
 type OwnTimetable = { entries: TimetableEntry[]; periods: SchedulePeriod[]; className: (entry: TimetableEntry) => string; subject: (entry: TimetableEntry) => string };
 const KINDS: [AvailabilityRecurrence, string][] = [["WEEKLY", "Chaque semaine"], ["SINGLE_DATE", "Une seule date"]];
 
-export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher, timetable, focusRequestId, onClose }: { user: AppUser; school: School; year: SchoolYear; teacher: StudyTeacher; timetable: OwnTimetable; focusRequestId?: string; onClose: () => void }) {
+export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher, timetable, weeklyClosed, focusRequestId, onClose }: { /** Un horaire publié concerne cet enseignant : plus de « Chaque semaine ». */ weeklyClosed: boolean; user: AppUser; school: School; year: SchoolYear; teacher: StudyTeacher; timetable: OwnTimetable; focusRequestId?: string; onClose: () => void }) {
   const [items, setItems] = useState<TeacherAvailabilityRequest[]>([]);
   const [itemsLoaded, setItemsLoaded] = useState(false);
   const [form, setForm] = useState(false);
   // Aucun choix au départ : l'enseignant dit lui-même si c'est pour toutes les semaines ou une seule fois.
   const [recurrence, setRecurrence] = useState<AvailabilityRecurrence>();
+  const [closedNotice, setClosedNotice] = useState(false);
   const [date, setDate] = useState("");
   const [type, setType] = useState<AvailabilityRequestType>("FULL_DAY");
   const [start, setStart] = useState("");
@@ -37,8 +39,14 @@ export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher,
   const draft = { requestedDate: date, requestType: type, recurrence, startTime: start, endTime: end };
   const preview = recurrence && date ? previewText(draft, coursesOf(draft)) : "";
 
+  /** « Chaque semaine » reste visible après la publication, mais son toucher explique quoi faire. */
+  function choose(value: AvailabilityRecurrence) {
+    const refused = value === "WEEKLY" && weeklyClosed;
+    setClosedNotice(refused); setError("");
+    if (!refused) setRecurrence(value);
+  }
   function closeForm() {
-    setForm(false); setRecurrence(undefined); setDate(""); setType("FULL_DAY"); setStart(""); setEnd(""); setReason(""); setError("");
+    setForm(false); setRecurrence(undefined); setClosedNotice(false); setDate(""); setType("FULL_DAY"); setStart(""); setEnd(""); setReason(""); setError("");
   }
   async function submit() {
     if (busy) return;
@@ -54,14 +62,16 @@ export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher,
     <div className="grid gap-3">
       {/* Sous 360 de large, le rond laisse sa place au texte : les deux choix tiennent à égalité, le cadre vert montre le choix. */}
       <ButtonBar className="grid grid-cols-2 gap-1 sm:gap-2" role="radiogroup" aria-label="Pour quand ?">
-        {KINDS.map(([value, label]) => { const chosen = recurrence === value; return <button key={value} type="button" role="radio" aria-checked={chosen} onClick={() => { setRecurrence(value); setError(""); }}
+        {KINDS.map(([value, label]) => { const chosen = recurrence === value; return <button key={value} type="button" role="radio" aria-checked={chosen} onClick={() => choose(value)}
           className={`inline-flex min-h-[2.625rem] min-w-0 items-center justify-center gap-1 rounded border px-2 py-2 text-sm font-semibold sm:gap-2 ${chosen ? "border-mint bg-teal-50 text-ink ring-1 ring-mint" : "border-slate-200 bg-white text-slate-600"}`}>
           <span aria-hidden="true" className={`h-3 w-3 shrink-0 max-[359px]:hidden rounded-full bg-white sm:h-4 sm:w-4 ${chosen ? "border-4 border-mint sm:border-[5px]" : "border-2 border-slate-400"}`} />{label}</button>; })}
       </ButtonBar>
+      {closedNotice && <Notice tone="wait" role="status">{WEEKLY_CLOSED_TEACHER}</Notice>}
       <label className="grid gap-1 text-sm font-semibold">Date<input className="input" type="date" min={availabilityToday(school.timeZone)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold">Type d’indisponibilité<select className="input" value={type} onChange={(e) => setType(e.target.value as AvailabilityRequestType)}><option value="FULL_DAY">Journée complète</option><option value="TIME_RANGE">Plage horaire</option></select></label>
       {type === "TIME_RANGE" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-sm font-semibold">Heure de début<input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label><label className="grid gap-1 text-sm font-semibold">Heure de fin<input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label></div>}
       <label className="grid gap-1 text-sm font-semibold">Motif<textarea className="input min-h-24" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <p className="text-sm text-slate-600">Maladie, maternité, accident ou deuil : c’est un congé. Prévenez l’Administrateur ou le Secrétaire.</p>
       {preview && <Notice tone="info" role="status">{preview}</Notice>}
       {error && <ErrorNotice error={error} />}
       <ButtonBar className="grid grid-cols-2 gap-2"><button className="secondary-button justify-center" type="button" disabled={busy} onClick={closeForm}>Annuler</button><button className="primary-button justify-center" type="button" disabled={busy} onClick={() => void submit()}><ButtonLoading busy={busy} label="Envoi de la demande…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></button></ButtonBar>
