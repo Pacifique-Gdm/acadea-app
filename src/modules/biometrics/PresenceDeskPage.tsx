@@ -20,6 +20,7 @@ import {
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { Reserved } from "../../components/ui/Reserved";
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -198,8 +199,8 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           className={`-mb-px flex min-w-0 flex-auto items-center justify-center gap-1.5 border-b-2 px-1 pb-1.5 pt-1 text-sm font-bold leading-tight min-[480px]:flex-none min-[480px]:px-3 ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
           <span className="whitespace-nowrap">{tab.short}</span>
           {tab.count === undefined ? null : tab.alert
-            ? tab.count > 0 && <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
-            : <span className={`whitespace-nowrap text-[11px] font-semibold min-[480px]:text-xs ${selected ? "text-ink" : "text-slate-500"}`}>{tab.count}</span>}
+            ? tab.count === 0 ? <span className="min-w-[1.25rem]" aria-hidden="true" /> : <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
+            : <span className={`whitespace-nowrap text-[11px] font-semibold min-[480px]:text-xs ${selected ? "text-ink" : "text-slate-500"}`}><Reserved longest="0000">{tab.count}</Reserved></span>}
         </button>;
       })}
     </ButtonBar></div>
@@ -280,7 +281,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
           <ButtonBar phoneOnly>
-          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
+          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000 ${peopleWord})` : `Toutes les fonctions (000 ${peopleWord})`}>
             <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>

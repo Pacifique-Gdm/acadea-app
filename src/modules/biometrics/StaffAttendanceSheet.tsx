@@ -94,7 +94,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         <input className="input w-full pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un membre du personnel…" />
       </label>
       <ButtonBar phoneOnly>
-      <select className="input min-w-0" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction">
+      <select className="input min-w-0" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction" data-reserve={group ? undefined : "Toutes les fonctions (000)"}>
         <option value="">Toutes les fonctions ({people.length})</option>
         {choices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label} ({choice.count})</option>)}
       </select>
