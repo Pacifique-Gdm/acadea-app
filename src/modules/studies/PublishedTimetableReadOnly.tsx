@@ -116,7 +116,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
     </div>}
     {footerNode && value && !showGrid && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} {...linked}>
       {/* Barre dessinée par l'application, comme les autres tableaux : sur iPhone, celle du navigateur ne se voit pas. */}
-      <div ref={railRef} aria-hidden="true" className="relief-barre relief-barre--pied" onPointerDown={(event) => dragRail(event, tableScrollRef.current, (left) => { link.moveAll(left); paint(); })}><div /></div>
+      <div ref={railRef} aria-hidden="true" className="relief-barre" style={{ position: "sticky", left: 0, width: "100%" }} onPointerDown={(event) => dragRail(event, tableScrollRef.current, (left) => { link.moveAll(left); paint(); })}><div /></div>
       <div aria-hidden="true" style={{ width: Math.max(tableWidth, 1), height: 1 }} /></div>, footerNode)}
   </section>;
 }
