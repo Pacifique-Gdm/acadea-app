@@ -1210,6 +1210,19 @@ describe("vacances : ce que reçoit Acadéa Sync, et aucun retard pour les élè
       expect(untils(refusal)).toEqual(expected);
     }
   });
+  it("lecture ou calcul des heures de cours en panne : « schoolClosed » absent, passages reçus et présence écrite quand même", async () => {
+    const late = [event("1", "2026-12-14T09:30:00+01:00")];
+    const usual = await send(fakeDb(seed()).db, late), broken = fakeDb(seed()), collection = broken.db.collection;
+    broken.db.collection = ((name: string) => { if (name === "schedulePeriods") throw new Error("lecture impossible"); return collection(name); }) as typeof collection;
+    // Classe illisible dans la base (nombre au lieu d'un nom) : le calcul tombe, pas l'envoi.
+    const wrong = fakeDb({ ...seed(), "classes/x": { schoolId: "school-a", schoolYearId: "year-a", name: 5 },
+      "schedulePeriods/x": { schoolId: "school-a", schoolYearId: "year-a", type: "course", active: true, vacation: "morning", startTime: 730, endTime: 800 } });
+    for (const base of [broken, wrong]) {
+      const reply = await send(base.db, late);
+      expect(reply).not.toHaveProperty("schoolClosed");
+      expect(reply).toMatchObject({ received: 1, saved: (usual as unknown as { saved: number }).saved, attendanceWritten: (usual as unknown as { attendanceWritten: number }).attendanceWritten });
+    }
+  });
   it("élève en retard un jour de pause de SA section : passage gardé, aucune présence ni retard ; une autre section compte", async () => {
     const late = [event("1", "2026-12-14T09:30:00+01:00")];
     const closed = fakeDb({ ...seed(), ...pause("Primaire") });
