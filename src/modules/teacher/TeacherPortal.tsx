@@ -125,7 +125,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         myOwnSpaceFamily({ user, school }),
       ]}>{data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}</RoleMenuFamilies>}
     {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setArchiveOpen(false)} />}
-    {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
+    {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} timetable={{ entries: data.entries, periods, className: (entry) => classLabel(entry.classId, entry.assignmentId), subject: (entry) => label(data.subjects, entry.subjectId, "Matière non renseignée") }} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
     {validationOpen&&<AdminDrawer title="Validation des cotes" closeLabel="Fermer la validation des cotes" onClose={()=>setValidationOpen(false)}><GradeValidationContent school={school} year={year} /></AdminDrawer>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}
