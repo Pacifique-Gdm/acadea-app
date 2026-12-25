@@ -214,7 +214,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
 
   // Téléphone (24/12/2026) : la recherche seule au-dessus, puis le bouton du haut, « PDF » et les filtres dans la même barre.
   const attachButton = <label htmlFor="secretariat-piece-jointe" className={`secondary-button w-full cursor-pointer justify-center ${readOnly ? "pointer-events-none opacity-60" : ""}`}>Choisir la pièce jointe</label>;
-  const searchField = <label className="flex items-center gap-2 rounded border bg-white px-3"><Search className="h-4 w-4" /><input className="min-w-0 flex-1 py-2 outline-none" value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="Rechercher" /></label>;
+  const searchField = <label className="flex min-w-0 items-center gap-2 rounded border bg-white px-3"><Search className="h-4 w-4" /><input className="min-w-0 flex-1 py-2 outline-none" value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="Rechercher" /></label>;
   const pdfButton = <button type="button" className="pdf-export-button whitespace-nowrap px-3" disabled={exportBusy || filtered.length === 0} onClick={() => void exportFilteredCorrespondences()}><Download className="h-4 w-4" /> <ButtonLoading busy={exportBusy} label="Génération du PDF des courriers…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>;
   return <section className="grid gap-4">
     <SectionTitle title="Courriers" subtitle="Courriers administratifs entrants et sortants." />
