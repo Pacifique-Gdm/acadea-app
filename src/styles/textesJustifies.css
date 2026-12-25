@@ -1,0 +1,33 @@
+/* TEXTES JUSTIFIÉS (règle permanente de Pacifique, 25/12/2026). UNE SEULE règle pour tout Acadéa, tous les rôles.
+   1. Un texte de deux lignes ou plus est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres.
+   2. Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
+   3. Jamais justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes, champs de formulaire, PDF.
+   4. Les mots sont coupés en français (<html lang="fr">), jamais un nom de personne, un matricule ou un numéro de série :
+      Chrome et Firefox ne coupent pas un mot qui commence par une majuscule ; Safari (iPhone) les couperait, donc il ne
+      coupe que les textes marqués « data-texte-libre » (sans nom, ou écrits par une personne).
+   Un écran n'écrit jamais sa propre justification : un <p> suffit ; pour un autre élément, ajouter « data-texte ».
+   « data-texte-non » laisse un texte comme avant. */
+
+/* Textes : paragraphes, messages (Notice), textes simples d'une liste ou d'un cadre. */
+:is(p, .acadea-notice__text, [data-texte]):not(
+  .acadea-pdf *, table *, button *, a *, summary *, [role="button"] *, [role="tab"] *, [role="option"] *,
+  h1 *, h2 *, h3 *, h4 *, h5 *, h6 *, .sphere-block *, .relief-case *, .relief-case, .sphere-notes *, .acadea-splash *,
+  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, [data-texte-non], [data-texte-non] *
+) { text-align: justify; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: break-word; }
+
+/* Texte centré : les lignes pleines sont justifiées, la dernière (ou la seule) reste au centre. */
+:is(p, [data-texte]):is(.text-center, .text-center *):not(
+  .acadea-pdf *, table *, button *, a *, .sphere-block *, .relief-case *, .text-left, .text-left *, .font-bold, .font-extrabold, .font-black, [data-texte-non], [data-texte-non] *
+) { text-align-last: center; }
+
+/* Dans un message : titres, listes de boutons et tableaux gardent leur place. */
+.acadea-notice__text :is(h1, h2, h3, h4, h5, h6, button, table, ul button) { text-align: left; }
+.acadea-notice__text button { text-align: center; }
+
+/* Nom de personne, matricule, numéro de série : jamais coupé, quel que soit le navigateur. */
+.sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }
+
+/* Safari seulement (voir le point 4). */
+@supports (font: -apple-system-body) and (-webkit-appearance: none) {
+  :is(p, .acadea-notice__text, [data-texte]):not(.acadea-pdf *, [data-texte-libre]) { -webkit-hyphens: manual; hyphens: manual; }
+}

@@ -14,8 +14,7 @@ import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
 import "./styles/barreUneLigne.css";
 import "./styles/espaceGauche.css";
-// Chargé avec la feuille principale : un CSS importé par un écran chargé à la demande crée un second fichier CSS.
-import "./modules/platform/terminalSuppression.css";
+import "./styles/textesJustifies.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
