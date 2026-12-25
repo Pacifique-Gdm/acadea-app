@@ -8,6 +8,10 @@ jobs:
   planches:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: [planches-lot, planches-eleves]
     env: { ACADEA_E2E_LOCAL_EMULATORS: 'YES', ACADEA_E2E_BASE_URL: 'http://127.0.0.1:4173', VITE_LOCAL_EMULATORS: 'true', VITE_FIREBASE_PROJECT_ID: demo-acadea, FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080', FIREBASE_STORAGE_EMULATOR_HOST: '127.0.0.1:9199' }
     steps:
       - uses: actions/checkout@v4
@@ -24,15 +28,17 @@ jobs:
             dir=$PWD; [ $e = avant ] && dir=$PWD/../avant
             (cd $dir && exec npx vite --mode test --host 127.0.0.1 --port 4173 --strictPort > /tmp/vite-$e.log 2>&1) & 
             for i in $(seq 1 60); do curl -sf http://127.0.0.1:4173/version.json && break; sleep 1; done
-            ETAPE=$e npx --yes firebase-tools@15.25.0 emulators:exec --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage "npx playwright test e2e/planches-lot.local.spec.ts --workers=1 --retries=0 --output=test-results/essais-$e" || true
+            ETAPE=$e npx --yes firebase-tools@15.25.0 emulators:exec --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage "npx playwright test e2e/${{ matrix.lot }}.local.spec.ts --workers=1 --retries=0 --output=test-results/essais-$e" || true
             pkill -f 'port 4173' || true; sleep 3
           done
-          node e2e/planches-lot.mjs
-          ffmpeg -y -i test-results/video-avant/*.webm -i test-results/video-apres/*.webm -filter_complex "[0:v]tpad=stop_mode=clone:stop_duration=8[a];[1:v]tpad=stop_mode=clone:stop_duration=8[b];[a][b]hstack=inputs=2:shortest=1" -c:v libx264 -pix_fmt yuv420p test-results/planches/video-avant-apres.mp4
+          export V_AVANT=$(node -p "require('../avant/package.json').version") V_APRES=$(node -p "require('./package.json').version")
+          echo "avant $V_AVANT après $V_APRES"
+          node e2e/${{ matrix.lot }}.mjs
+          [ ${{ matrix.lot }} = planches-lot ] && ffmpeg -y -i test-results/video-avant/*.webm -i test-results/video-apres/*.webm -filter_complex "[0:v]tpad=stop_mode=clone:stop_duration=8[a];[1:v]tpad=stop_mode=clone:stop_duration=8[b];[a][b]hstack=inputs=2:shortest=1" -c:v libx264 -pix_fmt yuv420p test-results/planches/video-avant-apres.mp4 || [ ${{ matrix.lot }} = planches-eleves ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: planches
+          name: ${{ matrix.lot }}
           path: |
             test-results/planches
             test-results/video-*
