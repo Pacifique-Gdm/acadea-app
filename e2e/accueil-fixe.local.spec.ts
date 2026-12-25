@@ -8,10 +8,10 @@ import { retarderDonnees } from "./support/mouvements";
 
 const OUT = "test-results/accueil", ETAPE = process.env.ETAPE ?? "apres", TOURS = 20;
 const ROLES = (process.env.ACCUEIL_ROLES ?? "administrateur").split(",");
-type Trace = { barres: string[]; notes: string[]; valeurs: Record<string, string[]>; images: number };
+type Trace = { barres: string[]; argent: number; blocs: string[]; montants: string[]; notes: string[]; valeurs: Record<string, string[]>; images: number };
 
 function surveiller() {
-  const trace: Trace = { barres: [], notes: [], valeurs: {}, images: 0 };
+  const trace: Trace = { barres: [], argent: 0, blocs: [], montants: [], notes: [], valeurs: {}, images: 0 };
   (window as unknown as { __accueil: Trace }).__accueil = trace;
   const regarder = () => {
     trace.images += 1;
@@ -22,6 +22,13 @@ function surveiller() {
       const suite = (trace.valeurs[nom] ??= []);
       if (carte.querySelector(".sphere-wait")) { if (suite.length) trace.barres.push(nom); }
       else if (valeur !== undefined && valeur !== null && suite[suite.length - 1] !== valeur) suite.push(valeur);
+    });
+    // Cartes d'argent : une fois les montants affichés, leur bloc gris ne doit plus revenir ; tout autre bloc gris est noté.
+    const montants = document.querySelector<HTMLElement>(".relief-montants, .relief-camemberts:not([aria-hidden])")?.innerText ?? "";
+    if (document.querySelector('[data-testid="financial-kpi-skeleton"]')) { if (trace.montants.length) trace.argent += 1; }
+    else if (montants && trace.montants[trace.montants.length - 1] !== montants) trace.montants.push(montants);
+    if (document.querySelector('[data-testid="sphere-grid"]')) document.querySelectorAll('main [data-testid="loading-caption"]').forEach((bloc) => {
+      const texte = bloc.textContent ?? ""; if (!trace.blocs.includes(texte)) trace.blocs.push(texte);
     });
     const note = document.querySelector(".sphere-notes")?.textContent ?? "";
     if (/sans élèves|avec un élève actif/.test(note) && !trace.notes.includes(note)) trace.notes.push(note);
@@ -36,6 +43,10 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   test.setTimeout(600_000);
   await mkdir(OUT, { recursive: true });
   const f = fixture(); await seed(f); await activerRepartition(f);
+  // Ancienne dépense de paie sans monnaie : l'Accueil doit la faire vérifier avant de montrer les montants.
+  const paie = `${f.tag}-paie-ancienne`, commun = { schoolId: f.school, schoolYearId: f.year, createdAt: "2026-12-20T07:00:00.000Z" };
+  await f.put(`personnelPayments/${paie}`, { ...commun, id: paie, expenseId: `${paie}-depense`, netPaid: 30, currency: "CDF" });
+  await f.put(`expenses/${paie}-depense`, { ...commun, id: `${paie}-depense`, amount: 30, category: "Salaire", description: "Paie fictive", spentAt: "2026-12-20", personnelPaymentId: paie, cashierName: "Compte fictif caissier", createdBy: f.accounts.caissier.uid });
   const { page, context } = await f.session(browser, role, {}, undefined, async (c) => { await serveApi(c); await retarderDonnees(c, 1200); await c.addInitScript(surveiller); });
   await page.setViewportSize({ width: w, height: h });
   const accueil = nav(page).filter({ hasText: "Accueil" }).first();
@@ -60,7 +71,7 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   // Flèche ronde de l'en-tête : les chiffres connus restent pendant la relecture.
   await page.getByRole("button", { name: /Actualiser|Recharger|Rafraîchir/i }).filter({ visible: true }).first().click({ timeout: 5000 }).then(() => page.waitForTimeout(6000), () => console.log(`${role} ${w} : flèche non trouvée`));
   const fin = await lire(page);
-  const bilan = { role, largeur: w, tours: TOURS, images: fin.images, barresAvant: debut.barres.length, barresRetours: retours.barres.length - debut.barres.length, barresFleche: fin.barres.length - retours.barres.length, cartes: [...new Set(fin.barres)], notes: fin.notes, valeurs: fin.valeurs, avant, apres: await grille.innerText() };
+  const bilan = { role, largeur: w, tours: TOURS, images: fin.images, barresAvant: debut.barres.length, barresRetours: retours.barres.length - debut.barres.length, barresFleche: fin.barres.length - retours.barres.length, argentRetours: retours.argent - debut.argent, argentFleche: fin.argent - retours.argent, blocsGris: { ouverture: debut.blocs, retours: retours.blocs.slice(debut.blocs.length), fleche: fin.blocs.slice(retours.blocs.length) }, montants: fin.montants, cartes: [...new Set(fin.barres)], notes: fin.notes, valeurs: fin.valeurs, avant, apres: await grille.innerText() };
   await writeFile(`${OUT}/${role}-${w}-${ETAPE}.json`, JSON.stringify(bilan, null, 1));
   const planche = await context.newPage();
   await planche.setViewportSize({ width: 1600, height: 900 });
@@ -72,6 +83,7 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   if (ETAPE === "apres") {
     expect(bilan.barresRetours, "barres grises pendant les 20 retours").toBe(0);
     expect(bilan.barresFleche, "barres grises après la flèche").toBe(0);
+    expect(bilan.argentRetours + bilan.argentFleche, "cartes d'argent : montants jamais remplacés par un bloc gris").toBe(0);
     expect(bilan.notes, "notes supprimées").toEqual([]);
     expect(bilan.apres, "mêmes chiffres après les 20 retours").toBe(avant);
   }

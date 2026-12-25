@@ -1,4 +1,4 @@
-import type { SchoolClassRecord } from "./schoolSubclasses";
+import type { SchoolClassRecord } from "../types";
 
 // 25/12/2026 : l'Accueil est retiré de la page quand on change d'onglet ; sa liste des classes repartait donc de zéro à chaque
 // retour (seule carte dans ce cas : les autres lisent les données gardées par App). La dernière liste reçue reste ici, pour
