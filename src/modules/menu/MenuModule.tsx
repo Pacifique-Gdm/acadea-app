@@ -265,7 +265,7 @@ export function MenuModule({
     { id: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes confidentielles des conseillers d'orientation (lecture seule).", icon: BookOpen },
     { id: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des enseignants et du personnel.", icon: Fingerprint },
     { id: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint },
-    { id: "staffSchedule", title: "Horaires du personnel", description: "Jours et heures de travail par fonction, avec des exceptions par personne.", icon: CalendarClock },
+    { id: "staffSchedule", title: "Horaires du personnel", description: "Jours et heures de travail par fonction, avec des horaires spéciaux par personne.", icon: CalendarClock },
     { id: "years", title: "Années scolaires", description: "Année active, années archivées et contexte global.", icon: BookOpen },
     { id: "school", title: "Paramètres école", description: "Logo, coordonnées et informations de l'établissement.", icon: Settings },
     { id: "history", title: "Historique", description: canReadAdmin ? "Activités de tous les utilisateurs de l’école : élèves, paiements, dépenses, corrections…" : "Activités et messages enregistrés pour ce compte.", icon: Clock3 },

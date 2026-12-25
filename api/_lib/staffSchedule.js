@@ -1,5 +1,5 @@
 // « Horaires du personnel » (oui de Pacifique, 25/12/2026) : l'Administrateur règle, pour chaque FONCTION, journée complète,
-// heures propres ou présence manuelle seulement, avec des exceptions par personne. Les enseignants suivent leur horaire.
+// heures propres ou présence manuelle seulement, avec des horaires spéciaux par personne. Les enseignants suivent leur horaire.
 // Espace « staffSchedules » (une fiche par école) : écrit et lu par le serveur seulement, aucune règle de la base changée.
 // Chaque choix garde sa date de départ : changer un horaire ne change jamais les retards des jours passés.
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor, resolveSchoolTimeZone } from "./biometricSync.js";
@@ -62,7 +62,7 @@ function cleanRule(rule) {
   return { mode: rule.mode, start: rule.start, end: rule.end, ...days };
 }
 
-/** Un seul choix à la fois : une fonction, ou l'exception d'une personne (rule null = elle suit de nouveau sa fonction). */
+/** Un seul choix à la fois : une fonction, ou l'horaire spécial d'une personne (rule null = elle suit de nouveau sa fonction). */
 export async function saveStaffSchedule({ db, caller, body, nowMs = Date.now() }) {
   const { schoolId, actor } = await administrator(db, caller, body);
   const personId = typeof body?.personId === "string" ? body.personId : "";
