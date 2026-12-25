@@ -3,8 +3,13 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.9] — 2026-12-25 — Correction
+- Boutons : ils ne bougent plus à l'ouverture d'un écran ; barres sur une seule ligne qui défile, mots entiers et icône près du texte
+
 ## [1.98.8] — 2026-12-25 — Correction
-- Boutons : ils ne bougent plus à l'ouverture ; une seule ligne qui défile, mots entiers et icône près du texte, dans tous les écrans et tiroirs
+- Tableaux qui défilent de côté : le tableau suit exactement le doigt, sans retour en arrière (la barre du bas de « Horaire publié » le ramenait en arrière)
+- Tableaux qui défilent de côté : les colonnes gardent la même largeur du début à la fin du geste
+- Barre de défilement commune pour les tableaux qui ne l'avaient pas encore (Contrôle, Présences, Terminaux, Coordination, Répartition des frais, Import Excel) ; celle de « Horaire publié » se voit aussi sur iPhone
 
 ## [1.98.7] — 2026-12-25 — Correction
 - « PDF » à la place de « Imprimer » partout (Parents / Tuteurs, Personnel, Coordination, fiche médicale, homogénéité d'âge), sur téléphone et sur ordinateur

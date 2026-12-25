@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { allocationRequest, loadRubricCatalog } from "../../services/feeAllocation";
 import { personnelJobTitleLabel } from "../../services/personnel";
 import { formatRubricAmount } from "../../components/AllocationRubricSelect";
@@ -77,7 +78,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
   return <section className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-2" aria-label={`Sous-rubriques de « ${rubric.name} »`} data-sub-rubrics-panel>
     <h4 className="font-semibold">Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»</h4>
     <p className="text-left text-xs text-slate-600" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p>
-    {!!rubric.subView?.length && saved.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs" data-sub-rubric-balances>
+    {!!rubric.subView?.length && saved.length > 0 && <ReliefTable simple><div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs" data-sub-rubric-balances>
       <thead><tr className="text-left"><th className="p-1">Sous-rubrique</th><th className="p-1">Part</th><th className="p-1">Reçu</th><th className="p-1">Dépensé</th><th className="p-1">Disponible</th></tr></thead>
       <tbody>{rubric.subView.map((row) => <tr key={row.id} className={`border-t ${row.id === "UNALLOCATED" ? "italic text-slate-500" : ""}`}>
         <td className="p-1">{row.id === "UNALLOCATED" ? SUB_REST_NAME : row.name}</td>
@@ -85,7 +86,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
         <td className="p-1">{money(row.receivedMinor)}</td><td className="p-1">{money(row.spentMinor)}</td>
         <td className={`p-1 font-semibold ${row.availableMinor < 0 ? "text-red-700" : ""}`}>{money(row.availableMinor)}</td>
       </tr>)}</tbody>
-    </table></div>}
+    </table></div></ReliefTable>}
     {lines.map((line, index) => <div key={line.id ?? `new-${index}`} className="grid gap-2 rounded border bg-white p-2" data-sub-rubric-line>
       <label className="grid gap-1 text-sm">Nom<input className="input" maxLength={80} value={line.name} onChange={(event) => edit(index, { name: event.target.value })}/></label>
       <div className={BUTTON_ROW}>

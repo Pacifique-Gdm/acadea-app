@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { AdminDrawer } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
@@ -211,7 +212,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
             </li>
           ))}
         </ul>
-        <div className="hidden min-w-0 overflow-x-auto md:block">
+        <ReliefTable simple className="hidden md:block"><div className="hidden min-w-0 overflow-x-auto md:block">
           <table className="w-full min-w-[900px] text-left text-sm" data-import-table>
             <thead className="text-xs text-slate-500"><tr>{["Ligne", "État", "Nom, post-nom, prénom", "Sexe", "Date de naissance", "Classe", "Matricule", "Ce qu'il faut faire"].map((head) => <th key={head} className="px-2 py-2 font-semibold">{head}</th>)}</tr></thead>
             <tbody>
@@ -229,7 +230,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
               ))}
             </tbody>
           </table>
-        </div>
+        </div></ReliefTable>
       </section>
       <ButtonBar className="grid gap-2 sm:grid-cols-2">
         <button type="button" className="primary-button w-full justify-center whitespace-normal text-center" disabled={busy || total === 0} onClick={onSave}>

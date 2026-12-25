@@ -4,6 +4,7 @@
 // Le serveur choisit ce que chacun voit et vérifie chaque action (jamais une autre école, tout est tracé,
 // une présence saisie à la main n'est jamais remplacée). Aucun écran ne lit la base directement.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Check, Minus } from "lucide-react";
 import {
   acceptBiometricPassageRequest, assignBiometricNumberRequest, countPastBiometricPassagesRequest, ignoreBiometricPassagesRequest, requestBiometricOverview,
@@ -299,7 +300,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
             </div>
           </div>)}
         </div>
-        {shownPeople.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-people-table>
+        {shownPeople.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-people-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Nom", "Numéro pour le terminal", students ? "Classe" : "Fonction", "Empreinte", "Carte", "Dernier passage"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
@@ -313,7 +314,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
               <td className="whitespace-nowrap px-3 py-2">{lastShort(person) ?? "—"}</td>
             </tr>)}</tbody>
           </table>
-        </div>}
+        </div></ReliefTable>}
       </Card>
     </div>}
 
@@ -331,7 +332,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
             </div>;
           })}
         </div>
-        {shownPassages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
+        {shownPassages.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Heure", "Numéro pour le terminal", students ? "Élève" : "Membre", students ? "Classe" : "Fonction", "Vérification", "Résultat"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
@@ -349,7 +350,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
               </tr>;
             })}</tbody>
           </table>
-        </div>}
+        </div></ReliefTable>}
       </Card>
     </div>}
     </>}

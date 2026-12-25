@@ -1,0 +1,80 @@
+name: tableaux-fluides
+
+# 25/12/2026 (Pacifique : « les tableaux tremblent quand on les fait défiler de côté »).
+# Vrais gestes tactiles sur chaque sorte de tableau, puis tous les tableaux de tous les rôles, à 320, 390 et 1440 px.
+# Émulateurs et données fictives (projet demo-acadea, aucun service distant). Quatre parties en parallèle.
+on:
+  push:
+    branches: [claude/tableaux-defilement-fluide]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tableaux-fluides:
+    name: tableaux-fluides (${{ matrix.partie }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { partie: gestes, essai: e2e/captures-defilement-tableaux.local.spec.ts, tour: '' }
+          - { partie: roles-1, essai: e2e/defilement-tous-ecrans.local.spec.ts, tour: 1/3 }
+          - { partie: roles-2, essai: e2e/defilement-tous-ecrans.local.spec.ts, tour: 2/3 }
+          - { partie: roles-3, essai: e2e/defilement-tous-ecrans.local.spec.ts, tour: 3/3 }
+    env:
+      ACADEA_E2E_LOCAL_EMULATORS: 'YES'
+      ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
+      VITE_LOCAL_EMULATORS: 'true'
+      VITE_FIREBASE_PROJECT_ID: demo-acadea
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+      ACADEA_CAPTURES_DIR: test-results/captures
+      ACADEA_TABLEAUX_PARTIE: ${{ matrix.tour }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Outils de test gardés (émulateurs Firebase et navigateur)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: outils-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firebase-15.25.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Application en mode émulateurs
+        run: |
+          npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/acadea-preview.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Tableaux poussés de côté et mesurés
+        run: >-
+          npx --yes firebase-tools@15.25.0 emulators:exec
+          --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
+          "npx playwright test ${{ matrix.essai }} --workers=1 --retries=0 --output=test-results/essais"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tableaux-fluides-${{ matrix.partie }}
+          path: |
+            test-results/**/*.png
+            test-results/**/*.json
+            test-results/captures/*.webm
+          retention-days: 7
