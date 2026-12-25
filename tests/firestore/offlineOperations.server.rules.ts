@@ -17,7 +17,7 @@ const configId = ["school", "year", "class", "math"].join("__");
 const gradeId = ["school", "year", "class", "math", "student", "period_1"].join("__");
 const collections = ["schools", "schoolYears", "users", "teachers", "classes", "students", "pedagogicalAssignments",
   "courseGradingConfigs", "gradeEntries", "attendance", "offlineOperationReceipts", "pedagogicalActivityLogs", "auditLogs", "notifications",
-  "studentIdentityLocks", "studentMatriculeCounters", "biometricTerminals", "biometricTerminalKeys"];
+  "studentIdentityLocks", "studentMatriculeCounters", "biometricTerminals", "biometricTerminalKeys", "biometricPassages"];
 
 beforeAll(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.match(/^(127\.0\.0\.1|localhost):\d+$/)) throw new Error("Émulateur local requis.");
@@ -31,6 +31,7 @@ beforeAll(async () => {
     "teachers/teacher": { userId: "teacher-user", schoolId: "school", schoolYearId: "year", status: "active", fullName: "Enseignant fictif" },
     // 24/12/2026 : école connectée à un terminal ; sans cela une absence est refusée.
     "biometricTerminals/terminal": { schoolId: "school", status: "connected", lastSyncAt: "2026-10-01T07:00:00.000Z", firstSync: { schoolId: "school", at: "2026-10-01T07:00:00.000Z" } },
+    "biometricPassages/vrai": { schoolId: "school", terminalId: "terminal", receivedAt: "2026-10-01T07:00:00.000Z" }, // un vrai passage (T1)
     "biometricTerminalKeys/terminal": { schoolId: "school", terminalId: "terminal", status: "active" },
     "classes/class": { schoolId: "school", schoolYearId: "year", name: "3ème Primaire" },
     "students/student": { schoolId: "school", schoolYearId: "year", status: "ACTIVE", classId: "class", className: "3ème Primaire", section: "primary" },

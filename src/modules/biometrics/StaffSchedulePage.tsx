@@ -44,7 +44,7 @@ export function StaffSchedulePage({ schoolId }: { schoolId: string }) {
 
   return <div className="grid min-w-0 gap-4" data-staff-schedule>
     <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-      <b className="block">Journée complète : {day?.hours ? hoursText(day.hours) : "pas encore réglée"}</b>
+      <b className="block">Journée complète : <span className="whitespace-nowrap">{day?.hours ? hoursText(day.hours) : "pas encore réglée"}</span></b>
       <span data-schedule-today>{fullDayNotice(view)}</span>
     </div>
     <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Par fonction</h2>
