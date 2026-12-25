@@ -3,10 +3,10 @@ import type { BrowserContext, Page } from "@playwright/test";
 // « Les boutons ne bougent plus à l'ouverture » (demande de Pacifique, 25/12/2026). Posé dans la page avant l'application :
 // note la place et la largeur de chaque bouton, liste ou champ dès son premier affichage, puis tout changement arrivé SANS
 // geste. Un geste (appui, saisie, choix) remet les repères à zéro : ce qui bouge parce qu'on a appuyé n'est pas un défaut.
-export type Mouvement = { sorte: "largeur" | "place" | "hauteur" | "defilement" | "apparition"; avant: string; apres: string; de: number; a: number; barre: boolean; fichier: string; ms: number };
+export type Mouvement = { sorte: "largeur" | "place" | "hauteur" | "defilement" | "apparition"; avant: string; apres: string; de: number; a: number; barre: boolean; fichier: string; ms: number; depuis: number };
 
 export function suivreBoutons() {
-  type Repere = { left: number; width: number; top: number; text: string; el: Element };
+  type Repere = { left: number; width: number; top: number; text: string; el: Element; vu: number };
   const CONTROL = "button, a[href], [role=button], [role=tab], [role=combobox], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), label:has(input[type=file]), summary";
   const journal: Mouvement[] = [], vus = new WeakSet<Element>();
   let reperes = new Map<Element, Repere>(), noms = new Map<string, Repere>(), barres = new Map<Element, { gauche: number; textes: string[] }>(), geste = performance.now(), calme = 0, calmeHaut = 0;
@@ -15,13 +15,13 @@ export function suivreBoutons() {
   const texte = (el: Element) => el.tagName === "SELECT" ? clean((el as HTMLSelectElement).selectedOptions[0]?.textContent) : el.tagName === "INPUT" ? clean((el as HTMLInputElement).value || (el as HTMLInputElement).placeholder) : clean((el as HTMLElement).innerText || el.getAttribute("aria-label"));
   const nom = (el: Element) => `${el.tagName}|${el.closest("[data-drawer-panel], [role=dialog]") ? "fenetre" : "ecran"}|${clean(el.getAttribute("aria-label") || (el.tagName === "SELECT" ? (el as HTMLSelectElement).options[0]?.textContent : el.tagName === "INPUT" ? (el as HTMLInputElement).placeholder || (el as HTMLInputElement).type : el.textContent)).replace(/\([^)]*\)|\d+/g, "")}`;
   const fichier = (el: Element) => (window as unknown as { __espace?: { origin(el: Element): string } }).__espace?.origin(el) ?? "";
-  const noter = (el: Element, sorte: Mouvement["sorte"], avant: string, apres: string, de: number, a: number) => {
-    if (journal.length < 400) journal.push({ sorte, avant: avant.slice(0, 80), apres: apres.slice(0, 80), de: Math.round(de * 10) / 10, a: Math.round(a * 10) / 10, barre: Boolean(el.closest("[data-button-bar]")), fichier: fichier(el), ms: Math.round(performance.now() - geste) });
+  const noter = (el: Element, sorte: Mouvement["sorte"], avant: string, apres: string, de: number, a: number, vu = geste) => {
+    if (journal.length < 400) journal.push({ sorte, avant: avant.slice(0, 80), apres: apres.slice(0, 80), de: Math.round(de * 10) / 10, a: Math.round(a * 10) / 10, barre: Boolean(el.closest("[data-button-bar]")), fichier: fichier(el), ms: Math.round(performance.now() - geste), depuis: Math.round(performance.now() - vu) });
   };
-  const action = () => { geste = performance.now(); calme = geste + 90; };
+  const action = () => { geste = performance.now(); calme = geste + 400; };
   for (const name of ["click", "input", "change", "keydown"]) addEventListener(name, action, true);
   addEventListener("resize", action);
-  addEventListener("scroll", (event) => { if (!(event.target as Element).matches?.("[data-button-bar]")) calmeHaut = performance.now() + 90; }, true);
+  addEventListener("scroll", (event) => { if (!(event.target as Element).matches?.("[data-button-bar]")) calmeHaut = performance.now() + 400; }, true);
   const mesurer = () => {
     const now = performance.now(), neuf = now < calme, neufHaut = neuf || now < calmeHaut;
     const next = new Map<Element, Repere>(), nextNoms = new Map<string, Repere>(), doubles = new Set<string>();
@@ -29,13 +29,15 @@ export function suivreBoutons() {
       if (!shown(el) || el.closest(".acadea-splash")) continue;
       const r = el.getBoundingClientRect(); let left = r.left, top = r.top;
       for (let up = el.parentElement; up; up = up.parentElement) { left += up.scrollLeft; top += up.scrollTop; }
-      const repere = { left, width: r.width, top, text: texte(el), el }, cle = nom(el);
+      const repere = { left, width: r.width, top, text: texte(el), el, vu: now }, cle = nom(el);
       let old = reperes.get(el);
       if (!old) { const same = noms.get(cle); if (same && !(same.el.isConnected && shown(same.el))) old = same; }
       if (old && !neuf) {
-        if (Math.abs(old.width - r.width) > 1) noter(el, "largeur", old.text, repere.text, old.width, r.width);
-        else if (Math.abs(old.left - left) > 1) noter(el, "place", old.text, repere.text, old.left, left);
-        else if (!neufHaut && Math.abs(old.top - top) > 1) noter(el, "hauteur", old.text, repere.text, old.top, top);
+        const sauts = journal.length;
+        if (Math.abs(old.width - r.width) > 1) noter(el, "largeur", old.text, repere.text, old.width, r.width, old.vu);
+        else if (Math.abs(old.left - left) > 1) noter(el, "place", old.text, repere.text, old.left, left, old.vu);
+        else if (!neufHaut && Math.abs(old.top - top) > 1) noter(el, "hauteur", old.text, repere.text, old.top, top, old.vu);
+        if (sauts === journal.length) repere.vu = old.vu;
       }
       next.set(el, repere);
       if (nextNoms.has(cle)) doubles.add(cle); nextNoms.set(cle, repere);

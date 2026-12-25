@@ -9,7 +9,8 @@ import { followBar } from "./buttonBarScroll";
  * - une seule ligne, un texte jamais à la ligne, une seule taille de police (--button-text-size) ;
  * - les boutons se partagent la largeur (50/50 à deux) quand leur texte tient en entier ;
  * - sinon la rangée défile au doigt, avec un fondu au bord où il reste des boutons ;
- * - la barre se place toute seule pour montrer le bouton choisi, l'élément atteint au clavier ou la liste ouverte.
+ * - la barre reste au début tant qu'on ne la fait pas défiler, et rien n'y bouge quand les données arrivent (Pacifique, 25/12/2026) :
+ *   une liste dont le texte change après coup dit la place à garder avec « data-reserve » ; un nombre dans un bouton, avec <Reserved>.
  * Une barre qui défile coupe ce qui dépasse d'elle : une liste ouverte est dessinée dans la page (createPortal, comme
  * MultiSelectDropdown et PaidAmountDropdown) ou par le téléphone (select, date), jamais en « absolute » dans la barre.
  * Tablette et ordinateur : seules les classes de `className` comptent, comme un simple <div>. */

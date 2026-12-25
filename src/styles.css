@@ -25,6 +25,12 @@ body {
   margin: 0;
 }
 
+/* Ordinateur (Pacifique, 25/12/2026) : la place de la barre de défilement est gardée dès l’ouverture. Avant, elle
+   apparaissait avec les données et tous les boutons sautaient de 15 px. Téléphone : elle flotte, rien ne change. */
+html { scrollbar-gutter: stable; }
+html:has(#root main.overflow-y-auto) { scrollbar-gutter: auto; }
+#root main.overflow-y-auto, [data-drawer-body] { scrollbar-gutter: stable; }
+
 button,
 input,
 select,
@@ -1190,6 +1196,11 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .horaire-semaine { display: none; }
 @container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
 
+/* Place réservée à un nombre qui arrive après coup, téléphone et ordinateur : voir Reserved.tsx. */
+.reserved { display: inline-grid; justify-items: center; }
+.reserved > *, .reserved::after { grid-area: 1 / 1; }
+.reserved::after { content: attr(data-longest); visibility: hidden; height: 0; overflow: hidden; }
+
 /* Barre de boutons (demande de Pacifique, 24/12/2026), voir ButtonBar.tsx. Téléphone seulement.
    Une seule taille de texte pour les boutons des écrans : --button-text-size. Elle suit le texte agrandi.
    Colonnes « au moins le texte entier, sinon parts égales » : deux boutons qui tiennent sont à 50/50, les autres défilent. */
@@ -1212,6 +1223,8 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar] .truncate { overflow: visible; }
   /* Filtres dans la barre : listes, dates et champs gardent leur valeur entière (field-sizing : la largeur suit la valeur choisie). */
   :root [data-button-bar] :is(select, input):not([type="checkbox"], [type="radio"], [type="file"]) { width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; padding-left: calc(0.5rem + var(--bar-room, 0px)); padding-right: calc(0.5rem + var(--bar-room, 0px)); field-sizing: content; }
+  /* Place réservée dès l'ouverture (buttonBarScroll.ts) : un nombre ou une année qui arrive ne pousse rien. Un texte plus long reste entier. */
+  :root [data-button-bar] select[data-reserved] { min-width: calc(var(--field-min, 0em) + 2 * var(--bar-room, 0px)) !important; }
   :root [data-button-bar] input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]) { min-width: calc(6rem + 2 * var(--bar-room, 0px)) !important; max-width: max(55vw, 100% - 8rem) !important; }
   :root [data-button-bar]:has(> label.grid) { align-items: end !important; }
   /* Dates de l'Accueil dans la barre : même hauteur que les autres filtres (40 px), sans marge ajoutée en haut et en bas. */

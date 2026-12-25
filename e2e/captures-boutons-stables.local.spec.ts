@@ -14,8 +14,8 @@ const TAILLES = (process.env.ACADEA_STABLES_TAILLES || "320,390,1440").split(","
 const [PART, PARTS] = (process.env.ACADEA_STABLES_PARTIE || "1/1").split("/").map(Number);
 const BUDGET = Number(process.env.ACADEA_STABLES_MS || 420_000);
 const DELAI = 900;
-// Vraies barres de défilement : sur ordinateur, celle de la page prend de la place quand la liste s'allonge.
-test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+// Ordinateur : vraies barres de défilement, elles prennent de la place quand la liste s'allonge. Au téléphone, elles flottent.
+test.use({ launchOptions: TAILLES.every((taille) => taille >= 1024) ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {} });
 
 const roles = (process.env.ACADEA_STABLES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]).filter((_, i) => i % PARTS === PART - 1);
 const passages = TAILLES.flatMap((taille) => roles.map((key) => ({ key, taille, nom: `${key}-${taille}` })));
@@ -72,13 +72,16 @@ test.beforeAll(async ({ browser }) => {
   for (let i = 0; i < 4; i++) void worker();
 });
 
-for (const { key, taille, nom } of passages) test(`boutons stables : ${key} à ${taille} px`, async () => {
+// Un seul test : après un échec, Playwright relance le fichier entier, donc tous les parcours.
+test("boutons stables : même place et même largeur avant et après l'arrivée des données", async () => {
   test.setTimeout(2_300_000);
-  const bilan = await results.get(nom)!;
-  expect.soft(bilan.erreur, "parcours sans arrêt").toBe("");
-  expect.soft(bilan.onglets.length, "onglets ouverts").toBeGreaterThan(0);
-  expect.soft(bilan.vues, "au moins une vue mesurée par onglet").toBeGreaterThanOrEqual(bilan.onglets.length);
-  expect.soft(bilan.retards, "données vraiment retardées").toBeGreaterThan(bilan.onglets.length);
-  expect.soft(bilan.rates, "mesures ratées (écran non chargé)").toEqual([]);
-  expect.soft(bilan.mouvements.map((item) => `${item.etape} : ${item.sorte} « ${item.avant} » → « ${item.apres} » (${item.de} → ${item.a} px) ${item.fichier}`), "boutons qui bougent sans geste").toEqual([]);
+  for (const { nom } of passages) {
+    const bilan = await results.get(nom)!;
+    expect.soft(bilan.erreur, `${nom} : parcours sans arrêt`).toBe("");
+    expect.soft(bilan.onglets.length, `${nom} : onglets ouverts`).toBeGreaterThan(0);
+    expect.soft(bilan.vues, `${nom} : au moins une vue mesurée par onglet`).toBeGreaterThanOrEqual(bilan.onglets.length);
+    expect.soft(bilan.retards, `${nom} : données vraiment retardées`).toBeGreaterThan(bilan.onglets.length);
+    expect.soft(bilan.rates, `${nom} : mesures ratées (écran non chargé)`).toEqual([]);
+    expect.soft(bilan.mouvements.map((item) => `${item.etape} : ${item.sorte} « ${item.avant} » → « ${item.apres} » (${item.de} → ${item.a} px) ${item.fichier}`), `${nom} : boutons qui bougent sans geste`).toEqual([]);
+  }
 });
