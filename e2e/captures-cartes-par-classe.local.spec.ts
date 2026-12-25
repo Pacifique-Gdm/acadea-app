@@ -10,7 +10,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/cartes-par-classe";
-const TAILLES = [[320, 720], [844, 390], [1440, 900]] as const;
+const TAILLES = [[320, 720], [390, 844], [844, 390], [1440, 900]] as const;
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const MERCREDI = new Date("2026-12-23T10:00:00");
 
@@ -51,7 +51,7 @@ test("Présence : une carte par classe, écran et PDF", async ({ browser }) => {
       expect(barre.debordePage, `${nom} ${titre}`).toBeLessThanOrEqual(0);
       if (barre.defile) expect(barre.visible, `Barre de défilement ${nom} ${titre}`).toBe(true);
       // Téléphone vertical : tableau poussé jusqu'à « Sexe » (et « Sous-classe »), lisible en entier à côté du nom.
-      if (width === 320) {
+      if (width < 500) {
         await carte.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = 150; });
         await page.waitForTimeout(200);
         await page.screenshot({ path: join(OUT, `presence-${nom}-carte${index + 1}-sexe.png`) });
