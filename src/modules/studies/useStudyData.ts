@@ -1,5 +1,5 @@
 import { useTrackLoading } from "../../components/ui/loadFailures";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppUser, AttendanceSettings, School, Student } from "../../types";
 import { subscribeToStudyData, subscribeToStudyStudents } from "./studyService";
 import type { ClassTitular, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyRoom, StudySubject, StudyTeacher, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
@@ -23,6 +23,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   const [dataScope, setDataScope] = useState(scope);
   const [teachers,setTeachers]=useState<StudyTeacher[]>([]),[subjects,setSubjects]=useState<StudySubject[]>([]),[classes,setClasses]=useState<StudyClass[]>([]),[students,setStudents]=useState<Student[]>([]),[assignments,setAssignments]=useState<PedagogicalAssignment[]>([]),[titulars,setTitulars]=useState<ClassTitular[]>([]),[availabilities,setAvailabilities]=useState<TeacherAvailability[]>([]),[periods,setPeriods]=useState<SchedulePeriod[]>([]),[timetables,setTimetables]=useState<Timetable[]>([]),[timetableEntries,setTimetableEntries]=useState<TimetableEntry[]>([]),[rooms,setRooms]=useState<StudyRoom[]>([]);
   const [studentsReady,setStudentsReady]=useState(false);
+  const studentsScope = useRef(scope);
   const [attendanceSettings,setAttendanceSettings]=useState<AttendanceSettings>();
   const [error,setError]=useState("");
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error));
@@ -64,13 +65,14 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken, teacherScope]);
   useEffect(() => {
     let active = true;
-    setStudents([]);
-    setStudentsReady(false);
+    // 25/12/2026 : la liste connue reste pendant une relecture (sinon les chiffres de l'Accueil bougent au retour de « Élèves »).
+    // Elle n'est vidée que si le compte, l'école, l'année ou les sections changent.
+    if (studentsScope.current !== scope) { studentsScope.current = scope; setStudents([]); setStudentsReady(false); }
     if (!includeStudents) return;
     const stop = subscribeToStudyStudents(user, schoolId, schoolYearId,
       (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(loadErrorMessage(cause)); });
     return () => { active = false; stop(); };
-  }, [includeStudents, refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
+  }, [includeStudents, refreshToken, schoolId, schoolYearId, scope, user, loadRetryToken]);
   const scopedClasses = useMemo(() => canonicalOperationalClasses(classes, students, schoolId, schoolYearId, sectionScope), [classes, schoolId, schoolYearId, students, sectionScope]);
   const scopedClassIds = useMemo(() => new Set(scopedClasses.map((item) => item.id)), [scopedClasses]);
   const scopedStudents = useMemo(() => filterByAllowedSections(user, students, getStudentSection), [students, user]);

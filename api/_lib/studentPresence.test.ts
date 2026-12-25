@@ -36,9 +36,9 @@ const seed = (extra: Record<string, Row> = {}, until = at("18:00")): Record<stri
   ...extra,
 });
 const pause = { "schoolPauses/n": { schoolId: "a", name: "Vacances", ranges: [{ section: "Primaire", from: DAY, to: DAY }] } };
-const week = async (extra: Record<string, Row>, nowMs: number, until = nowMs, uid = "dd", role = "discipline_director") => {
-  const result = await readStudentPresence({ db: fakeDb(seed(extra, until)).db, caller: { uid, role, schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [DAY] }, nowMs } as never) as { groups: { students: string[]; days: Record<string, string> }[] };
-  return Object.fromEntries(result.groups.flatMap((group) => group.students.map((id) => [id, group.days[DAY]])));
+const week = async (extra: Record<string, Row>, nowMs: number, until = nowMs, uid = "dd", role = "discipline_director", day = DAY) => {
+  const result = await readStudentPresence({ db: fakeDb(seed(extra, until)).db, caller: { uid, role, schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [day] }, nowMs } as never) as { groups: { students: string[]; days: Record<string, string> }[] };
+  return Object.fromEntries(result.groups.flatMap((group) => group.students.map((id) => [id, group.days[day]])));
 };
 
 describe("Présence des élèves", () => {
@@ -58,6 +58,20 @@ describe("Présence des élèves", () => {
   it("heures de cours pas réglées, ou école sans terminal : jamais « Absent »", async () => {
     expect(await week({ "schedulePeriods/m": { ...year, active: false } }, at("17:10"))).toMatchObject({ mat: "unknown_hours", soir: "absent" });
     expect(await week({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }, at("17:10"))).toMatchObject({ mat: "waiting" });
+  });
+  it("samedi : cours seulement pour les sections où il est réglé ; ailleurs, jamais « Absent »", async () => {
+    const saturday = "2026-12-19", end = Date.parse(`${saturday}T17:10:00+01:00`), five = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+    const periods = { "schedulePeriods/m6": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "saturday" }, "schedulePeriods/s6": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "saturday" } };
+    const on = async (settings: Row) => await week({ ...periods, "biometricPassages/1": passage("vu", "07:10", { localDate: saturday, occurredAt: `${saturday}T07:10` }), "attendanceSettings/attendance-settings__a__y": { ...year, ...settings } }, end, end, "dd", "discipline_director", saturday);
+    expect(await on({ schoolDays: five })).toEqual({ mat: "no_class", vu: "present", soir: "no_class" });
+    expect(await on({ schoolDays: [...five, "saturday"] })).toEqual({ mat: "absent", vu: "present", soir: "absent" });
+    expect(await on({ schoolDays: five, sectionSchoolDays: { Primaire: [...five, "saturday"] } })).toEqual({ mat: "absent", vu: "present", soir: "no_class" });
+  });
+  it("terminal neuf : aucune absence d'élève avant le premier VRAI passage, ni pour une vacation déjà commencée à ce passage", async () => {
+    const terminal = { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z" }, noted = { ...terminal, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } };
+    for (const item of [terminal, noted]) expect(Object.values(await week({ "biometricTerminals/t": item, "biometricPassages/1": {} }, at("17:10")))).not.toContain("absent");
+    const first = { "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-15T09:01:00Z" } }, "biometricPassages/1": passage("vu", "10:00") };
+    expect(await week(first, at("17:10"))).toEqual({ mat: "not_counted", vu: "present", soir: "absent" });
   });
   it("ses sections seulement ; refusé aux autres rôles et aux demandes mal formées", async () => {
     expect(Object.keys(await week({}, at("17:10"), at("17:10"), "dp"))).toEqual(["mat", "vu"]);

@@ -8,7 +8,7 @@ import { SPHERE_TONES } from "../../utils/sphereTones";
 import { SphereGrid, type SphereItem } from "./SphereGrid";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").split("\r\n").join("\n");
-const show = (items: SphereItem[]) => renderToStaticMarkup(createElement(SphereGrid, { items }));
+const show = (items: SphereItem[]) => renderToStaticMarkup(createElement(SphereGrid, { items, memory: "" }));
 const styles = read("../../styles.css");
 const spheres = styles.slice(styles.indexOf("/* Sphères de l Accueil"));
 
@@ -78,7 +78,7 @@ describe("sphères : chaque Accueil, lignes pleines", () => {
 
   it("Super admin : 6 sphères ; les 2 nouvelles utilisent des chiffres déjà lus", () => {
     const platform = source("platform/PlatformModule.tsx");
-    const block = platform.slice(platform.indexOf("<SphereGrid items={["), platform.indexOf("]} />", platform.indexOf("<SphereGrid items={[")));
+    const block = platform.slice(platform.indexOf("<SphereGrid items={["), platform.indexOf("]} memory=", platform.indexOf("<SphereGrid items={[")));
     expect(itemsIn(block)).toBe(6);
     expect(block).toContain('label: "Coordinations", value: coordinationsLoaded ? coordinations.length');
     expect(block).toContain("platformStats?.schools.active");
@@ -88,7 +88,7 @@ describe("sphères : chaque Accueil, lignes pleines", () => {
   it("Enseignant : 3 sphères, puis les 2 cartes de texte", () => {
     const teacher = source("teacher/TeacherPortal.tsx");
     const start = teacher.indexOf("<SphereGrid items={[");
-    expect(itemsIn(teacher.slice(start, teacher.indexOf("]} />", start)))).toBe(3);
+    expect(itemsIn(teacher.slice(start, teacher.indexOf("]} memory=", start)))).toBe(3);
     expect(teacher.match(/<DashboardCard /g)).toHaveLength(2);
     expect(teacher.indexOf("<DashboardCard ")).toBeGreaterThan(start);
   });
@@ -97,8 +97,8 @@ describe("sphères : chaque Accueil, lignes pleines", () => {
     const list = (path: string, start: string, end: string) => { const text = source(path); const from = text.indexOf(start); return text.slice(from, text.indexOf(end, from)); };
     expect(itemsIn(list("dashboard/Dashboard.tsx", "const cards: SphereItem[] = [", "];"))).toBe(6);
     expect(itemsIn(list("coordination/CoordinationDashboard.tsx", "const cards: SphereItem[] = [", "];"))).toBe(6);
-    expect(itemsIn(list("studies/PrefectDashboardSection.tsx", "<SphereGrid items={[", "]} />"))).toBe(6);
-    expect(itemsIn(list("advisors/OrientationAdvisorPortal.tsx", "<SphereGrid items={[", "]} />"))).toBe(6);
+    expect(itemsIn(list("studies/PrefectDashboardSection.tsx", "<SphereGrid items={[", "]} memory="))).toBe(6);
+    expect(itemsIn(list("advisors/OrientationAdvisorPortal.tsx", "<SphereGrid items={[", "]} memory="))).toBe(6);
     expect((list("studies/StudyDirectorPortal.tsx", "const dashboardCards = [", "] as const").match(/^\s*\["/gm) ?? [])).toHaveLength(9);
     expect((list("advisors/PedagogicalAdvisorPortal.tsx", "const cards = [", "] as const").match(/^\s*\["/gm) ?? [])).toHaveLength(5);
   });
