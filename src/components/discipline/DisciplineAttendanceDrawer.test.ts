@@ -67,7 +67,7 @@ describe("écran Présence : « Absent » en rouge quand le serveur le dit, comm
     const html = render([{ ...monday, source: "manual" }, typed], undefined, { connected: false, since: null });
     expect(html).not.toMatch(/>Absent</);
     expect(html).not.toContain("data-absent-jour-passe");
-    expect(html).toContain(NOT_CONNECTED_MESSAGE.replace("'", "&#x27;"));
+    expect(html).toContain(NOT_CONNECTED_MESSAGE.replaceAll("'", "&#x27;"));
     expect(html).toContain(">Présent<");
     expect(html).toContain("data-presence-manuelle-choix-classe");
   });

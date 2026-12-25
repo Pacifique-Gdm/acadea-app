@@ -4,7 +4,7 @@
 // Règle unique, partagée par le serveur et les écrans (fichier sans accès direct à la base ni secret).
 
 export const NOT_CONNECTED = Object.freeze({ connected: false, since: null });
-export const NOT_CONNECTED_MESSAGE = "La présence par empreinte n'est pas encore active dans votre école.";
+export const NOT_CONNECTED_MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
 /** Statuts qui disent qu'un élève n'était pas là. */
 export const ABSENCE_STATUSES = Object.freeze(["absent", "excused"]);
 

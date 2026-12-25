@@ -8,6 +8,11 @@ export function rememberAttendanceConnection(schoolId: string, connection: Atten
   try { localStorage.setItem(key(schoolId), JSON.stringify({ connected: connection.connected === true, since: connection.since ?? null })); } catch { /* stockage refusé */ }
 }
 
+/** Dernier état lu pour cette école ; `undefined` s'il n'a jamais été lu : on ne dit alors ni « active » ni « pas encore active ». */
+export function knownAttendanceConnection(schoolId: string): AttendanceConnection | undefined {
+  try { return localStorage.getItem(key(schoolId)) ? rememberedAttendanceConnection(schoolId) : undefined; } catch { return undefined; }
+}
+
 export function rememberedAttendanceConnection(schoolId: string): AttendanceConnection {
   try {
     const value = JSON.parse(localStorage.getItem(key(schoolId)) ?? "null") as AttendanceConnection | null;
