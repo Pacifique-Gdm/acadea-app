@@ -263,7 +263,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
           <p className="font-semibold text-ink">Date prévue de fin</p>
           <p className="mt-1 text-slate-600">{frenchLongDate(expectedEndDate) || "Durée invalide"}</p>
         </div>
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Motif
             <select value={reason} onChange={(event) => setReason(event.target.value)} className="input">
@@ -272,7 +272,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             </select>
           </label>
           <button onClick={() => openChoicePanel("reason")} className="secondary-button justify-center" type="button">Ajouter</button>
-        </div>
+        </ButtonBar>
         {reason === "Autre" && (
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Description du motif
@@ -280,7 +280,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             {descriptionValidation.reasonError && <span className="text-sm font-semibold text-red-600">{descriptionValidation.reasonError}</span>}
           </label>
         )}
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Type de sanction
             <select value={sanctionType} onChange={(event) => setSanctionType(event.target.value)} className="input">
@@ -289,7 +289,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             </select>
           </label>
           <button onClick={() => openChoicePanel("sanctionType")} className="secondary-button justify-center" type="button">Ajouter</button>
-        </div>
+        </ButtonBar>
         {sanctionType === "Autre" && (
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Description de la sanction

@@ -236,10 +236,10 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {working && step >= 2 && <AnnualSummary review={review} />}
             {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.repeatedCount ?? 0, "redoublant")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l'école, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
-              {step < STEPS.length - 1 && <div className="grid grid-cols-2 gap-2">
+              {step < STEPS.length - 1 && <ButtonBar className="grid grid-cols-2 gap-2">
                 <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={step === 0 || busy || checking || refreshing} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
                 <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || refreshing || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else void goToStep(step + 1); }}>Continuer</button>
-              </div>}
+              </ButtonBar>}
               {step === STEPS.length - 1 && <>
               <label className="grid min-w-0 gap-1 text-sm font-semibold">Phrase de confirmation
                 <span className="break-words text-xs font-normal text-slate-600">Saisissez : {YEAR_PASSAGE_PHRASE}</span>
@@ -248,12 +248,12 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
                   onChange={(event) => setConfirmation(event.target.value.replace(/[\r\n]+/g, " "))}
                   onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <ButtonBar className="grid grid-cols-2 gap-2">
               <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || refreshing} onClick={() => void goToStep(step - 1)}>Annuler</button>
               <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" aria-label="Confirmer le passage d'année" onClick={() => void importStudents()} disabled={busy || checking || refreshing || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
                 {busy ? "En cours…" : "Confirmer"}
               </button>
-              </div>
+              </ButtonBar>
               {busy && <p role="status" className="text-xs">Passage d'année en cours… {status?.phase ?? "préparation"}</p>}
               </>}
             </>}

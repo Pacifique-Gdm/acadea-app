@@ -9,6 +9,7 @@ import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
 import { ACADEA_SPLASH_A_SVG } from "../components/ui/acadeaWordmark";
+import { followBar } from "../components/ui/buttonBarScroll";
 import { recordedDateTime } from "./recordedTime";
 import { pdfVectorTextActive, collectPdfVectorItems, drawPdfVectorSlice, materializePdfPseudoElements, preparePdfVectorFonts, type VectorPdfDoc } from "./pdfVectorText";
 
@@ -1876,6 +1877,15 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 224px); }
         .acadea-pdf-viewer iframe { height: calc(100vh - 154px); }
       }
+      /* Barre commune (ButtonBar) : au téléphone, les boutons défilent sur une ligne et « Fermer » reste toujours visible à droite. */
+      .acadea-pdf-viewer__bar { display: contents; }
+      @media (max-width: 639.98px) {
+        .acadea-pdf-viewer__actions { flex-wrap: nowrap; align-items: stretch; }
+        .acadea-pdf-viewer__actions .acadea-pdf-viewer__bar { flex: 1 1 0; }
+        .acadea-pdf-viewer__bar > * { display: flex; align-items: center; justify-content: center; }
+        .acadea-pdf-viewer__actions button[data-pdf-close] { flex: 0 0 auto; font-size: var(--button-text-size, 14px); }
+        .acadea-pdf-viewer__title { max-width: 100%; }
+      }
     </style>
     <div class="acadea-pdf-viewer__toolbar">
       <div class="acadea-pdf-viewer__title">
@@ -1883,11 +1893,13 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         <span>Aperçu PDF Acadéa</span>
       </div>
       <div class="acadea-pdf-viewer__actions">
+        <div class="acadea-pdf-viewer__bar" data-button-bar>
         <a data-pdf-open href="#" target="_blank" rel="noopener" aria-disabled="true">Ouvrir le PDF</a>
         <a data-pdf-download href="#" download="${escapePdfHtml(filename)}" target="_blank" rel="noopener" aria-disabled="true">Télécharger</a>
         <button type="button" data-pdf-print disabled>Imprimer</button>
         <button type="button" data-pdf-zoom-out disabled>-</button>
         <button type="button" data-pdf-zoom-in disabled>+</button>
+        </div>
         <button type="button" data-pdf-close>Fermer</button>
       </div>
     </div>
@@ -1912,7 +1924,9 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
   const close = overlay.querySelector<HTMLButtonElement>("[data-pdf-close]");
   let zoom = 1;
 
-  close?.addEventListener("click", () => overlay.remove());
+  const bar = overlay.querySelector<HTMLElement>("[data-button-bar]");
+  const stopFollowing = bar && typeof ResizeObserver !== "undefined" ? followBar(bar) : undefined;
+  close?.addEventListener("click", () => { stopFollowing?.(); overlay.remove(); });
   printButton?.addEventListener("click", () => {
     frame?.contentWindow?.focus();
     frame?.contentWindow?.print();

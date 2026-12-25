@@ -334,7 +334,7 @@ export function StudentDetailPage({
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
                     <button type="button" onClick={() => void generatePaymentReceipt(payment)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`}>
-                      <Download className="h-4 w-4" />
+                      <Download className="h-4 w-4" /><span className="pdf-word">PDF</span>
                     </button>
                   </div>
                   <p className="break-words text-slate-500">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))} | {historyDay(payment.paidAt)} | {payment.cashierName}</p>

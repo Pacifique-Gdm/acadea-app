@@ -306,12 +306,12 @@ export function StudentForm({
           {canAddOption && showOptionForm && (
             <div className="rounded border border-slate-100 bg-slate-50 p-3">
               <p className="mb-2 text-sm font-semibold text-ink">Nouvelle option</p>
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <ButtonBar className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input value={newOption} onChange={(event) => { setNewOption(event.target.value); setOptionAddPending(false); setOptionAddConfirmation(""); }} className="input" placeholder="Nom de l'option" />
                 <button onClick={() => { if (newOption.trim()) { setOptionAddPending(true); setOptionAddConfirmation(""); } }} type="button" className="secondary-button justify-center" disabled={optionAddSaving}>
                   <Plus className="h-4 w-4" /> Ajouter
                 </button>
-              </div>
+              </ButtonBar>
               {optionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="mt-3 grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
                 <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{newOption.trim()}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                 <input aria-label="Phrase de confirmation de l'ajout de l'option" value={optionAddConfirmation} onChange={(event) => setOptionAddConfirmation(event.target.value)} className="input" autoComplete="off" disabled={optionAddSaving} />
@@ -367,12 +367,12 @@ export function StudentForm({
       {/* 19/12/2026 (maquettes E1 et E2 validées) : l'empreinte et la carte s'enregistrent sur le terminal ; ici, le numéro à taper. */}
       <TerminalEnrollmentPanel schoolId={form.schoolId} personType="student" personId={form.id && !form.id.startsWith("new") ? form.id : null} matricule={form.matricule || null} />
       <ErrorNotice error={errorMessage} />
-      <div className="grid grid-cols-2 gap-2">
+      <ButtonBar className="grid grid-cols-2 gap-2">
         <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>
         <button className="primary-button" type="submit" disabled={isSaving}>
           <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={isSaving} label="Enregistrement de la fiche…" shortLabel="Enregistrement…">{"Sauver"}</ButtonLoading>
         </button>
-      </div>
+      </ButtonBar>
     </form>
   );
 }

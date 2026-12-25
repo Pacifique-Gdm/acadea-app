@@ -259,10 +259,10 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
             {refused.map((row) => <Notice tone="error" key={row.id}>{row.name} n'est pas placé : il a déjà payé cette année, seul le caissier peut changer son option.</Notice>)}
           </>}
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
+        <ButtonBar className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
           <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={cancel}>Annuler</button>
           <button type="button" className="primary-button w-full justify-center" disabled={busy || accepted.length === 0} onClick={onConfirm}>Confirmer</button>
-        </div>
+        </ButtonBar>
       </div>
     </div>
   );
@@ -317,10 +317,10 @@ function ConfirmExamDecision({ choice, busy, onCancel, onConfirm }: { choice: { 
           </>}
           <p className="text-slate-600">Cette décision ne peut pas être refaite.</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
+        <ButtonBar className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
           <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={cancel}>Annuler</button>
           <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={onConfirm}>Confirmer</button>
-        </div>
+        </ButtonBar>
       </div>
     </div>
   );
