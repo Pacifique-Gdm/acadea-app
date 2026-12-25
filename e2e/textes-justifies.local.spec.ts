@@ -9,7 +9,7 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 
 const OUT = "test-results/textes", BUDGET = Number(process.env.ACADEA_TEXTES_MS || 420_000);
 const ROLE = (process.env.ACADEA_TEXTES_ROLES || Object.keys(ROLES).join(",")).split(",");
-const TAILLES = (process.env.ACADEA_TEXTES_TAILLES || "320,1440").split(",").map(Number);
+const TAILLES = (process.env.ACADEA_TEXTES_TAILLES || "320,390,1440").split(",").map(Number);
 
 for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${taille}`, async ({ browser }) => {
   test.setTimeout(BUDGET + 400_000);
@@ -51,7 +51,7 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
     } });
   const liste = [...defauts.values()];
   await writeFile(`${OUT}/textes-${key}-${taille}.json`, JSON.stringify({ role: key, taille, ecrans, justifies, coupes, erreur: result.erreur, defauts: liste, vides: [...vides.values()], horsCadre: [...horsCadre.values()] }, null, 1));
-  const planche = await context.newPage(), colonnes = taille === 320 ? 6 : 3;
+  const planche = await context.newPage(), colonnes = taille < 640 ? 6 : 3;
   for (let i = 0; i * colonnes * 2 < images.length; i++) {
     await planche.setViewportSize({ width: 1800, height: 900 });
     await planche.setContent(`<body style="margin:10px;font:12px sans-serif"><div style="display:grid;grid-template-columns:repeat(${colonnes},1fr);gap:8px">${images.slice(i * colonnes * 2, (i + 1) * colonnes * 2).map((item) => `<div>${item.etape.replace(/</g, "")}<img style="width:100%;border:1px solid #888" src="data:image/jpeg;base64,${item.image}"></div>`).join("")}</div>`);
@@ -64,6 +64,6 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
   // Sur ordinateur, un rôle peut n'avoir aucun texte de deux lignes : le témoin prouve la règle sur chaque écran.
   expect.soft(ecrans, "écrans parcourus").toBeGreaterThan(10);
   expect.soft(temoins, "règle active sur chaque écran").toBe(ecrans);
-  if (taille === 320) expect.soft(justifies, "textes justifiés mesurés").toBeGreaterThan(0);
+  if (taille < 640) expect.soft(justifies, "textes justifiés mesurés").toBeGreaterThan(0);
   expect.soft(liste.map((item) => `${item.sorte} · ${item.etape} · « ${item.texte} » · ${item.fichier} · ${item.balise}`), "défauts").toEqual([]);
 });

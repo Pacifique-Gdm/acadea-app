@@ -3,10 +3,13 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.99.1] — 2026-12-25 — Correction
+## [1.100.1] — 2026-12-25 — Correction
 - Textes justifiés partout, avec une seule règle commune ; mots coupés en français, jamais un nom ; « Ajouté par… le… » reste à gauche
 - Message : sur une année scolaire archivée, l'écran n'est plus vide ; une phrase explique pourquoi et quoi faire
 - Répartition des frais : dans la fenêtre « Partager », les textes ne sont plus coupés à droite au téléphone
+
+## [1.100.0] — 2026-12-25 — Fonctionnalité
+- Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
 
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
 - Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
