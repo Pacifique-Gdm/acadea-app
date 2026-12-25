@@ -32,7 +32,7 @@ describe("demandes d'indisponibilité : textes", () => {
   it("Directeur des études : classes à remplacer, chacune une fois, ou cours déjà placés", () => {
     expect(directorNotice(single, two)).toBe("2 classes à remplacer ce jour-là");
     expect(directorNotice(single, [course("10:00", "6e A"), course("11:00", "6e A")])).toBe("1 classe à remplacer ce jour-là");
-    expect(directorNotice(weekly, two)).toBe("Attention : 2 cours sont déjà placés à ces heures. L’horaire publié ne change pas tout seul : modifiez-le si vous validez.");
+    expect(directorNotice(weekly, two)).toBe("Attention : 2 cours sont déjà placés à ces heures. Déplacez-les d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.");
     expect(directorNotice(weekly, [two[0]!])).toContain("1 cours est déjà placé");
     expect(directorNotice(single, []) + directorNotice(weekly, [])).not.toContain("Attention");
   });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AdminDrawer } from "../../components/ui";
+import { weeklyBlockMessage } from "../../../api/_lib/unavailabilityCourses.js";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
@@ -39,13 +40,16 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
   const allClasses = useMemo(() => [...(sourceClasses ?? []), ...classes], [classes, sourceClasses]);
   // Lot R5 : horaire publié de l’école + horaires publiés des sections.
   const publishedEntries = useMemo(() => composePublishedEntries({ published: activePublishedTimetables(timetables), entries, classes: allClasses }), [allClasses, entries, timetables]);
-  const courses = useMemo(() => selected ? requestCourses({ request: selected, entries: publishedEntries, periods,
+  const coursesOf = useCallback((request: TeacherAvailabilityRequest) => requestCourses({ request, entries: publishedEntries, periods,
     className: (entry) => { const found = allClasses.find((item) => item.id === entry.classId); return found ? operationalClassLabel(found) : "Classe non renseignée"; },
-    subject: (entry) => subjects.find((item) => item.id === entry.subjectId)?.name ?? "Matière non renseignée" }) : [], [allClasses, periods, publishedEntries, selected, subjects]);
+    subject: (entry) => subjects.find((item) => item.id === entry.subjectId)?.name ?? "Matière non renseignée" }), [allClasses, periods, publishedEntries, subjects]);
 
   async function decide(action: "APPROVE" | "REJECT") {
     if (!selected || busy) return;
     if (action === "REJECT" && !comment.trim()) { setError("Le motif du refus est obligatoire : écrivez-le dans « Commentaire »."); return; }
+    // Le bouton reste visible ; le serveur relit l'horaire et refuse aussi.
+    const blocked = action === "APPROVE" ? weeklyBlockMessage(selected, coursesOf(selected)) : "";
+    if (blocked) { setError(blocked); return; }
     if (action === "APPROVE" && !window.confirm(isSingleDate(selected) ? "Valider cette indisponibilité ? L’enseignant ne sera pas attendu à ces heures, pour cette date seulement." : "Valider cette indisponibilité pour chaque semaine ? Elle servira à construire l’horaire. L’horaire publié ne sera pas modifié automatiquement.")) return;
     setBusy(true); setError("");
     try { await reviewTeacherAvailabilityRequest({ requestId: selected.id, action, reviewComment: comment }); setSelected(undefined); setComment(""); void load(); }
@@ -58,15 +62,17 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
     <select className="input" aria-label="Demandes à afficher" value={filter} onChange={(e) => setFilter(e.target.value as AvailabilityRequestStatus)}><option value="PENDING">En attente</option><option value="APPROVED">Validées</option><option value="REJECTED">Refusées</option></select>
     {error && <ErrorNotice error={error} />}
     {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
-    <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone); return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
+    <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone);
+      // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine » déjà validée.
+      const showCourses = item.status === "PENDING" || (item.status === "APPROVED" && isSingleDate(item)), courses = showCourses ? coursesOf(item) : []; return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
       <button type="button" aria-expanded={open} onClick={() => { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }} className="flex min-w-0 items-start justify-between gap-2 text-left">
         <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestLine(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
         <AvailabilityStatusPill status={item.status} />
       </button>
+      <p className="break-words">{item.reason}</p>
+      {showCourses && <Notice tone={courses.length ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>}
+      {courses.map((course) => <p key={course.id} className="break-words border-t border-slate-100 pt-2"><b className="block text-ink">{course.time} · {course.className}</b><span className="text-slate-600">{course.subject}</span></p>)}
       {open && <>
-        <p className="break-words">{item.reason}</p>
-        <Notice tone={courses.length ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>
-        {courses.map((course) => <p key={course.id} className="break-words border-t border-slate-100 pt-2"><b className="block text-ink">{course.time} · {course.className}</b><span className="text-slate-600">{course.subject}</span></p>)}
         {item.status === "PENDING" ? <>
           <label className="grid gap-1 font-semibold">Commentaire<textarea className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} /></label>
           <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => void decide("REJECT")}>Refuser</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void decide("APPROVE")}>Valider</button></ButtonBar>

@@ -55,7 +55,9 @@ export function directorNotice(request: When, courses: RequestCourse[]) {
     return classes ? `${classes} classe${classes > 1 ? "s" : ""} à remplacer ce jour-là` : "Aucune classe à remplacer : aucun cours publié à ces heures.";
   }
   if (!courses.length) return "Aucun cours n’est placé à ces heures dans l’horaire publié.";
-  return `Attention : ${courses.length} cours ${courses.length > 1 ? "sont déjà placés" : "est déjà placé"} à ces heures. L’horaire publié ne change pas tout seul : modifiez-le si vous validez.`;
+  return courses.length > 1
+    ? `Attention : ${courses.length} cours sont déjà placés à ces heures. Déplacez-les d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.`
+    : "Attention : 1 cours est déjà placé à cette heure. Déplacez-le d’abord dans l’horaire pour pouvoir valider, ou refusez la demande.";
 }
 
 /** « Validée par Kasongo Marie, Directeur des études, le 24/12/2026 » ; sans nom pour les anciennes décisions. */

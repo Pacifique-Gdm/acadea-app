@@ -59,9 +59,21 @@ describe("décision", () => {
   });
   it("chaque semaine et ancienne demande : inchangé, une indisponibilité du mardi est créée", async () => {
     for (const recurrence of ["WEEKLY", undefined]) {
-      const db = await review("APPROVE", { recurrence });
-      expect(keys(db, "teacherAvailabilities").map((key) => db.rows.get(key))).toMatchObject([{ dayOfWeek: "tuesday", startTime: "08:00", endTime: "10:00", status: "unavailable" }]);
+      const db = await review("APPROVE", { recurrence, startTime: "14:00", endTime: "15:00" });
+      expect(keys(db, "teacherAvailabilities").map((key) => db.rows.get(key))).toMatchObject([{ dayOfWeek: "tuesday", startTime: "14:00", endTime: "15:00", status: "unavailable" }]);
     }
+  });
+  it("chaque semaine avec des cours déjà placés : le serveur refuse, nomme les cours, et n'écrit rien", async () => {
+    const second = { "schedulePeriods/p2": { ...year, startTime: "09:30", endTime: "10:15", type: "course", active: true }, "classes/c2": { ...year, name: "5e", subClassLabel: "B", section: "Primaire", active: true },
+      "timetableEntries/e2": { ...seed()["timetableEntries/e"], periodId: "p2", classId: "c2" } };
+    for (const recurrence of ["WEEKLY", undefined]) {
+      await expect(review("APPROVE", { recurrence })).rejects.toMatchObject({ status: 409, code: "courses-placed", message: "Impossible de valider : 1 cours est placé à cette heure (6e à 8 h). Déplacez-le d’abord dans l’horaire, ou refusez la demande." });
+      await expect(review("APPROVE", { recurrence }, second)).rejects.toMatchObject({ message: "Impossible de valider : 2 cours sont placés à ces heures (6e à 8 h, 5e B à 9 h 30). Déplacez-les d’abord dans l’horaire, ou refusez la demande." });
+    }
+    const db = fakeDb(seed({ "teacherAvailabilityRequests/r": demand({ recurrence: "WEEKLY" }) })), before = new Map(db.rows);
+    await expect(reviewAvailabilityRequest({ db, caller: { uid: "d", role: "study_director", schoolId: "s" }, requestId: "r", action: "APPROVE" } as never)).rejects.toMatchObject({ status: 409 });
+    expect(db.rows).toEqual(before);
+    await expect(review("REJECT", { recurrence: "WEEKLY" })).resolves.toBeTruthy();
   });
   it("refusée : aucune indisponibilité, motif gardé", async () => {
     const db = await review("REJECT");

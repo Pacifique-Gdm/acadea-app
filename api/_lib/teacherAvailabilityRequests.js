@@ -1,8 +1,8 @@
 import { authoritySections, teacherInSectionsWithReads, teacherUserIdsInSections } from "./studySectionScope.js";
 import { resolveSchoolTimeZone } from "./biometricSync.js";
 import { schoolToday, validDay } from "./leaveRules.js";
-import { countPublishedCourses } from "./teacherUnavailability.js";
-import { SINGLE_DATE, WEEKLY, recurrenceOf } from "./teacherUnavailabilityRules.js";
+import { publishedCourses } from "./teacherUnavailability.js";
+import { SINGLE_DATE, WEEKLY, recurrenceOf, weeklyBlockMessage } from "./unavailabilityCourses.js";
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -38,7 +38,7 @@ export async function createAvailabilityRequest({ db, caller, request, nowMs = D
   if (singleDate && request.requestType === "TIME_RANGE" && !(TIME.test(request.startTime) && TIME.test(request.endTime))) fail(400, "invalid-argument", "Les heures sont invalides.");
   if (singleDate && isSunday(request.requestedDate)) fail(400, "invalid-argument", "Il n’y a pas cours le dimanche : choisissez un autre jour.");
   // La demande part même si l'horaire publié n'a pas pu être lu : le message ne parle alors pas des cours.
-  const courses = await countPublishedCourses({ db, schoolId: caller.schoolId, request }).catch((error) => {
+  const courses = await publishedCourses({ db, schoolId: caller.schoolId, request }).then((items) => items.length).catch((error) => {
     console.error("[Acadéa indisponibilités] Horaire publié non lu.", { code: typeof error?.code === "string" ? error.code : "internal" });
     return 0;
   });
@@ -154,6 +154,9 @@ export async function reviewAvailabilityRequest({ db, caller, requestId, action,
     }
     const dayOfWeek = DAYS[new Date(`${request.requestedDate}T12:00:00Z`).getUTCDay()];
     if (dayOfWeek === "sunday") fail(400, "invalid-argument", "Le dimanche ne fait pas partie des jours pédagogiques configurables.");
+    // « Chaque semaine » : refusée tant qu'un cours publié est à ces heures (Pacifique, 25/12/2026), relu ici au moment de valider.
+    const blocked = weeklyBlockMessage(request, await publishedCourses({ db, schoolId: caller.schoolId, request, read: (query) => transaction.get(query) }));
+    if (blocked) fail(409, "courses-placed", blocked);
     const availabilityQuery = db.collection("teacherAvailabilities").where("schoolId", "==", request.schoolId).where("schoolYearId", "==", request.schoolYearId).where("teacherId", "==", request.teacherId).where("dayOfWeek", "==", dayOfWeek).where("active", "==", true);
     const availabilitySnapshot = await transaction.get(availabilityQuery);
     const active = availabilitySnapshot.docs.map(item => ({ id: item.id, ...item.data() }));
