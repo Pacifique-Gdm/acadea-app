@@ -21,7 +21,7 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // Émulateurs et données fictives uniquement. Les rôles avancent par cinq en même temps.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/barre-tous-ecrans";
 const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "telephone") === "telephone";
-const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 420_000);
+const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 240_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
 const ALL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
