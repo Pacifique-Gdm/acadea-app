@@ -62,7 +62,7 @@ async function open(page: Page, ecran: string, width: number, height: number, th
 }
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [768, 900, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
+for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [390, 844, "clair"], [768, 900, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
   test(`Présence des élèves, ${width}, ${theme}`, async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, "semaine", width, height, theme);

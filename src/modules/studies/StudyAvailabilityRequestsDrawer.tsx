@@ -54,27 +54,32 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
     try { await reviewTeacherAvailabilityRequest({ requestId: selected.id, action, reviewComment: comment }); setSelected(undefined); setComment(""); void load(); }
     catch (cause) { setError(userFacingError(cause, "Traitement impossible.")); } finally { setBusy(false); }
   }
+  function toggle(item: TeacherAvailabilityRequest, open: boolean) { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }
   const teacherName = (id: string) => teachers.find((item) => item.id === id)?.fullName ?? "Enseignant";
   const shown = items.filter((item) => item.status === filter);
+  // Pendant une décision, le message reste à côté des boutons : au téléphone, le haut de la fenêtre n'est plus visible.
+  const deciding = shown.some((item) => item.id === selected?.id && item.status === "PENDING");
 
   return <AdminDrawer title="Demandes d’indisponibilité" closeLabel="Fermer" onClose={() => !busy && onClose()}>
     <select className="input" aria-label="Demandes à afficher" value={filter} onChange={(e) => setFilter(e.target.value as AvailabilityRequestStatus)}><option value="PENDING">En attente</option><option value="APPROVED">Validées</option><option value="REJECTED">Refusées</option></select>
-    {error && <ErrorNotice error={error} />}
+    {error && !deciding && <ErrorNotice error={error} />}
     {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
     <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone);
       // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine ».
       const single = isSingleDate(item), courses = single && item.status !== "REJECTED" ? coursesOf(item) : [];
       const notice = single ? item.status !== "REJECTED" : item.status === "PENDING"; return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
-      <button type="button" aria-expanded={open} onClick={() => { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }} className="flex min-w-0 items-start justify-between gap-2 text-left">
+      <button type="button" aria-expanded={open} onClick={() => toggle(item, open)} className="flex min-w-0 items-start justify-between gap-2 text-left">
         <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestLine(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
         <AvailabilityStatusPill status={item.status} />
       </button>
       <p className="break-words">{item.reason}</p>
       {notice && <Notice tone={courses.length || item.weeklyClosed ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>}
       {courses.map((course) => <p key={course.id} className="break-words border-t border-slate-100 pt-2"><b className="block text-ink">{course.time} · {course.className}</b><span className="text-slate-600">{course.subject}</span></p>)}
+      {!open && item.status === "PENDING" && <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => toggle(item, false)}>Décider</button>}
       {open && <>
         {item.status === "PENDING" ? <>
           <label className="grid gap-1 font-semibold">Commentaire<textarea className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} /></label>
+          {error && <ErrorNotice error={error} />}
           <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => void decide("REJECT")}>Refuser</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void decide("APPROVE")}>Valider</button></ButtonBar>
         </> : item.reviewComment && <p className="break-words">Réponse : {item.reviewComment}</p>}
       </>}
