@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ButtonBar, fadeWidth, hiddenSides, hintRoom, scrollToShow } from "./ButtonBar";
+import { ButtonBar } from "./ButtonBar";
+import { fadeWidth, hiddenSides, hintRoom, scrollToShow } from "./buttonBarScroll";
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const css = read("src/styles.css");
@@ -191,14 +192,14 @@ describe("tous les écrans prennent la même barre", () => {
 });
 
 describe("cas décidés par Pacifique", () => {
-  it("Contrôle (école et coordination) : les champs en place, les boutons dans la barre juste dessous", () => {
+  it("Contrôle (école et coordination) : filtres et boutons dans une seule barre (24/12/2026)", () => {
     for (const path of ["src/modules/control/ControlModule.tsx", "src/modules/coordination/CoordinationControl.tsx"]) {
       const source = read(path);
       const bar = source.indexOf('<ButtonBar phoneOnly className="col-span-full" data-control-buttons>');
       const row = source.slice(bar, source.indexOf("</ButtonBar>", bar));
-      expect(bar, path).toBeGreaterThan(source.indexOf("<MoneyInput value={amountThreshold}"));
-      expect(row).not.toMatch(/<(select|input|MoneyInput|PaidAmountDropdown)\b/);
-      for (const name of ["<ResetFiltersButton", "Historique", '{"PDF"}']) expect(row).toContain(name);
+      expect(bar, path).toBeGreaterThan(0);
+      let from = -1;
+      for (const name of ["<PaidAmountDropdown", "<MoneyInput value={amountThreshold}", "<ResetFiltersButton", "Historique", '{"PDF"}']) { expect(row.indexOf(name), `${path} ${name}`).toBeGreaterThan(from); from = row.indexOf(name); }
     }
   });
   it("terminal : « Supprimer » en dernier et en rouge, puis une question Non / Oui", () => {

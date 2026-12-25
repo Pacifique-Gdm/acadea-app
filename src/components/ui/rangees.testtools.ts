@@ -17,6 +17,9 @@ const attr = (el: El, name: string) => {
   for (const part of opening(el).attributes.properties) if (ts.isJsxAttribute(part) && part.name.getText() === name) return part.initializer?.getText() ?? "true";
   return "";
 };
+/** « !phone && … » et le B de « phone ? A : B » : jamais montré au téléphone. */
+const tabletOnly = (node: ts.Node) => (ts.isBinaryExpression(node.parent) && node.parent.right === node && node.parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && /^!(phone|onPhone)( &&|$)/.test(node.parent.left.getText()))
+  || (ts.isConditionalExpression(node.parent) && node.parent.whenFalse === node && /^(phone|onPhone)$/.test(node.parent.condition.getText()));
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** Ce qui est écrit dans un élément. `shown` : seulement ce que l'œil voit au téléphone (ni texte caché, ni icône, ni attribut). */
@@ -80,6 +83,9 @@ export function scan(sources: Record<string, string>) {
     if (isEl(node)) return tagOf(node) === "Fragment" ? kids(node, file, seen, repeated) : [{ node, file, repeated, seen }];
     if (ts.isJsxFragment(node)) return kids(node, file, seen, repeated);
     if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node) || ts.isJsxExpression(node)) return outs(node.expression, file, seen, repeated);
+    // « !phone && … » et « phone ? A : B » (usePhone) : ce qui n'existe qu'à partir de la tablette n'est pas une rangée du téléphone.
+    if (ts.isConditionalExpression(node) && /^(phone|onPhone)$/.test(node.condition.getText())) return outs(node.whenTrue, file, seen, repeated);
+    if (ts.isBinaryExpression(node) && /^!(phone|onPhone)( &&|$)/.test(node.left.getText())) return [];
     if (ts.isConditionalExpression(node)) return [...outs(node.whenTrue, file, seen, repeated), ...outs(node.whenFalse, file, seen, repeated)];
     if (ts.isBinaryExpression(node)) return [...outs(node.left, file, seen, repeated), ...outs(node.right, file, seen, repeated)];
     if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap((item) => outs(item, file, seen, repeated));
@@ -124,6 +130,14 @@ export function scan(sources: Record<string, string>) {
     const body = (local.get(`${file}#${word}`) ?? (/^[A-Z][A-Z\d_]+$/.test(word) ? shared.get(word) : undefined))?.[0]?.body;
     return body && (ts.isStringLiteral(body) || ts.isNoSubstitutionTemplateLiteral(body)) ? `"${body.text}"` : word;
   });
+  /** Tout ce qu'un composant montre est déjà dans une barre (SchoolPdfControls) : il vaut une barre posée dans la rangée. */
+  const barred = ({ node, file, seen }: Out, depth = 0): boolean => {
+    if (isBar(node)) return true;
+    if (kindOf(node) || depth > 3) return false;
+    const def = /^[A-Z]/.test(tagOf(node)) ? (shared.get(tagOf(node)) ?? []).find((item) => item.file === file) ?? shared.get(tagOf(node))?.[0] : undefined;
+    const parts = (def ? outs(def.body, def.file, new Set(), false) : kids(node, file, seen, false)).filter((part) => isBar(part.node) || controls(part).length);
+    return parts.length > 0 && parts.every((part) => barred(part, depth + 1));
+  };
   const layoutOf = (el: El, file: string): Layout => {
     if (isBar(el)) return "barre";
     const name = classes(el, file), all = opening(el).attributes.getText();
@@ -143,16 +157,17 @@ export function scan(sources: Record<string, string>) {
   const seenRows: (Row & { start: number; end: number })[] = [], silentPdf: Finding[] = [], ownFont: Finding[] = [];
   for (const { file, tree } of files) {
     const visit = (node: ts.Node, inBar: boolean, inForm: boolean) => {
+      if (tabletOnly(node)) return;
       if (isEl(node)) {
         const tag = tagOf(node), kind = kindOf(node), line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
         if (kind === "pdf" && !/[A-Za-zÀ-ÿ…]/.test(wording(node, true))) silentPdf.push({ file, line, key: label({ kind, node, repeated: false }) });
-        if (!kind && ts.isJsxSelfClosingElement(node) && attr(node, "icon") && /\bPDF\b/.test(spoken(node))) silentPdf.push({ file, line, key: spoken(node).replace(/"/g, "") });
+        if (!kind && ts.isJsxSelfClosingElement(node) && attr(node, "icon") && !/PDF/.test(attr(node, "word")) && /\bPDF\b/.test(spoken(node))) silentPdf.push({ file, line, key: spoken(node).replace(/"/g, "") });
         if (/^(form|FormPanel)$/.test(tag)) inForm = true;
         const layout = layoutOf(node, file), bar = layout === "barre";
         if ((bar || inBar) && OWN_FONT.test(classes(node, file) + attr(node, "style"))) ownFont.push({ file, line, key: clean(attr(node, "className") + attr(node, "style")).slice(0, 80) });
         if (!inBar && !kind && !/^(select|table|thead|tbody|tr|svg|option)$/.test(tag)) {
           // Une barre déjà posée dans la rangée ne compte pas : reste-t-il à côté d'elle plus d'un contrôle (la recherche) ?
-          const slots = kids(node, file, new Set(), false).filter((child) => bar || !isBar(child.node)).map((child) => ({ child, found: controls(child) })).filter(({ found }) => found.length);
+          const slots = kids(node, file, new Set(), false).filter((child) => bar || !barred(child)).map((child) => ({ child, found: controls(child) })).filter(({ found }) => found.length);
           const all = slots.flatMap(({ found }) => found), direct = slots.filter(({ found }) => found.length === 1);
           const twice = ({ child, found }: (typeof slots)[number]) => child.repeated || (/^[A-Z]/.test(tagOf(child.node)) && found.length === 1 && found[0].repeated);
           // Un cadre qui contient d'autres rangées n'en est pas une, sauf s'il porte lui-même un filtre ou deux boutons.
@@ -169,7 +184,7 @@ export function scan(sources: Record<string, string>) {
       }
       ts.forEachChild(node, (child) => visit(child, inBar, inForm));
     };
-    visit(tree, false, false);
+    ts.forEachChild(tree, (child) => visit(child, false, false));
   }
   // Un cadre qui ne montre que la rangée qu'il contient n'est pas une deuxième rangée : une exception sur le cadre cacherait la vraie.
   const rows = seenRows.filter((row) => !seenRows.some((inner) => inner !== row && inner.file === row.file && inner.key === row.key && inner.start > row.start && inner.end <= row.end))

@@ -66,13 +66,15 @@ function mesureSanctions(page: Page) {
   return page.evaluate(() => {
     const barre = document.querySelector("[data-sanctions-barre]")!;
     const nouvelle = document.querySelector("[data-sanctions-nouvelle]")!.getBoundingClientRect();
-    const enfants = [...barre.children].map((el) => el.getBoundingClientRect());
+    // Au téléphone (24/12/2026) : la recherche seule sur sa ligne, puis la barre commune (statut, classe, PDF).
+    const commune = barre.querySelector("[data-button-bar]");
+    const enfants = [...(commune ?? barre).children].map((el) => el.getBoundingClientRect());
     const pdf = barre.querySelector("button")!;
-    const pdfTexteVisible = [...pdf.querySelectorAll("span")].some((span) => span.textContent?.includes("PDF") && getComputedStyle(span).position !== "absolute");
+    const pdfTexteVisible = pdf.innerText.includes("PDF");
     return {
       elements: enfants.length,
       uneLigne: enfants.every((rect) => Math.abs(rect.top - enfants[0].top) <= 1),
-      nouvelleAuDessus: nouvelle.bottom <= enfants[0].top,
+      nouvelleAuDessus: nouvelle.bottom <= barre.getBoundingClientRect().top,
       nouvellePleineLargeur: Math.abs(nouvelle.width - barre.getBoundingClientRect().width) <= 1,
       pdfTexteVisible,
       boutonsCoupes: [...document.querySelectorAll("[data-discipline-sanctions] button")].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent?.trim()),
@@ -136,7 +138,7 @@ test("Sanctions et présence manuelle : 5 tailles de téléphone et l'ordinateur
     await ouvrir(page, "sanctions", theme, texte, largeur);
     const sanctions = { ...(await mesureSanctions(page)), surDeuxLignes: await boutonsSurDeuxLignes(page, "[data-discipline-sanctions] > div:first-child"), textesCoupes: await textesCoupes(page, "[data-sanctions-barre] input, [data-sanctions-barre] select") };
     await page.screenshot({ path: join(OUT, `sanctions-${nom}.png`) });
-    expect(sanctions, `Sanctions ${nom}`).toMatchObject({ elements: 4, uneLigne: true, nouvelleAuDessus: true, nouvellePleineLargeur: true, pdfTexteVisible: largeur >= 768, boutonsCoupes: [], surDeuxLignes: [], textesCoupes: [] });
+    expect(sanctions, `Sanctions ${nom}`).toMatchObject({ elements: largeur < 640 ? 3 : 4, uneLigne: true, nouvelleAuDessus: true, nouvellePleineLargeur: true, pdfTexteVisible: true, boutonsCoupes: [], surDeuxLignes: [], textesCoupes: [] });
     expect(sanctions.debordePage, `Sanctions ${nom}`).toBeLessThanOrEqual(0);
 
     // 2. Présence : la carte ne garde que « Choisir une classe ».

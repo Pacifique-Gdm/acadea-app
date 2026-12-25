@@ -16,7 +16,7 @@ import type { AppData, AppUser, School, SchoolSection, SchoolYear, Student } fro
 import type { SchoolClassRecord } from "../../types";
 import { formatOperationalStudentClassName, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { canonicalAnnualClassName, isEligibleForAnnualTransition, isImmediatelyPreviousArchivedYear, studentImportKey } from "../../utils/studentYearTransition.js";
-import { useCompactControls } from "../../hooks/useSmallPhone";
+import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { useStudentPage } from "../../hooks/useStudentPage";
 import { countStudentStatusesWithFallback, loadAllStudentResults, STUDENT_SOURCE_PAGE_SIZE, studentQueryKey, type StudentArchiveFilter, type StudentQueryFilters } from "../../services/studentPagination";
 import { studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
@@ -71,6 +71,7 @@ export function StudentsModule({
 }) {
   // Lot 5 : libellés courts au téléphone ET à l'horizontale (filtres sur une ligne à côté du menu latéral).
   const phone = useCompactControls();
+  const onPhone = usePhone();
   const [query, setQuery] = useState("");
   const [sectionFilter, setSectionFilter] = useState<"all" | SchoolSection>("all");
   const [classFilter, setClassFilter] = useState("");
@@ -320,6 +321,13 @@ export function StudentsModule({
     }
   }
 
+  // Téléphone (24/12/2026) : la recherche seule au-dessus, pleine largeur ; le reste dans la barre commune, sur une ligne.
+  const searchField = (
+    <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 max-sm:col-span-full lg:flex-1 lg:basis-0">
+      <Search className="h-4 w-4 text-slate-400" />
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
+    </label>
+  );
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
@@ -327,6 +335,8 @@ export function StudentsModule({
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full" data-eleves-barre>
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
+          {onPhone && searchField}
+          <ButtonBar phoneOnly className="col-span-full" data-eleves-filtres>
           {studentCapabilities.canCreate && (
             // 23/12/2026 (accord de Pacifique) : « Inscrire un élève » reste à sa place, seul ; « Importer les élèves » est
             // passé dans le Menu (famille « Personnes », juste après « Élèves à placer »).
@@ -336,10 +346,7 @@ export function StudentsModule({
               </button>
             </div>
           )}
-          <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
-          </label>
+          {!onPhone && searchField}
           <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             {/* Ordre voulu partout : Tous, Actifs, Archivés, Filles, Garçons. */}
             {studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}
@@ -371,12 +378,13 @@ export function StudentsModule({
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}
           </select>
-          {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule, dans la ligne des filtres (comme Présence) ;
+          {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule sur ordinateur, dans la ligne des filtres ;
               jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF » (pendant la génération, le nom lu
-              est la description du chargement). Contenu du PDF inchangé. */}
+              est la description du chargement). Téléphone (24/12/2026) : le mot « PDF » écrit. Contenu du PDF inchangé. */}
           <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone>
-            <Download className="h-4 w-4" /><ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="sr-only">{"PDF"}</span></ButtonLoading>
+            <Download className="h-4 w-4" /><ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="pdf-word">{"PDF"}</span></ButtonLoading>
           </button>
+          </ButtonBar>
           </div>
         </div>
         {/* 16/12/2026 (Pacifique) : plus de texte bleu « Aucune option disponible… » (section, classe ou classes accessibles) :
@@ -465,10 +473,10 @@ export function StudentsModule({
         {studentPage.total > STUDENTS_PAGE_SIZE && (
           <nav aria-label="Pagination des élèves" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{studentPage.total} élèves · page {page}/{pageCount}</span>
-            <div className="flex gap-2">
+            <ButtonBar className="flex gap-2">
               <button type="button" className="secondary-button" disabled={page === 1 || studentPage.loading} onClick={studentPage.previous}>Précédent</button>
               <button type="button" className="secondary-button" disabled={page === pageCount || studentPage.loading} onClick={studentPage.next}>Suivant</button>
-            </div>
+            </ButtonBar>
           </nav>
         )}
       </div>
@@ -533,14 +541,14 @@ export function StudentsModule({
               </label>
             )}
             {/* Version 1.15.2 : « Annuler » et « OK » se partagent toute la largeur, moitié-moitié. */}
-            <div className="grid w-full grid-cols-2 gap-2" data-archive-actions>
+            <ButtonBar className="grid w-full grid-cols-2 gap-2" data-archive-actions>
               <button type="button" onClick={closeArchiveStudentDialog} className="secondary-button w-full justify-center">
                 Annuler
               </button>
               <button type="button" onClick={confirmArchiveStudent} disabled={!archiveReason || !finalArchiveReason} className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50">
                 OK
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -608,10 +616,10 @@ export function StudentsModule({
             <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
               <input className="input" value={terminalConfirmation} disabled={terminalBusy} placeholder={terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"} onChange={(event) => setTerminalConfirmation(event.target.value)} />
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={terminalBusy} onClick={() => setTerminalStudent(undefined)}>Annuler</button>
               <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}><ButtonLoading busy={terminalBusy} label="Enregistrement de la décision…" shortLabel="Enregistrement…">{terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

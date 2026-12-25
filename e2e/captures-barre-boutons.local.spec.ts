@@ -93,9 +93,9 @@ test("barre de boutons : une ligne, même police, sur les vrais écrans", async 
       await look(page, 390, 844, false, 100);
       const control = page.locator("[data-control-buttons]");
       await expect(control).toBeVisible({ timeout: 60_000 });
-      // Les champs restent au-dessus ; la barre est juste dessous, « PDF » en dernier.
-      const fields = await page.getByLabel("Classe", { exact: true }).first().boundingBox();
-      expect((await control.boundingBox())!.y).toBeGreaterThan(fields!.y);
+      // La recherche reste seule au-dessus ; les filtres et les boutons sont dans la même barre, « PDF » en dernier.
+      expect((await control.boundingBox())!.y).toBeGreaterThan((await page.getByPlaceholder("Rechercher").locator("visible=true").first().boundingBox())!.y);
+      await expect(control.getByLabel("Classe", { exact: true })).toHaveCount(1);
       await expect(control.locator("button").last()).toContainText("PDF");
       await everywhere(page, "1-controle", "[data-control-buttons], [data-page-line]");
 

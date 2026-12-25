@@ -442,8 +442,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               placeholder="Nom, matricule ou classe"
             />
           </label>
-          {/* Point A2 (22/12/2026) : sections, classes, options et PDF sur UNE ligne ; mots courts et « PDF » en icône sur téléphone. */}
-          <div className="flex min-w-0 flex-nowrap gap-1.5 md:contents" data-presence-filtres>
+          {/* Point A2 (22/12/2026) : sections, classes, options et PDF sur UNE ligne ; mots courts sur téléphone.
+              24/12/2026 : dans la barre commune, « PDF » écrit. */}
+          <ButtonBar className="flex min-w-0 flex-nowrap gap-1.5 md:contents" data-presence-filtres>
             <select
               value={selectedSection}
               onChange={(event) => {
@@ -451,7 +452,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 setSelectedClass("");
                 setSelectedOption("");
               }}
-              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs"
+              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs"
               aria-label="Section"
             >
               <option value="all">{compact ? "Sections" : sectionLabels.all}</option>
@@ -459,14 +460,14 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 <option key={section} value={section}>{sectionLabels[section]}</option>
               ))}
             </select>
-            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
+            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Classe">
               <option value="">{compact ? "Classes" : "Toutes les classes"}</option>
               {classes.map((className) => (
                 <option key={className} value={className}>{className}</option>
               ))}
             </select>
             {showOptionFilter && (
-              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Option">
+              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Option">
                 <option value="">{compact ? "Options" : "Toutes les options"}</option>
                 {options.map((option) => (
                   <option key={option} value={option}>{option}</option>
@@ -474,10 +475,10 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               </select>
             )}
             {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
-            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0 max-md:w-10 max-md:px-0" type="button" aria-label="PDF" title="PDF">
-              <Download className="h-4 w-4" /> <span className="max-md:sr-only">PDF</span>
+            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0" type="button" aria-label="PDF" title="PDF">
+              <Download className="h-4 w-4" /> PDF
             </button>
-          </div>
+          </ButtonBar>
         </div>
       </div>
 

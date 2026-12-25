@@ -58,13 +58,12 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/coordination/AllocationTemplateLines": [
         "case Cocher ${label} · texte {label} · bouton Retirer ${label} · bouton % · bouton Fixe · champ ${label} en pourcentage",
-        "bouton % · bouton Fixe · champ ${label} en pourcentage",
       ],
       "modules/coordination/SubCoordinationManagement": [
         "liste École à transférer · liste Sous-coordination cible · bouton Transférer",
       ],
       "modules/menu/FeeAllocationActivation": [
-        "case \"proof-mode\" · liste {proofSelected} · texte {proofReason} · liste {declarationCurrency} · bouton Fermer la justification",
+        "case \"proof-mode\" · liste {proofSelected} · texte {proofReason} · liste {declarationCurrency}",
         "case \"proof-mode\"",
       ],
       "modules/menu/FeeAllocationDrawer": [
@@ -72,7 +71,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "champ {rubric.value} · bouton Retirer la ligne",
       ],
       "modules/menu/FeeAllocationSharing": [
-        "case {`retrait-${viewer.id}`} · case {picked.includes(id)} · champ Tapez exactement « ${phrase} » · bouton Annuler · bouton Retirer",
+        "case {`retrait-${viewer.id}`} · case {picked.includes(id)} · champ Tapez exactement « ${phrase} »",
       ],
       "modules/menu/FeeAllocationSocialPart": [
         "liste Mode ${line.name} · champ Valeur ${line.name} · bouton Retirer la ligne ${line.name}",
@@ -148,13 +147,13 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "modules/studies/StudyTeachersModule": [
         "liste {teacherId} · bouton {toggleOpen} · bouton {() => toggle(option.value)} · bouton Modifier le nom du cours sélectionné · champ {newSubject} · bouton Ajouter un cours",
         "liste Taille du bloc ${index + 1} · bouton Supprimer le bloc ${index + 1}",
-        "champ {renamedSubject} · champ Confirmation du renommage · bouton Annuler · bouton Modifier",
+        "champ {renamedSubject} · champ Confirmation du renommage",
       ],
       "modules/studies/TeacherAvailabilityDrawer": [
         "date Début ${DAY_LABELS[day]} ${index + 1} · date Fin ${DAY_LABELS[day]} ${index + 1} · bouton Retirer la plage ${DAY_LABELS[day]} ${in",
       ],
       "modules/teacher/TeacherAvailabilityRequestsDrawer": [
-        "date {date} · liste {type} · date {start} · date {end} · texte {reason} · bouton Annuler",
+        "date {date} · liste {type} · date {start} · date {end} · texte {reason}",
         "date {start} · date {end}",
       ],
       "modules/teacher/TeacherDocumentsDrawer": [
@@ -186,35 +185,31 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "bouton Fermer · champ Confirmation d'abandon du brouillon · bouton Confirmer l'abandon · bouton Abandonner après vérification · bouton Réessayer la synchronisation · liste Cours préchargé",
       ],
       "components/school/YearScreen": [
-        "bouton Déconnexion · bouton Active au · champ {name} · bouton Créer",
+        "bouton Déconnexion · bouton Active au",
       ],
       "components/students/StudentDetailPage": [
         "bouton Délier le parent · bouton Lier à un parent",
       ],
       "components/students/StudentsToPlaceDrawer": [
-        "case {checked.length === ids.length && ids.le · case Cocher ${fullName(student)} · bouton Voir les autres · bouton Réduire la liste · liste Placer les cochés de ${group.label} dans · bouton Placer ( )",
+        "case {checked.length === ids.length && ids.le · case Cocher ${fullName(student)} · liste Placer les cochés de ${group.label} dans · bouton Voir les autres · bouton Réduire la liste · bouton Placer ( )",
       ],
       "components/valves/AttachmentViewer": [
         "lien Ouvrir le lien externe · lien Ouvrir le document",
       ],
-      "modules/dashboard/Dashboard": [
-        "bouton {() => { setSelectedDate(null); onPeriod · bouton Afficher les transactions du ${formatCha · bouton Fermer le détail des transactions",
-      ],
       "modules/library/LibraryDrawer": [
-        "bouton Filtres actifs · liste {language} · liste {origin} · liste {accessType} · liste {category} · liste {resourceType}",
+        "bouton Filtres actifs · bouton Effacer la recherche et les filtres",
       ],
       "modules/parent/ParentPortal": [
         "bouton Retour aux enfants · pdf PDF",
       ],
       "modules/platform/PlatformModule": [
         "bouton Copié Copier · bouton Créer une autre école · bouton Fermer · champ {value} · champ {compactFor ? label : undefined} · liste Sexe",
-        "bouton Supprimer · champ Phrase de confirmation du logo · bouton Annuler · bouton Confirmer · bouton Enregistrer le logo",
       ],
       "modules/secretary/SecretaryMedicalTools": [
         "bouton Consulter la fiche médicale de ${student · bouton Créer",
       ],
       "modules/studies/StudySchedulesModule": [
-        "bouton Continuer · liste Section de l’horaire · liste Version de l’horaire · bouton Générer · bouton Vérifier · bouton Valider",
+        "bouton Continuer · liste Section de l’horaire · liste Version de l’horaire · bouton {() => setDraft({ ...draft, label: RECES · bouton Autre heure fixe · champ {draft.label}",
       ],
       "modules/studies/StudyTeachersModule": [
         "bouton Historique des enseignants archivés ( ) · bouton affectation historique affectations hist",
@@ -312,6 +307,14 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
     },
   },
   {
+    reason: "Un seul bouton à la fois (Supprimer ou Consulter), à côté du nom du fichier : pas une rangée ; sa police est à 14 px.",
+    rows: {
+      "components/valves/AttachmentsList": [
+        "bouton Supprimer · bouton Consulter",
+      ],
+    },
+  },
+  {
     reason: "Composant qui n'est plus affiché par aucun écran.",
     rows: {
       "components/ArrearsFilterFields": [
@@ -384,6 +387,10 @@ describe("preuve : le test devient rouge", () => {
     const two = "<button>Annuler</button><button>Répartir</button>";
     expect(check({ "modules/essai/mots": 'export const BUTTON_ROW = "grid grid-cols-2 gap-2";', "modules/essai/Ecran": `export const Ecran = () => <div className={BUTTON_ROW}>${two}</div>;` }, []).outside).toHaveLength(1);
     expect(screen('<div className="grid gap-1" style={{ gridTemplateColumns: colonnes }}>{jours.map((jour) => <button key={jour}>{jour}</button>)}</div>').outside).toHaveLength(1);
+  });
+  it("seulement ce que le téléphone montre", () => {
+    expect(screen(`<div className="flex">{!phone && <>${filters}</>}<input placeholder="Rechercher" value={q} /></div>`).outside).toEqual([]);
+    expect(screen(`<div className="flex">{phone && <>${filters}</>}</div>`).outside).toHaveLength(1);
   });
   it("le cadre autour d'une rangée ne compte pas à sa place", () => {
     const rows = scan({ "modules/essai/Ecran": `export const Ecran = () => <div className="flex"><div className="grid grid-cols-2">${filters}</div></div>;` }).rows;

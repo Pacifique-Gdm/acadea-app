@@ -22,9 +22,9 @@ describe.each([false, true])("élèves de l'année sélectionnée — coordinati
         updateData: vi.fn(), onOpenStudent: vi.fn(), uid: () => "unused", formatArchiveDate: () => "", capabilities }));
       expect(markup).toContain(`NOM-${year.id}`);
       expect(markup).not.toContain(`NOM-${year.id === "active" ? "archived" : "active"}`);
-      // Petit lot n° 5 (Pacifique) : bouton PDF en icône seule, nom lu « Télécharger le PDF » ; toujours là dans l'archive.
+      // Bouton PDF : nom lu « Télécharger le PDF », mot « PDF » écrit au téléphone (24/12/2026) ; toujours là dans l'archive.
       expect(markup).toContain('aria-label="Télécharger le PDF"');
-      expect(markup).toContain('<span class="sr-only">PDF</span></button>');
+      expect(markup).toContain('<span class="pdf-word">PDF</span></button>');
       expect(markup).toContain("Date de naissance");
       expect(markup).not.toContain('<th class="px-3 py-3">Téléphone</th>');
       expect(markup).toContain("25/09/2012");

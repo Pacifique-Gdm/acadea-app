@@ -5,7 +5,8 @@ import type { DisciplineSanction, Student } from "../../types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ButtonLoading } from "../ui";
-import { useCompactControls } from "../../hooks/useSmallPhone";
+import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type DisciplineStatusProps = {
   sanctions: DisciplineSanction[];
@@ -29,6 +30,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
   const [search, setSearch] = useState("");
   const pdf = useAsyncAction();
   const compact = useCompactControls();
+  const phone = usePhone();
   const studentsById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const normalizedSearch = search.trim().toLowerCase();
   const classChoices = useMemo(() => Array.from(new Set(sanctions.map((sanction) => sanction.className).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr")), [sanctions]);
@@ -107,30 +109,33 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
           <p className="mt-1 break-words text-sm text-slate-500">Élèves sanctionnés et suivi disciplinaire.</p>
         </div>
         {/* 23/12/2026 (Pacifique) : « Nouvelle sanction » seul sur sa ligne, pleine largeur ; puis la recherche, « Tous »,
-            « Toutes les classes » et « PDF » sur UNE ligne, téléphone compris (mots courts et « PDF » en icône, comme la Présence). */}
+            « Toutes les classes » et « PDF » sur UNE ligne.
+            Téléphone (24/12/2026) : la recherche seule sur sa ligne, puis la barre commune ; « PDF » écrit. */}
         <button onClick={onNewSanction} className="primary-button w-full justify-center whitespace-nowrap" type="button" data-sanctions-nouvelle>
           <Plus className="h-4 w-4" /> Nouvelle sanction
         </button>
-        <div className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1.25fr)_auto] items-stretch gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto] md:gap-2" data-sanctions-barre>
+        <div className="grid min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1.25fr)_auto] sm:gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto] md:gap-2" data-sanctions-barre>
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="input min-w-0 max-md:px-1.5 max-md:text-xs"
-            placeholder={compact ? "Nom" : "Rechercher nom ou matricule"}
+            className="input min-w-0 sm:max-md:px-1.5 sm:max-md:text-xs"
+            placeholder={compact && !phone ? "Nom" : "Rechercher nom ou matricule"}
             aria-label="Rechercher nom ou matricule"
           />
-          <select value={status} onChange={(event) => setStatus(event.target.value as "all" | DisciplineSanction["status"])} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Statut de la sanction">
+          <ButtonBar phoneOnly>
+          <select value={status} onChange={(event) => setStatus(event.target.value as "all" | DisciplineSanction["status"])} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Statut de la sanction">
             <option value="all">Tous</option>
             <option value="active">{compact ? "En cours" : "Sanction en cours"}</option>
             <option value="completed">Purgée</option>
           </select>
-          <select value={className} onChange={(event) => setClassName(event.target.value)} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
+          <select value={className} onChange={(event) => setClassName(event.target.value)} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Classe">
             <option value="all">{compact ? "Classes" : "Toutes les classes"}</option>
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0 max-md:w-9 max-md:px-0" type="button" title="PDF">
-            <Download className="h-4 w-4" /> <span className="max-md:sr-only"><ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></span>
+          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0" type="button" title="PDF">
+            <Download className="h-4 w-4" /> <ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
           </button>
+          </ButtonBar>
         </div>
       </div>
 
