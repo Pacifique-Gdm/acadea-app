@@ -139,7 +139,7 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     expect(db.rows.get("teacherAvailabilityRequests/attente")).toMatchObject({ status: "APPROVED", reviewedByName: "Kasongo Marie" });
     expect([...db.rows.keys()].filter((key) => key.startsWith("teacherAvailabilities/"))).toHaveLength(weeklyBefore);
     await page.getByLabel("Demandes à afficher").selectOption({ label: "Validées" });
-    await expect(page.getByText(`Mardi ${french(later(7))}`)).toBeVisible();
+    await expect(page.getByText(`Une seule date · mardi ${french(later(7))}`)).toBeVisible();
     await expect(page.getByText(/^Validée par Kasongo Marie, Directeur des études, le /).first()).toBeVisible();
     await check(page, `${name}-3-validees`);
   });

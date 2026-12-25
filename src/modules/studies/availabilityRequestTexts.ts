@@ -15,6 +15,9 @@ export const requestHours = (request: When) => (request.requestType === "FULL_DA
 export const requestDay = (request: When) => (isSingleDate(request) ? `${capital(weekday(request.requestedDate))} ${formatFrenchDay(request.requestedDate)}` : `Chaque ${weekday(request.requestedDate)}`);
 export const requestKind = (request: When) => (isSingleDate(request) ? "Une seule date" : "Chaque semaine");
 
+/** « Une seule date · mardi 12/01/2027 » ou « Chaque semaine · le mardi ». */
+export const requestLine = (request: When) => `${requestKind(request)} · ${isSingleDate(request) ? `${weekday(request.requestedDate)} ${formatFrenchDay(request.requestedDate)}` : `le ${weekday(request.requestedDate)}`}`;
+
 /** Cours publiés touchés par la demande, dans l'ordre de la journée. */
 export function requestCourses({ request, entries, periods, className, subject }: {
   request: When & { teacherId: string }; entries: TimetableEntry[]; periods: SchedulePeriod[]; className: (entry: TimetableEntry) => string; subject: (entry: TimetableEntry) => string;
