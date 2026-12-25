@@ -37,6 +37,8 @@ describe("un nombre ou une année qui arrive ne change pas la largeur", () => {
 });
 
 it("ordinateur : la place de la barre de défilement est gardée, pour la page et pour les fenêtres", () => {
-  expect(css).toContain("html { scrollbar-gutter: stable; }");
+  // Téléphone : la barre flotte, aucun vide à droite.
+  expect(css).toContain("@media screen and (min-width: 640px) {\n  html { scrollbar-gutter: stable; }");
+  expect(css.match(/scrollbar-gutter: stable/g)).toHaveLength(2);
   expect(css).toContain("#root main.overflow-y-auto, [data-drawer-body] { scrollbar-gutter: stable; }");
 });
