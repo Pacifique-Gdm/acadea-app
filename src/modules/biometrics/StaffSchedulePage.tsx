@@ -1,5 +1,5 @@
 // « Horaires du personnel » (maquette acceptée par Pacifique, 25/12/2026) : l'Administrateur règle, pour chaque fonction, les JOURS et
-// les heures, avec des exceptions par personne. Rien de réglé : les jours et la journée de l'école. Le dimanche est toujours fermé.
+// les heures, avec des horaires spéciaux par personne. Rien de réglé : les jours et la journée de l'école. Le dimanche est toujours fermé.
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -8,12 +8,10 @@ import { BackLevel } from "../../components/ui/drawerLevel";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { requestStaffSchedule, saveStaffScheduleRequest, type StaffScheduleFunction, type StaffScheduleRule, type StaffScheduleView } from "../../services/provisioning";
-import { countLabel } from "../../utils/plural";
 import { hourText } from "../../utils/schoolTime.js";
-import { Pill } from "./PresenceDeskPage";
-import { daysText, WEEK_DAYS, weekdayDayText, type Tone } from "./presenceDesk";
+import { daysText, fullDayNotice, peopleCountText, WEEK_DAYS } from "./presenceDesk";
 
-const MODES: Record<StaffScheduleRule["mode"], { label: string; tone: Tone }> = { full_day: { label: "Journée complète", tone: "ok" }, own_hours: { label: "Heures propres", tone: "wait" }, manual_only: { label: "Présence manuelle seulement", tone: "grey" } };
+const MODES: Record<StaffScheduleRule["mode"], { label: string; color: string }> = { full_day: { label: "Journée complète", color: "text-emerald-700" }, own_hours: { label: "Heures propres", color: "text-amber-800" }, manual_only: { label: "Présence manuelle seulement", color: "text-slate-700" } };
 const hoursText = (hours?: { start: string; end: string } | null) => (hours ? `${hourText(hours.start)} – ${hourText(hours.end)}` : "—");
 
 const ruleHours = (rule: StaffScheduleRule, view: StaffScheduleView) => (rule.mode === "manual_only" ? "—" : hoursText(rule.mode === "own_hours" ? { start: rule.start!, end: rule.end! } : view.fullDay?.hours));
@@ -33,31 +31,30 @@ export function StaffSchedulePage({ schoolId }: { schoolId: string }) {
   if (view && target) return <ScheduleEditor schoolId={schoolId} view={view} target={target} onClose={() => setTarget(null)} onSaved={async () => { await load(); setTarget(null); }} />;
   if (!view) return <div className="grid min-w-0 gap-4">{!loadError && <LoadingSkeleton label="Chargement des horaires du personnel…" shape="rows" />}<ErrorNotice error={loadError} load="Les horaires du personnel n'ont pas pu être chargés" onRetry={load} /></div>;
 
-  const exceptions = view.functions.flatMap((item) => item.people.filter((person) => person.exception).map((person) => ({ ...person, functionName: item.name, rule: person.exception! })));
+  const special = view.functions.flatMap((item) => item.people.filter((person) => person.exception).map((person) => ({ ...person, functionName: item.name, rule: person.exception! })));
   const day = view.fullDay;
+  // 25/12/2026 (Pacifique) : le nom prend toute la largeur de la carte, les heures passent en dessous ; jamais un mot coupé.
   const row = (key: string, name: string, detail: string, rule: StaffScheduleRule, open: () => void) => <button key={key} type="button" onClick={open} data-schedule-row
-    className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-1 rounded border border-slate-200 bg-white p-3 text-left md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto]">
-    <span className="min-w-0"><b className="block break-words text-sm text-ink">{name}</b><small className="block break-words text-xs text-slate-600">{detail}</small></span>
-    <span className="min-w-0"><Pill tone={MODES[rule.mode].tone}>{MODES[rule.mode].label}</Pill>
-      {rule.mode !== "manual_only" && <small className="mt-1 block break-words text-xs text-slate-600">{daysText(rule.days ?? view.schoolDays)}</small>}</span>
-    <span className="flex items-center justify-between gap-1 whitespace-nowrap text-sm font-bold text-ink md:justify-start">{ruleHours(rule, view)}<ChevronRight className="h-4 w-4 text-slate-400" aria-hidden /></span>
+    className="grid min-w-0 content-start gap-1 rounded border border-slate-200 bg-white p-3 text-left">
+    <span className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 text-sm text-ink" data-schedule-name>{name}</b><ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden /></span>
+    <small className="block text-xs text-slate-600">{detail}</small>
+    {rule.mode !== "manual_only" && <b className="block whitespace-nowrap text-sm text-ink">{ruleHours(rule, view)}</b>}
+    <small className="block text-xs text-slate-600"><b className={MODES[rule.mode].color}>{MODES[rule.mode].label}</b>{rule.mode !== "manual_only" && ` · ${daysText(rule.days ?? view.schoolDays)}`}</small>
   </button>;
 
   return <div className="grid min-w-0 gap-4" data-staff-schedule>
     <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
       <b className="block">Journée complète : {day?.hours ? hoursText(day.hours) : "pas encore réglée"}</b>
-      <span>{!day ? "Aucun jour de cours dans les deux semaines qui viennent." : !day.hours ? "Le Directeur des études n'a pas encore réglé les périodes de cours : ni retard ni absence ne sont comptés pour le personnel en journée complète."
-        : `De la première à la dernière heure de cours de l'école. ${day.date === view.today ? "Aujourd'hui" : "Prochain jour de cours"}, ${weekdayDayText(day.date)}.`}</span>
+      <span data-schedule-today>{fullDayNotice(view)}</span>
     </div>
     <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Par fonction</h2>
-      {view.functions.map((item) => { const count = item.people.filter((person) => person.exception).length;
-        return row(item.key, item.name, [countLabel(item.people.length, "personne", "personnes"), count ? countLabel(count, "exception", "exceptions") : ""].filter(Boolean).join(" · "), item.rule, () => setTarget({ kind: "function", item })); })}
+      {view.functions.map((item) => row(item.key, item.name, peopleCountText(item.people.length, item.people.filter((person) => person.exception).length), item.rule, () => setTarget({ kind: "function", item })))}
       {!view.functions.length && <p className="text-sm text-slate-500">Aucun membre du personnel administratif dans l'école.</p>}
     </section>
-    <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Exceptions par personne</h2>
-      {exceptions.map((person) => row(person.personId, person.name, person.functionName, person.rule, () => setTarget({ kind: "person", personId: person.personId })))}
-      {!exceptions.length && <p className="text-sm text-slate-500">Aucune exception : chacun suit l'horaire de sa fonction.</p>}
-      <button type="button" className="primary-button w-full justify-center" disabled={!view.functions.length} onClick={() => setTarget({ kind: "person", personId: "" })}>Ajouter une exception</button>
+    <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Horaires spéciaux par personne</h2>
+      {special.map((person) => row(person.personId, person.name, person.functionName, person.rule, () => setTarget({ kind: "person", personId: person.personId })))}
+      {!special.length && <p className="text-sm text-slate-500">Aucun horaire spécial : chacun suit l'horaire de sa fonction.</p>}
+      <button type="button" className="primary-button w-full justify-center" disabled={!view.functions.length} onClick={() => setTarget({ kind: "person", personId: "" })}>Ajouter un horaire spécial</button>
     </section>
     <p className="text-sm text-slate-600">Les enseignants suivent leur horaire de cours : ils ne sont pas dans cette liste.</p>
     <ErrorNotice error={loadError} onRetry={load} />
@@ -103,7 +100,7 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
   </div>;
 
   return <div className="grid min-w-0 gap-4" data-staff-schedule-editor><BackLevel close={onClose} />
-    <h2 className="break-words text-lg font-bold text-ink">{target.kind === "function" ? `Horaire : ${target.item.name}` : "Exception pour une personne"}</h2>
+    <h2 className="min-w-0 text-base font-bold text-ink">{target.kind === "function" ? <><small className="block text-xs font-semibold text-slate-600">Horaire de la fonction</small><span className="block" data-schedule-name>{target.item.name}</span></> : "Horaire spécial d'une personne"}</h2>
     {target.kind === "person" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Personne<select className="input min-w-0" value={personId} disabled={editing} onChange={(event) => setPersonId(event.target.value)}>
       <option value="">Choisir</option>{people.filter((item) => editing || !item.exception).map((item) => <option key={item.personId} value={item.personId}>{item.name} · {item.functionName}</option>)}</select></label>}
     <div className="grid min-w-0 gap-2">
@@ -117,7 +114,7 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
     </div>
     {mode === "manual_only" && <p className="text-sm text-slate-600">L'Administrateur ou le Secrétaire note la présence dans la Fiche de présence.</p>}
     <p className="text-sm text-slate-600">Un changement compte à partir d'aujourd'hui. Le tout premier réglage vaut aussi pour les jours déjà passés.</p>
-    {editing && <button type="button" className="secondary-button w-full justify-center text-coral" disabled={busy} onClick={() => void save(null)}>Retirer l'exception</button>}
+    {editing && <button type="button" className="secondary-button w-full justify-center text-coral" disabled={busy} onClick={() => void save(null)}>Retirer l'horaire spécial</button>}
     <ErrorNotice error={error} />
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button>
