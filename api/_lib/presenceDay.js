@@ -101,7 +101,7 @@ function staffDays(context, date) {
     return person.personType === "teacher"
       ? teacherDay({ ...base, published: entries.length > 0 && context.assignments.some((item) => ids.includes(item.teacherId)), entries,
         assignedClasses: base.classes.filter((item) => context.assignments.some((assignment) => ids.includes(assignment.teacherId) && assignment.classId === item.id)) })
-      : staffDay(staffRule(context.schedule, { personId: person.personId, functionName: staffFunctionName(person), date }), fullDay);
+      : staffDay(staffRule(context.schedule, { personId: person.personId, functionName: staffFunctionName(person), date }), fullDay, date);
   };
 }
 

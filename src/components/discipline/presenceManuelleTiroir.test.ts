@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { AttendanceRecord, Student } from "../../types";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import { DisciplineStatus } from "./DisciplineStatus";
-import { canSaveManual, checkedCountLabel, nextChecked, savedMessage } from "./manualAttendance";
+import { MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedMessage } from "./manualAttendance";
 
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const tiroirSource = lire("./ManualAttendanceClassDrawer.tsx");
@@ -110,5 +110,15 @@ describe("Sanctions : barre du haut", () => {
     expect(source).toMatch(/aria-label="Rechercher nom ou matricule"\s*\/>\s*<ButtonBar phoneOnly>[^]*aria-label="Statut de la sanction"[^]*aria-label="Classe"[^]*\{"PDF"\}<\/ButtonLoading>\s*<\/button>\s*<\/ButtonBar>\s*<\/div>/);
     expect(source).toContain(`{compact ? "Classes" : "Toutes les classes"}`);
     expect(source).toContain(`{compact ? "En cours" : "Sanction en cours"}`);
+  });
+});
+
+describe("règle définitive des présences manuelles (25/12/2026)", () => {
+  it("seulement « Présent » ou « Absent » ; l'heure de la saisie ne crée jamais un retard", () => {
+    expect([...MANUAL_STATUSES]).toEqual(["present", "absent"]);
+    const portal = readFileSync("src/modules/discipline/DisciplinePortal.tsx", "utf8");
+    expect(portal).toContain("const resolvedStatus = input.status;");
+    expect(portal).not.toContain("resolveAttendanceStatusForArrival");
+    expect(readFileSync("src/components/offline/OfflineDraftForms.tsx", "utf8")).not.toContain('value="late"');
   });
 });

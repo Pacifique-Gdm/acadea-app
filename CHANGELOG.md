@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.99.0] — 2026-12-25 — Fonctionnalité
+- Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
+- Nouvel écran « Horaires du personnel » (Administrateur) : jours et heures par fonction, exceptions par personne
+- Élèves : la présence manuelle n'a plus de « retard » ; le statut choisi est gardé tel quel
+
 ## [1.98.10] — 2026-12-25 — Correction
 - Personnel : le retard se juge avec sa propre heure (horaire publié de l'enseignant, journée de l'école pour les autres), jamais avec l'heure limite des élèves ; « Passages du jour » et « Fiche de présence » donnent le même résultat
 - Terminal : un envoi vide ne rend plus l'école « connectée » et ne fait plus passer le terminal pour joint

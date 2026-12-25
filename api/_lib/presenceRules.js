@@ -82,7 +82,7 @@ export const staffFunctionName = ({ role, jobTitle }) => ROLE_FUNCTIONS[role] ??
 const versionOn = (versions, date) => {
   const sorted = [...(versions ?? [])].sort((left, right) => left.from.localeCompare(right.from));
   const found = sorted.filter((item) => item.from <= date).at(-1) ?? sorted[0];
-  return found?.mode ? { mode: found.mode, ...(found.start ? { start: found.start, end: found.end } : {}) } : null;
+  return found?.mode ? { mode: found.mode, ...(found.start ? { start: found.start, end: found.end } : {}), ...(found.days?.length ? { days: found.days } : {}) } : null;
 };
 
 /** Horaire d'un administratif ce jour-là : son exception, sinon celui de sa fonction, sinon le choix de départ. */
@@ -92,10 +92,16 @@ export function staffRule(schedule, { personId, functionName, date, onlyExceptio
   return versionOn(schedule?.functions?.[functionKey(functionName)], date) ?? defaultStaffRule(functionName);
 }
 
-export function staffDay(rule, fullDay) {
+/**
+ * Jours choisis (Pacifique, 25/12/2026) : avec ses heures propres, une personne peut travailler un jour où l'école n'a pas cours
+ * (caissier le samedi matin). Sans jours choisis : les jours de l'école. Le dimanche est toujours fermé.
+ */
+export function staffDay(rule, fullDay, date) {
   if (fullDay.paused) return { ...fullDay, lateAfter: null };
   if (rule.mode === "manual_only") return { works: true, manualOnly: true, hours: null, lateAfter: null };
-  if (!fullDay.works) return { ...fullDay, lateAfter: null };
+  const day = weekDayOf(date);
+  const works = day !== "sunday" && (rule.days?.length ? rule.days.includes(day) && (rule.mode === "own_hours" || fullDay.works) : fullDay.works);
+  if (!works) return { works: false, hours: null, lateAfter: null };
   const hours = rule.mode === "own_hours" ? range([{ startTime: rule.start, endTime: rule.end }]) : fullDay.hours;
   return { works: true, hours, lateAfter: hours?.start ?? null };
 }

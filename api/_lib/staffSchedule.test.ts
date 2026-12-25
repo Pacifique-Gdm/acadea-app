@@ -60,6 +60,17 @@ describe("Horaires du personnel", () => {
     expect([on("2026-12-01"), on("2026-12-17"), on("2026-12-18")]).toEqual(["08:00", "08:00", "09:00"]);
   });
 
+  it("jours et heures : ceux de l'école sans réglage, sinon les jours choisis ; jamais le dimanche", async () => {
+    const { db, rows } = fakeDb({ ...seed(), "attendanceSettings/attendance-settings__a__y": { schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"] },
+      "classes/p": { schoolId: "a", schoolYearId: "y", name: "1ère Primaire", section: "Primaire", vacation: "morning" }, "schedulePeriods/m": { schoolId: "a", schoolYearId: "y", startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" } });
+    // Samedi 19/12/2026 : l'école n'a pas cours, la journée montrée est celle du lundi 21.
+    expect(await readStaffSchedule({ db, caller: admin, body: { schoolId: "a" }, nowMs: Date.parse("2026-12-19T08:00:00Z") } as never)).toMatchObject({ today: "2026-12-19", fullDay: { date: "2026-12-21", hours: { start: "07:30", end: "12:30" } }, schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"] });
+    await save(db, { functionName: "Caissier", rule: { ...own("08:00", "12:00"), days: ["saturday", "monday"] } });
+    expect((await read(db)).functions.find((item) => item.name === "Caissier")?.rule).toEqual({ ...own("08:00", "12:00"), days: ["monday", "saturday"] });
+    expect([...rows.values()].some((item) => String(item.action).includes("08:00 à 12:00, lundi, samedi"))).toBe(true);
+    for (const days of [[], ["sunday"], ["lundi"], "monday"]) await expect(save(db, { functionName: "Caissier", rule: { ...own("08:00", "12:00"), days } })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it("Administrateur seulement, dans son école, avec des heures correctes", async () => {
     const { db, rows } = fakeDb(seed());
     for (const who of [caller("sec", "secretary"), caller("dd", "discipline_director"), caller("prof1", "teacher"), caller("admin", "school_admin", "b")]) {

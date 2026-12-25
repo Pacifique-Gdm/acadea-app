@@ -12,6 +12,8 @@ type AttendanceDraft = {
   studentId: string; attendanceDate: string; status: "present" | "absent" | "late";
   manualReason: string; expectedAttendanceVersion: string | null;
 };
+/** Présence manuelle du personnel (25/12/2026) : jour, Présent ou Absent, motif ; jamais d'heure ni de retard. */
+type StaffAttendanceDraft = { personId: string; personName: string; date: string; status: "present" | "absent"; reason: string };
 type EnrollmentDraft = {
   nom: string; postnom: string; prenom: string; sexe: "M" | "F";
   birthDate: string; classId: string; className: string; subClassId?: string;
@@ -29,6 +31,7 @@ type PaymentProposal = {
 export type OfflineDraftPayloads = {
   grade: GradeDraft;
   attendance: AttendanceDraft;
+  staff_attendance: StaffAttendanceDraft;
   student_enrollment: EnrollmentDraft;
   payment_proposal: PaymentProposal;
 };
@@ -37,12 +40,13 @@ function targetKey(kind: OfflineOperationKind, value: unknown): string {
   const row = value as Record<string, unknown>;
   if (kind === "grade") return JSON.stringify([kind, row.classId, row.subjectId, row.studentId, row.gradingSlot]);
   if (kind === "attendance") return JSON.stringify([kind, row.studentId, row.attendanceDate]);
+  if (kind === "staff_attendance") return JSON.stringify([kind, row.personId, row.date]);
   if (kind === "student_enrollment") return JSON.stringify([kind, row.nom, row.postnom, row.prenom, row.birthDate, row.classId]);
   return JSON.stringify([kind, row.studentId, row.feeTypeId, row.amount, row.currency]);
 }
 
 const roles: Record<OfflineOperationKind, OfflineAccess["role"][]> = {
-  grade: ["teacher"], attendance: ["discipline_director"],
+  grade: ["teacher"], attendance: ["discipline_director"], staff_attendance: ["school_admin", "secretary"],
   student_enrollment: ["school_admin", "secretary"], payment_proposal: ["cashier"],
 };
 const text = (value: string) => typeof value === "string" && value.trim().length > 0 && value.length <= 160;
@@ -68,6 +72,11 @@ export function validateOfflineDraft<K extends OfflineOperationKind>(kind: K, dr
     if (!text(row.studentId) || !date(row.attendanceDate) || !["present", "absent", "late"].includes(row.status)
       || !text(row.manualReason) || !version(row.expectedAttendanceVersion)) {
       throw new Error("Brouillon de présence invalide.");
+    }
+  } else if (kind === "staff_attendance") {
+    const row = draft as StaffAttendanceDraft;
+    if (!text(row.personId) || !text(row.personName) || !date(row.date) || !["present", "absent"].includes(row.status) || !text(row.reason) || row.reason.length > 120) {
+      throw new Error("Choisissez la personne, le jour, « Présent » ou « Absent », et écrivez le motif (120 caractères au plus).");
     }
   } else if (kind === "student_enrollment") {
     const row = draft as EnrollmentDraft;

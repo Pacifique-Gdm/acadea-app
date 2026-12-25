@@ -639,10 +639,55 @@ export type BiometricOverview = {
   passages: BiometricPassageRow[];
   pending?: BiometricPassageRow[];
   timeZone?: string;
+  /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null } | null };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
-export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
+export type StaffPresenceState = {
+  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "absent";
+  time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
+  leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
+};
+export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
+}
+/** « Horaires du personnel » (25/12/2026) : réglés par l'Administrateur ; jours absents = jours de l'école. */
+export type StaffScheduleRule = { mode: "full_day" | "own_hours" | "manual_only"; start?: string; end?: string; days?: string[] };
+export type StaffScheduleFunction = { key: string; name: string; rule: StaffScheduleRule; people: { personId: string; name: string; exception: StaffScheduleRule | null }[] };
+export type StaffScheduleView = { today: string; fullDay: { date: string; hours: { start: string; end: string } | null } | null; schoolDays: string[]; functions: StaffScheduleFunction[]; updatedAt: string | null; updatedByName: string | null };
+export function requestStaffSchedule(schoolId: string) {
+  return provisionSchoolAccount<StaffScheduleView>({ action: "staff-schedule", schoolId });
+}
+export function saveStaffScheduleRequest(input: { schoolId: string; functionName?: string; personId?: string; rule: StaffScheduleRule | null }) {
+  return provisionSchoolAccount<{ saved: true; from: string }>({ action: "save-staff-schedule", ...input });
+}
+
+/** Présence manuelle du personnel : dernier mot, jamais changée une fois saisie, sans heure ni retard. */
+export function recordStaffManualAttendanceRequest(input: { schoolId: string; date: string; status: "present" | "absent"; reason: string; personIds: string[] }) {
+  return provisionSchoolAccount<{ created: number; existing: number }>({ action: "record-staff-manual-attendance", ...input });
+}
+// « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
+export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };
+export type LeaveAuthor = { uid: string; name: string; function: string };
+/** Donné seulement à l'Administrateur et au Secrétaire. */
+type LeaveTrace = { canDelete?: boolean; version?: number; createdBy?: LeaveAuthor; createdAt?: string; updatedBy?: LeaveAuthor | null; updatedAt?: string | null };
+export type PauseRange = { section: string | null; from: string; to: string };
+export type SchoolPauseCard = LeaveTrace & { id: string; name: string; ranges: (PauseRange & { resume: string })[]; status: LeaveStatus & { rows: (PauseRange & { status: LeaveStatus })[] } };
+export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string };
+export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
+/** Cours du jour dont l'enseignant est en congé (Directeur des études, Administrateur, Secrétaire). */
+export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string };
+export function requestSchoolLeave(schoolId: string, options: { withClasses?: boolean } = {}) {
+  return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId, ...options });
+}
+export function saveSchoolPauseRequest(input: { schoolId: string; id?: string; version?: number; name: string; ranges: PauseRange[] }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "save-school-pause", ...input });
+}
+export function saveStaffLeaveRequest(input: { schoolId: string; id?: string; version?: number; personId: string; type: string; reason: string; from: string; to: string | null }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "save-staff-leave", ...input });
+}
+export function deleteSchoolLeaveRequest(input: { schoolId: string; kind: "schoolPauses" | "staffLeaves"; id: string; version?: number }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "delete-school-leave", ...input });
 }
 export function requestBiometricConnection(schoolId: string) {
   return provisionSchoolAccount<AttendanceConnection>({ action: "biometric-connection", schoolId });
