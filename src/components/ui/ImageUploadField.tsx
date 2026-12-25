@@ -136,7 +136,7 @@ export function ImageUploadField({
 
   return (
     <div className="grid min-w-0 gap-2 text-sm font-medium text-slate-700">
-      <span>{label}</span>
+      <span data-texte-non>{label}</span>
       <div className="grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
         {value ? (
           <div className="flex items-center gap-3">

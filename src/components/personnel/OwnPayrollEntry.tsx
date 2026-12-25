@@ -60,7 +60,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
       {!loading && !error && payments.length === 0 && <p>Aucun salaire ou prime enregistré.</p>}
       <div className="grid gap-3">{payments.map((payment) => <article key={payment.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {String(payment.periodMonth).padStart(2, "0")}/{payment.periodYear}</strong>
-        <span>Payé le {new Date(`${payment.paidAt}T12:00:00`).toLocaleDateString("fr-FR")} · {payment.reference}</span>
+        <span data-texte>Payé le {new Date(`${payment.paidAt}T12:00:00`).toLocaleDateString("fr-FR")} · {payment.reference}</span>
         <span>Brut : {formatCurrencyMoney(payment.amount, payment.currency)} · Avances récupérées : {formatCurrencyMoney(payment.recoveredAmount, payment.currency)}</span>
         <span>Retenue : {formatCurrencyMoney(payment.deduction, payment.currency)} · CNSS : {formatCurrencyMoney(payment.cnss, payment.currency)} · Impôt : {formatCurrencyMoney(payment.tax, payment.currency)}</span>
         <strong>Net payé : {formatCurrencyMoney(payment.netPaid, payment.currency)}</strong>

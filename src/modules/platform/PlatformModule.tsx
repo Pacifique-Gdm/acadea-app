@@ -1611,7 +1611,7 @@ export function PlatformModule({
                 {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2" data-school-search-slow><StatusLoading inline label="Recherche des écoles…" /></span>}</p>}
                 <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />
                 {listedSchools.length === 0 && !serverSearch.loading && (
-                  <div className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                  <div data-texte className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
                     Aucune école ne correspond aux filtres.
                   </div>
                 )}

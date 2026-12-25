@@ -21,6 +21,8 @@
 /* Dans un message : titres et tableaux gardent leur place. */
 .acadea-notice__text :is(h1, h2, h3, h4, h5, h6, table) { text-align: left; }
 .acadea-notice__text button { text-align: center; }
+/* Case à cocher et champs dans un message : jamais justifiés. */
+.acadea-notice__text label { text-align: left; }
 
 /* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
 [data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }

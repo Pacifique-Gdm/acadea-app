@@ -466,7 +466,7 @@ export function ParentPortal({
                         return (
                           <div key={payment.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
                             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                              <div className="min-w-0">
+                              <div data-texte-non className="min-w-0">
                                 <span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))}</span>
                                 <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span>
                               </div>

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.12] — 2026-12-25 — Correction
+- Textes justifiés partout, avec une seule règle commune ; mots coupés en français, jamais un nom
+
 ## [1.98.11] — 2026-12-25 — Correction
 - Message : sur une année scolaire archivée, l'écran n'est plus vide ; une phrase explique pourquoi et quoi faire
 

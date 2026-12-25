@@ -132,7 +132,7 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
         <div className="grid min-w-0 gap-1">
           <PasswordField label="Nouveau mot de passe" value={password} onChange={setPassword} visible={passwordVisible} onToggle={() => setPasswordVisible((value) => !value)}
             placeholder="Laisser vide pour ne pas le changer" autoComplete="new-password" disabled={saving} minLength={PASSWORD_MIN_LENGTH} />
-          <span className="break-words text-xs text-slate-500">L'ancien mot de passe n'est jamais visible. Au moins {PASSWORD_MIN_LENGTH} caractères.</span>
+          <span data-texte className="break-words text-xs text-slate-500">L'ancien mot de passe n'est jamais visible. Au moins {PASSWORD_MIN_LENGTH} caractères.</span>
         </div>
         <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={() => { setPassword(generatePassword()); setPasswordVisible(true); }} data-generate-password>
           <RefreshCw className="h-4 w-4 shrink-0" /> Générer un mot de passe
