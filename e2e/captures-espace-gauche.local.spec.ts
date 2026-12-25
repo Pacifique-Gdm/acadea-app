@@ -21,7 +21,7 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/espace-gauche";
 // Deux mesures avec le même parcours : « telephone » (rangées de boutons et de filtres) ou « espace » (ordinateur, reprise le 25/12).
 const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "espace") === "telephone";
-const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 500_000);
+const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 620_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
 const ALL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
@@ -451,7 +451,8 @@ test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés"
   for (const key of chosen) {
     if ((await results.get(key)!).count === 0) continue; // déjà rendu par le bilan
     const suite = PASSAGE === "complement" ? "-complement" : "-emulateurs";
-    const { lignes } = JSON.parse(await readFile(`${OUT}/espace-${key}${suite}.json`, "utf8")) as { lignes: Vue[] };
+    const { lignes, ecransVides } = JSON.parse(await readFile(`${OUT}/espace-${key}${suite}.json`, "utf8")) as { lignes: Vue[]; ecransVides: { onglet: string; image: string; revenu: boolean }[] };
+    for (const vide of ecransVides) console.log(`ÉCRAN VIDE ${key} : ${JSON.stringify(vide)}`);
     if (PASSAGE === "complet") for (const nom of EXIGES[key] ?? []) if (!lignes.some((vue) => nom.test(vue.nom))) ecarts.push(`${key} : ${nom} non mesuré`);
     for (const vue of lignes) {
       const ou = `${vue.capture} (${vue.nom || vue.onglet})`, loin = (n: number | null | undefined) => n !== null && (n === undefined || Math.abs(n - 32) > 1);

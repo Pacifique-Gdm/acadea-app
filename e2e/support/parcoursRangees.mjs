@@ -31,8 +31,11 @@ export async function parcourirRangees(p) {
   async function settle(max = 40) { await page.waitForTimeout(200); let cur = await read(), last = ''; for (let i = 0; i < max; i++) { const sig = JSON.stringify([cur.layers, cur.buttons.length, cur.heads]); if (!cur.loading && sig === last) return cur; last = sig; await page.waitForTimeout(180); cur = await read(); } return cur; }
   async function size(width, height, text) { await page.setViewportSize({ width, height }); await page.evaluate((v) => { Object.defineProperty(screen, 'orientation', { configurable: true, get: () => ({ type: 'portrait-primary', angle: 0, addEventListener() {}, removeEventListener() {} }) }); document.documentElement.style.fontSize = v === 100 ? '' : `${v}%`; window.dispatchEvent(new Event('resize')); }, text); await page.waitForTimeout(130); }
   const base = async () => { if (!ESPACE) return size(390, 844, 100); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(130); };
+  // Écrans d'onglet restés vides : la preuve est gardée, jamais cachée (demande du 25/12/2026).
+  const vides = [], incidents = [];
+  if (ESPACE) { page.on('console', (m) => { if (m.type() === 'error') incidents.push(`console : ${m.text().slice(0, 200)}`); }); page.on('pageerror', (e) => incidents.push(`erreur : ${String(e).slice(0, 200)}`)); page.on('requestfailed', (r) => incidents.push(`requête : ${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''}`)); }
   const views = new Set();
-  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecrituresCoupees: cut, lignes: lines }));
+  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecransVides: vides, ecrituresCoupees: cut, lignes: lines }));
   async function record(tab, path, st) {
     const vue = `${tab}|${st.layers.join('>')}|${st.heads}|${st.buttons.map((b) => b.genre).join(';')}`; if (views.has(vue)) return; views.add(vue);
     if (ESPACE) return recordEspace(tab, path, st);
@@ -52,7 +55,14 @@ export async function parcourirRangees(p) {
     const mesures = {}, shot = `${key}${SUITE}-${String(lines.length + 1).padStart(3, '0')}`;
     await page.evaluate(() => { if (!document.getElementById('sans-transition')) { const x = document.createElement('style'); x.id = 'sans-transition'; x.textContent = '*{transition:none!important}'; document.head.append(x); } });
     // Écran encore vide (émulateurs lents) : on attend son contenu, sinon la mesure est ratée, jamais « bonne ».
-    for (let i = 0; i < 60 && !(await page.evaluate(() => window.__espace.espace().places.length)); i++) await page.waitForTimeout(500);
+    const plein = async () => { for (let i = 0; i < 60; i++) { if (await page.evaluate(() => window.__espace.espace().places.length)) return true; await page.waitForTimeout(500); } return false; };
+    if (!(await plein()) && !path.length && tabsSeen.length > 1) {
+      const preuve = { onglet: tab, image: `${shot}-vide.png`, contenu: await page.evaluate(() => document.querySelector('main')?.innerHTML.slice(0, 1500) ?? 'pas de main'), incidents: incidents.slice(-15) };
+      await page.screenshot({ path: `${SHOTS}/${preuve.image}` });
+      // Comme une personne : un autre onglet, puis retour. Toujours vide = mesure ratée.
+      await toTab(tabsSeen.find((t) => t !== tab)); await toTab(tab);
+      vides.push({ ...preuve, revenu: await plein() });
+    }
     for (const width of [1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(110);
       for (const theme of ['clair', 'sombre']) {
@@ -105,12 +115,15 @@ export async function parcourirRangees(p) {
       if (!same(before, next) || next.buttons.some((b) => !before.buttons.some((o) => o.label === b.label))) {
         if (next.layers.length >= before.layers.length) await explore(tab, [...path, label], next);
         next = await settle(12); for (let i = 0; i < 4 && next.layers.length > start.layers.length; i++) { await page.keyboard.press('Escape'); next = await settle(12); const leave = next.buttons.find((b) => b.label === 'Abandonner'); if (leave) { await press(leave.id); next = await settle(12); } }
+        // « Afficher cette année » : toute l'interface passe dans l'année archivée. Une fois mesurée, on recharge pour revenir à l'année en cours ;
+        // sinon la suite du parcours mesurait des écrans vides (onglet Message de la Secrétaire, 25/12/2026).
+        if (/^Afficher cette année/.test(label)) { await open(); next = await settle(); }
       } st = next;
     }
     if (path.some((x) => JETON.test(x))) return; // une seule action de champ par chemin
     let au = same(st, start) ? st : await replay(tab, path).catch(() => null); if (!au) return;
     for (const jeton of await champs()) { if (late()) return; const place = `${tab}|${start.layers.join('>')}|${start.heads}|${jeton}`; if (done.has(place)) continue; done.add(place); step = [tab, ...path, jeton].join(' > ');
-      const vu = await replay(tab, [...path, jeton]).catch(() => null); if (!vu) { notes.push(`Champ non rejoint : ${step}`); continue; } await explore(tab, [...path, jeton], vu); }
+      const vu = await replay(tab, [...path, jeton]).catch(() => null); if (!vu) { notes.push(`Champ non rejoint : ${step}`); continue; } await explore(tab, [...path, jeton], vu); if (/Année/.test(start.layers.at(-1) ?? '')) await open(); }
   }
   try {
     await p.connexion(); await page.locator('.mobile-bottom-navigation__item').first().waitFor({ timeout: 90000 }); await base();
