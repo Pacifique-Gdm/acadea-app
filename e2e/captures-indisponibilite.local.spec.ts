@@ -169,7 +169,7 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await cards.filter({ hasText: "Chaque semaine" }).getByRole("button").first().click();
     await expect(page.getByText(/ne peut plus être validée, seulement refusée/)).toBeVisible();
     await button(page, "Valider").click();
-    await expect(page.getByRole("alert").getByText("L’horaire est déjà publié : une demande « Chaque semaine » ne peut plus être validée, seulement refusée.")).toBeVisible();
+    await expect(page.getByRole("alert").getByText("L’horaire est déjà publié : une demande « Chaque semaine » ne peut plus être validée, seulement refusée.")).toBeInViewport();
     expect(db.rows.get("teacherAvailabilityRequests/attente-semaine")).toMatchObject({ status: "PENDING" });
     await check(page, `${name}-1-chaque-semaine`);
     await cards.filter({ hasText: "Une seule date" }).getByRole("button").first().click();

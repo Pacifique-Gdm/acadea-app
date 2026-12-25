@@ -56,10 +56,12 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
   }
   const teacherName = (id: string) => teachers.find((item) => item.id === id)?.fullName ?? "Enseignant";
   const shown = items.filter((item) => item.status === filter);
+  // Pendant une décision, le message reste à côté des boutons : au téléphone, le haut de la fenêtre n'est plus visible.
+  const deciding = shown.some((item) => item.id === selected?.id && item.status === "PENDING");
 
   return <AdminDrawer title="Demandes d’indisponibilité" closeLabel="Fermer" onClose={() => !busy && onClose()}>
     <select className="input" aria-label="Demandes à afficher" value={filter} onChange={(e) => setFilter(e.target.value as AvailabilityRequestStatus)}><option value="PENDING">En attente</option><option value="APPROVED">Validées</option><option value="REJECTED">Refusées</option></select>
-    {error && <ErrorNotice error={error} />}
+    {error && !deciding && <ErrorNotice error={error} />}
     {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
     <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone);
       // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine ».
@@ -75,6 +77,7 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
       {open && <>
         {item.status === "PENDING" ? <>
           <label className="grid gap-1 font-semibold">Commentaire<textarea className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} /></label>
+          {error && <ErrorNotice error={error} />}
           <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => void decide("REJECT")}>Refuser</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void decide("APPROVE")}>Valider</button></ButtonBar>
         </> : item.reviewComment && <p className="break-words">Réponse : {item.reviewComment}</p>}
       </>}
