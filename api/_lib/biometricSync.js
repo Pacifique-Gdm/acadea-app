@@ -12,6 +12,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
+import { loadPresenceContext, staffPresence, terminalNotice } from "./presenceDay.js";
 import { getClassSection } from "./timetableValidationBundle.js";
 import { normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
 
@@ -265,7 +266,7 @@ export function zoneOffsetMinutes(timeZone, instantMs) {
   return Math.round((asUtc - Math.floor(instantMs / 1000) * 1000) / 60_000);
 }
 
-function wallTimeToInstant(wall, timeZone) {
+export function wallTimeToInstant(wall, timeZone) {
   const guess = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
   const first = guess - zoneOffsetMinutes(timeZone, guess) * 60_000;
   return guess - zoneOffsetMinutes(timeZone, first) * 60_000;
@@ -870,7 +871,7 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
  * Directeur de discipline ; enseignants pour l'Administrateur et le Secrétaire) et les numéros inconnus.
  * Jamais la clé ni son hash.
  */
-export async function readBiometricOverview({ db, caller, body }) {
+export async function readBiometricOverview({ db, caller, body, nowMs = Date.now() }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
   const actor = await resolveDeskActor(db, caller, schoolId);
   const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
@@ -937,7 +938,14 @@ export async function readBiometricOverview({ db, caller, body }) {
       .filter((user) => user.status !== "inactive" && user.active !== false)
       .map((user) => ({ id: user.id, name: typeof user.name === "string" ? user.name : "" }));
   }
+  // État de chaque membre du personnel selon les règles définitives (25/12/2026) : demandé par la Fiche de présence et l'Accueil.
+  let presence = null;
+  if (actor.teachers && body?.withStates === true) {
+    const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: true, nowMs });
+    presence = { states: staffPresence(context, { date, people, passages: passages.docs.map((doc) => ({ ...doc.data(), id: doc.id })), manual }), terminal: terminalNotice(context) };
+  }
   return {
+    ...(presence ? { presence } : {}),
     scope: actor.role === STUDENT_DESK_ROLE ? "students" : "teachers",
     connection, numbers: numberRows, teachers, people, manual, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
     passages: passageRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
