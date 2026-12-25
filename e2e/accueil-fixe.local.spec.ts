@@ -8,12 +8,17 @@ import { retarderDonnees } from "./support/mouvements";
 
 const OUT = "test-results/accueil", ETAPE = process.env.ETAPE ?? "apres", TOURS = 20;
 const ROLES = (process.env.ACCUEIL_ROLES ?? "administrateur").split(",");
-type Trace = { barres: string[]; argent: number; blocs: string[]; montants: string[]; notes: string[]; valeurs: Record<string, string[]>; images: number };
+type Trace = { barres: string[]; argent: number; blocs: string[]; montants: string[]; notes: string[]; valeurs: Record<string, string[]>; images: number; journal: string[] };
 
 function surveiller() {
-  const trace: Trace = { barres: [], argent: 0, blocs: [], montants: [], notes: [], valeurs: {}, images: 0 };
+  const trace: Trace = { barres: [], argent: 0, blocs: [], montants: [], notes: [], valeurs: {}, images: 0, journal: [] };
   (window as unknown as { __accueil: Trace }).__accueil = trace;
+  // Chaque changement de chiffre est daté, avec l'onglet choisi et l'année affichée : on sait tout de suite d'où il vient.
+  const noter = (quoi: string) => trace.journal.push(`${Math.round(performance.now())} ms · ${quoi} · ${document.querySelector("header")?.textContent?.match(/\d{4}-\d{4}/)?.[0] ?? "?"} · ${location.pathname} · ${document.querySelector('[aria-current="page"]')?.textContent ?? ""}`);
+  let grille = false;
   const regarder = () => {
+    const presente = Boolean(document.querySelector('[data-testid="sphere-grid"]'));
+    if (presente !== grille) { grille = presente; noter(presente ? "Accueil affiché" : "Accueil quitté"); }
     trace.images += 1;
     document.querySelectorAll('[data-testid="sphere-grid"] .sphere-item').forEach((carte) => {
       if (!(carte as HTMLElement).offsetParent) return;
@@ -21,7 +26,7 @@ function surveiller() {
       const valeur = carte.querySelector(".sphere-value")?.textContent;
       const suite = (trace.valeurs[nom] ??= []);
       if (carte.querySelector(".sphere-wait")) { if (suite.length) trace.barres.push(nom); }
-      else if (valeur !== undefined && valeur !== null && suite[suite.length - 1] !== valeur) suite.push(valeur);
+      else if (valeur !== undefined && valeur !== null && suite[suite.length - 1] !== valeur) { suite.push(valeur); noter(`${nom} = ${valeur}`); }
     });
     // Cartes d'argent : une fois les montants affichés, leur bloc gris ne doit plus revenir ; tout autre bloc gris est noté.
     const montants = document.querySelector<HTMLElement>(".relief-montants, .relief-camemberts:not([aria-hidden])")?.textContent?.replace(/\s+/g, " ") ?? "";
@@ -57,7 +62,7 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   await grille.waitFor({ timeout: 90_000 });
   await expect(page.locator(".sphere-wait:visible")).toHaveCount(0, { timeout: 90_000 });
   await page.waitForTimeout(4000);
-  const autre = nav(page).filter({ hasText: /^(Élèves|Écoles|Cours|Mes cours|Enseignants|Contrôle)/ }).first();
+  const autre = nav(page).filter({ hasText: /^(Élèves|Écoles|Cours|Mes cours|Enseignants|Profs|Contrôle)/ }).first();
   const avant = await grille.innerText();
   const debut = await lire(page);
   const images: string[] = [];
@@ -71,7 +76,7 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   // Flèche ronde de l'en-tête : les chiffres connus restent pendant la relecture.
   await page.getByRole("button", { name: /Actualiser|Recharger|Rafraîchir/i }).filter({ visible: true }).first().click({ timeout: 5000 }).then(() => page.waitForTimeout(6000), () => console.log(`${role} ${w} : flèche non trouvée`));
   const fin = await lire(page);
-  const bilan = { role, largeur: w, tours: TOURS, images: fin.images, barresAvant: debut.barres.length, barresRetours: retours.barres.length - debut.barres.length, barresFleche: fin.barres.length - retours.barres.length, argentRetours: retours.argent - debut.argent, argentFleche: fin.argent - retours.argent, blocsGris: { ouverture: debut.blocs, retours: retours.blocs.slice(debut.blocs.length), fleche: fin.blocs.slice(retours.blocs.length) }, montants: fin.montants, cartes: [...new Set(fin.barres)], notes: fin.notes, valeurs: fin.valeurs, avant, apres: await grille.innerText() };
+  const bilan = { role, largeur: w, tours: TOURS, images: fin.images, barresAvant: debut.barres.length, barresRetours: retours.barres.length - debut.barres.length, barresFleche: fin.barres.length - retours.barres.length, argentRetours: retours.argent - debut.argent, argentFleche: fin.argent - retours.argent, blocsGris: { ouverture: debut.blocs, retours: retours.blocs.slice(debut.blocs.length), fleche: fin.blocs.slice(retours.blocs.length) }, montants: fin.montants, journal: fin.journal, cartes: [...new Set(fin.barres)], notes: fin.notes, valeurs: fin.valeurs, avant, apres: await grille.innerText() };
   await writeFile(`${OUT}/${role}-${w}-${ETAPE}.json`, JSON.stringify(bilan, null, 1));
   const planche = await context.newPage();
   await planche.setViewportSize({ width: 1600, height: 900 });
