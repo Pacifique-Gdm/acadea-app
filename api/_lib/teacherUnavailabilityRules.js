@@ -2,28 +2,16 @@
 // Aucun accès à la base ici. Une demande « Chaque semaine » (point 11.9.7, et toutes les anciennes demandes) sert seulement à
 // construire l'horaire : elle ne change jamais une présence, un rappel ni un cours publié.
 import { leaveOn, periodStatus } from "./leaveRules.js";
-import { classDay, presenceState, teacherDay, weekDayOf } from "./presenceRules.js";
+import { classDay, presenceState, teacherDay } from "./presenceRules.js";
+import { SINGLE_DATE, WEEKLY, coursesInRequest, recurrenceOf, touchesPeriod } from "./unavailabilityCourses.js";
 
-export const WEEKLY = "WEEKLY";
-export const SINGLE_DATE = "SINGLE_DATE";
-/** Sans champ « recurrence » : ancienne demande, donc chaque semaine. */
-export const recurrenceOf = (request) => (request?.recurrence === SINGLE_DATE ? SINGLE_DATE : WEEKLY);
+export { SINGLE_DATE, WEEKLY, coursesInRequest, recurrenceOf, touchesPeriod };
 
 /** Indisponibilités qui comptent pour cette personne ce jour-là : une seule date, validées. */
 export const unavailabilitiesOn = (requests, userId, date) => (requests ?? []).filter((request) => request.status === "APPROVED"
   && recurrenceOf(request) === SINGLE_DATE && request.userId === userId && request.requestedDate === date);
 
-/** Le cours touche-t-il ces heures ? Un cours qui commence juste à la fin de l'indisponibilité reste normal. */
-export const touchesPeriod = (request, period) => request.requestType === "FULL_DAY"
-  || Boolean(period && period.startTime < request.endTime && period.endTime > request.startTime);
-
 const periodMap = (periods) => new Map((periods ?? []).map((period) => [period.id, period]));
-
-/** Cours publiés du même jour de la semaine et des mêmes heures que la demande (les deux sortes). */
-export function coursesInRequest({ request, entries, periods }) {
-  const byId = periodMap(periods), day = weekDayOf(request.requestedDate);
-  return (entries ?? []).filter((entry) => entry.active !== false && entry.teacherId === request.teacherId && entry.dayOfWeek === day && touchesPeriod(request, byId.get(entry.periodId)));
-}
 
 /** Cours encore assurés ce jour-là. */
 export function entriesStillTaught({ entries, periods, unavailabilities }) {

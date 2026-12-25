@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.101.0] — 2026-12-25 — Fonctionnalité
+- Indisponibilité des enseignants : « Chaque semaine » ou « Une seule date », avec l'effet sur les cours avant l'envoi
+- « Chaque semaine » se demande avant la publication de l'horaire ; ensuite, seule « Une seule date » est possible, et une demande « Chaque semaine » encore en attente ne peut plus être validée
+- Directeur des études : les classes à remplacer se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
+
 ## [1.100.0] — 2026-12-25 — Fonctionnalité
 - Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
 

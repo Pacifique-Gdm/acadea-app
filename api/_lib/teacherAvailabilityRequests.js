@@ -1,10 +1,19 @@
 import { authoritySections, teacherInSectionsWithReads, teacherUserIdsInSections } from "./studySectionScope.js";
+import { resolveSchoolTimeZone } from "./biometricSync.js";
+import { schoolToday, validDay } from "./leaveRules.js";
+import { countPublishedCourses, timetablePublishedForTeacher } from "./teacherUnavailability.js";
+import { SINGLE_DATE, WEEKLY, WEEKLY_CLOSED_DIRECTOR, WEEKLY_CLOSED_TEACHER, recurrenceOf } from "./unavailabilityCourses.js";
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 export class AvailabilityRequestApiError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
 const fail = (status, code, message) => { throw new AvailabilityRequestApiError(status, code, message); };
 const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && bStart < aEnd;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const frenchDay = (date) => date.split("-").reverse().join("/");
+/** « le 12/01/2027, toute la journée » ou « le 12/01/2027, de 08:00 à 10:00 ». */
+const singleDateText = (request) => `le ${frenchDay(request.requestedDate)}, ${request.requestType === "TIME_RANGE" ? `de ${request.startTime} à ${request.endTime}` : "toute la journée"}`;
+const isSunday = (date) => new Date(`${date}T12:00:00Z`).getUTCDay() === 0;
 const activeUser = (value) => value && value.status !== "inactive" && value.active !== false;
 const availabilityNotification = ({ id, schoolId, schoolYearId, recipientUserId, requestId, title, body, createdAt }) => ({
   id, schoolId, schoolYearId, recipientUserId, requestId, type: "availability", title, body, createdAt, read: false,
@@ -14,17 +23,26 @@ const activity = ({ id, schoolId, schoolYearId, subjectUserId, actorId, actorNam
   action, details, resourceType: "teacherAvailabilityRequest", resourceId, createdAt, source: "server",
 });
 
-export async function createAvailabilityRequest({ db, caller, request }) {
+export async function createAvailabilityRequest({ db, caller, request, nowMs = Date.now() }) {
   if (caller.role !== "teacher" || !caller.schoolId || caller.schoolId !== request.schoolId) fail(403, "permission-denied", "Seul un enseignant de l’établissement peut envoyer une demande.");
   if (!request.id || !request.teacherId || request.userId !== caller.uid || request.createdBy !== caller.uid) fail(400, "invalid-argument", "Demande d’indisponibilité invalide.");
   if (request.status !== "PENDING" || !request.createdAt) fail(400, "invalid-argument", "Statut de demande invalide.");
   if (request.requestType === "FULL_DAY" && ("startTime" in request || "endTime" in request)) fail(400, "invalid-argument", "Plage horaire inattendue.");
   if (request.requestType === "TIME_RANGE" && (!request.startTime || !request.endTime)) fail(400, "invalid-argument", "Plage horaire incomplète.");
   if (!["FULL_DAY", "TIME_RANGE"].includes(request.requestType)) fail(400, "invalid-argument", "Type d’indisponibilité invalide.");
-  const today = new Date().toISOString().slice(0, 10);
-  const validation = /^\d{4}-\d{2}-\d{2}$/.test(request.requestedDate || "") && request.requestedDate >= today && request.reason?.trim() && request.reason.trim().length <= 1000 ? "" : "La date et le motif sont invalides.";
+  if (request.recurrence !== undefined && ![WEEKLY, SINGLE_DATE].includes(request.recurrence)) fail(400, "invalid-argument", "Choisissez « Chaque semaine » ou « Une seule date ».");
+  const singleDate = recurrenceOf(request) === SINGLE_DATE;
+  const validation = validDay(request.requestedDate) && request.reason?.trim() && request.reason.trim().length <= 1000 ? "" : "La date et le motif sont invalides.";
   if (validation) fail(400, "invalid-argument", validation);
   if (request.requestType === "TIME_RANGE" && request.startTime >= request.endTime) fail(400, "invalid-argument", "L’heure de fin doit être postérieure à l’heure de début.");
+  if (singleDate && request.requestType === "TIME_RANGE" && !(TIME.test(request.startTime) && TIME.test(request.endTime))) fail(400, "invalid-argument", "Les heures sont invalides.");
+  if (singleDate && isSunday(request.requestedDate)) fail(400, "invalid-argument", "Il n’y a pas cours le dimanche : choisissez un autre jour.");
+  // La demande part même si l'horaire publié n'a pas pu être lu : le message ne parle alors pas des cours.
+  const courses = await countPublishedCourses({ db, schoolId: caller.schoolId, request }).catch((error) => {
+    console.error("[Acadéa indisponibilités] Horaire publié non lu.", { code: typeof error?.code === "string" ? error.code : "internal" });
+    return 0;
+  });
+  const coursesText = courses ? ` ${courses} cours de l'horaire publié ${courses > 1 ? "sont concernés" : "est concerné"}.` : "";
   const requestRef = db.collection("teacherAvailabilityRequests").doc(request.id);
   return db.runTransaction(async transaction => {
     const [existing, yearSnapshot, teacherSnapshot, userSnapshot, directorsSnapshot, schoolSnapshot] = await Promise.all([
@@ -36,11 +54,15 @@ export async function createAvailabilityRequest({ db, caller, request }) {
       transaction.get(db.collection("schools").doc(caller.schoolId)),
     ]);
     const school = schoolSnapshot?.exists ? schoolSnapshot.data() : {};
+    // Jour en cours à l'école (Kinshasa ou Lubumbashi), pas celui de Londres.
+    if (request.requestedDate < schoolToday(nowMs, resolveSchoolTimeZone(school.timeZone))) fail(400, "invalid-argument", "La date doit être aujourd’hui ou une date future.");
     if (existing.exists) fail(409, "already-exists", "Une demande identique existe déjà.");
     const year = yearSnapshot.data(); const teacher = teacherSnapshot.data(); const user = userSnapshot.data();
     if (!yearSnapshot.exists || year?.schoolId !== caller.schoolId || year?.status !== "active" || year.id !== request.schoolYearId) fail(403, "permission-denied", "Année scolaire invalide.");
     if (!teacherSnapshot.exists || teacher?.schoolId !== caller.schoolId || teacher?.schoolYearId !== request.schoolYearId || teacher?.userId !== caller.uid || teacher?.status === "inactive") fail(403, "permission-denied", "Profil Enseignant invalide.");
     if (!userSnapshot.exists || !activeUser(user) || user?.schoolId !== caller.schoolId || user?.role !== "teacher") fail(403, "permission-denied", "Compte Enseignant inactif ou incohérent.");
+    // « Chaque semaine » se règle avant la génération de l'horaire : refusée dès qu'un horaire publié concerne l'enseignant.
+    if (!singleDate && await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, teacherId: request.teacherId, teacher, teacherUser: user, read: (target) => transaction.get(target) })) fail(409, "timetable-published", WEEKLY_CLOSED_TEACHER);
     const activeDirectors = (directorsSnapshot.docs ?? []).filter(item => {
       const director = item.data();
       return activeUser(director) && director.schoolId === caller.schoolId;
@@ -66,7 +88,9 @@ export async function createAvailabilityRequest({ db, caller, request }) {
       const notificationId = `availability_request_${request.id}_${directorSnapshot.id}`;
       transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({
         id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: directorSnapshot.id, requestId: request.id,
-        title: "Nouvelle demande d'indisponibilité", body: `L'enseignant(e) ${user.name || "Enseignant"} a soumis une demande d'indisponibilité pour la période du ${request.requestedDate} au ${request.requestedDate}. Veuillez consulter cette demande afin de l'examiner et de prendre une décision.`, createdAt: request.createdAt,
+        title: "Nouvelle demande d'indisponibilité", body: singleDate
+          ? `L'enseignant(e) ${user.name || "Enseignant"} demande à être indisponible une seule fois, ${singleDateText(request)}.${coursesText} Veuillez consulter cette demande et prendre une décision.`
+          : `L'enseignant(e) ${user.name || "Enseignant"} a soumis une demande d'indisponibilité pour la période du ${request.requestedDate} au ${request.requestedDate}.${coursesText} Veuillez consulter cette demande afin de l'examiner et de prendre une décision.`, createdAt: request.createdAt,
       }));
     }
     return request;
@@ -76,7 +100,7 @@ export async function createAvailabilityRequest({ db, caller, request }) {
 export async function reviewAvailabilityRequest({ db, caller, requestId, action, reviewComment = "" }) {
   if (caller.role !== "study_director" || !caller.schoolId) fail(403, "permission-denied", "Seule la Direction des études peut traiter cette demande.");
   if (!requestId || !["APPROVE", "REJECT"].includes(action)) fail(400, "invalid-argument", "Action de décision invalide.");
-  if (action === "REJECT" && !reviewComment.trim()) fail(400, "invalid-argument", "Le motif du rejet est obligatoire.");
+  if (action === "REJECT" && !reviewComment.trim()) fail(400, "invalid-argument", "Le motif du refus est obligatoire.");
   const requestRef = db.collection("teacherAvailabilityRequests").doc(requestId);
   return db.runTransaction(async transaction => {
     const requestSnapshot = await transaction.get(requestRef);
@@ -109,19 +133,31 @@ export async function reviewAvailabilityRequest({ db, caller, requestId, action,
     const decisionActivity = activity({
       id: activityId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, subjectUserId: request.userId,
       actorId: caller.uid, actorName: director.name || "Direction des études",
-      action: action === "REJECT" ? "Demande d’indisponibilité rejetée" : "Demande d’indisponibilité approuvée",
+      action: action === "REJECT" ? "Demande d’indisponibilité refusée" : "Demande d’indisponibilité validée",
       details: `Enseignant : ${teacherUser.name || "Enseignant"} · Date : ${request.requestedDate}`,
       resourceId: requestId, createdAt: now,
     });
+    const reviewer = { reviewedByName: director.name ?? "", reviewedByFunction: "Directeur des études" };
     if (action === "REJECT") {
       transaction.create(db.collection("pedagogicalActivityLogs").doc(activityId), decisionActivity);
-      transaction.update(requestRef, { status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, reviewComment: nextComment });
+      transaction.update(requestRef, { status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, ...reviewer, reviewComment: nextComment });
       const notificationId = `availability_review_${requestId}_${request.userId}_${nextStatus}`;
-      transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({ id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: request.userId, requestId, title: "Demande d'indisponibilité rejetée", body: "Votre demande d'indisponibilité n'a pas été approuvée par la Direction des études. Veuillez consulter votre espace pour prendre connaissance de la décision et des éventuelles observations.", createdAt: now }));
-      return { ...request, status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, reviewComment: nextComment };
+      transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({ id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: request.userId, requestId, title: "Demande d'indisponibilité refusée", body: "Votre demande d'indisponibilité n'a pas été validée par la Direction des études. Veuillez consulter votre espace pour prendre connaissance de la décision et des éventuelles observations.", createdAt: now }));
+      return { ...request, status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, ...reviewer, reviewComment: nextComment };
+    }
+    if (recurrenceOf(request) === SINGLE_DATE) {
+      // Une seule date : aucune indisponibilité « chaque semaine » n'est créée, l'horaire et sa construction ne changent pas.
+      const decision = { status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, ...reviewer, reviewComment: reviewComment.trim() };
+      transaction.create(db.collection("pedagogicalActivityLogs").doc(activityId), decisionActivity);
+      transaction.update(requestRef, decision);
+      const notificationId = `availability_review_${requestId}_${request.userId}_${nextStatus}`;
+      transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({ id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: request.userId, requestId, title: "Demande d'indisponibilité validée", body: `Votre indisponibilité est validée ${singleDateText(request)}. Vous n'êtes pas attendu à vos cours de ces heures ; vos autres cours restent normaux.`, createdAt: now }));
+      return { ...request, ...decision };
     }
     const dayOfWeek = DAYS[new Date(`${request.requestedDate}T12:00:00Z`).getUTCDay()];
     if (dayOfWeek === "sunday") fail(400, "invalid-argument", "Le dimanche ne fait pas partie des jours pédagogiques configurables.");
+    // « Chaque semaine » en attente à la publication : plus jamais validée, seulement refusée (Pacifique, 25/12/2026). Relu au moment de valider.
+    if (await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, teacherId: request.teacherId, teacher, teacherUser, read: (target) => transaction.get(target) })) fail(409, "timetable-published", WEEKLY_CLOSED_DIRECTOR);
     const availabilityQuery = db.collection("teacherAvailabilities").where("schoolId", "==", request.schoolId).where("schoolYearId", "==", request.schoolYearId).where("teacherId", "==", request.teacherId).where("dayOfWeek", "==", dayOfWeek).where("active", "==", true);
     const availabilitySnapshot = await transaction.get(availabilityQuery);
     const active = availabilitySnapshot.docs.map(item => ({ id: item.id, ...item.data() }));
@@ -132,10 +168,10 @@ export async function reviewAvailabilityRequest({ db, caller, requestId, action,
     const availabilityId = satisfied?.id ?? `${request.schoolId}__${request.schoolYearId}__${request.teacherId}__request__${requestId}`;
     if (!satisfied) transaction.set(db.collection("teacherAvailabilities").doc(availabilityId), { id: availabilityId, schoolId: request.schoolId, schoolYearId: request.schoolYearId, teacherId: request.teacherId, dayOfWeek, status: "unavailable", ...(fullDay ? {} : { startTime: request.startTime, endTime: request.endTime }), active: true, sourceRequestId: requestId, createdBy: caller.uid, createdAt: now, updatedAt: now });
     const decisionComment = satisfied ? (reviewComment.trim() || "Contrainte déjà existante.") : reviewComment.trim();
-    transaction.update(requestRef, { status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, reviewComment: decisionComment, appliedAvailabilityIds: [availabilityId] });
+    transaction.update(requestRef, { status: nextStatus, reviewedAt: now, reviewedBy: caller.uid, ...reviewer, reviewComment: decisionComment, appliedAvailabilityIds: [availabilityId] });
     const notificationId = `availability_review_${requestId}_${request.userId}_${nextStatus}`;
-    transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({ id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: request.userId, requestId, title: "Demande d'indisponibilité approuvée", body: "Votre demande d'indisponibilité a été approuvée par la Direction des études. Veuillez consulter votre espace pour prendre connaissance de la décision.", createdAt: now }));
-    return { ...request, status: "APPROVED", reviewedAt: now, reviewedBy: caller.uid, reviewComment: decisionComment, appliedAvailabilityIds: [availabilityId] };
+    transaction.set(db.collection("notifications").doc(notificationId), availabilityNotification({ id: notificationId, schoolId: caller.schoolId, schoolYearId: request.schoolYearId, recipientUserId: request.userId, requestId, title: "Demande d'indisponibilité validée", body: "Votre demande d'indisponibilité a été validée par la Direction des études. Veuillez consulter votre espace pour prendre connaissance de la décision.", createdAt: now }));
+    return { ...request, status: "APPROVED", reviewedAt: now, reviewedBy: caller.uid, ...reviewer, reviewComment: decisionComment, appliedAvailabilityIds: [availabilityId] };
   });
 }
 
@@ -164,5 +200,12 @@ export async function listAvailabilityRequests({ db, caller, schoolYearId }) {
     const allowedUserIds = await teacherUserIdsInSections({ db, sections, schoolId: caller.schoolId, schoolYearId });
     requests = requests.filter((item) => allowedUserIds.has(item.userId));
   }
+  // « Chaque semaine » encore en attente : l'écran sait si un horaire publié empêche de la valider.
+  const waiting = requests.filter((item) => item.status === "PENDING" && recurrenceOf(item) === WEEKLY);
+  const closed = new Map(await Promise.all([...new Map(waiting.map((item) => [item.teacherId, item.userId]))].map(async ([teacherId, userId]) => {
+    const [teacher, teacherUser] = await Promise.all([db.collection("teachers").doc(teacherId).get(), db.collection("users").doc(userId).get()]);
+    return [teacherId, await timetablePublishedForTeacher({ db, schoolId: caller.schoolId, schoolYearId, teacherId, teacher: teacher.data(), teacherUser: teacherUser.data() })];
+  })));
+  requests = requests.map((item) => (waiting.includes(item) && closed.get(item.teacherId) ? { ...item, weeklyClosed: true } : item));
   return requests.sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
 }
