@@ -37,7 +37,7 @@ describe("présence des élèves", () => {
     expect(screen.match(/absenceCountedOn\(connection, \w+\) && pastSchoolDayFor\(/g)).toHaveLength(2);
     expect(screen.match(/pastSchoolDayFor\(/g)).toHaveLength(2);
     expect(screen).toContain("onSave={saveManualAttendance}");
-    expect(read("components/discipline/ManualAttendanceClassDrawer.tsx")).toContain(".filter(([value]) => canMarkAbsent || !ABSENCE_STATUSES.includes(value))");
+    expect(read("components/discipline/ManualAttendanceClassDrawer.tsx")).toContain("MANUAL_STATUSES.filter((value) => canMarkAbsent || !ABSENCE_STATUSES.includes(value))");
     expect(read("components/offline/OfflineDraftForms.tsx")).toContain('{canMarkAbsent && <option value="absent">Absent</option>}');
   });
 });
