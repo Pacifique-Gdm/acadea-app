@@ -5,6 +5,7 @@
 // Tout est lu par le serveur (`provision-school-account`, rôle Super admin vérifié) ; rien n'est écrit.
 // Pas de bouton « Actualiser » : la flèche ronde de l'en-tête relit l'écran ouvert.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requestPlatformPassages, requestPlatformTerminals } from "../../services/provisioning";
 import type { PlatformPassageResult, PlatformPassages, PlatformTerminalReason, PlatformTerminalRow } from "../../services/provisioning";
@@ -115,7 +116,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
           <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{row.localTime.replace(":", " h ")}</b><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></div>
         </div>)}
       </div>
-      {shown.passages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-platform-passages-table>
+      {shown.passages.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-platform-passages-table>
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-600"><tr><th className="px-3 py-2">École</th><th className="px-3 py-2">Matricule</th><th className="px-3 py-2">Heure</th><th className="px-3 py-2">Vérification</th><th className="px-3 py-2">Résultat</th></tr></thead>
           <tbody>{shown.passages.map((row, index) => <tr key={`${row.schoolId}-${row.occurredAt}-${row.number}-${index}`} className="border-t border-slate-100">
@@ -126,7 +127,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
             <td className="px-3 py-2"><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></td>
           </tr>)}</tbody>
         </table>
-      </div>}
+      </div></ReliefTable>}
     </>}
   </div>;
 }
@@ -208,7 +209,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
           </dl>
         </div>)}
       </div>
-      {rows.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[1100px]:block" data-platform-terminals-table>
+      {rows.length > 0 && <ReliefTable simple className="hidden min-[1100px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[1100px]:block" data-platform-terminals-table>
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-600"><tr><th className="px-3 py-2">État</th><th className="px-3 py-2">École</th><th className="px-3 py-2">Appareil</th><th className="px-3 py-2">Dernière réception</th><th className="px-3 py-2">Passages aujourd'hui</th><th className="px-3 py-2">Écart d'horloge</th><th className="px-3 py-2">Fuseau</th><th className="px-3 py-2">Version de Sync</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={`${row.terminalId}-${row.deviceId ?? "aucune"}`} className="border-t border-slate-100 align-top" data-terminal-status={row.status}>
@@ -222,7 +223,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
             <td className="whitespace-nowrap px-3 py-2">{syncVersionText(row)}</td>
           </tr>)}</tbody>
         </table>
-      </div>}
+      </div></ReliefTable>}
     </>}
   </div>;
 }

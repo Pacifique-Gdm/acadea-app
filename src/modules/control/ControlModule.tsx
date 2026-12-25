@@ -1,4 +1,5 @@
 import { useTrackLoading } from "../../components/ui/loadFailures";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
@@ -1455,7 +1456,7 @@ export function ControlModule({
             <h2 className="break-words text-lg font-bold text-ink">Résumé par type de frais</h2>
             <p className="text-sm text-slate-500">Montants attendus, payés et restants pour les frais applicables à cet élève.</p>
           </div>
-          <div className="overflow-x-auto">
+          <ReliefTable simple><div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
@@ -1493,7 +1494,7 @@ export function ControlModule({
                 </tfoot>
               )}
             </table>
-          </div>
+          </div></ReliefTable>
         </div>
 
         <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
@@ -1501,7 +1502,7 @@ export function ControlModule({
             <h2 className="break-words text-lg font-bold text-ink">Paiements de l'élève</h2>
             <p className="text-sm text-slate-500">Liste chronologique limitée à cet élève.</p>
           </div>
-          <div className="overflow-x-auto">
+          <ReliefTable simple><div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
@@ -1529,7 +1530,7 @@ export function ControlModule({
                 )}
               </tbody>
             </table>
-          </div>
+          </div></ReliefTable>
         </div>
       </section>
     );
