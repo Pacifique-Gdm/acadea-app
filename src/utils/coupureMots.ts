@@ -33,11 +33,20 @@ export function texteSansNom(texte: string | null | undefined): boolean {
 }
 
 /** Pose ou retire `data-coupe`. Sans effet sur le texte. */
+/** Étiquette courte (« ESSAI-h1 · 1ère Sciences », « 1 parent / tuteur ») : pas une phrase, donc jamais étirée. */
+export function etiquetteCourte(texte: string | null | undefined): boolean {
+  const net = (texte ?? "").replace(/\s+/g, " ").trim();
+  if (!net || /[.!?…]$/.test(net)) return false;
+  return net.split(" ").length <= 5 || (net.includes(" · ") && net.length < 120);
+}
+
 export function applyCoupure(root: ParentNode) {
   root.querySelectorAll(TEXTES).forEach((element) => {
     // Une longue liste ou un cadre entier n'est pas une phrase : seuls ses paragraphes comptent.
     const permis = (element.textContent?.length ?? 0) > 30 && texteSansNom(element.textContent);
     if (permis !== element.hasAttribute("data-coupe")) element.toggleAttribute("data-coupe", permis);
+    const courte = etiquetteCourte(element.textContent);
+    if (courte !== element.hasAttribute("data-etiquette")) element.toggleAttribute("data-etiquette", courte);
   });
 }
 

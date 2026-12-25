@@ -150,7 +150,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
   return <div className="grid gap-2 text-sm">
     {!viewers.length && <Notice tone="info" role="status">Aucune rubrique n'est partagée. Utilisez « Partager » dans « Rubriques de l'année ».</Notice>}
     {viewers.map((viewer) => <div key={viewer.id} className="relative grid gap-2 rounded border p-3">
-      <span><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
+      <span data-texte-non><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
       <span className="relative block"><button type="button" className="secondary-button w-full justify-center" aria-expanded={revoking === viewer.id} onClick={() => { setRevoking(revoking === viewer.id ? null : viewer.id); setWhole(true); setPicked([]); setFailure(""); setTyped(""); }}>Retirer…</button>
         {revoking === viewer.id && <SidePopover title={`Retirer à ${viewer.label}`} onClose={() => setRevoking(null)}>
           <label className="flex items-start gap-2 py-1"><input type="radio" name={`retrait-${viewer.id}`} checked={whole} onChange={() => setWhole(true)} />Tout le drawer</label>

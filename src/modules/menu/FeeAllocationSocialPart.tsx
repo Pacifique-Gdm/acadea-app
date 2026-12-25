@@ -65,7 +65,7 @@ export function SocialLinesEditor({ lines, currency, disabled, onChange, onCopyP
     {/* « Non affecté » ne se retire pas : il reçoit toujours le reste, automatiquement. */}
     <div className="grid gap-2 rounded border bg-slate-50 p-2 sm:grid-cols-4" data-unallocated-line>
       <span className="self-center text-sm font-medium">Non affecté</span>
-      <span className="self-center text-sm sm:col-span-3">Reçoit automatiquement le reste : ce qui n'est attribué à aucune rubrique.</span></div>
+      <span data-texte className="self-center text-sm sm:col-span-3">Reçoit automatiquement le reste : ce qui n'est attribué à aucune rubrique.</span></div>
     {entered.error ? <Notice tone="wait" role="status">{entered.error}</Notice>
       : <p className="text-sm" role="status">{socialPartTotalText(entered.percentBasisPoints, entered.hasFixed)}</p>}
     <div className={`grid min-w-0 gap-2 ${secondAction ? "grid-cols-2" : "grid-cols-1"}`} data-copy-actions>

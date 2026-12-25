@@ -2,7 +2,7 @@
 export type DefautTexte = { sorte: "pas justifié" | "justifié à tort" | "nom coupé" | "centre perdu" | "dépasse"; texte: string; balise: string; fichier: string };
 
 export function outilTextes() {
-  const INTERDIT = "table, button, a, summary, label, select, input, textarea, [role=button], [role=tab], [role=option], h1, h2, h3, h4, h5, h6, .sphere-block, .relief-case, .font-bold, .font-extrabold, .font-black, .uppercase, .text-right, .input, [data-texte-non], .acadea-splash, nav, svg";
+  const INTERDIT = "table, button, a, summary, label, select, input, textarea, [role=button], [role=tab], [role=option], h1, h2, h3, h4, h5, h6, .sphere-block, .relief-case, .font-bold, .font-extrabold, .font-black, .uppercase, .text-right, .break-all, [data-etiquette], .input, [data-texte-non], .acadea-splash, nav, svg";
   const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
   (window as unknown as Record<string, unknown>).__textes = () => {
     const defauts: DefautTexte[] = []; let textes = 0, justifies = 0, coupes = 0;

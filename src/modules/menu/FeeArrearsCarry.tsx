@@ -45,7 +45,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
   const askCloseDialog = useBackLevel(dialogOpen, () => closeDialog());
 
   if (!fee) {
-    return <div className="grid gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500" data-testid="fee-arrears-new">
+    return <div data-texte className="grid gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500" data-testid="fee-arrears-new">
       <span className="text-sm font-semibold text-slate-700">Reporter le reste non payé en arriéré l'année suivante : Oui</span>
       Réglage par défaut d'un nouveau frais. Vous pourrez le changer après l'enregistrement, avec « Modifier ».
     </div>;

@@ -1,7 +1,7 @@
 // 25/12/2026 : textes justifiés, coupure des mots en français, jamais un nom de personne, un matricule ou un numéro de série.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { texteSansNom } from "./coupureMots";
+import { texteSansNom, etiquetteCourte } from "./coupureMots";
 
 const read = (path: string) => readFileSync(path, "utf8").split("\r\n").join("\n");
 
@@ -21,6 +21,11 @@ describe("coupure des mots", () => {
     "La demande d'Ilunga a été envoyée à la direction des études.",
     "Le matricule ACD27A0162 est déjà utilisé par un autre élève.",
   ])("interdite, un nom ou un numéro est possible : %s", (texte) => expect(texteSansNom(texte)).toBe(false));
+
+  it("étiquettes courtes jamais étirées ; une phrase l'est toujours", () => {
+    for (const texte of ["ESSAI-h1 · 1ère Sciences", "1 parent / tuteur", "Entrée fictive · aucune clé", "Compte : ecole@example.invalid"]) expect(etiquetteCourte(texte), texte).toBe(true);
+    for (const texte of ["Aucun paiement sur cette période.", "Sur 100 FC encaissés, 18 FC ont été dépensés", "", null]) expect(etiquetteCourte(texte), String(texte)).toBe(false);
+  });
 
   it("aucun mot coupé par défaut ; permis seulement avec la marque ; démarré avec l'application", () => {
     const css = read("src/styles/textesJustifies.css").replace(/\/\*[\s\S]*?\*\//g, "");
