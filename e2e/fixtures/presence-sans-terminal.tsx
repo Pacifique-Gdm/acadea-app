@@ -6,6 +6,9 @@ import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { StaffAttendanceSheet } from "../../src/modules/biometrics/StaffAttendanceSheet";
 import type { AttendanceRecord, School, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
+import "../../src/styles/textesJustifies.css";
+import { startCoupureMots } from "../../src/utils/coupureMots";
+startCoupureMots();
 
 const params = new URLSearchParams(location.search);
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }

@@ -106,7 +106,7 @@ export function LeaveForm({ leave, fixEnd = false, view, busy, error, onCancel, 
       <option value="">Choisir le type</option>{LEAVE_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">{type === "other" ? "Motif (obligatoire)" : "Motif (facultatif)"}<input className="input" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
-      <span className="text-xs font-normal text-slate-600">Le type et le motif sont vus seulement par l'Administrateur et le Secrétaire.</span></label>
+      <span className="text-xs font-normal text-slate-600">Le type et le motif sont vus seulement par l'Administrateur, le Secrétaire et, pour un enseignant, par lui-même.</span></label>
     <CheckLine checked={oneDay} onChange={(checked) => { setOneDay(checked); if (checked) setOpenEnd(false); }}>Un seul jour</CheckLine>
     <DatesFields value={dates} oneDay={oneDay} openEnd={openEnd} onChange={setDates} />
     <CheckLine checked={openEnd} onChange={(checked) => { setOpenEnd(checked); if (checked) setOneDay(false); }}>Fin pas encore connue</CheckLine>

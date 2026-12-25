@@ -95,7 +95,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   // L'état d'abord : ni recherche, ni boutons, ni cartes grises tant qu'on ne sait pas si la présence par terminal est active.
   if (!connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
     {loadError ? <ErrorNotice error={loadError} load="L'état de la présence par terminal n'a pas pu être lu" onRetry={load} />
-      : overview || remembered ? <Notice tone="info" data-presence-non-active><p>{NOT_CONNECTED_MESSAGE}</p></Notice>
+      : overview || remembered ? <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
         : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
   </div>;
 

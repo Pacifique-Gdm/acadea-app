@@ -45,7 +45,9 @@ async function open(page: Page, ecran: "personnel" | "eleves", reponse: Reponse,
   await page.goto(`/e2e/fixtures/presence-sans-terminal.html?ecran=${ecran}&theme=clair${ecran === "personnel" ? "&tiroir=1" : ""}`);
 }
 const seen = (page: Page) => page.evaluate(() => [...(window as unknown as { vus: Set<string> }).vus]);
-const shot = async (page: Page, name: string) => { await page.waitForTimeout(150); await page.screenshot({ path: join(OUT, `${AVANT ? "avant" : "apres"}-${name}.png`) }); };
+// Le serveur GitHub n'a qu'une police très large ; celle-ci a la largeur des polices de téléphone (Roboto, Arial).
+const FONT = "*, ::before, ::after { font-family: 'Liberation Sans', Arial, sans-serif !important; }";
+const shot = async (page: Page, name: string) => { await page.addStyleTag({ content: FONT }); await page.waitForTimeout(250); await page.screenshot({ path: join(OUT, `${AVANT ? "avant" : "apres"}-${name}.png`) }); };
 
 for (const [width, height] of SIZES) {
   test(`personnel, école non active, ${width}`, async ({ page }) => {
@@ -57,6 +59,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `personnel-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
+    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
     expect(await seen(page), "rien d'autre n'a paru").toEqual(["message"]);
     // Deuxième ouverture : l'état gardé s'affiche tout de suite, sans attendre le serveur.
     await open(page, "personnel", "non-connectee", width, height, 5000);
@@ -96,6 +99,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `eleves-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
+    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
     // La présence manuelle des élèves reste permise sans terminal.
     await expect(page.getByLabel("Choisir une classe")).toBeEnabled();
     await open(page, "eleves", "non-connectee", width, height, 5000);
