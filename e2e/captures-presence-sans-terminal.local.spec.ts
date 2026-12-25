@@ -19,7 +19,9 @@ for (const etat of AVANT ? ["non-connectee"] as const : ["non-connectee", "conne
     // Jeudi 24/12/2026, 10 h : lundi, mardi et mercredi sont des jours de cours passés.
     await page.clock.setFixedTime(new Date("2026-12-24T09:00:00Z"));
     const connection = ETATS[etat];
-    const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection };
+    const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection,
+      // Règles définitives (25/12/2026) : l'état de chacun vient du serveur.
+      presence: { terminal: null, states: people.map((person) => ({ personId: person.personId, state: etat === "connectee" ? "absent" : "waiting", time: null, passageId: null, lateAfter: null, hours: null })) } };
     // Le vrai fichier est gardé (d'autres écrans en utilisent le reste) ; seules ces deux réponses du serveur sont fictives.
     await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
       const response = await route.fetch();
