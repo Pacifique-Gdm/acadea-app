@@ -1,7 +1,7 @@
 // Lot 2 présence (maquettes P2a, P2b, P3 validées par Pacifique) : calculs de la fiche du jour et des passages à traiter.
 import { describe, expect, it } from "vitest";
 import type { BiometricDeskPerson, BiometricPassageRow } from "../../services/provisioning";
-import { buildDaySheet, dayLateAfter, driftText, functionChoices, groupUnknownNumbers, outcomeLabel, passagesToCheck, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText } from "./presenceDesk";
+import { buildDaySheet, dayLateAfter, driftText, functionChoices, groupUnknownNumbers, lateRuleNote, outcomeLabel, passagesToCheck, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText } from "./presenceDesk";
 
 const NBSP = String.fromCharCode(0xa0);
 const person = (personId: string, name: string, extra: Partial<BiometricDeskPerson> = {}): BiometricDeskPerson => ({
@@ -72,6 +72,10 @@ describe("Fiche de présence du jour (P3)", () => {
 
   it("heure limite lue sur les passages, choix de fonctions avec leurs nombres", () => {
     expect(dayLateAfter(day)).toBe("07:30");
+    // H5 : chacun a sa propre heure ; des heures différentes ne sont jamais résumées par une seule.
+    expect(dayLateAfter([...day, passage("50", "08:50", "present", { lateAfter: "09:00" })])).toBeNull();
+    expect(lateRuleNote(passage("50", "08:50", "present", { flags: ["late_rule_missing"] }))).toBe("heure de travail pas encore réglée");
+    expect(lateRuleNote(passage("7", "07:00", "present", { personType: "student", flags: ["late_rule_missing"] }))).toBe("");
     expect(functionChoices(people)).toEqual([
       { label: "Administrateur", count: 1 }, { label: "Caissier", count: 1 }, { label: "Enseignants", count: 4 },
       { label: "Personnel de service", count: 1 }, { label: "Secrétaire", count: 1 }, { label: "Sentinelle", count: 1 },

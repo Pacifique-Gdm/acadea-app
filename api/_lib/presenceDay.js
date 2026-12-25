@@ -1,0 +1,176 @@
+// Présences d'une journée (règles définitives, Pacifique, 25/12/2026) : lit une fois ce qui existe (classes, périodes, horaire
+// publié, jours de cours, pauses, congés, horaires du personnel, envois du terminal), puis applique presenceRules.js.
+// Lecture seule : rien n'est jamais écrit ici, et aucune présence enregistrée ne change.
+import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
+import { absenceCountedOn, firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
+import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
+import { addDays, leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
+import { classDay, presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, teacherDay, terminalProof } from "./presenceRules.js";
+import { readLeaves, readPauses } from "./schoolLeave.js";
+import { getSchoolSections, normalizeSchoolSection } from "./sectionAuthority.js";
+import { STAFF_SCHEDULES } from "./staffSchedule.js";
+import { studentMatchesAssignment } from "./teacherGrading.js";
+import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
+import { composePublishedEntries, getClassSection } from "./timetableValidationBundle.js";
+
+const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+export const attendanceSettingsPath = (schoolId, yearId) => `attendanceSettings/attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
+/** Un passage à l'heure douteuse peut appartenir à un des jours qui précèdent sa réception. */
+const UNRELIABLE_DAYS = 7;
+
+const instantOf = (date, time, timeZone) => {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  return wallTimeToInstant({ year, month, day, hour, minute, second: 0 }, timeZone);
+};
+
+/** Tout ce qui sert aux règles, pour l'année active. `staff` : lit aussi l'horaire publié, les attributions et les congés. */
+export async function loadPresenceContext({ db, schoolId, school, staff = false, nowMs = Date.now(), yearId = school.activeSchoolYearId ?? "" }) {
+  const timeZone = resolveSchoolTimeZone(school.timeZone);
+  const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
+  const [classes, periods, settings, pauses, connection, terminals, doubtful] = await Promise.all([
+    scoped("classes").get().then(rowsOf), scoped("schedulePeriods").get().then(rowsOf),
+    db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readPauses(db, schoolId),
+    readAttendanceConnection({ db, schoolId, timeZone }),
+    db.collection("biometricTerminals").where("schoolId", "==", schoolId).get().then(rowsOf),
+    db.collection("biometricPassages").where("schoolId", "==", schoolId).where("outcome", "==", "to_check").get().then(rowsOf),
+  ]);
+  const coverage = await Promise.all(terminals.map(async (terminal) => {
+    const [snapshot, first] = await Promise.all([db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(), firstSyncOf(db, { ...terminal, schoolId })]);
+    return { id: terminal.id, name: terminal.name ?? "", retired: Boolean(terminal.replacedByTerminalId) || terminal.status === "disabled", since: first ? schoolToday(Date.parse(first), timeZone) : null,
+      lastSyncAt: terminal.lastSyncAt ?? null, ...coverageOf(snapshot.exists ? snapshot.data() : null, schoolId) };
+  }));
+  const context = {
+    schoolId, yearId, timeZone, nowMs, today: schoolToday(nowMs, timeZone), sections: getSchoolSections(school), classes, periods, connection, pauses, terminals: coverage,
+    settings: settings.exists ? settings.data() : undefined,
+    unreliable: doubtful.filter((passage) => passage.flags?.includes("clock_unreliable") && !passage.resolution && passage.personId),
+  };
+  if (!staff) return context;
+  const [leaves, schedule, teachers, assignments, published] = await Promise.all([
+    readLeaves(db, schoolId), db.doc(`${STAFF_SCHEDULES}/${schoolId}`).get(), scoped("teachers").get().then(rowsOf), scoped("pedagogicalAssignments").get().then(rowsOf),
+    scoped("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf),
+  ]);
+  const entries = published.length ? composePublishedEntries({ published, classes,
+    entries: (await Promise.all(published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf)))).flat() }) : [];
+  return { ...context, leaves, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries };
+}
+
+/** Le terminal a-t-il tout envoyé pour ces heures ? Une seule réponse par horaire et par jour. */
+function proofFor(context, date, passagesByTerminal) {
+  const known = new Map();
+  // Terminaux en service ce jour-là : un terminal ajouté plus tard, ou retiré avant, ne dit rien de ce jour.
+  const terminals = context.terminals.filter((terminal) => terminal.since && terminal.since <= date && (!terminal.retired || (terminal.lastSyncAt && schoolToday(Date.parse(terminal.lastSyncAt), context.timeZone) >= date)))
+    .map((terminal) => ({ ...terminal, passages: passagesByTerminal.get(terminal.id) ?? 0 }));
+  const dayStartMs = instantOf(date, "00:00", context.timeZone);
+  return (hours) => {
+    const key = `${hours.start}-${hours.end}`;
+    if (!known.has(key)) known.set(key, terminalProof({ terminals, dayStartMs, startMs: instantOf(date, hours.start, context.timeZone), endMs: instantOf(date, hours.end, context.timeZone) }));
+    return known.get(key);
+  };
+}
+
+function dayTools(context, date, passages) {
+  const byTerminal = new Map();
+  // Un passage à l'heure douteuse ne prouve pas que le terminal marchait ce jour-là.
+  for (const passage of passages) if (!passage.flags?.includes("clock_unreliable")) byTerminal.set(passage.terminalId, (byTerminal.get(passage.terminalId) ?? 0) + 1);
+  const proof = proofFor(context, date, byTerminal);
+  const doubted = new Set(context.unreliable.filter((passage) => { const received = schoolToday(Date.parse(passage.receivedAt), context.timeZone); return date <= received && received <= addDays(date, UNRELIABLE_DAYS); }).map((passage) => passage.personId));
+  return {
+    counted: absenceCountedOn(context.connection, date),
+    ended: (hours) => Boolean(hours) && context.nowMs >= instantOf(date, hours.end, context.timeZone),
+    proof: (hours, personId) => (personId && doubted.has(personId) ? "to_verify" : proof(hours)),
+  };
+}
+const rules = (context, date) => ({ periods: context.periods, classes: context.classes.filter((item) => item.active !== false), settings: context.settings, pauses: context.pauses, sections: context.sections, date });
+
+/** Heure d'un passage qui compte (jamais ignoré, incomplet, ou encore à vérifier). */
+export function countedTime(passage) {
+  if (passage.resolution) return passage.resolution.action === "accepted" ? passage.resolution.acceptedLocalTime ?? null : null;
+  return ["present", "late", "not_school_day"].includes(passage.outcome) ? passage.localTime : null;
+}
+
+/** Journée de travail d'un membre du personnel : horaire publié d'un enseignant, « Horaires du personnel » pour les autres. */
+function staffDays(context, date) {
+  const base = rules(context, date), fullDay = schoolFullDay(base);
+  const teacherIds = new Map();
+  for (const teacher of context.teachers) if (teacher.userId && teacher.status !== "inactive") teacherIds.set(teacher.userId, [...(teacherIds.get(teacher.userId) ?? []), teacher.id]);
+  return (person) => {
+    const ids = teacherIds.get(person.personId) ?? [person.personId];
+    // Horaire publié pour une autre section seulement, ou aucune attribution : statut et heure, sans retard.
+    const entries = context.entries.filter((entry) => ids.includes(entry.teacherId));
+    return person.personType === "teacher"
+      ? teacherDay({ ...base, published: entries.length > 0 && context.assignments.some((item) => ids.includes(item.teacherId)), entries,
+        assignedClasses: base.classes.filter((item) => context.assignments.some((assignment) => ids.includes(assignment.teacherId) && assignment.classId === item.id)) })
+      : staffDay(staffRule(context.schedule, { personId: person.personId, functionName: staffFunctionName(person), date }), fullDay);
+  };
+}
+
+/** Passage un jour sans cours pour cette personne (ni pause, ni jour travaillé) : ni présence, ni retard. */
+const offDay = (day, outcome) => !day.works && !day.paused && outcome === "not_school_day";
+const LATE_RULE_MISSING = "late_rule_missing";
+
+/**
+ * Passages du personnel tels que les écrans doivent les montrer : même résultat que la Fiche de présence. Chaque heure est comparée
+ * à la journée de CETTE personne, jamais à l'heure limite des élèves. Heure non réglée : « Présent », avec la note.
+ */
+export function staffPassageRows(context, { date, people, passages }) {
+  const dayOf = staffDays(context, date), days = new Map(people.map((person) => [person.personId, dayOf(person)]));
+  const unknown = { works: true, hours: null, lateAfter: null };
+  return passages.map((passage) => {
+    if (passage.personType !== "teacher" && passage.personType !== "staff") return passage;
+    const accepted = passage.resolution?.action === "accepted", stored = accepted ? passage.resolution.acceptedOutcome ?? passage.outcome : passage.outcome;
+    const time = countedTime(passage), day = days.get(passage.personId) ?? unknown;
+    if (!time || offDay(day, stored)) return time ? { ...passage, lateAfter: null } : passage;
+    const outcome = presenceState({ arrival: { time }, day: { ...day, manualOnly: false } });
+    const flags = passage.flags.filter((flag) => flag !== LATE_RULE_MISSING);
+    return { ...passage, lateAfter: day.lateAfter ?? null, flags: day.works && !day.manualOnly && !day.lateAfter ? [...flags, LATE_RULE_MISSING] : flags,
+      ...(accepted ? { resolution: { ...passage.resolution, acceptedOutcome: outcome } } : { outcome }) };
+  });
+}
+
+/** Tout le personnel : un état par personne. manual : présences manuelles du jour. */
+export function staffPresence(context, { date, people, passages, manual }) {
+  const tools = dayTools(context, date, passages), dayOf = staffDays(context, date);
+  const manualBy = new Map((manual ?? []).map((item) => [item.personId, item]));
+  return people.map((person) => {
+    const own = passages.filter((passage) => passage.personId === person.personId && !passage.flags?.includes("clock_unreliable"));
+    const day = dayOf(person);
+    const arrival = own.filter((passage) => !offDay(day, passage.resolution ? passage.acceptedOutcome : passage.outcome)).map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time).sort((left, right) => left.time.localeCompare(right.time))[0];
+    const pending = own.find((passage) => !passage.resolution && ["to_check", "incomplete"].includes(passage.outcome));
+    const leave = leaveOn(context.leaves, person.personId, date), entry = manualBy.get(person.personId);
+    const state = presenceState({ manual: entry, arrival, day, leave, counted: tools.counted, ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
+    return { personId: person.personId, state: pending && !entry && !arrival && !["on_leave", "paused", "info_only"].includes(state) ? "to_verify" : state,
+      // Une présence manuelle n'a ni heure ni retard ; l'heure du terminal reste montrée pour information dans les autres cas.
+      time: state.startsWith("manual_") ? null : arrival?.time ?? null, passageId: arrival?.passageId ?? pending?.id ?? null, lateAfter: day.lateAfter ?? null, hours: day.hours,
+      ...(state === "on_leave" ? { leave: { from: leave.from, to: leave.to } } : {}), ...(state.startsWith("manual_") ? { reason: entry.reason, recordedByName: entry.recordedByName ?? null, recordedAt: entry.recordedAt } : {}) };
+  });
+}
+
+/** Classe d'un élève dans la liste de l'école (même correspondance que les cotes). */
+export function studentClass(context, student) {
+  const scope = { schoolId: context.schoolId, schoolYearId: context.yearId };
+  const own = { ...scope, ...student };
+  const subClass = student.subClassId && context.classes.find((item) => item.id === student.subClassId && item.active !== false);
+  return subClass || (context.classes.find((item) => item.active !== false && studentMatchesAssignment(own, { classId: item.id, ...scope }, { ...scope, ...item }, context.classes.find((base) => base.id === operationalBaseClassId(item)))) ?? null);
+}
+
+/**
+ * Élèves : ce que veut dire « aucune présence enregistrée » ce jour-là, le même pour toute une classe. Classe sans fiche ou
+ * périodes non réglées : heures inconnues, donc jamais « Absent ». Le retard d'un élève est décidé à son passage.
+ */
+export function classPresence(context, { date, schoolClass, section, passages }) {
+  const day = schoolClass ? classDay({ ...rules(context, date), schoolClass })
+    : schoolPauseOn(context.pauses, context.sections, date) || pauseOn(context.pauses, section, date) ? { works: false, hours: null, paused: true } : { works: true, hours: null };
+  const tools = dayTools(context, date, passages);
+  const state = (extra = {}) => presenceState({ day, counted: tools.counted, ended: tools.ended(day.hours), proof: () => tools.proof(day.hours, extra.personId), ...extra });
+  return { day, state };
+}
+export const studentSection = (student) => normalizeSchoolSection(student.section) ?? normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined);
+
+/** Dernier envoi et état des terminaux en service, pour « En attente des données du terminal (dernier envoi à …) ». */
+export function terminalNotice(context) {
+  const active = context.terminals.filter((terminal) => !terminal.retired && terminal.since);
+  if (!active.length) return null;
+  const oldest = (field) => active.map((terminal) => terminal[field]).sort((left, right) => String(left ?? "").localeCompare(String(right ?? "")))[0] ?? null;
+  return { lastSyncAt: oldest("lastSyncAt"), completeUntil: oldest("completeUntil"), problem: active.find((terminal) => terminal.state && terminal.state !== "ok")?.state ?? null };
+}

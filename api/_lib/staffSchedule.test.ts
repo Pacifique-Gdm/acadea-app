@@ -1,0 +1,73 @@
+// « Horaires du personnel » (oui de Pacifique, 25/12/2026) : l'Administrateur seul, par fonction, exceptions par personne.
+import { describe, expect, it } from "vitest";
+import { staffRule } from "./presenceRules.js";
+import { readStaffSchedule, saveStaffSchedule } from "./staffSchedule.js";
+
+type Row = Record<string, unknown>;
+const NOW = Date.parse("2026-12-15T15:30:00Z");
+
+function fakeDb(seed: Record<string, Row>) {
+  const rows = new Map(Object.entries(seed));
+  const snap = (path: string) => ({ exists: rows.has(path), id: path.split("/").pop(), ref: { path }, data: () => rows.get(path) });
+  const doc = (path: string) => ({ path, get: async () => snap(path) });
+  const query = (name: string, filters: [string, unknown][]) => ({
+    where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
+    doc: () => doc(`${name}/auto-${rows.size}`),
+  });
+  const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
+  return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
+}
+
+const seed = (): Record<string, Row> => ({
+  "schools/a": { status: "active", timeZone: "Africa/Lubumbashi", activeSchoolYearId: "y" }, "schools/b": { status: "active" },
+  "users/admin": { role: "school_admin", schoolId: "a", name: "Admin Fictif" }, "users/sec": { role: "secretary", schoolId: "a", name: "Secrétaire Fictif" },
+  "users/dd": { role: "discipline_director", schoolId: "a", name: "Directeur Fictif" },
+  "users/caisse1": { role: "cashier", schoolId: "a", name: "Caissier Un" }, "users/caisse2": { role: "cashier", schoolId: "a", name: "Caissier Deux" },
+  "users/prof1": { role: "teacher", schoolId: "a", name: "Prof Un" }, "users/caisseb": { role: "cashier", schoolId: "b", name: "Autre École" },
+  "personnelProfiles/garde": { personnelId: "garde", schoolId: "a", name: "Gardien Fictif", jobTitle: "Gardien" },
+});
+const caller = (uid: string, role: string, schoolId = "a") => ({ uid, role, schoolId, name: uid });
+const admin = caller("admin", "school_admin");
+type View = { functions: { name: string; rule: Row; people: { personId: string; exception: Row | null }[] }[] };
+const read = (db: unknown, who = admin, nowMs = NOW) => readStaffSchedule({ db, caller: who, body: { schoolId: "a" }, nowMs } as never) as Promise<View>;
+const save = (db: unknown, patch: Row, who = admin, nowMs = NOW) => saveStaffSchedule({ db, caller: who, body: { schoolId: "a", ...patch }, nowMs } as never);
+const own = (start: string, end: string) => ({ mode: "own_hours", start, end });
+
+describe("Horaires du personnel", () => {
+  it("au départ : journée complète, gardien en présence manuelle seulement, enseignants non compris", async () => {
+    const { functions } = await read(fakeDb(seed()).db);
+    expect(functions.map((item) => [item.name, item.rule.mode, item.people.length])).toEqual([["Administrateur", "full_day", 1], ["Caissier", "full_day", 2], ["Directeur de discipline", "full_day", 1], ["Gardien", "manual_only", 1], ["Secrétaire", "full_day", 1]]);
+  });
+
+  it("une fonction, puis l'exception d'une personne, puis retour à sa fonction ; tracé au journal", async () => {
+    const { db, rows } = fakeDb(seed());
+    await save(db, { functionName: "caissier", rule: own("08:00", "15:00") });
+    await save(db, { personId: "caisse2", rule: own("07:30", "12:30") });
+    const caisse = async () => (await read(db)).functions.find((item) => item.name === "Caissier")!;
+    expect(await caisse()).toMatchObject({ rule: own("08:00", "15:00"), people: [{ personId: "caisse2", exception: own("07:30", "12:30") }, { personId: "caisse1", exception: null }] });
+    await save(db, { personId: "caisse2", rule: null });
+    expect((await caisse()).people[0].exception).toBeNull();
+    expect([...rows.values()].filter((item) => item.eventType === "staff_schedule.saved")).not.toHaveLength(0);
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/") || key.startsWith("staffAttendance/"))).toEqual([]);
+  });
+
+  it("changer un horaire ne change pas les jours passés ; le premier choix vaut aussi pour avant", async () => {
+    const { db, rows } = fakeDb(seed());
+    await save(db, { functionName: "Caissier", rule: own("08:00", "15:00") });
+    await save(db, { functionName: "Caissier", rule: own("09:00", "16:00") }, admin, NOW + 3 * 86_400_000);
+    const on = (date: string) => (staffRule(rows.get("staffSchedules/a"), { personId: "caisse1", functionName: "Caissier", date }) as { start: string }).start;
+    expect([on("2026-12-01"), on("2026-12-17"), on("2026-12-18")]).toEqual(["08:00", "08:00", "09:00"]);
+  });
+
+  it("Administrateur seulement, dans son école, avec des heures correctes", async () => {
+    const { db, rows } = fakeDb(seed());
+    for (const who of [caller("sec", "secretary"), caller("dd", "discipline_director"), caller("prof1", "teacher"), caller("admin", "school_admin", "b")]) {
+      await expect(read(db, who)).rejects.toMatchObject({ statusCode: 403 });
+      await expect(save(db, { functionName: "Caissier", rule: own("08:00", "15:00") }, who)).rejects.toMatchObject({ statusCode: 403 });
+    }
+    for (const rule of [own("15:00", "08:00"), own("8h", "15:00"), { mode: "autre" }, null]) await expect(save(db, { functionName: "Caissier", rule })).rejects.toMatchObject({ statusCode: 400 });
+    for (const patch of [{ personId: "caisseb" }, { personId: "prof1" }, { functionName: "Pilote" }]) await expect(save(db, { ...patch, rule: { mode: "full_day" } })).rejects.toMatchObject({ statusCode: 404 });
+    expect(rows.has("staffSchedules/a")).toBe(false);
+  });
+});

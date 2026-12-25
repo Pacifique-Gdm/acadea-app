@@ -165,11 +165,11 @@ async function receiveBiometricSync(req, res) {
     const body = await readBody(req);
     // Version d'Acadéa Sync : en-tête facultatif ; absente ou invalide, l'envoi est accepté comme avant.
     const rawVersion = req.headers?.[SYNC_VERSION_HEADER];
-    const result = await receiveTerminalPassages({ db, key, body, syncVersion: typeof rawVersion === "string" ? rawVersion : undefined, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
+    const result = await receiveTerminalPassages({ db, key, body, syncVersion: typeof rawVersion === "string" ? rawVersion : undefined, headers: req.headers, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
     sendJson(res, 200, result);
   } catch (error) {
     if (sendRateLimitError(res, error)) return;
-    if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code, ...(error.schoolClosed === undefined ? {} : { schoolClosed: error.schoolClosed }) });
     if (error?.statusCode === 400) return sendJson(res, 400, { error: "Corps JSON invalide.", code: "invalid-argument" });
     const diagnostic = firebaseAdminPublicError(error, "biometric-sync");
     sendJson(res, 500, { error: diagnostic.message, code: diagnostic.code, ...(diagnostic.correlationId ? { correlationId: diagnostic.correlationId } : {}) });
