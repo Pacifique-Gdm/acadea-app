@@ -1,6 +1,6 @@
 // Textes des demandes d'indisponibilité (maquette acceptée par Pacifique, 25/12/2026).
 import { describe, expect, it } from "vitest";
-import { directorNotice, effectText, previewText, requestCourses, requestDay, requestHours, requestKind, reviewedByText } from "./availabilityRequestTexts";
+import { directorNotice, effectText, previewText, requestCourses, requestDay, requestHours, requestKind, requestLine, reviewedByText } from "./availabilityRequestTexts";
 import type { SchedulePeriod, TimetableEntry } from "./studyTypes";
 
 const single = { requestedDate: "2027-01-12", requestType: "TIME_RANGE", recurrence: "SINGLE_DATE", startTime: "10:00", endTime: "12:00" } as const;
@@ -12,6 +12,9 @@ describe("demandes d'indisponibilité : textes", () => {
   it("jour, sorte et heures ; une ancienne demande est « Chaque semaine »", () => {
     expect([requestDay(single), requestKind(single), requestHours(single)]).toEqual(["Mardi 12/01/2027", "Une seule date", "10:00 à 12:00"]);
     expect([requestDay(weekly), requestKind(weekly), requestHours({ ...weekly, requestType: "FULL_DAY" })]).toEqual(["Chaque mardi", "Chaque semaine", "journée complète"]);
+  });
+  it("ligne du Directeur des études", () => {
+    expect([requestLine(single), requestLine(weekly)]).toEqual(["Une seule date · mardi 12/01/2027", "Chaque semaine · le mardi"]);
   });
   it("avant l'envoi : l'effet sur les cours, et rien tant que les heures manquent ou sont inversées", () => {
     expect(previewText(single, two)).toBe("Si la demande est validée, vous n’êtes pas attendu à 2 cours : 10:00, 6e A et 11:00, 5e B. Vos autres cours restent normaux.");

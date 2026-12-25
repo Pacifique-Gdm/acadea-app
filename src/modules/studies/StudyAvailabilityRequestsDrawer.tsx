@@ -8,7 +8,7 @@ import { listTeacherAvailabilityRequests, reviewTeacherAvailabilityRequest } fro
 import type { AppUser, School, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { AvailabilityStatusPill } from "./AvailabilityStatusPill";
-import { directorNotice, isSingleDate, requestCourses, requestDay, requestHours, requestKind, reviewedByText } from "./availabilityRequestTexts";
+import { directorNotice, isSingleDate, requestCourses, requestHours, requestLine, reviewedByText } from "./availabilityRequestTexts";
 import { activePublishedTimetables, composePublishedEntries } from "./sectionTimetable";
 import { operationalClassLabel } from "./studyScope";
 import type { PedagogicalAssignment, SchedulePeriod, StudyClass, StudySubject, StudyTeacher, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
@@ -60,7 +60,7 @@ export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timeta
     {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
     <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone); return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
       <button type="button" aria-expanded={open} onClick={() => { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }} className="flex min-w-0 items-start justify-between gap-2 text-left">
-        <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestKind(item)} · {requestDay(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
+        <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestLine(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
         <AvailabilityStatusPill status={item.status} />
       </button>
       {open && <>
