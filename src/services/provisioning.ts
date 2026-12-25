@@ -644,6 +644,27 @@ export type BiometricOverview = {
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
 }
+// « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
+export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };
+export type LeaveAuthor = { uid: string; name: string; function: string };
+/** Donné seulement à l'Administrateur et au Secrétaire. */
+type LeaveTrace = { canDelete?: boolean; version?: number; createdBy?: LeaveAuthor; createdAt?: string; updatedBy?: LeaveAuthor | null; updatedAt?: string | null };
+export type PauseRange = { section: string | null; from: string; to: string };
+export type SchoolPauseCard = LeaveTrace & { id: string; name: string; ranges: (PauseRange & { resume: string })[]; status: LeaveStatus & { rows: (PauseRange & { status: LeaveStatus })[] } };
+export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string };
+export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[] };
+export function requestSchoolLeave(schoolId: string) {
+  return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId });
+}
+export function saveSchoolPauseRequest(input: { schoolId: string; id?: string; version?: number; name: string; ranges: PauseRange[] }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "save-school-pause", ...input });
+}
+export function saveStaffLeaveRequest(input: { schoolId: string; id?: string; version?: number; personId: string; type: string; reason: string; from: string; to: string | null }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "save-staff-leave", ...input });
+}
+export function deleteSchoolLeaveRequest(input: { schoolId: string; kind: "schoolPauses" | "staffLeaves"; id: string; version?: number }) {
+  return provisionSchoolAccount<{ id: string }>({ action: "delete-school-leave", ...input });
+}
 export function requestBiometricConnection(schoolId: string) {
   return provisionSchoolAccount<AttendanceConnection>({ action: "biometric-connection", schoolId });
 }

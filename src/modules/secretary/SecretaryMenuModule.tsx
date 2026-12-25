@@ -25,6 +25,7 @@ import { refreshErrorMessage } from "../../utils/refreshErrors";
 import { orderSchoolYears } from "../../utils/schoolYears";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { BiometricStudentsPage } from "../biometrics/BiometricStudentsPage";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { SocialSupportDrawer } from "../menu/SocialSupportDrawer";
@@ -150,6 +151,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       { key: "parentsDirectory", title: "Parents / Tuteurs", description: "Annuaire interne des parents liés aux élèves.", icon: UsersRound, onOpen: () => setParentsDrawerOpen(true) },
       // Lot 2 présence (maquette P3 validée par Pacifique) : même fiche que l'Administrateur, tout le personnel.
       { key: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint, onOpen: () => setStaffAttendanceOpen(true) },
+      schoolLeaveTool(school),
       ...(year.status === "active" ? [{ key: "servicePersonnel", title: "Créer un personnel", description: "Ajouter un membre du personnel de l’école.", icon: UserPlus, onOpen: () => setServicePersonnelOpen(true) }] : []),
       { key: "medicalRecords", title: "Fiches médicales", description: "Création, consultation et suivi des fiches médicales des élèves.", icon: HeartPulse, onOpen: () => setMedicalDrawerOpen(true) },
     ] },

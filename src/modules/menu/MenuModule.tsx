@@ -1,3 +1,4 @@
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { countLabel } from "../../utils/plural";
@@ -1596,6 +1597,7 @@ export function MenuModule({
         ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
         ...sectionTool("personnel"),
         ...sectionTool("staffAttendance"),
+        schoolLeaveTool(school),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
       ] },
