@@ -51,7 +51,9 @@ test("chaque tableau de chaque rôle défile sans retour en arrière", async ({ 
   await page.goto("/login", { timeout: 280_000 });
   await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
   await context.close();
-  const file = Object.keys(ROLES).filter((key) => !process.env.ACADEA_RECENSEMENT_ROLES || process.env.ACADEA_RECENSEMENT_ROLES.split(",").includes(key));
+  // ACADEA_TABLEAUX_PARTIE = « 1/3 » : un rôle sur trois, pour partager le travail entre plusieurs machines.
+  const [partie, total] = (process.env.ACADEA_TABLEAUX_PARTIE || "1/1").split("/").map(Number);
+  const file = Object.keys(ROLES).filter((key, index) => index % total === partie - 1 && (!process.env.ACADEA_RECENSEMENT_ROLES || process.env.ACADEA_RECENSEMENT_ROLES.split(",").includes(key)));
   const bilans = new Map<string, Bilan>();
   await Promise.all(Array.from({ length: 5 }, async () => {
     for (let key = file.shift(); key; key = file.shift()) {
@@ -78,6 +80,6 @@ test("chaque tableau de chaque rôle défile sans retour en arrière", async ({ 
   }
   await writeFile(join(OUT, "defauts-tableaux.json"), JSON.stringify(defauts, null, 1));
   const toutes = [...bilans.values()].flatMap((bilan) => bilan.lignes);
-  expect.soft(toutes.length, "des tableaux ont bien été mesurés").toBeGreaterThan(20);
+  expect.soft(toutes.length, "des tableaux ont bien été mesurés").toBeGreaterThan(5);
   expect.soft(defauts, "aucun défaut de défilement").toEqual([]);
 });

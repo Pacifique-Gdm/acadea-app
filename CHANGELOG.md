@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.6] — 2026-12-25 — Correction
+- Tableaux qui défilent de côté : le tableau suit exactement le doigt, sans retour en arrière (la barre du bas de « Horaire publié » le ramenait en arrière)
+- Tableaux qui défilent de côté : les colonnes gardent la même largeur du début à la fin du geste
+- Barre de défilement commune pour les tableaux qui ne l'avaient pas encore (Contrôle, Présences, Terminaux, Coordination, Répartition des frais, Import Excel)
+
 ## [1.98.5] — 2026-12-25 — Correction
 - Cartes par classe de la Présence : colonnes Classe et Option retirées, colonne Sexe à côté du nom (écran et PDF) ; Sous-classe seulement si la carte en mélange
 
