@@ -18,11 +18,11 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
   const { page, context } = await f.session(browser, key, {}, undefined, async (target) => { await serveApi(target); });
   await page.setViewportSize({ width: taille, height: 800 });
   await page.addInitScript(`(${outilTextes.toString()})();`);
-  const defauts = new Map<string, DefautTexte & { etape: string }>(), vides = new Map<string, unknown>(), images: { etape: string; image: string }[] = [], vus = new Set<string>();
+  const defauts = new Map<string, DefautTexte & { etape: string }>(), vides = new Map<string, unknown>(), horsCadre = new Map<string, unknown>(), images: { etape: string; image: string }[] = [], vus = new Set<string>();
   let ecrans = 0, justifies = 0, coupes = 0, temoins = 0;
   const stable = {
     controle: async (etape: string) => {
-      const vu = await page.evaluate(() => (window as unknown as { __textes(): { justifies: number; coupes: number; defauts: DefautTexte[]; vides: { texte: string; largeur: number }[] } }).__textes());
+      const vu = await page.evaluate(() => (window as unknown as { __textes(): { justifies: number; coupes: number; defauts: DefautTexte[]; vides: { texte: string; largeur: number }[]; horsCadre: string[] } }).__textes());
       // Témoin : sur chaque écran, un paragraphe long posé puis retiré doit être justifié, le même texte dans un bouton jamais, ni « Ajouté par… le… ».
       temoins += await page.evaluate(async () => {
         const bloc = document.createElement("div"), texte = "Un texte de plusieurs lignes doit être justifié sur cet écran. ".repeat(4);
@@ -34,6 +34,7 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
         return libre === "justify" && bouton !== "justify" && info === "left" && haut > 40 ? 1 : 0;
       });
       ecrans++; justifies += vu.justifies; coupes += vu.coupes;
+      for (const texte of vu.horsCadre) horsCadre.set(texte.replace(/\d+/g, "#"), { etape, texte });
       for (const item of vu.vides) vides.set(item.texte.replace(/\d+/g, "#"), { etape, ...item });
       for (const item of vu.defauts) defauts.set([item.sorte, item.balise, item.texte].join("|").replace(/\d+/g, "#"), { etape, ...item });
       if (vu.justifies && images.length < 60 && !vus.has(etape)) { vus.add(etape); images.push({ etape, image: (await page.screenshot({ type: "jpeg", quality: 60 })).toString("base64") }); }
@@ -49,7 +50,7 @@ for (const key of ROLE) for (const taille of TAILLES) test(`textes ${key} ${tail
       }
     } });
   const liste = [...defauts.values()];
-  await writeFile(`${OUT}/textes-${key}-${taille}.json`, JSON.stringify({ role: key, taille, ecrans, justifies, coupes, erreur: result.erreur, defauts: liste, vides: [...vides.values()] }, null, 1));
+  await writeFile(`${OUT}/textes-${key}-${taille}.json`, JSON.stringify({ role: key, taille, ecrans, justifies, coupes, erreur: result.erreur, defauts: liste, vides: [...vides.values()], horsCadre: [...horsCadre.values()] }, null, 1));
   const planche = await context.newPage(), colonnes = taille === 320 ? 6 : 3;
   for (let i = 0; i * colonnes * 2 < images.length; i++) {
     await planche.setViewportSize({ width: 1800, height: 900 });

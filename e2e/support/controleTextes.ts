@@ -5,7 +5,7 @@ export function outilTextes() {
   const INTERDIT = "table, button, a, summary, label, select, input, textarea, [role=button], [role=tab], [role=option], h1, h2, h3, h4, h5, h6, .sphere-block, .relief-case, .font-bold, .font-extrabold, .font-black, .uppercase, .text-right, .break-all, [data-etiquette], [data-ligne-info], .input, [data-texte-non], .acadea-splash, nav, svg";
   const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
   (window as unknown as Record<string, unknown>).__textes = () => {
-    const defauts: DefautTexte[] = [], vides: { texte: string; largeur: number }[] = []; let textes = 0, justifies = 0, coupes = 0;
+    const defauts: DefautTexte[] = [], vides: { texte: string; largeur: number }[] = [], horsCadre: string[] = []; let textes = 0, justifies = 0, coupes = 0;
     const couches = [...document.querySelectorAll("[data-drawer-panel], [role=dialog]")].filter((el) => el.getClientRects().length);
     const racine = couches.length ? couches[couches.length - 1] : document.body;
     const blocs = new Map<Element, Text[]>();
@@ -22,6 +22,12 @@ export function outilTextes() {
       const texte = clean((bloc as HTMLElement).innerText);
       const noter = (sorte: DefautTexte["sorte"], detail = texte) => defauts.push({ sorte, texte: detail.slice(0, 110), balise: `${bloc.tagName.toLowerCase()} .${bloc.className} < ${bloc.parentElement?.tagName.toLowerCase()} .${bloc.parentElement?.className}`.slice(0, 260), fichier: (window as unknown as { __espace?: { origin(el: Element): string } }).__espace?.origin(bloc) ?? "" });
       for (const node of nodes) { range.selectNodeContents(node); for (const r of range.getClientRects()) if (r.width > 1 && !hauts.some((haut) => Math.abs(haut - r.bottom) < 6)) hauts.push(r.bottom); }
+      // Texte coupé au bord droit de l'écran, sans rangée qui défile ni « … » : relevé.
+      if (nodes.some((node) => { range.selectNodeContents(node); return range.getBoundingClientRect().right > innerWidth + 1 || (couches.length > 0 && range.getBoundingClientRect().right > racine.getBoundingClientRect().right + 1); })) {
+        let parent: Element | null = bloc, libre = false;
+        while (parent && parent !== racine && !libre) { const s = getComputedStyle(parent); libre = /auto|scroll/.test(s.overflowX) || s.textOverflow === "ellipsis"; parent = parent.parentElement; }
+        if (!libre) horsCadre.push(texte.slice(0, 110));
+      }
       const flex = /flex|grid/.test(style.display), lignes = flex && nodes.length > 1 ? 1 : hauts.length, justifie = style.textAlign === "justify", interdit = Boolean(bloc.closest(INTERDIT)) || (Number(style.fontWeight) >= 600 && !justifie && !bloc.closest(".acadea-notice"));
       if (!justifie && !interdit && lignes >= 2 && /\p{L}/u.test(texte) && texte.split(" ").length > 3) noter("pas justifié");
       if (justifie && lignes === 1 && style.textAlignLast === "auto" && bloc.parentElement && /center|right|end/.test(getComputedStyle(bloc.parentElement).textAlign)) noter("centre perdu");
@@ -40,6 +46,6 @@ export function outilTextes() {
       }
       if (bloc.scrollWidth > bloc.clientWidth + 1 && style.overflowX === "visible") noter("dépasse");
     }
-    return { textes, justifies, coupes, defauts, vides };
+    return { textes, justifies, coupes, defauts, vides, horsCadre };
   };
 }

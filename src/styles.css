@@ -1216,6 +1216,9 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar] :is(button, a, label, [role="button"]):focus-visible { outline-offset: -2px; }
   :root [data-button-bar] :is(button, a, label, select, input, [role="button"]),
   :root [data-button-bar] :is(button, a, label, [role="button"]) :not(svg, svg *, .sr-only) { font-size: var(--button-text-size) !important; line-height: 1.25rem; white-space: nowrap !important; }
+  /* Tiroir ouvert depuis une barre (« Partager » une rubrique) : ses textes passent à la ligne, jamais coupés à droite (25/12/2026). */
+  :root [data-button-bar] [data-drawer-panel] label:not([data-button-bar] > label),
+  :root [data-button-bar] [data-drawer-panel] label:not([data-button-bar] > label) :not(svg, svg *, .sr-only) { white-space: normal !important; }
   :root [data-button-bar] .truncate { overflow: visible; }
   /* Groupes d'une barre (BarGroup) : effacés, leurs boutons suivent les règles de la barre. */
   :root [data-button-bar] [data-bar-group] { display: contents !important; }
