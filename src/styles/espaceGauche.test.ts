@@ -17,7 +17,8 @@ describe("Même espace à gauche partout sur ordinateur (25/12/2026)", () => {
   it("une seule valeur, 32 px, écrite à un seul endroit", () => {
     expect(css.match(/--acadea-espace-gauche:\s*2rem;/g)).toHaveLength(1);
     // Toutes les marges de la feuille viennent de cette valeur : aucun autre nombre.
-    for (const [, value] of css.matchAll(/(?:padding|margin)-(?:left|right):\s*([^;]+);/g)) expect(value).toContain("var(--acadea-espace-gauche)");
+    expect(css).not.toMatch(/(?:padding|margin)-right/);
+    for (const [, value] of css.matchAll(/(?:padding|margin)-left:\s*([^;]+);/g)) expect(value).toContain("var(--acadea-espace-gauche)");
   });
 
   it("ordinateur seulement : rien au téléphone, couché ou debout", () => {

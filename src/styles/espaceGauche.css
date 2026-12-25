@@ -1,21 +1,22 @@
 /* Espace entre la colonne des onglets et le cadre, sur ordinateur (demande de Pacifique, 25/12/2026).
    UNE SEULE valeur pour tous les écrans, tiroirs et fenêtres, tous les rôles : celle de la liste des écoles du Super admin (32 px).
+   Le côté droit ne change pas : les tableaux larges gardent leur place à 1280 px.
    Ordinateur seulement (1280 px et plus) : ce bloc n'est pas recopié au téléphone couché (postcss.affichageLateral.js). */
 @media screen and (min-width: 1280px) {
   body:has(.mobile-bottom-navigation) { --acadea-espace-gauche: 2rem; }
 
   /* Écrans et barre du haut des écoles et du Super admin. */
   body:has(.mobile-bottom-navigation) main.lg\:px-8,
-  body:has(.mobile-bottom-navigation) header > .lg\:px-8 { padding-left: var(--acadea-espace-gauche); padding-right: var(--acadea-espace-gauche); }
+  body:has(.mobile-bottom-navigation) header > .lg\:px-8 { padding-left: var(--acadea-espace-gauche); }
 
   /* Coordination et Sous-coordination : contenu, barre du haut et bandeau des notifications. */
   body:has(.mobile-bottom-navigation) [data-testid="coordination-content"],
-  body:has(.mobile-bottom-navigation) [data-testid="coordination-institution-band"] > div { padding-left: var(--acadea-espace-gauche); padding-right: var(--acadea-espace-gauche); }
+  body:has(.mobile-bottom-navigation) [data-testid="coordination-institution-band"] > div { padding-left: var(--acadea-espace-gauche); }
   body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"],
-  body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: var(--acadea-espace-gauche); margin-right: var(--acadea-espace-gauche); }
+  body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: var(--acadea-espace-gauche); }
 
   /* Tiroirs : le bord gauche (1 px) est compris dans l'espace. */
-  body:has(.mobile-bottom-navigation) [data-drawer-panel] { padding-left: calc(var(--acadea-espace-gauche) - 1px); padding-right: var(--acadea-espace-gauche); }
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] { padding-left: calc(var(--acadea-espace-gauche) - 1px); }
 
   /* Tiroir ouvert depuis un autre tiroir : le flou du premier sert de repère au second, qui se décalait encore d'une colonne. */
   body:has(.mobile-bottom-navigation) [data-drawer-overlay] [data-drawer-overlay] { left: 0; top: 0; }

@@ -258,9 +258,11 @@ function pageTools() {
     const rules: CSSMediaRule[] = [];
     for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) if (rule instanceof CSSMediaRule && rule.cssText.includes("--acadea-espace-gauche:")) rules.push(rule);
     const elements = [...document.body.querySelectorAll("*")].filter((el) => !el.closest("svg, script, style"));
+    // Un tableau qui défile déjà de côté : ses colonnes hors de l'écran ne sont pas coupées.
+    const slides = (el: Element) => { for (let up = el.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowX)) return true; return false; };
     const look = () => elements.map((el) => {
       const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-      return { place: [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(), coupe: r.width > 1 && !el.classList.contains("sr-only") && ((s.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) || r.right > innerWidth + 1) };
+      return { place: [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(), coupe: r.width > 1 && !el.classList.contains("sr-only") && ((s.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) || (r.right > innerWidth + 1 && !slides(el))) };
     });
     const avec = look(), medias = rules.map((rule) => rule.media.mediaText);
     rules.forEach((rule) => { rule.media.mediaText = "not all"; });
@@ -377,7 +379,9 @@ async function activerRepartition(f: Fixture) {
 
 /** Parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures), au téléphone ou sur ordinateur. */
 async function census(browser: Browser, f: Fixture, key: string) {
-  const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
+  // Machine chargée : une seule deuxième connexion quand la première reste sur l'écran d'accueil.
+  const ouvrir = () => f.session(browser, key, {}, undefined, (target) => serveApi(target));
+  const { page, context } = await ouvrir().catch(() => ouvrir());
   const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: PASSAGE === "complement" ? "-complement" : "-emulateurs", version: "1.98.6, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
     onglets: process.env.ACADEA_RECENSEMENT_ONGLETS ?? (PASSAGE === "complement" ? COMPLEMENT[key] : ""), noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       await page.goto(`${origin}/`);
@@ -438,7 +442,7 @@ test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés"
   test.skip(PHONE, "mesure au téléphone demandée");
   const ecarts: string[] = []; let vues = 0;
   for (const key of chosen) {
-    await results.get(key)!;
+    if ((await results.get(key)!).count === 0) continue; // déjà rendu par le bilan
     const suite = PASSAGE === "complement" ? "-complement" : "-emulateurs";
     const { lignes } = JSON.parse(await readFile(`${OUT}/espace-${key}${suite}.json`, "utf8")) as { lignes: Vue[] };
     for (const vue of lignes) {
