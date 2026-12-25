@@ -11,7 +11,7 @@ on:
       - 'src/components/ui/buttonBarScroll.ts'
       - 'src/components/ui/Reserved.tsx'
       - 'src/styles.css'
-      - 'e2e/captures-boutons-stables.local.spec.ts'
+      - 'e2e/boutons-stables.local.spec.ts'
       - 'e2e/support/mouvements.ts'
       - 'e2e/support/parcoursRangees.mjs'
       - '.github/workflows/boutons-stables.yml'
@@ -77,7 +77,7 @@ jobs:
         run: >-
           npx --yes firebase-tools@15.25.0 emulators:exec
           --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
-          "npx playwright test e2e/captures-boutons-stables.local.spec.ts --workers=1 --retries=0 --output=test-results/essais"
+          "npx playwright test e2e/boutons-stables.local.spec.ts --workers=1 --retries=0 --output=test-results/essais"
       - name: Nom du résultat
         if: always()
         run: echo "NOM=boutons-stables-${{ matrix.taille }}-$(echo '${{ matrix.partie }}' | cut -d/ -f1)" >> "$GITHUB_ENV"

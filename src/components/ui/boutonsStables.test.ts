@@ -1,5 +1,5 @@
 // « Les boutons ne bougent plus à l'ouverture d'un écran » (demande de Pacifique, 25/12/2026).
-// La mesure écran par écran est dans e2e/captures-boutons-stables.local.spec.ts ; ici, les règles qui l'assurent.
+// La mesure écran par écran est dans e2e/boutons-stables.local.spec.ts ; ici, les règles qui l'assurent.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
