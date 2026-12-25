@@ -40,7 +40,7 @@ const noop = () => undefined;
 createRoot(document.getElementById("root")!).render(<div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
   <header className="h-14 shrink-0 border-b border-slate-200 bg-white px-3 py-3 text-sm font-bold text-ink">Complexe Scolaire Essai</header>
   <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8"><div className="min-w-0">
-    <DisciplineAttendanceDrawer classRecords={classRecords} students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []} />
+    <DisciplineAttendanceDrawer classRecords={classRecords} students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []} initialConnection={{ connected: true, since: "2026-09-01" }} />
   </div></main>
   <DisciplineBottomNavigation activeTab="attendance" showInstallButton={false} onInstallPwa={noop} onTab={noop} />
 </div>);
