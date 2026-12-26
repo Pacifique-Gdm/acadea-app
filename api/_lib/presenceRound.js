@@ -5,15 +5,14 @@ import { resolveDeskActor, resolveSchoolTimeZone, wallTimeToInstant } from "./bi
 import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { familiesOf, firstNameOf, writePresenceNotices } from "./familyNotices.js";
 import { addDays, schoolToday } from "./leaveRules.js";
-import { attendanceSettingsPath, loadPresenceContext, studentSection } from "./presenceDay.js";
-import { CHOICES, classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText } from "./presenceVerdict.js";
+import { attendanceSettingsPath, classLines, loadPresenceContext, openRanges, studentSection } from "./presenceDay.js";
+import { arrivalTimeText, correctionText, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText, terminalSilent } from "./presenceVerdict.js";
 import { readClassHours } from "./schoolClosed.js";
 import { readPauses } from "./schoolLeave.js";
 import { getSchoolSections, resolveSectionAuthority } from "./sectionAuthority.js";
-import { studentDayStates } from "./studentPresence.js";
-import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
+import { readEnrollments, studentStates } from "./studentPresence.js";
+import { TERMINAL_COVERAGE, contactOf, coverageOf } from "./terminalCoverage.js";
 import { blocksDocumentPath, storedBlocks } from "./timetableBlocks.js";
-import { studyClassSection } from "./timetableValidationBundle.js";
 
 const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS;
 /** Après une coupure, le message part à la reprise, trois jours au plus. */
@@ -24,8 +23,11 @@ const DAY_START = "05:00", DAY_END = "22:00";
 const LOCK_MS = 60_000;
 /** Présences encore attendues : relues toutes les 10 minutes pendant une heure, puis toutes les heures. */
 const RETRY_MS = 9 * MINUTE_MS, SLOW_RETRY_MS = 55 * MINUTE_MS;
-/** Un enfant « À vérifier » fait attendre l'unique message de ses parents jusqu'à la fin des cours, 40 minutes après le verdict. */
-const WAIT_MS = 40 * MINUTE_MS;
+/**
+ * V2 : un seul message pour les enfants dont le verdict tombe à la MÊME heure. Si les données du terminal manquent encore pour l'un
+ * d'eux, l'autre attend 20 minutes au plus. Un enfant « À vérifier » ou « Excusé » ne fait jamais attendre.
+ */
+const SAME_VERDICT_WAIT_MS = 20 * MINUTE_MS;
 const STAFF_ROLES = ["discipline_director", "secretary", "school_admin", "study_director"];
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
@@ -39,40 +41,40 @@ const className = (item) => (item.subClassLabel && !String(item.name).trim().end
 const fullName = (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ");
 const unique = (values) => [...new Set(values)].sort();
 
-/** Une ligne par classe qui a cours ce jour-là : ses heures en millisecondes. École sans aucune classe : une ligne par section. */
-function linesOf({ classes, sections, date, timeZone, ...rules }) {
-  const open = classes.filter((item) => item.active !== false);
-  const all = open.length ? open : sections.map((section) => ({ id: `sans:${section}`, name: section, section }));
-  return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rules }) })).filter((line) => line.works).map((line) => {
-    const ms = (time) => (time ? instantOf(date, time, timeZone) : null);
-    // Panne pendant les heures de cours : heures inconnues, la journée de 8 h à 16 h (comme « terminal muet »).
-    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
-  });
-}
+/** Présences faites hors connexion puis reçues : le tour suivant relit ces jours (écrit par offlineAttendance.js). */
+export const recheckPath = (schoolId) => `${TERMINAL_COVERAGE}/presence-recheck__${part(schoolId)}`;
 
-const emptyDay = () => ({ lists: [], verdicts: [], reminded: [], open: false, triedAt: null });
+const emptyDay = () => ({ lists: [], verdicts: [], reminded: [], skipped: [], unsetTold: false, open: false, triedAt: null });
 /** Classes qui ont cours à cet instant. */
 const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms && ms < line.endMs);
 /**
  * Ce qui est dû maintenant. days : ce qui est déjà fait, par jour. outage : panne déjà annoncée. Une panne d'école commence avec le
  * premier terminal en panne et finit quand TOUS fonctionnent : une alerte et un retour, quel que soit le nombre de terminaux.
  */
-function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, force }) {
-  const told = outage && !(CHOICES.alertEveryDay && outage.date !== today);
-  const work = { down: isDown && !told ? during(linesByDate.get(today), nowMs) : [], back: Boolean(outage) && allBack, lists: [], verdictDates: [] };
+function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, recheck, force }) {
+  // V8 : une panne de plusieurs jours est annoncée une fois par jour de cours.
+  const told = outage?.date === today, now = during(linesByDate.get(today), nowMs);
+  const work = { down: isDown && !told ? now : [], back: Boolean(outage) && allBack(outage), lists: [], verdictDates: [], unset: [] };
   for (const [date, lines] of linesByDate) {
     const done = days[date] ?? emptyDay();
     if (date === today) {
       work.lists = lines.filter((line) => line.rollCallMs !== null && line.verdictMs !== null && line.rollCallMs <= nowMs && nowMs < line.verdictMs && !done.lists.includes(line.rollCallAt));
+      // V6 : ni horaire ni heure d'arrivée : rappel une fois par jour de cours.
+      if (!done.unsetTold) work.unset = now.filter((line) => line.verdictMs === null);
     }
     const passed = lines.filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs);
-    const fresh = passed.some((line) => !done.verdicts.includes(line.verdictAt));
-    const wait = date === today && nowMs - Math.max(0, ...passed.map((line) => line.verdictMs)) < HOUR_MS ? RETRY_MS : SLOW_RETRY_MS;
-    if (passed.length && (fresh || (done.open && (force || !done.triedAt || nowMs - Date.parse(done.triedAt) >= wait)))) work.verdictDates.push(date);
+    if (!passed.length) continue;
+    const fresh = passed.some((line) => !done.verdicts.includes(line.verdictAt)), triedMs = done.triedAt ? Date.parse(done.triedAt) : 0, since = nowMs - triedMs;
+    const wait = date === today && nowMs - Math.max(...passed.map((line) => line.verdictMs)) < HOUR_MS ? RETRY_MS : SLOW_RETRY_MS;
+    // V1 : présence manuelle faite après le verdict. force : demandée à l'instant ; recheck : gardée hors connexion ; sinon relue
+    // toutes les heures jusqu'à une heure après la fin des cours, si la demande s'est perdue.
+    const corrected = force === date || (recheck[date] && Date.parse(recheck[date]) + MINUTE_MS > triedMs && since >= RETRY_MS)
+      || (date === today && since >= SLOW_RETRY_MS && nowMs < Math.max(...passed.map((line) => line.endMs)) + HOUR_MS);
+    if (fresh || corrected || (done.open && since >= wait)) work.verdictDates.push(date);
   }
   return work;
 }
-const nothing = (work) => !work.down.length && !work.back && !work.lists.length && !work.verdictDates.length;
+const nothing = (work) => !work.down.length && !work.back && !work.lists.length && !work.verdictDates.length && !work.unset.length;
 
 /** Réserve le tour et relit ce qui est fait ; null si un autre tour travaille déjà. */
 async function claim(db, ref, { nowMs, fresh }) {
@@ -93,8 +95,8 @@ async function staffOf(db, schoolId, school, roles) {
   });
 }
 
-/** Une école. force : une présence manuelle vient d'être faite, les présences attendues sont relues tout de suite. */
-export async function runPresenceRound({ db, schoolId, school: known, nowMs = Date.now(), force = false }) {
+/** Une école. force : jour d'une présence manuelle qui vient d'être faite ; ce jour est relu tout de suite. */
+export async function runPresenceRound({ db, schoolId, school: known, nowMs = Date.now(), force = null }) {
   const none = { sent: 0 };
   const school = known ?? (await db.doc(`schools/${schoolId}`).get()).data();
   if (!school || school.status !== "active" || !school.activeSchoolYearId) return none;
@@ -104,23 +106,27 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   if (!absenceCountedOn(connection, today)) return none;
 
   const ref = db.doc(`${TERMINAL_COVERAGE}/presence-round__${part(schoolId)}`);
-  const [hours, settingsSnapshot, pauses, blocksSnapshot, stateSnapshot, terminals] = await Promise.all([
-    readClassHours({ db, schoolId, schoolYearId: yearId, nowMs }), db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readPauses(db, schoolId), db.doc(blocksDocumentPath(schoolId, yearId)).get(), ref.get(),
+  const [hours, settingsSnapshot, pauses, blocksSnapshot, stateSnapshot, recheckSnapshot, terminals] = await Promise.all([
+    readClassHours({ db, schoolId, schoolYearId: yearId, nowMs }), db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readPauses(db, schoolId), db.doc(blocksDocumentPath(schoolId, yearId)).get(), ref.get(), db.doc(recheckPath(schoolId)).get(),
     db.collection("biometricTerminals").where("schoolId", "==", schoolId).get().then(rowsOf),
   ]);
   const inService = terminals.filter((terminal) => terminal.status !== "disabled" && !terminal.replacedByTerminalId);
-  const states = await Promise.all(inService.map(async (terminal) => { const found = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(); return coverageOf(found.exists ? found.data() : null, schoolId); }));
-  // Un état écrit un autre jour ne dit rien d'aujourd'hui.
-  const isDown = states.some((state) => terminalDown(state, nowMs) && state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today), allBack = states.every((state) => !state.downSince);
+  const states = await Promise.all(inService.map(async (terminal) => { const found = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(); const state = coverageOf(found.exists ? found.data() : null, schoolId); return { ...state, id: terminal.id, contactMs: contactOf(terminal, state.stateAt) }; }));
   const rules = { classes: hours.classes, periods: hours.periods, settings: settingsSnapshot.exists ? settingsSnapshot.data() : undefined, pauses, sections: getSchoolSections(school), blocks: storedBlocks(blocksSnapshot, schoolId, yearId), timeZone };
 
   const prior = stateSnapshot.exists ? stateSnapshot.data() : null, since = prior?.since ?? today;
   const dates = Array.from({ length: DAYS_BACK + 1 }, (_, index) => addDays(today, index - DAYS_BACK)).filter((date) => date >= since && absenceCountedOn(connection, date));
-  const linesByDate = new Map(dates.map((date) => [date, linesOf({ ...rules, date })]));
+  const linesByDate = new Map(dates.map((date) => [date, classLines({ ...rules, date })]));
   // Premier tour de l'école : ce qui est déjà passé aujourd'hui ne part pas, jamais de vieux messages.
   const old = (linesByDate.get(today) ?? []).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs - 2 * RETRY_MS);
-  const first = { schoolId, since: today, days: { [today]: { ...emptyDay(), verdicts: unique(old.map((line) => line.verdictAt)) } } };
-  const due = ({ days = {}, outage }) => dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, force });
+  const skipped = unique(old.map((line) => line.verdictAt)), first = { schoolId, since: today, days: { [today]: { ...emptyDay(), verdicts: skipped, skipped, triedAt: new Date(nowMs).toISOString() } } };
+  // Panne : ne répond plus depuis 15 minutes (un état écrit un autre jour ne dit rien d'aujourd'hui), ou silence complet (V4).
+  const ranges = openRanges(linesByDate.get(today) ?? classLines({ ...rules, date: today })), silent = states.filter((state) => terminalSilent(state, ranges, nowMs)).map(({ id }) => id);
+  const isDown = silent.length > 0 || states.some((state) => terminalDown(state, nowMs) && state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today);
+  // Après un silence, le terminal est revenu quand il a de nouveau donné son état.
+  const allBack = (told) => states.every((state) => !state.downSince && !silent.includes(state.id) && (!told.silent?.includes(state.id) || state.stateAt >= told.alertedAt));
+  const recheck = recheckSnapshot.exists && recheckSnapshot.data().schoolId === schoolId ? recheckSnapshot.data().dates ?? {} : {};
+  const due = ({ days = {}, outage }) => dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, recheck, force });
   if (nothing(due(prior ?? first))) { if (!prior) await ref.set(first); return none; }
   const claimed = await claim(db, ref, { nowMs, fresh: first });
   if (!claimed) return none;
@@ -142,7 +148,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
           return [{ userId, key: nowIso, title: "Terminal en panne", body: text }];
         });
         await write("terminal_down", today, notices, new Date(Math.max(...work.down.map((line) => line.endMs))).toISOString());
-        if (notices.length) outage = { date: today, alertedAt: nowIso, userIds: notices.map(({ userId }) => userId) };
+        if (notices.length) outage = { date: today, alertedAt: nowIso, silent, userIds: notices.map(({ userId }) => userId) };
       }
       if (work.back) {
         // 2.8 et 2.9 : aux personnes prévenues de la panne, seulement si le terminal est revenu pendant les heures de cours.
@@ -154,13 +160,20 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
         }
         outage = null;
       }
+      if (work.unset.length) {
+        await write("arrival_time_missing", today, directors.flatMap(({ userId, covers }) => {
+          const names = unique(work.unset.filter((line) => covers(line.section)).map((line) => className(line.schoolClass)));
+          return names.length ? [{ userId, title: "Heure d'arrivée à régler", body: arrivalTimeText(names) }] : [];
+        }), new Date(Math.max(...work.unset.map((line) => line.endMs))).toISOString());
+        days[today].unsetTold = true;
+      }
       if (work.lists.length || work.verdictDates.length) {
         const [context, students] = await Promise.all([loadPresenceContext({ db, schoolId, school, nowMs, yearId }).then((loaded) => ({ ...loaded, blocks: rules.blocks })),
           db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).get().then((found) => rowsOf(found).filter((student) => (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt))]);
         const readDay = async (date) => {
           const [passages, attendance] = await Promise.all([db.collection("biometricPassages").where("schoolId", "==", schoolId).where("localDate", "==", date).get().then(rowsOf),
             db.collection("attendance").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).where("attendanceDate", "==", date).get().then(rowsOf)]);
-          return { records: new Map(attendance.map((record) => [record.studentId, record])), states: studentDayStates(context, { date, students, passages }) };
+          return { records: new Map(attendance.map((record) => [record.studentId, record])), states: (await studentStates({ db, context, students, days: [{ date, passages }] }))[0] };
         };
         const perDate = new Map(await Promise.all(unique([...work.verdictDates, ...(work.lists.length ? [today] : [])]).map(async (date) => [date, await readDay(date)])));
         /** Élèves choisis, rangés par classe, pour les sections d'une personne. */
@@ -179,35 +192,48 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
         if (work.lists.length) {
           // 4.1 : une liste par groupe de classes qui a la même récréation.
           const { records, states: seen } = perDate.get(today);
+          const came = (id) => ["present", "late"].includes(seen.get(id).state);
+          // V3 : pas encore enregistrés (ni empreinte ni carte), à part de ceux qui ne sont pas passés.
+          const known = await readEnrollments({ db, schoolId, timeZone, ids: students.map(({ id }) => id).filter((id) => seen.get(id).line?.works && !came(id)) });
           for (const time of unique(work.lists.map((line) => line.rollCallAt))) {
             const until = Math.max(...work.lists.filter((line) => line.rollCallAt === time).map((line) => line.verdictMs));
             await write("roll_call_list", today, directors.flatMap(({ userId, covers }) => {
-              const classes = byClass(covers, (line) => line.rollCallAt === time, (student) => !records.has(student.id) && !["present", "late"].includes(seen.get(student.id).state));
-              return classes.length ? [{ userId, key: time, title: "Élèves sans passage", ...missingListText(classes) }] : [];
+              const list = (chosen) => byClass(covers, (line) => line.rollCallAt === time, ({ id }) => !came(id) && chosen(id));
+              const classes = list((id) => known.has(id) && !records.has(id)), others = list((id) => !known.has(id)), unregistered = others.reduce((total, item) => total + item.missing.length, 0);
+              return classes.length || unregistered ? [{ userId, key: time, title: classes.length ? "Élèves sans passage" : "Élèves à enregistrer", ...missingListText(classes, others), ...(unregistered ? { extra: { unregistered } } : {}) }] : [];
             }), new Date(until).toISOString());
             days[today].lists = unique([...days[today].lists, time]);
           }
         }
         for (const date of work.verdictDates) {
           const { records, states: seen } = perDate.get(date), passed = linesByDate.get(date).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs);
-          // V3 : seul endroit où l'on regarde si l'élève a déjà une empreinte, une carte ou un passage.
-          const enrolled = CHOICES.unknownToTerminal === "absent" ? null : new Set((await db.collection("biometricPersonNumbers").where("schoolId", "==", schoolId).get().then(rowsOf))
-            .filter((item) => item.personType === "student" && (item.last || item.firstFingerprintAt || item.firstCardAt)).map((item) => item.personId));
           const verdicts = new Map(students.map((student) => {
-            const { line, state, arrivedAt } = seen.get(student.id), verdictMs = line?.verdictAt ? instantOf(date, line.verdictAt, timeZone) : null;
-            return [student.id, { verdictMs, time: arrivedAt, verdict: studentVerdict({ record: records.get(student.id), state, works: Boolean(line?.works && verdictMs !== null), passed: verdictMs !== null && verdictMs <= nowMs, knownToTerminal: enrolled?.has(student.id) ?? true }) }];
+            const { line, state, arrivedAt, unregistered } = seen.get(student.id), verdictMs = line?.verdictAt ? instantOf(date, line.verdictAt, timeZone) : null;
+            return [student.id, { verdictMs, verdictAt: line?.verdictAt ?? null, unregistered: Boolean(unregistered), time: arrivedAt, verdict: studentVerdict({ record: records.get(student.id), state, works: Boolean(line?.works && verdictMs !== null), passed: verdictMs !== null && verdictMs <= nowMs }) }];
           }));
-          const unsure = (id) => ["to_verify", "waiting"].includes(verdicts.get(id).verdict);
-          const told = new Map((await db.collection("notifications").where("schoolId", "==", schoolId).where("event", "==", "attendance_verdict").where("attendanceDate", "==", date).get().then(rowsOf)).flatMap((row) => Object.entries(row.verdicts ?? {})));
+          // Un élève pas encore enregistré n'attend rien du terminal : seule la présence manuelle compte.
+          const unsure = (id) => ["to_verify", "waiting"].includes(verdicts.get(id).verdict) && !verdicts.get(id).unregistered;
+          const rows = (await db.collection("notifications").where("schoolId", "==", schoolId).where("event", "==", "attendance_verdict").where("attendanceDate", "==", date).get().then(rowsOf)).sort((left, right) => String(left.createdAt).localeCompare(String(right.createdAt)));
+          const told = new Map(rows.flatMap((row) => Object.entries(row.verdicts ?? {}))), past = date === today ? null : date, skippedTimes = days[date].skipped;
           const families = await familiesOf({ db, schoolId, students });
           await write("attendance_verdict", date, families.flatMap(({ userIds, students: children }) => {
-            const waits = children.some(({ id }) => verdicts.get(id).verdict === "pending" || (unsure(id) && nowMs < verdicts.get(id).verdictMs + WAIT_MS));
-            if (waits && CHOICES.waitForLastChild) return [];
-            const ready = children.filter(({ id }) => ["present", "absent"].includes(verdicts.get(id).verdict) && (!told.has(id) || (CHOICES.resendAfterCorrection && told.get(id) !== verdicts.get(id).verdict)));
-            if (!ready.length) return [];
-            const summary = Object.fromEntries(ready.map(({ id }) => [id, verdicts.get(id).verdict]));
-            const body = familyVerdictText(ready.map((student) => ({ firstName: firstNameOf(student), sex: student.sexe, verdict: summary[student.id], time: verdicts.get(student.id).time })), date === today ? null : date);
-            return userIds.map((userId) => ({ userId, studentIds: ready.map(({ id }) => id), key: CHOICES.resendAfterCorrection ? Object.values(summary).join() : "", title: "Présence", body, extra: { verdicts: summary } }));
+            const of = ({ id }) => verdicts.get(id);
+            const known = children.filter((child) => ["present", "absent"].includes(of(child).verdict) && !skippedTimes.includes(of(child).verdictAt));
+            const message = (chosen, text, key, extra = {}) => {
+              const summary = Object.fromEntries(chosen.map((child) => [child.id, of(child).verdict]));
+              const body = text(chosen.map((child) => ({ firstName: firstNameOf(child), sex: child.sexe, verdict: of(child).verdict, time: of(child).time })), past);
+              return userIds.map((userId) => ({ userId, studentIds: chosen.map(({ id }) => id), key, title: "Présence", body, extra: { verdicts: summary, ...extra } }));
+            };
+            // V2 : un message par heure de verdict.
+            const fresh = known.filter(({ id }) => !told.has(id));
+            const first = unique(fresh.map((child) => of(child).verdictAt)).flatMap((time) => {
+              const waits = children.some((child) => of(child).verdictAt === time && of(child).verdict === "waiting" && nowMs < of(child).verdictMs + SAME_VERDICT_WAIT_MS);
+              return waits ? [] : message(fresh.filter((child) => of(child).verdictAt === time), familyVerdictText, "");
+            });
+            // V1 : la présence manuelle change un verdict déjà annoncé, dans un sens ou dans l'autre ; un message par changement.
+            const corrected = known.filter(({ id }) => told.has(id) && told.get(id) !== verdicts.get(id).verdict && records.has(id) && records.get(id).source !== "biometric");
+            const count = rows.filter((row) => corrected.some(({ id }) => id in (row.verdicts ?? {}))).length;
+            return [...first, ...(corrected.length ? message(corrected, correctionText, `correction-${count}`, { correction: true }) : [])];
           }), date === today ? endOfDay : null);
           if (date === today) {
             // 5.8 : relance une fois par heure de verdict, pour les élèves encore « À vérifier ».
@@ -249,5 +275,5 @@ export async function requestPresenceRound({ db, caller, body, nowMs = Date.now(
   // Ses sections seulement : un élève d'une autre section, ou d'une autre école, fait refuser la demande.
   const students = await Promise.all([...new Set(studentIds)].map(async (id) => { const found = await db.doc(`students/${id}`).get(); return found.exists ? { ...found.data(), id } : null; }));
   if (!students.every((student) => student?.schoolId === body.schoolId && actor.coversStudent(student))) throw refuse(403, "permission-denied", "Élève hors de vos sections.");
-  return runPresenceRound({ db, schoolId: body.schoolId, school: actor.school, nowMs, force: true });
+  return runPresenceRound({ db, schoolId: body.schoolId, school: actor.school, nowMs, force: date });
 }

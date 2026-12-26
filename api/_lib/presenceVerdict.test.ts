@@ -1,6 +1,6 @@
 // Verdict des présences (décisions définitives de Pacifique, 26/12/2026) : heures et textes. Le numéro de l'essai est celui du détail.
 import { describe, expect, it } from "vitest";
-import { classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText } from "./presenceVerdict.js";
+import { arrivalTimeText, classTimeline, correctionText, familyVerdictText, longCuts, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText, terminalSilent } from "./presenceVerdict.js";
 
 type Row = Record<string, unknown>;
 const DAY = "2026-12-15", SATURDAY = "2026-12-19"; // mardi, samedi
@@ -58,9 +58,24 @@ describe("Heure du verdict (5)", () => {
     expect(verdict({ state: "to_verify" })).toBe("to_verify");
     expect([verdict({ state: "absent", passed: false }), verdict({ state: "absent", works: false }), verdict({ state: "unknown_hours" })]).toEqual(["pending", null, null]);
   });
-  it("V3 et V5 (attendent le oui) — en attendant, sa règle 5.5 : absent", () => {
-    expect(studentVerdict({ state: "absent", works: true, passed: true, knownToTerminal: false } as never)).toBe("absent");
-    expect(studentVerdict({ record: { status: "excused" }, state: "absent", works: true, passed: true } as never)).toBe("absent");
+  it("V5 — « Excusé » : aucun verdict annoncé", () => {
+    expect(studentVerdict({ record: { status: "excused" }, state: "absent", works: true, passed: true } as never)).toBeNull();
+  });
+  it("V4 — silence : 45 minutes de cours, jamais la nuit ; version sans état régulier : jamais", () => {
+    const m = 60_000, silent = (contact: number, now: number, stateAt: string | null = "2026-12-15T06:00:00Z") => terminalSilent({ stateAt, contactMs: contact * m } as never, [{ from: 100 * m, to: 200 * m }, { from: 230 * m, to: 400 * m }], now * m);
+    expect([silent(110, 154), silent(110, 155), silent(1, 144), silent(1, 145), silent(190, 264), silent(190, 265), silent(1, 300, null)]).toEqual([false, true, false, true, false, true, false]);
+  });
+  it("V7 — seules les coupures d'au moins 15 minutes restent", () => { expect(longCuts([{ from: 0, to: 14 * 60_000 }, { from: 0, to: 15 * 60_000 }])).toEqual([{ from: 0, to: 15 * 60_000 }]); });
+  it("V1 et V6 — textes de la correction et du rappel de l'heure", () => {
+    expect(correctionText([{ firstName: "Mireille", sex: "F", verdict: "present" }] as never)).toBe("Correction — Mireille est présente aujourd'hui.");
+    expect(arrivalTimeText(["1ère Primaire"])).toBe("L'heure d'arrivée n'est pas réglée pour 1ère Primaire. Réglez-la : sans elle, aucun verdict ni message aux parents.");
+    expect(arrivalTimeText(["1", "2", "3", "4", "5", "6"])).toContain("pour 6 classes.");
+  });
+  it("V3 — deux listes séparées ; beaucoup d'élèves : le nombre, et l'écran donne la liste ; aucun nom sur l'écran verrouillé", () => {
+    const group = (count: number) => [{ name: "1ère Primaire", total: 40, missing: Array.from({ length: count }, (_, index) => `FICTIF ${index}`) }];
+    expect(missingListText(group(1), group(2))).toEqual({ body: "1 élève sans passage au terminal, à vérifier en classe. 1ère Primaire : FICTIF 0.\n2 élèves pas encore enregistrés au terminal (empreinte ou carte) : à enregistrer vite. 1ère Primaire : FICTIF 0, FICTIF 1.",
+      pushBody: "1 élève sans passage au terminal. Vérifiez en classe. 2 élèves pas encore enregistrés au terminal (empreinte ou carte)." });
+    expect(missingListText([], group(11)).body).toBe("11 élèves pas encore enregistrés au terminal (empreinte ou carte) : à enregistrer vite. La liste est dans « Empreintes et Cartes », « Pas encore enregistrés ».");
   });
   it("2.6 — en panne = le terminal ne répond pas depuis 15 minutes ; ni un silence, ni une horloge fausse", () => {
     const from = Date.parse("2026-12-15T07:00:00Z"), down = (state: string | null, minutes: number, downSince: string | null = "2026-12-15T07:00:00Z") => terminalDown({ state, downSince } as never, from + minutes * 60_000);

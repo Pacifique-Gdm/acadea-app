@@ -159,6 +159,8 @@ self.addEventListener("notificationclick", (event) => {
   if (data.module === "messages" || (data.module === "personal" && data.event === "message_received" && data.messageId)) {
     destinationUrl.searchParams.set("push", "message");
     destinationUrl.searchParams.set("messageId", data.messageId);
+  } else if (data.module === "personal" && data.event === "presence" && data.open === "arrival-time") {
+    destinationUrl.searchParams.set("push", "arrival-time");
   } else if (data.module === "personal" && !["first_course", "presence"].includes(data.event)) {
     destinationUrl.searchParams.set("push", data.event === "grades_published" ? "grades" : "payment");
     destinationUrl.searchParams.set("notificationId", data.notificationId);

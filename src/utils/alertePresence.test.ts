@@ -25,4 +25,13 @@ describe("alerte des présences", () => {
     await worker.fire("notificationclick", { notification: { data, close: vi.fn() } });
     expect(worker.openWindow).toHaveBeenCalledWith("https://ecole.test/dashboard");
   });
+  it("V6 — « Heure d'arrivée à régler » ouvre directement le réglage du Directeur de discipline", async () => {
+    const worker = serviceWorker();
+    await worker.fire("notificationclick", { notification: { data: { ...data, open: "arrival-time" }, close: vi.fn() } });
+    expect(worker.openWindow).toHaveBeenCalledWith("https://ecole.test/dashboard?push=arrival-time");
+    // L'adresse est lue au démarrage, puis donnée à l'espace du Directeur de discipline.
+    const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    expect(source("../App.tsx")).toContain('startWithArrivalTime={pendingOperationalPush.kind === "arrival-time"}');
+    expect(source("../modules/discipline/DisciplinePortal.tsx")).toContain("useState(startWithArrivalTime)");
+  });
 });

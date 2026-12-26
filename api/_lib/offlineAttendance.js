@@ -1,6 +1,7 @@
 import { authoritySections, comparableSection } from "./studySectionScope.js";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, readAttendanceConnection } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone } from "./biometricSync.js";
+import { recheckPath } from "./presenceRound.js";
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 
@@ -89,7 +90,9 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     transaction.create(db.doc(`auditLogs/offline-attendance-${operationId}`), { id: `offline-attendance-${operationId}`,
       schoolId, schoolYearId, actorId: caller.uid, actorRole: caller.role, source: "server",
       action: "Présence locale synchronisée", resourceType: "attendance", resourceId: id, createdAt: now });
-    // Aucun message ici (26/12/2026) : le parent reçoit celui du verdict, présence ou absence (presenceRound.js).
+    // Aucun message ici (26/12/2026) : le parent reçoit celui du verdict, présence ou absence (presenceRound.js). Verdict déjà donné :
+    // le tour suivant relit ce jour et envoie la correction (V1).
+    transaction.set(db.doc(recheckPath(schoolId)), { schoolId, dates: { [attendanceDate]: now } }, { merge: true });
     return { ok: true, idempotent: false, attendanceId: id };
   });
   return result;

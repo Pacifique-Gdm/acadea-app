@@ -2,7 +2,7 @@
 // Les numéros (3.1, 5.2…) sont ceux de ses décisions. L'heure de fin d'une classe et la limite de retard viennent des règles
 // déjà en place (presenceRules.js, attendanceLimits.js) : rien n'est calculé une seconde fois ici.
 import { classLateLimit } from "./attendanceLimits.js";
-import { classDay, weekDayOf } from "./presenceRules.js";
+import { classDay, mergeRanges, weekDayOf } from "./presenceRules.js";
 import { blockConcernsClass, periodAppliesToClass } from "./timetableValidationBundle.js";
 
 /** 5.1 : verdict 40 minutes avant la fin du dernier cours. 5.2 et 3.2 : horaire inconnu, à partir de l'heure d'arrivée. */
@@ -10,29 +10,21 @@ export const VERDICT_BEFORE_END = 40, VERDICT_AFTER_ARRIVAL = 4 * 60 + 20, ROLL_
 /** P5 : fin des cours, horaire inconnu : heure d'arrivée + 5 h (40 minutes après le verdict). */
 const END_AFTER_ARRIVAL = 5 * 60;
 
-/**
- * Choix qui ATTENDENT LE OUI DE PACIFIQUE : chacun se change ici seulement. En attendant, sa règle écrite s'applique.
- * V6 (ni horaire ni heure d'arrivée) : aucun verdict, voir classTimeline.
- */
-export const CHOICES = {
-  /** V1 : verdict corrigé après l'envoi : nouveau message au parent ? */
-  resendAfterCorrection: false,
-  /** V2 : enfants aux heures différentes : attendre le dernier verdict pour l'unique message (6.5). */
-  waitForLastChild: true,
-  /** V3 : élève sans empreinte ni carte et sans présence manuelle : « absent » (5.5) ou « to_verify ». */
-  unknownToTerminal: "absent",
-  /** V5 : « Excusé » : « absent » (5.5) ou null (aucun message). */
-  excused: "absent",
-  /** V7 : coupure de moins de 15 minutes, toutes les données reçues ensuite : met quand même « À vérifier » ? */
-  shortCutToVerify: true,
-  /** V8 : panne de plusieurs jours : une alerte par jour de cours, ou une seule en tout ? */
-  alertEveryDay: false,
-};
-/** 2.6 : panne = le terminal ne répond pas depuis 15 minutes de suite. Le silence complet (PC éteint) attend le oui : pas une panne. */
+/** 2.6 : panne = le terminal ne répond pas depuis 15 minutes de suite. */
 const OUTAGE_MS = 15 * 60_000;
-/** V7 : seul endroit où une coupure courte peut être laissée de côté pour le verdict. */
-export const cutsForVerdict = (cuts) => (CHOICES.shortCutToVerify ? cuts : cuts.filter((cut) => cut.to - cut.from >= OUTAGE_MS));
 export const terminalDown = (terminal, nowMs) => terminal.state === "unreachable" && Boolean(terminal.downSince) && nowMs - Date.parse(terminal.downSince) >= OUTAGE_MS;
+/** V4 : plus rien reçu du tout (PC éteint, sans connexion) depuis 45 minutes. Acadéa Sync écrit au moins toutes les 30 minutes. */
+export const SILENCE_MS = 45 * 60_000;
+/**
+ * Silence complet, compté seulement pendant les heures de cours : ranges = [{ from, to }] du jour, jamais la nuit. Une version d'Acadéa
+ * Sync qui n'a jamais donné l'état du terminal (stateAt vide) se tait normalement : jamais une panne.
+ */
+export function terminalSilent({ stateAt, contactMs }, ranges, nowMs) {
+  if (!stateAt || !contactMs) return false;
+  return mergeRanges(ranges).reduce((total, { from, to }) => total + Math.max(0, Math.min(to, nowMs) - Math.max(from, contactMs)), 0) >= SILENCE_MS;
+}
+/** V7 : coupures d'au moins 15 minutes ; une plus courte ne compte pas quand toutes les données ont ensuite été reçues. */
+export const longCuts = (cuts) => (cuts ?? []).filter((cut) => cut.to - cut.from >= OUTAGE_MS);
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -72,15 +64,15 @@ export function classTimeline({ schoolClass, classes, periods, settings, pauses,
 
 /**
  * Verdict d'un élève : « present » ou « absent » ; « pending » avant l'heure ; « to_verify » ou « waiting » (données du terminal
- * attendues) ; null = aucun verdict ce jour-là. record : présence enregistrée, à la main elle a le dernier mot (5.6).
+ * attendues) ; null = aucun verdict ce jour-là. record : présence enregistrée, à la main elle a le dernier mot (5.6). V5 : « Excusé »
+ * reste à l'écran, sans message. V3 : un élève pas encore enregistré au terminal est « to_verify » (studentPresence.js).
  */
-export function studentVerdict({ record, state, works, passed, knownToTerminal = true }) {
+export function studentVerdict({ record, state, works, passed }) {
   if (!works) return null;
   if (!passed) return "pending";
-  if (record) return record.status === "excused" ? CHOICES.excused : record.status === "absent" ? "absent" : "present";
+  if (record) return record.status === "excused" ? null : record.status === "absent" ? "absent" : "present";
   if (state === "present" || state === "late") return "present";
-  if (state === "absent") return knownToTerminal ? "absent" : CHOICES.unknownToTerminal;
-  return state === "to_verify" || state === "waiting" ? state : null;
+  return ["absent", "to_verify", "waiting"].includes(state) ? state : null;
 }
 
 /** « 7 h 22 », « 10 h 00 ». */
@@ -96,6 +88,9 @@ export function familyVerdictText(children, past = null) {
   return `${child.firstName} ${past ? "était" : "est"} ${wordOf(child)} ${past ? `le ${dayText(past)}` : "aujourd'hui"}${child.verdict === "present" && child.time ? ` (arrivée à ${hourText(child.time)})` : ""}.`;
 }
 
+/** V1 : une présence manuelle a changé un verdict déjà annoncé. */
+export const correctionText = (children, past = null) => `Correction — ${familyVerdictText(children, past)}`;
+
 /** 2.1 à 2.5. hours : heures de la présence manuelle encore à venir ; late : elles sont toutes passées. */
 export function terminalDownText({ role, hours, late = false }) {
   const when = late ? "maintenant" : `juste après la récréation${hours.length ? ` (vers ${hours.map(hourText).join(" et ")})` : ""}`;
@@ -108,11 +103,24 @@ export const terminalBackText = (time) => `Le terminal fonctionne de nouveau${ti
 const pupils = (count) => `${count} ${count > 1 ? "élèves" : "élève"}`;
 /** Classe entière sans passage : son nom suffit. classes : [{ name, total, missing: [noms] }]. */
 const classList = (classes) => classes.map(({ name, total, missing }) => (missing.length === total ? `${name} : toute la classe (${pupils(total)})` : `${name} : ${missing.join(", ")}`)).join(" ; ");
-/** 4.1 : la liste est dans l'application ; l'écran verrouillé du téléphone ne montre aucun nom. */
-export function missingListText(classes) {
-  const count = classes.reduce((total, item) => total + item.missing.length, 0);
-  return { body: `${pupils(count)} sans passage au terminal, à vérifier en classe. ${classList(classes)}.`, pushBody: `${pupils(count)} sans passage au terminal. Vérifiez en classe.` };
+const countOf = (classes) => classes.reduce((total, item) => total + item.missing.length, 0);
+/** V3 : au-delà, le message donne le nombre et l'écran donne la liste. */
+const NAMES_SHOWN = 10;
+const registered = (count) => `${pupils(count)} pas encore ${count > 1 ? "enregistrés" : "enregistré"} au terminal (empreinte ou carte)`;
+/**
+ * 4.1 et V3 : deux listes séparées, sans passage (à chercher en classe) et pas encore enregistrés (à enregistrer). La liste est dans
+ * l'application ; l'écran verrouillé du téléphone ne montre aucun nom.
+ */
+export function missingListText(classes, unregistered = []) {
+  const count = countOf(classes), others = countOf(unregistered);
+  const where = others > NAMES_SHOWN ? "La liste est dans « Empreintes et Cartes », « Pas encore enregistrés »." : `${classList(unregistered)}.`;
+  return {
+    body: [count && `${pupils(count)} sans passage au terminal, à vérifier en classe. ${classList(classes)}.`, others && `${registered(others)} : à enregistrer vite. ${where}`].filter(Boolean).join("\n"),
+    pushBody: [count && `${pupils(count)} sans passage au terminal. Vérifiez en classe.`, others && `${registered(others)}.`].filter(Boolean).join(" "),
+  };
 }
+/** V6 : ni horaire ni heure d'arrivée : aucun verdict possible, le Directeur de discipline règle l'heure. classes : leurs noms. */
+export const arrivalTimeText = (classes) => `L'heure d'arrivée n'est pas réglée pour ${classes.length > 5 ? `${classes.length} classes` : classes.join(", ")}. Réglez-la : sans elle, aucun verdict ni message aux parents.`;
 /** 5.8 : relance, tant que la présence manuelle n'est pas faite. */
 export function reminderText(classes) {
   const count = classes.reduce((total, item) => total + item.missing.length, 0), start = `${pupils(count)} « À vérifier » : faites la présence manuelle maintenant.`;

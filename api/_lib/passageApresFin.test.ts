@@ -2,9 +2,9 @@
 // verdict, ni aucun statut, et n'envoie aucune notification. Un passage du matin REÇU après la fin compte à son heure réelle.
 import { describe, expect, it } from "vitest";
 import { outcomeLabel } from "../../src/modules/biometrics/presenceDesk.js";
-import { acceptPassageTime, countPastPassages, hashTerminalKey, receiveTerminalPassages } from "./biometricSync.js";
+import { acceptPassageTime, countPastPassages, enrollmentId, hashTerminalKey, receiveTerminalPassages } from "./biometricSync.js";
 import { runPresenceRound } from "./presenceRound.js";
-import { CHOICES, afterClasses, classEnd, cutsForVerdict } from "./presenceVerdict.js";
+import { afterClasses, classEnd } from "./presenceVerdict.js";
 import { readStudentPresence } from "./studentPresence.js";
 
 type Row = Record<string, unknown>;
@@ -31,6 +31,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "users/dd": { role: "discipline_director", schoolId: "a", sectionIds: ["Primaire"], status: "active" },
   "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30" },
   "students/e": { ...year, nom: "FICTIF", prenom: "Mireille", sexe: "F", className: CLASS, status: "ACTIVE", parentId: "par" }, "parents/par": { schoolId: "a", studentIds: ["e"] }, "users/compte": { role: "parent", schoolId: "a", parentId: "par", status: "active" },
+  [`biometricPersonNumbers/${enrollmentId("a", "student", "e")}`]: { schoolId: "a", personType: "student", personId: "e", firstCardAt: "2026-12-01T06:00:00.000Z" },
   "biometricPersonNumbers/a__12": { schoolId: "a", number: "12", personType: "student", personId: "e" },
   "biometricTerminals/t": { terminalId: "t", schoolId: "a", serialNumber: "SN-A-001", status: "connected", firstSync: { schoolId: "a", at: "2026-12-01T06:00:00Z" } }, "biometricTerminalKeys/t": { terminalId: "t", schoolId: "a", status: "active", keyHash: hashTerminalKey(KEY) },
   "biometricPassages/vrai": { ...year, terminalId: "t", personType: "student", personId: "autre", localDate: DAY, localTime: "07:10", receivedAt: "2026-12-01T06:00:00Z", outcome: "present", flags: [] },
@@ -104,13 +105,5 @@ describe("P5 : passage après la fin des cours", () => {
   it("fin des cours : à la minute près ; inconnue sans horaire ni heure d'arrivée", () => {
     expect([classEnd({ end: "12:30" }, null), classEnd(null, "07:30"), classEnd(null, null)]).toEqual(["12:30", "12:30", null]);
     expect([afterClasses("12:30", "12:30"), afterClasses("12:31:00", "12:30"), afterClasses("20:00", null)]).toEqual([false, true, false]);
-  });
-});
-describe("Choix isolés, en attente du oui", () => {
-  it("V7 — une coupure courte met encore « À vérifier » ; V8 — une seule alerte pour toute la panne", () => {
-    const cuts = [{ from: 0, to: 5 * 60_000 }, { from: 0, to: 15 * 60_000 }];
-    expect([CHOICES.shortCutToVerify, CHOICES.alertEveryDay]).toEqual([true, false]);
-    expect(cutsForVerdict(cuts)).toEqual(cuts);
-    try { CHOICES.shortCutToVerify = false; expect(cutsForVerdict(cuts)).toEqual([cuts[1]]); } finally { CHOICES.shortCutToVerify = true; }
   });
 });
