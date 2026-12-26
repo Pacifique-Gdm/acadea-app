@@ -140,6 +140,11 @@ describe("choix P1 à P9 : à un seul endroit, réponses de Pacifique (26/12/202
     expect(on(["07:20", "08:30"], {}, extra)).toEqual(["08:30"]);
     expect(on(["07:20", "15:00"], {}, extra)).toEqual(["15:00"]);
   });
+  it("P5 — passage après la fin, seul ou après l'arrivée : aucun départ, donc aucun message de départ", () => {
+    expect(on(["12:45"], {})).toEqual([]);
+    expect(on(["07:20", "12:45"], {})).toEqual([]);
+    expect(on(["12:45"], {}, { presence: { status: "present", at: "10:05" } })).toEqual([]);
+  });
   it("P6 — aucune heure de fin connue : à la main seulement", () => {
     expect(on(["07:20", "10:40"], {}, { end: null })).toEqual([]);
     expect(on(["07:20", "10:40"], {}, { end: null, manual: { time: "10:40", reason: "Malade" } })).toEqual(["10:40"]);

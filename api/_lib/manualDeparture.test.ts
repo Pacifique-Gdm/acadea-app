@@ -109,7 +109,8 @@ describe("P8 — annuler un départ noté par erreur", () => {
     await save(db, dd);
     await expect(cancel(db, dd, "mireille")).resolves.toEqual({ cancelled: true });
     expect((await departures(db, rows)).size).toBe(0);
-    expect(rows.get(`staffAttendance/departure__a__${DAY}__student__mireille`)).toMatchObject({ time: "10:40", cancelledBy: "dd" });
+    expect(rows.get(`staffAttendance/departure__a__${DAY}__student__mireille`)).toMatchObject({ time: "10:40", cancelledBy: "dd", cancelledByName: "dd", cancelledAt: `${DAY}T16:40:00.000Z` });
+    expect([...rows.keys()].some((key) => key.startsWith("notifications/"))).toBe(false);
     expect(JSON.stringify(rows.get("attendance/mireille"))).toBe(before);
     await expect(cancel(db, dd, "mireille")).rejects.toMatchObject({ statusCode: 404 });
     await expect(save(db, dd, { time: "11:00", reason: "Malade" })).resolves.toMatchObject({ created: 1, existing: 0 });
