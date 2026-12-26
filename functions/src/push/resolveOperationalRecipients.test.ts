@@ -41,6 +41,17 @@ describe("résolution des notifications opérationnelles", () => {
     }
   });
 
+  it("absence constatée par le terminal : envoyée au parent sans fiche ; une fiche existe : aucune alerte", async () => {
+    const observed = { ...attendance, source: "terminal" }, repo = repository();
+    await expect(resolveOperationalRecipients(observed, repo)).resolves.toBeNull();
+    repo.getAttendance.mockResolvedValue(null as never);
+    expect((await resolveOperationalRecipients(observed, repo))?.recipients.map((item) => item.userId)).toEqual(["parent-user"]);
+    // Sans fiche : refusé si ce n'est pas une absence constatée, et toujours pour un autre parent, élève ou école.
+    await expect(resolveOperationalRecipients(attendance, repo)).resolves.toBeNull();
+    await expect(resolveOperationalRecipients({ ...observed, event: "student_late" }, repo)).resolves.toBeNull();
+    for (const change of [{ studentId: "other" }, { schoolId: "other" }, { schoolYearId: "other" }, { parentId: "other" }]) await expect(resolveOperationalRecipients({ ...observed, ...change }, repo)).resolves.toBeNull();
+  });
+
   it("valide la sanction exacte et la relation Parent-élève", async () => {
     const result = await resolveOperationalRecipients({ id: "notif-d", module: "discipline", event: "discipline_incident_created", disciplineSanctionId: "sanction-a", studentId: "student-a", parentId: "parent-a", schoolId: "school-a", schoolYearId: "year-a" }, repository());
     expect(result?.event).toBe("discipline_incident_created");

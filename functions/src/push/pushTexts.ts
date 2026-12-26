@@ -24,14 +24,17 @@ function agree(context: PushContext, masculine: string, feminine: string, neutra
   return context.sex === "M" ? masculine : context.sex === "F" ? feminine : neutral;
 }
 
-export function pushText(kind: PushKind, context: PushContext, extra: { title?: unknown } = {}) {
+export function pushText(kind: PushKind, context: PushContext, extra: { title?: unknown; date?: unknown; observed?: boolean } = {}) {
   const s = school(context), c = child(context);
+  // Avec la date, l'alerte reste vraie même reçue le lendemain (téléphone éteint, coupure de l'école).
+  const day = typeof extra.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(extra.date) ? `le ${extra.date.split("-").reverse().join("/")}` : "aujourd'hui";
   switch (kind) {
     case "payment_recorded": return { title: `${s} — Paiement reçu`, body: `Un paiement a été enregistré pour ${c}. Touchez pour voir le reçu.` };
     case "payment_corrected": return { title: `${s} — Paiement corrigé`, body: `Un paiement de ${c} a été corrigé. Touchez pour voir le détail.` };
     case "payment_cancelled": return { title: `${s} — Paiement annulé`, body: `Un paiement de ${c} a été annulé. Touchez pour voir le détail.` };
-    case "student_absent": return { title: `${s} — Absence`, body: `${upperFirst(c)} a été ${agree(context, "noté absent", "notée absente", "noté(e) absent(e)")} aujourd'hui.` };
-    case "student_late": return { title: `${s} — Retard`, body: `${upperFirst(c)} est ${agree(context, "arrivé", "arrivée", "arrivé(e)")} en retard aujourd'hui.` };
+    case "student_absent": if (extra.observed) return { title: `${s} — Absence`, body: `${upperFirst(c)} n'est pas ${agree(context, "arrivé", "arrivée", "arrivé(e)")} à l'école ${day}.` };
+      return { title: `${s} — Absence`, body: `${upperFirst(c)} a été ${agree(context, "noté absent", "notée absente", "noté(e) absent(e)")} ${day}.` };
+    case "student_late": return { title: `${s} — Retard`, body: `${upperFirst(c)} est ${agree(context, "arrivé", "arrivée", "arrivé(e)")} en retard ${day}.` };
     case "discipline_incident_created": return { title: `${s} — Information discipline`, body: `Une information concernant ${c} est disponible.` };
     case "announcement_published": return { title: `${s} — Nouvelle annonce`, body: clean(extra.title, 160) || "Une nouvelle annonce est disponible." };
     case "grades_published": return { title: `${s} — Nouvelles notes`, body: `Les notes de ${c} ont été publiées.` };

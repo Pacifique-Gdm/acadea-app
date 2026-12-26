@@ -12,6 +12,10 @@ describe("lot 25 : textes des notifications push", () => {
   it("absence et retard s'accordent avec le sexe de l'élève (forme « (e) » s'il est inconnu)", () => {
     expect(pushText("student_absent", { ...context, firstName: "Jean", sex: "M" }).body).toBe("Jean a été noté absent aujourd'hui.");
     expect(pushText("student_late", { schoolName: "C.S Fictif", firstName: "Alex" }).body).toBe("Alex est arrivé(e) en retard aujourd'hui.");
+    // 26/12/2026 : avec la date, l'alerte reste vraie même reçue le lendemain.
+    expect(pushText("student_late", { firstName: "Grâce", sex: "F" }, { date: "2026-12-15" }).body).toBe("Grâce est arrivée en retard le 15/12/2026.");
+    expect(pushText("student_absent", { firstName: "Jean", sex: "M" }, { date: "2026-12-15" }).body).toBe("Jean a été noté absent le 15/12/2026.");
+    expect(pushText("student_absent", { firstName: "Jean", sex: "M" }, { date: "2026-12-15", observed: true }).body).toBe("Jean n'est pas arrivé à l'école le 15/12/2026.");
   });
   it("sanction : jamais le motif ; annonce : son titre", () => {
     expect(pushText("discipline_incident_created", context)).toEqual({ title: "C.S Fictif — Information discipline", body: "Une information concernant Grâce est disponible." });

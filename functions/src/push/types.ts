@@ -98,6 +98,9 @@ export type OperationalNotificationRecord = {
   parentId?: string;
   studentId?: string;
   attendanceId?: string;
+  attendanceDate?: string;
+  /** « terminal » : absence constatée à la fin de la vacation, sans fiche de présence. */
+  source?: string;
   disciplineSanctionId?: string;
   announcementId?: string;
   audienceRoles?: string[];
