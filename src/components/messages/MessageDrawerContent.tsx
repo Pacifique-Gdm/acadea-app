@@ -50,6 +50,8 @@ export function MessageDrawerContent({
   loading = false,
   focusedMessageId,
   onOpenAvailabilityRequests,
+  onOpenArrivalTime,
+  onOpenUnregisteredStudents,
   onOpenPublishedGrades,
   onOpenDepartures,
 }: {
@@ -65,6 +67,8 @@ export function MessageDrawerContent({
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  onOpenArrivalTime?: () => void;
+  onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
   onOpenDepartures?: () => void;
 }) {
@@ -339,6 +343,12 @@ export function MessageDrawerContent({
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité
           </button>
+        )}
+        {item.notification.event === "arrival_time_missing" && onOpenArrivalTime && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenArrivalTime}>Régler l'heure d'arrivée</button>
+        )}
+        {item.notification.event === "roll_call_list" && Boolean(item.notification.unregistered) && onOpenUnregisteredStudents && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenUnregisteredStudents}>Voir les élèves à enregistrer</button>
         )}
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>

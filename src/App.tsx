@@ -1459,6 +1459,8 @@ export default function App() {
         MessagesModuleComponent={MessagesModule}
         createId={uid}
         selectAttendanceSettingsForYear={selectAttendanceSettingsForYear}
+        startWithArrivalTime={pendingOperationalPush.kind === "arrival-time"}
+        onArrivalTimeOpened={dismissOperationalPush}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
         renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={currentSchool} year={selectedYear} />}
       />

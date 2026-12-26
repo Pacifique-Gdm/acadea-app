@@ -2,6 +2,7 @@
 // seulement sur un envoi SANS passage (sa file est vide). Écrit par le serveur seulement, dans l'espace
 // « biometricTerminalCoverage » (règle générale « tout refuser »), une fiche par terminal. Aucun montant, aucune présence.
 import { mergeRanges } from "./presenceRules.js";
+import { SILENCE_MS } from "./presenceVerdict.js";
 
 export const COMPLETE_FROM_HEADER = "x-acadea-complete-from";
 export const COMPLETE_UNTIL_HEADER = "x-acadea-complete-until";
@@ -64,6 +65,8 @@ const LAST_CHECK_MS = 12 * 60_000;
 function outageOf(prior, report, nowIso) {
   const { downSince, back } = prior, kept = back ? { back } : {};
   if (report.state === "unreachable") return { downSince: downSince ?? nowIso, ...kept };
+  // V4 : premier état après un silence complet. Le retour est l'heure de ce contact.
+  if (report.state === "ok" && !downSince && prior.stateAt && Date.parse(nowIso) - Date.parse(prior.stateAt) >= SILENCE_MS) return { back: { from: prior.stateAt, seenAt: nowIso, at: nowIso } };
   if (report.state !== "ok" || !downSince) return { ...(downSince ? { downSince } : {}), ...kept };
   const to = Math.max(0, ...report.unreachable.map((item) => item.to)), sure = to > Date.parse(downSince) && Date.parse(nowIso) - to <= LAST_CHECK_MS;
   return { back: { from: downSince, seenAt: nowIso, at: sure ? new Date(to).toISOString() : null } };
@@ -82,6 +85,12 @@ export async function recordTerminalCoverage({ db, terminalId, schoolId, report,
       state: report.state ?? prior.state ?? null, stateAt: report.state ? nowIso : prior.stateAt ?? null, ...outageOf(prior, report, nowIso),
     });
   });
+}
+
+/** Dernier signe de vie, quel qu'il soit : état, passages ou simple contact d'un appareil ; null = jamais. */
+export function contactOf(terminal, stateAt) {
+  const times = [stateAt, terminal.lastSyncAt, ...Object.values(terminal.keyDevices ?? {}).map((device) => device?.lastContactAt)].map((value) => (typeof value === "string" ? Date.parse(value) : NaN)).filter(Number.isFinite);
+  return times.length ? Math.max(...times) : null;
 }
 
 /** Une fiche lue, prête pour terminalProof : heures en millisecondes. */

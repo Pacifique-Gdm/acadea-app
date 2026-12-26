@@ -1,5 +1,6 @@
 // Présence des élèves et message du verdict aux parents (règles définitives, Pacifique, 25 et 26/12/2026) : un essai par cas.
 import { describe, expect, it } from "vitest";
+import { enrollmentId } from "./biometricSync.js";
 import { computePrefectDashboard } from "./prefectDashboard.js";
 import { requestPresenceRound, runPresenceRound } from "./presenceRound.js";
 import { readStudentPresence } from "./studentPresence.js";
@@ -22,7 +23,7 @@ function fakeDb(seed: Record<string, Row>) {
 }
 const year = { schoolId: "a", schoolYearId: "y" };
 const student = (id: string, className: string, extra: Row = {}) => ({ [`students/${id}`]: { ...year, nom: id.toUpperCase(), prenom: "Fictif", className, status: "ACTIVE", parentId: `par-${id}`, sexe: "F", ...extra },
-  [`parents/par-${id}`]: { schoolId: "a", studentIds: [id] }, [`biometricPersonNumbers/${id}`]: { schoolId: "a", personType: "student", personId: id, last: { localDate: "2026-12-14" } } });
+  [`parents/par-${id}`]: { schoolId: "a", studentIds: [id] }, [`biometricPersonNumbers/${enrollmentId("a", "student", id)}`]: { schoolId: "a", personType: "student", personId: id, last: { localDate: "2026-12-14" } } });
 const passage = (personId: string | null, localTime: string, extra: Row = {}) => ({ ...year, terminalId: "t", personType: personId ? "student" : null, personId, localDate: DAY, localTime, occurredAt: `${DAY}T${localTime}`, receivedAt: `${DAY}T18:00:00Z`, outcome: "present", flags: [], ...extra });
 const covered = (to: number, unreachable: Row[] = []) => ({ terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: new Date(to).toISOString() }], unreachable, state: "ok" });
 const record = (id: string, status: string, source = "manual", day = DAY) => ({ [`attendance/attendance__a__y__${id}__${day}`]: { ...year, studentId: id, attendanceDate: day, status, source } });
@@ -58,7 +59,7 @@ describe("Présence des élèves", () => {
     expect(await week(pause, at("17:10"))).toEqual({ mat: "paused", vu: "present", soir: "absent" });
   });
   it("heures de cours pas réglées, ou école sans terminal : jamais « Absent »", async () => {
-    expect(await week({ "schedulePeriods/m": { ...year, active: false } }, at("17:10"))).toMatchObject({ mat: "unknown_hours", soir: "absent" });
+    expect(await week({ "schedulePeriods/m": { ...year, active: false } }, at("17:10"))).toMatchObject({ mat: "to_verify", soir: "absent" });
     expect(await week({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }, at("17:10"))).toMatchObject({ mat: "waiting" });
   });
   it("samedi : cours seulement pour les sections où il est réglé ; ailleurs, jamais « Absent »", async () => {
@@ -124,8 +125,7 @@ describe("Message du verdict aux parents", () => {
   it("à vérifier, vacances, parent d'un autre élève, autre école : aucun message ; jamais vu par le terminal : V3", async () => {
     expect(await store({ "biometricPassages/2": passage("mat", "07:20", { outcome: "to_check" }) }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store(pause).send(at("12:40"))).toEqual({});
-    // V3 attend le oui : en attendant, un élève sans empreinte ni carte suit la règle 5.5 (absent).
-    expect(await store({ "biometricPersonNumbers/mat": { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual({ mat: "absent", vu: "present" });
+    expect(await store({ [`biometricPersonNumbers/${enrollmentId("a", "student", "mat")}`]: { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store({ "parents/par-mat": { schoolId: "a", studentIds: ["autre"] } }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store({ "parents/par-mat": { schoolId: "b", studentIds: ["mat"] } }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store({ "users/compte-mat": { role: "parent", schoolId: "b", parentId: "par-mat", status: "active" } }).send(at("12:40"))).toEqual({ vu: "present" });

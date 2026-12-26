@@ -84,6 +84,8 @@ type HeaderComponentProps = {
   onRealtimeNotifications: (notifications: AppNotification[]) => void;
   onRealtimeMessages: (messages: Message[]) => void;
   onOpenDepartures: () => void;
+  onOpenArrivalTime: () => void;
+  onOpenUnregisteredStudents: () => void;
 };
 
 type DisciplineBottomNavigationComponentProps = {
@@ -124,6 +126,8 @@ export function DisciplinePortal({
   selectAttendanceSettingsForYear,
   maxValveDocumentBytes,
   renderPublishedTimetable,
+  startWithArrivalTime = false,
+  onArrivalTimeOpened,
 }: {
   user: AppUser;
   data: AppData;
@@ -145,6 +149,8 @@ export function DisciplinePortal({
   selectAttendanceSettingsForYear: (settings: AttendanceSettings[], schoolId: string, schoolYearId: string) => AttendanceSettings | undefined;
   maxValveDocumentBytes: number;
   renderPublishedTimetable?: () => ReactNode;
+  startWithArrivalTime?: boolean;
+  onArrivalTimeOpened?: () => void;
 }) {
   const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>("status");
   // Lot « Présence rapide » : une fois ouvert, l'onglet Présence reste en mémoire (caché quand on change d'onglet).
@@ -177,11 +183,14 @@ export function DisciplinePortal({
   }, [school.id, year.id, user.id, user.role, user.section, user.sectionIds, isRefreshing]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newSanctionOpen, setNewSanctionOpen] = useState(false);
-  const [presenceDeskOpen, setPresenceDeskOpen] = useState(false);
+  /** « unregistered » : ouvert par la notification, sur les élèves pas encore enregistrés au terminal. */
+  const [presenceDeskOpen, setPresenceDeskOpen] = useState<boolean | "unregistered">(false);
   const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeDisciplineTab === "menu");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(false);
+  // Alerte du téléphone « Heure d'arrivée à régler » : le réglage s'ouvre tout de suite.
+  const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(startWithArrivalTime);
+  useEffect(() => { if (startWithArrivalTime) onArrivalTimeOpened?.(); }, [startWithArrivalTime, onArrivalTimeOpened]);
   const [disciplineValvesOpen, setDisciplineValvesOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -731,6 +740,8 @@ export function DisciplinePortal({
           updateData({ messages: mergeMessagesById(data.messages, messages) }, { persist: false });
         },
         onOpenDepartures: () => setActiveDisciplineTab("attendance"),
+        onOpenArrivalTime: () => setAttendanceSettingsOpen(true),
+        onOpenUnregisteredStudents: () => setPresenceDeskOpen("unregistered"),
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {feedback && <p className={`rounded border p-3 text-sm font-semibold ${feedbackTone}`}>{feedback}</p>}
@@ -792,7 +803,7 @@ export function DisciplinePortal({
       />
       {presenceDeskOpen && (
         <AdminDrawer title="Empreintes et Cartes · Élèves" width="full" shortTitle="Empreintes et Cartes" onClose={() => setPresenceDeskOpen(false)} closeLabel="Fermer Empreintes et Cartes">
-          <PresenceDeskPage schoolId={school.id} scope="students" />
+          <PresenceDeskPage schoolId={school.id} scope="students" startUnregistered={presenceDeskOpen === "unregistered"} />
         </AdminDrawer>
       )}
       {newSanctionOpen && (

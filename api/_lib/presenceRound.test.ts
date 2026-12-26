@@ -1,5 +1,6 @@
 // Tour des présences (décisions définitives de Pacifique, 26/12/2026) : un essai par détail, avec son numéro.
 import { describe, expect, it } from "vitest";
+import { enrollmentId } from "./biometricSync.js";
 import { reminderDue } from "./firstCourseReminder.js";
 import { requestPresenceRound, runPresenceRound, runPresenceRounds } from "./presenceRound.js";
 import { recordTerminalCoverage } from "./terminalCoverage.js";
@@ -24,6 +25,8 @@ function fakeDb(seed: Record<string, Row>) {
 const year = { schoolId: "a", schoolYearId: "y" };
 const pupil = (id: string, prenom: string, sexe: string, className: string, parentId = `par-${id}`) => ({ [`students/${id}`]: { ...year, nom: "FICTIF", prenom, className, status: "ACTIVE", parentId, sexe } });
 const parent = (id: string, studentIds: string[], userId = `compte-${id}`) => ({ [`parents/${id}`]: { schoolId: "a", studentIds }, [`users/${userId}`]: { role: "parent", schoolId: "a", parentId: id, status: "active" } });
+/** Élève déjà enregistré au terminal (carte). */
+const card = (id: string) => ({ [`biometricPersonNumbers/${enrollmentId("a", "student", id)}`]: { schoolId: "a", personType: "student", personId: id, firstCardAt: "2026-12-01T06:00:00.000Z" } });
 const passage = (personId: string, localTime: string, extra: Row = {}) => ({ ...year, terminalId: "t", personType: "student", personId, localDate: DAY, localTime, receivedAt: `${DAY}T08:00:00Z`, outcome: "present", flags: [], ...extra });
 const record = (id: string, status: string, source = "manual", day = DAY) => ({ [`attendance/attendance__a__y__${id}__${day}`]: { ...year, studentId: id, attendanceDate: day, status, source } });
 const PRIMARY = "1ère année primaire", SECONDARY = "1ère Humanité";
@@ -38,6 +41,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
   "schedulePeriods/r": { ...year, startTime: "09:40", endTime: "10:00", type: "recess", active: true, vacation: "morning", dayScope: "weekdays" },
   "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30" },
+  ...card("mireille"), ...card("jonathan"),
   ...pupil("mireille", "Mireille", "F", PRIMARY), ...parent("par-mireille", ["mireille"]), ...pupil("jonathan", "Jonathan", "M", PRIMARY), ...parent("par-jonathan", ["jonathan"]),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T07:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
   "biometricPassages/1": passage("mireille", "07:22"), ...record("mireille", "present", "biometric"),
@@ -50,7 +54,7 @@ function school(extra: Record<string, Row> = {}) {
   const terminal = (time: string, state = "ok", until = time, day = DAY) => rows.set("biometricTerminalCoverage/t", { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: new Date(at(until, day)).toISOString() }], unreachable: [], state, stateAt: new Date(at(time, day)).toISOString(), ...(state === "unreachable" ? { downSince: new Date(at(time, day) - 20 * 60_000).toISOString() } : {}) });
   const notes = (event: string) => [...rows.entries()].filter(([key, row]) => key.startsWith("notifications/") && row.event === event).map(([, row]) => row);
   const texts = (event: string) => Object.fromEntries(notes(event).map((row) => [row.recipientUserId, row.body]));
-  const round = async (time: string, { state = "ok", until = time, day = DAY, force = false } = {}) => { terminal(time, state, until, day); return runPresenceRound({ db, schoolId: "a", nowMs: at(time, day), force } as never); };
+  const round = async (time: string, { state = "ok", until = time, day = DAY, force = null as string | null } = {}) => { terminal(time, state, until, day); return runPresenceRound({ db, schoolId: "a", nowMs: at(time, day), force } as never); };
   const down = (time: string) => round(time, { state: "unreachable", until: "07:00" });
   const verdicts = () => texts("attendance_verdict");
   return { rows, db, round, down, notes, texts, verdicts, set: (more: Record<string, Row>) => Object.entries(more).forEach(([key, row]) => rows.set(key, row)) };
@@ -137,7 +141,7 @@ describe("Panne d'au moins 15 minutes, puis retour (2.6 à 2.9)", () => {
   });
   it("2.7 — panne déjà finie, annoncée après coup : aucune alerte, mais « À vérifier » au verdict", async () => {
     const { says, tour, span, texts, verdicts } = live();
-    await says("09:40", "ok", [span("08:00", "09:35")]); await tour("09:50"); await tour("11:50");
+    await says("09:40", "ok", [span("08:00", "09:35")]); await tour("09:50"); await says("11:20", "ok"); await tour("11:50");
     expect([texts("terminal_down"), texts("terminal_back")]).toEqual([{}, {}]);
     expect(verdicts()).toEqual({ "compte-par-mireille": MIREILLE });
     expect(names(texts("roll_call_reminder"))).toEqual(["dd", "dp"]);
@@ -193,14 +197,6 @@ describe("Verdict et message aux parents (5 et 6)", () => {
     await round("11:50");
     expect(verdicts()).toEqual({ "compte-par-mireille": MIREILLE, "compte-par-jonathan": JONATHAN });
   });
-  it("5.3 et V1 — présence manuelle après le verdict : l'écran est corrigé, aucun second message", async () => {
-    const { round, verdicts, notes, set } = school();
-    await round("11:50");
-    set(record("jonathan", "present"));
-    await round("12:00", { force: true }); await round("13:30");
-    expect(verdicts()["compte-par-jonathan"]).toBe(JONATHAN);
-    expect(notes("attendance_verdict")).toHaveLength(2);
-  });
   it("5.4 et 6.2 — présence notée à la main avant le verdict : présent, sans heure", async () => {
     const { round, verdicts } = school(record("jonathan", "present"));
     await round("11:50");
@@ -254,17 +250,9 @@ describe("Une seule notification par parent (6.5)", () => {
     expect(verdicts()).toEqual({ "compte-par": "Mireille : présente · Jonathan : absent" });
     expect(notes("attendance_verdict")).toHaveLength(1);
   });
-  it("V2 (attend le oui) — enfants aux heures de fin différentes : un seul message, au dernier verdict", async () => {
-    const { round, verdicts, notes } = school({ ...family, ...pupil("jonathan", "Jonathan", "M", SECONDARY, "par") });
-    await round("11:50"); expect(verdicts()).toEqual({});
-    await round("16:20"); await round("17:00");
-    expect(verdicts()).toEqual({ "compte-par": "Mireille : présente · Jonathan : absent" });
-    expect(notes("attendance_verdict")).toHaveLength(1);
-  });
-  it("6.5 et 5.7 — un enfant « À vérifier » : jamais « absent » ; l'autre est annoncé à la fin des cours, une seule fois", async () => {
+  it("6.5 et 5.7 — un enfant « À vérifier » : jamais « absent » ; l'autre est annoncé tout de suite, une seule fois", async () => {
     const { down, verdicts, notes } = school(family);
-    await down("11:50"); await down("12:10"); expect(verdicts()).toEqual({});
-    await down("12:30"); await down("14:00");
+    await down("11:50"); await down("12:10"); await down("14:00");
     expect(verdicts()).toEqual({ "compte-par": MIREILLE });
     expect(notes("attendance_verdict")).toHaveLength(1);
   });
@@ -278,6 +266,125 @@ describe("Une seule notification par parent (6.5)", () => {
     const { round, verdicts } = school({ "parents/par-jonathan": { schoolId: "a", studentIds: ["autre"] }, "users/compte-par-mireille": { role: "parent", schoolId: "a", parentId: "par-mireille", status: "inactive" }, "users/voleur": { role: "parent", schoolId: "b", parentId: "par-mireille" } });
     await round("11:50");
     expect(verdicts()).toEqual({});
+  });
+});
+
+describe("Réponses définitives de Pacifique (V1 à V8)", () => {
+  const bodies = (rows: Row[]) => rows.map((row) => row.body);
+  const family = { ...pupil("mireille", "Mireille", "F", PRIMARY, "par"), ...pupil("jonathan", "Jonathan", "M", PRIMARY, "par"), ...parent("par", ["mireille", "jonathan"]) };
+  it("V1 — correction manuelle après le verdict : dans les deux sens, un message par changement ; correction identique : rien", async () => {
+    const { db, round, notes, set } = school();
+    await round("11:50");
+    const note = async (id: string, status: string, time: string) => { set(record(id, status)); await requestPresenceRound({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", date: DAY, studentIds: [id] }, nowMs: at(time) } as never); };
+    await note("jonathan", "absent", "11:52"); await note("mireille", "present", "11:53");
+    expect(notes("attendance_verdict")).toHaveLength(2);
+    await note("jonathan", "present", "11:55"); await round("12:05"); await note("jonathan", "present", "12:06");
+    await note("mireille", "absent", "12:08"); await note("jonathan", "absent", "12:10"); await note("jonathan", "present", "12:12");
+    expect(bodies(notes("attendance_verdict").slice(2))).toEqual(["Correction — Jonathan est présent aujourd'hui.", "Correction — Mireille est absente aujourd'hui.", "Correction — Jonathan est absent aujourd'hui.", "Correction — Jonathan est présent aujourd'hui."]);
+  });
+  it("V1 — demande perdue ou présence faite hors connexion : la correction part au tour suivant, jamais en double", async () => {
+    const lost = school(); await lost.round("11:50"); lost.set(record("jonathan", "present"));
+    await lost.round("12:00"); expect(lost.notes("attendance_verdict")).toHaveLength(2);
+    await lost.round("12:50"); await lost.round("13:20"); expect(bodies(lost.notes("attendance_verdict").slice(2))).toEqual(["Correction — Jonathan est présent aujourd'hui."]);
+    const offline = school(); await offline.round("11:50"); await offline.round("15:00");
+    offline.set({ ...record("jonathan", "present"), "biometricTerminalCoverage/presence-recheck__a": { schoolId: "a", dates: { [DAY]: new Date(at("18:03")).toISOString() } } });
+    await offline.round("18:10"); await offline.round("18:20"); expect(bodies(offline.notes("attendance_verdict").slice(2))).toEqual(["Correction — Jonathan est présent aujourd'hui."]);
+  });
+  it("V1 — premier jour de l'école : une correction ne fait pas partir les verdicts d'avant le démarrage", async () => {
+    const { rows, round, set, verdicts } = school();
+    rows.delete("biometricTerminalCoverage/presence-round__a");
+    await round("15:00"); set(record("jonathan", "present")); await round("15:05", { force: DAY }); await round("16:10");
+    expect(verdicts()).toEqual({});
+  });
+  it("V2 — verdicts à des heures différentes : un message à chaque verdict, le matin n'attend pas l'après-midi", async () => {
+    const { round, notes } = school({ ...family, ...pupil("jonathan", "Jonathan", "M", SECONDARY, "par") });
+    await round("11:50"); expect(bodies(notes("attendance_verdict"))).toEqual([MIREILLE]);
+    await round("16:20"); await round("17:00"); expect(bodies(notes("attendance_verdict"))).toEqual([MIREILLE, JONATHAN]);
+  });
+  it("V2 — même heure de verdict, données d'un enfant reçues au tour suivant : un seul message ; 20 minutes d'attente au plus", async () => {
+    const soon = school(family);
+    await soon.round("11:50", { until: "11:45" }); expect(soon.notes("attendance_verdict")).toEqual([]);
+    await soon.round("12:00"); expect(bodies(soon.notes("attendance_verdict"))).toEqual(["Mireille : présente · Jonathan : absent"]);
+    const long = school(family);
+    for (const time of ["11:50", "12:00", "12:10", "12:20"]) await long.round(time, { until: "11:45" });
+    expect(bodies(long.notes("attendance_verdict"))).toEqual([MIREILLE]);
+  });
+  it("V2 et V5 — un enfant « Excusé » ou « À vérifier » ne retarde ni ne cache la nouvelle de l'autre", async () => {
+    const excused = school({ ...family, ...record("jonathan", "excused") }); await excused.round("11:50");
+    expect(bodies(excused.notes("attendance_verdict"))).toEqual([MIREILLE]);
+    const verify = school({ ...family, "biometricPassages/2": passage("jonathan", "07:20", { outcome: "to_check" }) }); await verify.round("11:50");
+    expect(bodies(verify.notes("attendance_verdict"))).toEqual([MIREILLE]);
+  });
+  it("V3 — élève pas encore enregistré : liste à part au Directeur de discipline, « À vérifier », aucun message sans présence manuelle", async () => {
+    const { rows, db, round, notes, texts, verdicts, set } = school({ ...pupil("nouveau", "Alex", "M", PRIMARY), ...parent("par-nouveau", ["nouveau"]) });
+    await round("10:00"); await round("10:10");
+    const body = "1 élève sans passage au terminal, à vérifier en classe. 1ère année primaire : FICTIF Jonathan.\n1 élève pas encore enregistré au terminal (empreinte ou carte) : à enregistrer vite. 1ère année primaire : FICTIF Alex.";
+    expect(texts("roll_call_list")).toEqual({ dd: body, dp: body }); expect(notes("roll_call_list")[0]).toMatchObject({ unregistered: 1 });
+    await round("11:50"); expect(Object.keys(verdicts()).sort()).toEqual(["compte-par-jonathan", "compte-par-mireille"]);
+    expect(texts("roll_call_reminder").dd).toContain("FICTIF Alex");
+    const week = await readStudentPresence({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [DAY] }, nowMs: at("11:55") } as never) as { groups: { students: string[]; days: Record<string, string> }[] };
+    expect(week.groups.find((group) => group.students.includes("nouveau"))?.days[DAY]).toBe("to_verify");
+    set(record("nouveau", "absent")); await round("12:00", { force: DAY }); expect(verdicts()["compte-par-nouveau"]).toBe("Alex est absent aujourd'hui.");
+    // Le lendemain, il en reste : la liste revient ; une fois enregistré, il n'y est plus.
+    await round("10:00", { day: "2026-12-16" }); expect(notes("roll_call_list").at(-1)?.unregistered).toBe(1);
+    for (const [key, row] of Object.entries(card("nouveau"))) rows.set(key, row);
+    await round("10:00", { day: "2026-12-17" }); expect(notes("roll_call_list").at(-1)?.unregistered).toBeUndefined();
+  });
+  /** Vraies fiches : ok(heure) = Sync donne l'état ; tour(heure) = le programme de 10 minutes. */
+  const live = (extra: Record<string, Row> = {}) => {
+    const one = school(extra), tour = (time: string, day = DAY) => runPresenceRound({ db: one.db, schoolId: "a", nowMs: at(time, day) } as never);
+    const says = async (time: string, state = "ok", day = DAY) => { await recordTerminalCoverage({ db: one.db, terminalId: "t", schoolId: "a", nowIso: new Date(at(time, day)).toISOString(), report: { state, covered: { from: at("07:00", "2026-12-10"), to: at(time, day) }, unreachable: [] } } as never); await tour(time, day); };
+    return { ...one, tour, says };
+  };
+  const WARNED = ["admin", "dd", "de", "dp", "sec"];
+  it("V4 — silence complet : alerte après 45 minutes aux 4 rôles, « À vérifier » au verdict, puis un seul retour", async () => {
+    const { says, tour, texts, notes, verdicts } = live();
+    await says("08:20"); await tour("09:00"); expect(texts("terminal_down")).toEqual({});
+    await tour("09:10"); await tour("09:20");
+    expect(Object.keys(texts("terminal_down")).sort()).toEqual(WARNED); expect(notes("terminal_down")).toHaveLength(5);
+    expect(texts("terminal_down").dd).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation (vers 10 h 00).");
+    await tour("11:50"); expect(verdicts()).toEqual({ "compte-par-mireille": MIREILLE }); expect(texts("roll_call_reminder").dd).toContain("Jonathan");
+    await says("12:12"); await tour("12:20");
+    expect(texts("terminal_back").dd).toBe("Le terminal fonctionne de nouveau depuis 12 h 12."); expect(notes("terminal_back")).toHaveLength(5);
+    expect(verdicts()["compte-par-jonathan"]).toBe(JONATHAN);
+  });
+  it("V4 — la nuit ne compte pas ; version d'Acadéa Sync sans état régulier : aucune alerte", async () => {
+    const quiet = { "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-14T16:30:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } } };
+    const night = live(quiet); await night.says("17:30", "ok", "2026-12-14");
+    await night.tour("07:40"); await night.tour("08:10"); expect(night.texts("terminal_down")).toEqual({});
+    await night.tour("08:20"); expect(Object.keys(night.texts("terminal_down")).sort()).toEqual(WARNED);
+    const old = live(); for (const time of ["08:00", "09:00", "11:00", "12:20"]) await old.tour(time); expect(old.texts("terminal_down")).toEqual({});
+  });
+  it("V4 — des passages arrivent encore : ce n'est pas un silence", async () => {
+    const { rows, says, tour, texts } = live(); await says("08:00");
+    rows.set("biometricTerminals/t", { ...rows.get("biometricTerminals/t"), lastSyncAt: new Date(at("08:40")).toISOString() });
+    await tour("09:00"); await tour("09:20"); expect(texts("terminal_down")).toEqual({});
+  });
+  it("V6 — ni horaire ni heure d'arrivée : « À vérifier », aucun verdict, un rappel par jour de cours au Directeur de discipline", async () => {
+    const { db, round, texts, notes, verdicts } = school({ ...NO_HOURS, "attendanceSettings/attendance-settings__a__y": year });
+    await round("08:00"); await round("08:10"); await round("11:50"); await round("15:00");
+    expect(Object.keys(texts("arrival_time_missing")).sort()).toEqual(["dd", "dp", "ds"]); expect(notes("arrival_time_missing")).toHaveLength(3);
+    expect(texts("arrival_time_missing").dp).toBe("L'heure d'arrivée n'est pas réglée pour 1ère année primaire. Réglez-la : sans elle, aucun verdict ni message aux parents.");
+    expect(verdicts()).toEqual({});
+    const week = await readStudentPresence({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [DAY] }, nowMs: at("12:00") } as never) as { groups: { students: string[]; days: Record<string, string> }[] };
+    expect(week.groups.find((group) => group.students.includes("jonathan"))?.days[DAY]).toBe("to_verify");
+    await round("08:00", { day: "2026-12-16" }); expect(notes("arrival_time_missing")).toHaveLength(6);
+  });
+  it("V7 — coupure de moins de 15 minutes : verdict normal si TOUTES les données sont reçues ; sinon, ou si elle est longue, « À vérifier »", async () => {
+    const after = async (minutes: number, until: string) => {
+      const one = school(); one.rows.set("biometricTerminalCoverage/t", { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: new Date(at(until)).toISOString() }], unreachable: [{ from: new Date(at("09:00")).toISOString(), to: new Date(at("09:00") + minutes * 60_000).toISOString() }], state: "ok", stateAt: new Date(at("11:45")).toISOString() });
+      await runPresenceRound({ db: one.db, schoolId: "a", nowMs: at("11:50") } as never); return one;
+    };
+    expect((await after(10, "11:50")).verdicts()["compte-par-jonathan"]).toBe(JONATHAN);
+    for (const [minutes, until] of [[10, "11:30"], [20, "11:50"]] as [number, string][]) { const one = await after(minutes, until); expect(one.verdicts()["compte-par-jonathan"]).toBeUndefined(); expect(one.texts("roll_call_reminder").dd).toContain("Jonathan"); }
+  });
+  it("V8 — panne de plusieurs jours : une alerte par jour de cours, rien le dimanche", async () => {
+    const { down, notes } = school(); await down("08:00"); await down("10:00");
+    const silent = live(); await silent.says("07:35");
+    for (const day of ["2026-12-15", "2026-12-16", "2026-12-20", "2026-12-21"]) for (const time of ["08:00", "09:00", "10:00"]) await silent.tour(time, day);
+    expect(notes("terminal_down")).toHaveLength(5);
+    expect(silent.notes("terminal_down").filter((row) => row.recipientUserId === "dd").map((row) => row.attendanceDate)).toEqual(["2026-12-15", "2026-12-16", "2026-12-21"]);
+    expect(silent.texts("terminal_back")).toEqual({});
   });
 });
 

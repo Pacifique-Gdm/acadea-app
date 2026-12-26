@@ -1,7 +1,7 @@
 // Présence des élèves (règles définitives, Pacifique, 25/12/2026) : ce que veut dire « aucune présence enregistrée » pour chaque
 // élève et chaque jour, et l'avis de retard aux parents. « Absent » seulement à l'heure du verdict (26/12/2026, presenceVerdict.js),
 // quand le terminal a tout envoyé. Les états sont calculés à la lecture : aucune présence n'est créée ni changée ici.
-import { resolveDeskActor, resolveSchoolTimeZone } from "./biometricSync.js";
+import { enrollmentId, resolveDeskActor, resolveSchoolTimeZone } from "./biometricSync.js";
 import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { addDays, schoolToday } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, studentClass, studentSection } from "./presenceDay.js";
@@ -44,6 +44,30 @@ export function studentDayStates(context, { date, students, passages }) {
   }));
 }
 
+/**
+ * V3 : élèves déjà enregistrés au terminal (empreinte ou carte), avec le jour où il les a vus la première fois ; absent de la liste =
+ * pas encore enregistré. Une fiche par élève demandé, jamais toute l'école.
+ */
+export async function readEnrollments({ db, schoolId, timeZone, ids }) {
+  const known = new Map();
+  for (const group of chunks(ids, 100)) await Promise.all(group.map(async (id) => {
+    const found = await db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, "student", id)}`).get(), row = found.exists ? found.data() : null;
+    if (row?.schoolId !== schoolId || !(row.firstFingerprintAt || row.firstCardAt || row.last)) return;
+    const first = [row.firstFingerprintAt, row.firstCardAt].filter(Boolean).sort()[0];
+    known.set(id, first ? schoolToday(Date.parse(first), timeZone) : "");
+  }));
+  return known;
+}
+
+/** Comme studentDayStates, pour plusieurs jours : « absent » devient « à vérifier » pour un élève pas encore enregistré ce jour-là (V3). */
+export async function studentStates({ db, context, students, days }) {
+  const all = days.map((day) => studentDayStates(context, { ...day, students }));
+  const ids = students.map(({ id }) => id).filter((id) => all.some((states) => states.get(id).state === "absent"));
+  if (!ids.length) return all;
+  const known = await readEnrollments({ db, schoolId: context.schoolId, timeZone: context.timeZone, ids });
+  return all.map((states, index) => new Map([...states].map(([id, value]) => [id, value.state === "absent" && !(known.has(id) && known.get(id) <= days[index].date) ? { ...value, state: "to_verify", unregistered: true } : value])));
+}
+
 const activeStudents = async (db, schoolId, yearId) => rowsOf(await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).get())
   .filter((student) => (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
 
@@ -60,7 +84,7 @@ export async function readStudentPresence({ db, caller, body, nowMs = Date.now()
     Promise.all(days.map((date) => passagesOn(db, schoolId, date))),
   ]);
   const mine = actor.hasScope ? students.filter((student) => actor.coversStudent(student)) : [];
-  const states = days.map((date, index) => studentDayStates(context, { date, students: mine, passages: passages[index] }));
+  const states = await studentStates({ db, context, students: mine, days: days.map((date, index) => ({ date, passages: passages[index] })) });
   const groups = new Map();
   for (const student of mine) {
     const week = Object.fromEntries(days.map((date, index) => [date, states[index].get(student.id).state])), key = JSON.stringify(week);
