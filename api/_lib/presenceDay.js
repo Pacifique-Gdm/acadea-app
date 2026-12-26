@@ -6,7 +6,8 @@ import { classShift } from "./attendanceLimits.js";
 import { absenceCountedOn, firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
 import { addDays, leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
-import { classDay, presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, terminalProof } from "./presenceRules.js";
+import { presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, terminalProof } from "./presenceRules.js";
+import { afterClasses, classEnd, classTimeline, cutsForVerdict, terminalDown } from "./presenceVerdict.js";
 import { readLeaves, readPauses } from "./schoolLeave.js";
 import { readUnavailabilities } from "./teacherUnavailability.js";
 import { presenceStateWithUnavailability, teacherDayWithUnavailability, unavailabilitiesOn } from "./teacherUnavailabilityRules.js";
@@ -89,7 +90,7 @@ function dayTools(context, date, passages) {
     proof: (hours, personId) => (personId && doubted.has(personId) ? "to_verify" : proof(hours)),
   };
 }
-const rules = (context, date) => ({ periods: context.periods, classes: context.classes.filter((item) => item.active !== false), settings: context.settings, pauses: context.pauses, sections: context.sections, date });
+const rules = (context, date) => ({ periods: context.periods, classes: context.classes.filter((item) => item.active !== false), settings: context.settings, pauses: context.pauses, sections: context.sections, blocks: context.blocks, date });
 
 /** Heure d'un passage qui compte (jamais ignoré, incomplet, ou encore à vérifier). */
 export function countedTime(passage) {
@@ -169,15 +170,28 @@ export function studentShift(context, student, date) {
 }
 
 /**
- * Élèves : ce que veut dire « aucune présence enregistrée » ce jour-là, le même pour toute une classe. Classe sans fiche ou
- * périodes non réglées : heures inconnues, donc jamais « Absent ». Le retard d'un élève est décidé à son passage.
+ * P5 (26/12/2026) : ce passage d'élève est-il après la fin de SES cours ? arrival : sa limite de retard, si l'horaire est inconnu.
+ * Classe introuvable dans une école qui a des classes : on ne sait pas, le passage compte comme avant.
+ */
+export function studentAfterClasses(context, student, date, time, arrival) {
+  const known = studentShift(context, student, date);
+  if (!known && context.classes.some((item) => item.active !== false)) return false;
+  return afterClasses(time, classEnd(known, arrival));
+}
+
+/**
+ * Élèves : ce que veut dire « aucune présence enregistrée » ce jour-là, le même pour toute une classe. « Absent » à l'heure du
+ * verdict (26/12/2026, presenceVerdict.js). Classe sans fiche, ou ni horaire ni heure d'arrivée : heures inconnues, donc jamais
+ * « Absent ». Terminal en panne au moment du verdict : « À vérifier ». Le retard d'un élève est décidé à son passage.
  */
 export function classPresence(context, { date, schoolClass, section, passages }) {
-  const day = schoolClass ? classDay({ ...rules(context, date), schoolClass })
+  const line = schoolClass ? { schoolClass, ...classTimeline({ ...rules(context, date), schoolClass }) } : null;
+  const day = line ? { ...line, hours: line.verdictAt ? { start: line.hours?.start ?? line.arrival, end: line.verdictAt } : null }
     : schoolPauseOn(context.pauses, context.sections, date) || pauseOn(context.pauses, section, date) ? { works: false, hours: null, paused: true } : { works: true, hours: null };
-  const tools = dayTools(context, date, passages);
-  const state = (extra = {}) => presenceState({ day, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => tools.proof(day.hours, extra.personId), ...extra });
-  return { day, state };
+  const tools = dayTools({ ...context, terminals: context.terminals.map((terminal) => ({ ...terminal, unreachable: cutsForVerdict(terminal.unreachable ?? []) })) }, date, passages), down = date === context.today && context.terminals.some((terminal) => !terminal.retired && terminal.since && terminalDown(terminal, context.nowMs));
+  const proof = (personId) => { const found = tools.proof(day.hours, personId); return found === "waiting" && down ? "to_verify" : found; };
+  const state = (extra = {}) => presenceState({ day, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => proof(extra.personId), ...extra });
+  return { day, line, state };
 }
 export const studentSection = (student) => normalizeSchoolSection(student.section) ?? normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined);
 

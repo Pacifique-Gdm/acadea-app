@@ -1,7 +1,6 @@
 import { authoritySections, comparableSection } from "./studySectionScope.js";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, readAttendanceConnection } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone } from "./biometricSync.js";
-import { sendManualAbsenceNotices } from "./studentPresence.js";
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 
@@ -81,10 +80,6 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     if (version(prior) !== expectedAttendanceVersion) {
       throw new OfflineAttendanceError(409, "offline-conflict", "La présence a changé. Vérifiez la version serveur avant de résoudre ce conflit.");
     }
-    const parentId = student.data()?.parentId;
-    const parent = text(parentId) ? await transaction.get(db.doc(`parents/${parentId}`)) : null;
-    const linkedParent = parent?.exists && parent.data()?.schoolId === schoolId
-      && Array.isArray(parent.data()?.studentIds) && parent.data().studentIds.includes(studentId) ? parent : null;
     const now = new Date().toISOString();
     transaction.set(ref, { id, schoolId, schoolYearId, studentId, attendanceDate, status: savedStatus,
       recordedAt: now, recordedBy: caller.uid, source: "manual", manualReason: manualReason.trim(),
@@ -94,22 +89,8 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     transaction.create(db.doc(`auditLogs/offline-attendance-${operationId}`), { id: `offline-attendance-${operationId}`,
       schoolId, schoolYearId, actorId: caller.uid, actorRole: caller.role, source: "server",
       action: "Présence locale synchronisée", resourceType: "attendance", resourceId: id, createdAt: now });
-    // Absence : le message part à la fin de sa vacation (règle 5, 25/12/2026), juste après cet enregistrement.
-    if (linkedParent && savedStatus !== "absent") {
-      const notificationId = `notif-${id}`;
-      const studentName = [student.data()?.nom, student.data()?.postnom, student.data()?.prenom].filter(Boolean).join(" ");
-      transaction.set(db.doc(`notifications/${notificationId}`), { id: notificationId, schoolId, schoolYearId,
-        recipientRole: "parent", parentId, studentId, studentName, type: "attendance",
-        title: "Présence enregistrée", body: `Votre enfant ${studentName} a été noté présent le ${attendanceDate.split("-").reverse().join("/")}.`,
-        createdAt: now, read: false });
-    }
+    // Aucun message ici (26/12/2026) : le parent reçoit celui du verdict, présence ou absence (presenceRound.js).
     return { ok: true, idempotent: false, attendanceId: id };
   });
-  if (savedStatus === "absent") {
-    const school = (await db.doc(`schools/${schoolId}`).get()).data();
-    // La présence est déjà enregistrée : un message en échec repart avec les envois du terminal.
-    await sendManualAbsenceNotices({ db, schoolId, school, schoolYearId, date: attendanceDate, studentIds: [studentId] })
-      .catch((error) => console.error("Message d'absence non envoyé.", error instanceof Error ? error.message : error));
-  }
   return result;
 }

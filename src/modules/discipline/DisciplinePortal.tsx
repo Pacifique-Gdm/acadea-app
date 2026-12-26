@@ -565,8 +565,8 @@ export function DisciplinePortal({
 
       const parent = findDisciplineSignalParent(student);
       const notificationId = `notif-${recordId}`;
-      // Absence : le serveur prévient le parent à la fin de la vacation (règle 5, 25/12/2026), jamais à la saisie.
-      if (parent && !existingNotificationIds.has(notificationId) && !(resolvedStatus === "absent" && canUseFirestoreData())) {
+      // Le parent reçoit un seul message, présence ou absence, à l'heure du verdict (26/12/2026) : jamais à la saisie.
+      if (parent && !existingNotificationIds.has(notificationId) && !canUseFirestoreData()) {
         const attendanceDate = new Date(`${input.attendanceDate}T00:00:00`);
         const statusText = attendanceStatusText(resolvedStatus);
         notifications.push({
@@ -611,10 +611,10 @@ export function DisciplinePortal({
     }
 
     if (canUseFirestoreData()) {
-      const absentByDate = new Map<string, string[]>();
-      records.filter((item) => item.status === "absent").forEach((item) => absentByDate.set(item.attendanceDate, [...(absentByDate.get(item.attendanceDate) ?? []), item.studentId]));
-      // Les présences sont enregistrées : un message en échec repart avec les envois du terminal.
-      absentByDate.forEach((studentIds, date) => { requestStudentAbsenceNotices({ schoolId: school.id, schoolYearId: year.id, date, studentIds }).catch((error) => console.warn("Message d'absence non envoyé.", error)); });
+      const savedByDate = new Map<string, string[]>();
+      records.forEach((item) => savedByDate.set(item.attendanceDate, [...(savedByDate.get(item.attendanceDate) ?? []), item.studentId]));
+      // Les présences sont enregistrées : un message en échec repart avec le programme de 10 minutes.
+      savedByDate.forEach((studentIds, date) => { requestStudentAbsenceNotices({ schoolId: school.id, schoolYearId: year.id, date, studentIds }).catch((error) => console.warn("Message du verdict non envoyé.", error)); });
     }
 
     return { created: records.length, existing, failed };

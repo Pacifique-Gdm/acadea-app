@@ -3,6 +3,15 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.107.0] — 2026-12-26 — Fonctionnalité
+- Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
+
+## [1.106.0] — 2026-12-26 — Fonctionnalité
+- Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée
+
+## [1.105.0] — 2026-12-26 — Fonctionnalité
+- Enseignants : un second rappel, 15 minutes au moins avant le premier cours
+
 ## [1.104.5] — 2026-12-26 — Correction
 - Présences : « Empreintes et Cartes » vérifie d'abord si l'école est active et affiche le message, sans cartes grises ; dans la présence manuelle d'une classe, la liste des élèves reste affichée pendant le chargement d'un jour
 - Fiche de présence du personnel : au changement de jour, les états de l'ancien jour ne paraissent plus sous la nouvelle date ; « Chargement… » à côté des noms

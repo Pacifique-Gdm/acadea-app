@@ -15,9 +15,10 @@ import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCover
 import { pickLateLimit } from "./attendanceLimits.js";
 import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
-import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
+import { loadPresenceContext, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
-import { sendAbsenceNotices } from "./studentPresence.js";
+import { runPresenceRound } from "./presenceRound.js";
+import { sendLateNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
@@ -373,6 +374,8 @@ function pausedOn(pauses, school, person, date) {
   return Boolean(pauseOn(pauses, normalizeSchoolSection(person.section) ?? (person.className ? getClassSection(person.className) : undefined), date) ?? schoolPauseOn(pauses, getSchoolSections(school), date));
 }
 
+/** Passage d'un élève après la fin de ses cours (P5, 26/12/2026) : gardé, montré « Après les cours », jamais compté. */
+const AFTER_CLASSES = "after_classes";
 /** Présent si l'arrivée est à l'heure limite ou avant, en retard après ; sans règle : présent, marqué « heure de retard non réglée ». */
 export function arrivalStatus(minutes, lateAfter) {
   const limit = parseTime(lateAfter);
@@ -388,6 +391,14 @@ function keyMatches(storedHash, key) {
   const left = Buffer.from(storedHash, "hex");
   const right = Buffer.from(hashTerminalKey(key), "hex");
   return left.length === right.length && timingSafeEqual(left, right);
+}
+
+const LATE_NOTICE_MS = 5_000;
+/** Attend ce travail, mais jamais plus longtemps que `ms`. */
+function within(ms, work) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Délai dépassé.")), ms); });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /** Le réglage du terminal (lu par Acadéa Sync) correspond-il au réglage du Super admin ? */
@@ -472,6 +483,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     return sectionsCache.get(userId);
   };
   const seenInBatch = new Set();
+  // Élèves en retard de cet envoi : leurs parents sont prévenus une fois tous les passages traités.
+  const lateArrivals = [];
 
   async function resolvePerson(number) {
     if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
@@ -517,6 +530,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
         status = computed.status;
         if (computed.ruleMissing) flags.push("late_rule_missing");
         outcome = status;
+        // P5 : après la fin de ses cours, gardé dans l'historique seulement : ni présence, ni retard, ni message.
+        if (person.type === "student" && hours && studentAfterClasses({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate, time.localTime, rule.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
 
@@ -536,7 +551,11 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
 
     const result = await db.runTransaction(async (transaction) => {
       const prior = await transaction.get(passageRef);
-      if (prior.exists) return "duplicate";
+      if (prior.exists) {
+        // Envoi coupé après l'enregistrement : l'avis de retard n'est peut-être pas parti (jamais deux fois, il a sa trace).
+        const known = prior.data();
+        return known.personType === "student" && known.outcome === "late" && known.attendanceWritten ? "duplicate+late" : "duplicate";
+      }
       let attendanceRef = null;
       let attendancePrior = null;
       // Horloge douteuse : le jour n'est pas sûr, « premier passage » et « dernier passage » de la personne ne bougent pas.
@@ -569,7 +588,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
       }
       return attendanceWritten ? "saved+attendance" : "saved";
     });
-    if (result === "duplicate") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
+    if (status === "late" && person?.type === "student" && (result === "saved+attendance" || result === "duplicate+late")) lateArrivals.push({ studentId: person.id, date: time.localDate });
+    if (result === "duplicate" || result === "duplicate+late") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
     summary.saved += 1;
     if (result === "saved+attendance") summary.attendanceWritten += 1;
     if (outcome === "to_check") summary.toCheck += 1;
@@ -601,9 +621,13 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
-  // Fin d'une vacation : messages d'absence aux parents. Un problème ici ne gêne jamais la réception du terminal.
-  if (report?.ok && hours) await sendAbsenceNotices({ db, schoolId, school, schoolYearId, ...hours, settings, pauses, nowMs })
-    .catch((error) => console.error("Messages d'absence non envoyés.", error instanceof Error ? error.message : error));
+  // Retard : le parent est prévenu tout de suite. Ni un échec ni une lenteur (5 secondes au plus) ne gêne la réponse au terminal.
+  if (lateArrivals.length) await within(LATE_NOTICE_MS, sendLateNotices({ db, schoolId, school, schoolYearId, arrivals: lateArrivals, nowMs }))
+    .catch((error) => console.error("Messages de retard non envoyés.", error instanceof Error ? error.message : error));
+  // Terminal en panne, ou données attendues enfin là : le tour des présences n'attend pas le programme de 10 minutes. Un problème ici
+  // ne gêne jamais la réception du terminal.
+  if (report?.ok) await runPresenceRound({ db, schoolId, school, nowMs })
+    .catch((error) => console.error("Tour des présences non terminé.", error instanceof Error ? error.message : error));
   return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
@@ -1170,7 +1194,8 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
     const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
     const teacher = passage.personType === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: passage.personId, settings }) } : null;
     const rule = resolveArrivalRule(settings, student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId, ...hours, settings }, student, passage.correctedLocalDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
-    const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
+    const after = student && rule.schoolDay && studentAfterClasses({ schoolId, yearId, ...hours, settings }, student, passage.correctedLocalDate, passage.correctedLocalTime, rule.lateAfter);
+    const outcome = after ? AFTER_CLASSES : rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
 
     let attendanceWritten = false;
     const enrollmentRef = db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, passage.personType, passage.personId)}`);
@@ -1280,6 +1305,7 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
         const computed = arrivalStatus(h * 60 + m, arrival.lateAfter);
         status = computed.status; outcome = status;
         if (computed.ruleMissing && !flags.includes("late_rule_missing")) flags.push("late_rule_missing");
+        if (student && studentAfterClasses({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate, passage.localTime, arrival.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
     const passageRef = db.doc(`biometricPassages/${passage.id}`);
