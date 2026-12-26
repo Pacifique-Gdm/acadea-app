@@ -149,7 +149,7 @@ async function parent() {
   const received = await send([passage('ACD260003', startMs - 10 * 60_000), passage('ACD260001', startMs + 12 * 60_000)]);
   assert.deepEqual(received.results.map((item) => item.outcome), ['present', 'late']);
   await send([], { 'x-acadea-complete-from': new Date(instant('00:00')).toISOString(), 'x-acadea-complete-until': new Date(endMs + 30_000).toISOString(), 'x-acadea-terminal-state': 'ok' });
-  console.log(`Vacation fictive de ${start} à ${end} : un élève en retard, un élève absent. Deux notifications attendues sur le téléphone du parent. Vérifier avec « etat ».`);
+  console.log(`Vacation fictive de ${start} à ${end} : un élève en retard, un élève absent. Deux notifications attendues sur le téléphone du parent : le retard dès l’envoi du passage, puis l'absence une fois la vacation finie. Vérifier avec « etat ».`);
 }
 
 async function etat() {

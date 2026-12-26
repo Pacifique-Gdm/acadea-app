@@ -14,6 +14,7 @@ describe("lot 25 : textes des notifications push", () => {
     expect(pushText("student_late", { schoolName: "C.S Fictif", firstName: "Alex" }).body).toBe("Alex est arrivé(e) en retard aujourd'hui.");
     // 26/12/2026 : avec la date, l'alerte reste vraie même reçue le lendemain.
     expect(pushText("student_late", { firstName: "Grâce", sex: "F" }, { date: "2026-12-15" }).body).toBe("Grâce est arrivée en retard le 15/12/2026.");
+    expect(pushText("student_late", { firstName: "Grâce", sex: "F" }, { date: "2026-12-15", time: "07:52" }).body).toBe("Grâce est arrivée en retard le 15/12/2026 à 07 h 52.");
     expect(pushText("student_absent", { firstName: "Jean", sex: "M" }, { date: "2026-12-15" }).body).toBe("Jean a été noté absent le 15/12/2026.");
     expect(pushText("student_absent", { firstName: "Jean", sex: "M" }, { date: "2026-12-15", observed: true }).body).toBe("Jean n'est pas arrivé à l'école le 15/12/2026.");
   });

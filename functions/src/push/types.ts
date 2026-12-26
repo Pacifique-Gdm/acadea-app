@@ -99,6 +99,8 @@ export type OperationalNotificationRecord = {
   studentId?: string;
   attendanceId?: string;
   attendanceDate?: string;
+  /** Heure d'arrivée d'un élève en retard, à l'heure de l'école (« 07:52 »). */
+  arrivalTime?: string;
   /** « terminal » : absence constatée à la fin de la vacation, sans fiche de présence. */
   source?: string;
   disciplineSanctionId?: string;

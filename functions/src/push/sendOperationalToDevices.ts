@@ -10,7 +10,7 @@ async function operationalText(database: Firestore, notification: OperationalNot
   if (!studentId && notification.disciplineSanctionId) studentId = (await database.doc(`disciplineSanctions/${notification.disciplineSanctionId}`).get()).data()?.studentId;
   const context = await loadPushContext(database, notification.schoolId, event === "announcement_published" ? undefined : studentId);
   const title = event === "announcement_published" && notification.announcementId ? (await database.doc(`valves/${notification.announcementId}`).get()).data()?.title : undefined;
-  return pushText(event, context, { title, date: notification.attendanceDate, observed: notification.source === "terminal" });
+  return pushText(event, context, { title, date: notification.attendanceDate, time: notification.arrivalTime, observed: notification.source === "terminal" });
 }
 
 export async function sendOperationalToDevices(messaging: Messaging, database: Firestore, notification: OperationalNotificationRecord, dispatch: OperationalDispatch) {
