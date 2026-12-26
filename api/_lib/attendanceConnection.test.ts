@@ -1,6 +1,6 @@
 // 24/12/2026 (Pacifique) : « pas de terminal connecté = aucune absence », et rien avant le jour du premier envoi.
 import { describe, expect, it } from "vitest";
-import { absenceCountedOn, readAttendanceConnection, shownAttendanceRecord } from "./attendanceConnection.js";
+import { absenceCountedOn, firstSyncOf, readAttendanceConnection, shownAttendanceRecord } from "./attendanceConnection.js";
 import { computePrefectDashboard } from "./prefectDashboard.js";
 import { syncOfflineAttendance } from "./offlineAttendance.js";
 
@@ -44,6 +44,23 @@ describe("école connectée à un terminal", () => {
   it("terminal venu d'une autre école : ses anciens envois ne comptent pas", async () => {
     expect(await read({ "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "autre", at: "2026-12-01T08:00:00.000Z" } }, "biometricTerminalKeys/t": key,
       "biometricPassages/p": { terminalId: "t", schoolId: "autre", receivedAt: "2026-12-01T08:00:00.000Z" } })).toEqual(none);
+  });
+  it("26/12/2026 : seul un passage à l'heure sûre active l'école, à partir du jour de ce passage", async () => {
+    const old = { schoolId: "s", status: "connected", lastSyncAt: "2026-12-20T08:00:00.000Z" }, later = { ...passage, receivedAt: "2026-12-18T08:00:00.000Z", flags: [] };
+    // Sans note, ou note ancienne écrite par le passage douteux : même réponse.
+    for (const item of [old, terminal]) for (const flag of ["clock_unreliable", "clock_drift", "future_time"]) {
+      const doubtful = { "biometricTerminals/t": item, "biometricTerminalKeys/t": key, "biometricPassages/p": { ...passage, flags: [flag] } };
+      expect(await read(doubtful), flag).toEqual(none);
+      expect(await read({ ...doubtful, "biometricPassages/q": later }), flag).toEqual({ connected: true, since: "2026-12-18" });
+    }
+    // Déjà active par un vrai passage : un passage douteux du même envoi, ou plus tard, ne change rien.
+    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key, "biometricPassages/p": passage, "biometricPassages/q": { ...passage, flags: ["clock_unreliable"] }, "biometricPassages/r": { ...later, flags: ["future_time"] } })).toEqual({ connected: true, since: "2026-12-15" });
+  });
+  it("note vérifiée : aucune lecture de passages, active ou non", async () => {
+    for (const at of [null, "2026-12-14T23:30:00.000Z"]) {
+      const db = { collection: () => { throw new Error("lecture inutile"); } };
+      expect(await firstSyncOf(db, { id: "t", schoolId: "s", lastSyncAt: "2026-12-20T08:00:00.000Z", firstSync: { schoolId: "s", at, sure: true } })).toBe(at);
+    }
   });
   it("ancien terminal sans note du premier envoi : lu sur ses passages ; un terminal remplacé garde l'historique", async () => {
     const old = { schoolId: "s", status: "connected", lastSyncAt: "2026-12-20T08:00:00.000Z" };

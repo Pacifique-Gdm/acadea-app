@@ -80,7 +80,7 @@ async function preparer() {
   add('timetables', id.timetable, { ...scope, status: 'DRAFT', activePublished: false });
   add('attendanceSettings', attendanceSettingsId(id.school, id.year), { ...scope, schoolDays: DAYS });
   // Terminal fictif, déjà activé la veille par un premier passage.
-  add('biometricTerminals', id.terminal, { schoolId: id.school, name: 'Terminal fictif essai', brand: 'Essai', model: 'Faux', serialNumber: `ESSAI-NOTIF-${short.toUpperCase()}`, status: 'connected', verificationRule: 'card_or_fingerprint', createdAt: before, updatedAt: before, lastSyncAt: before, firstSync: { schoolId: id.school, at: before } });
+  add('biometricTerminals', id.terminal, { schoolId: id.school, name: 'Terminal fictif essai', brand: 'Essai', model: 'Faux', serialNumber: `ESSAI-NOTIF-${short.toUpperCase()}`, status: 'connected', verificationRule: 'card_or_fingerprint', createdAt: before, updatedAt: before, lastSyncAt: before, firstSync: { schoolId: id.school, at: before, sure: true } });
   add('biometricPassages', `${tag}-passage-veille`, { ...scope, terminalId: id.terminal, personType: 'student', personId: id.witness, localDate: addDays(today, -1), localTime: '08:00', occurredAt: before, receivedAt: before, outcome: 'present', flags: [] });
   for (const found of await Promise.all(documents.map((row) => s.db.doc(row.path).get()))) if (found.exists) throw Error('Collision de document : arrêt.');
   // Plan écrit AVANT toute écriture : « effacer » marche même après un arrêt au milieu.

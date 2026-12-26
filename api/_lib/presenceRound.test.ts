@@ -44,6 +44,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   ...card("mireille"), ...card("jonathan"),
   ...pupil("mireille", "Mireille", "F", PRIMARY), ...parent("par-mireille", ["mireille"]), ...pupil("jonathan", "Jonathan", "M", PRIMARY), ...parent("par-jonathan", ["jonathan"]),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T07:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
+  "biometricPassages/ancien": { schoolId: "a", terminalId: "t", receivedAt: "2026-12-10T06:00:00Z" }, // premier vrai passage
   "biometricPassages/1": passage("mireille", "07:22"), ...record("mireille", "present", "biometric"),
   "biometricTerminalCoverage/presence-round__a": { schoolId: "a", since: "2026-12-10", days: {} },
   ...extra,
@@ -409,7 +410,7 @@ describe("Aucun verdict, aucune alerte, aucune notification (7)", () => {
     expect(await silent({ "schools/a": { status: "suspended", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y" } })).toEqual([]);
   });
   it("terminal pas encore activé par un vrai passage : rien", async () => {
-    expect(await silent({ "biometricPassages/1": {} })).toEqual([]);
+    expect(await silent({ "biometricPassages/1": {}, "biometricPassages/ancien": {} })).toEqual([]);
     expect(await silent({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } })).toEqual([]);
   });
 });

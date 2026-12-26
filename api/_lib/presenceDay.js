@@ -3,7 +3,7 @@
 // Lecture seule : rien n'est jamais écrit ici, et aucune présence enregistrée ne change.
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
 import { classShift } from "./attendanceLimits.js";
-import { absenceCountedOn, firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
+import { absenceCountedOn, firstSyncOf, readAttendanceConnection, sureTime } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
 import { addDays, leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
 import { presenceState, schoolFullDay, staffDay, staffFunctionName, staffRule, terminalProof } from "./presenceRules.js";
@@ -22,6 +22,14 @@ const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: do
 export const attendanceSettingsPath = (schoolId, yearId) => `attendanceSettings/attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
 /** Un passage à l'heure douteuse peut appartenir à un des jours qui précèdent sa réception. */
 const UNRELIABLE_DAYS = 7;
+/** Jour inconnu : horloge pas à l'heure (parfois l'an 2000) ou heure future. */
+const unknownDay = (passage) => ["clock_unreliable", "future_time"].some((flag) => passage.flags?.includes(flag));
+/** Cette personne est-elle peut-être venue ce jour-là ? Écart d'horloge connu : le jour lu et le jour corrigé ; sinon, les jours avant la réception. */
+function doubtOn(passage, date, timeZone) {
+  if (!unknownDay(passage)) return [passage.localDate, passage.correctedLocalDate].includes(date);
+  const received = schoolToday(Date.parse(passage.receivedAt), timeZone);
+  return date <= received && received <= addDays(date, UNRELIABLE_DAYS);
+}
 
 const instantOf = (date, time, timeZone) => {
   const [year, month, day] = date.split("-").map(Number);
@@ -61,7 +69,7 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
   const context = {
     schoolId, yearId, timeZone, nowMs, today: schoolToday(nowMs, timeZone), sections: getSchoolSections(school), classes, periods, connection, pauses, terminals: coverage,
     settings: settings.exists ? settings.data() : undefined,
-    unreliable: doubtful.filter((passage) => passage.flags?.includes("clock_unreliable") && !passage.resolution && passage.personId),
+    unreliable: doubtful.filter((passage) => !sureTime(passage) && !passage.resolution && passage.personId),
   };
   // Terminal en panne en ce moment : 15 minutes sans réponse, ou 45 minutes de silence complet pendant les cours (V4).
   const live = coverage.filter((terminal) => !terminal.retired && terminal.since), ranges = live.some((terminal) => terminal.stateAt) ? openRanges(classLines({ ...context, date: context.today })) : [];
@@ -93,12 +101,12 @@ function proofFor(context, date, passagesByTerminal) {
 function dayTools(context, date, passages) {
   const byTerminal = new Map();
   // Un passage à l'heure douteuse ne prouve pas que le terminal marchait ce jour-là.
-  for (const passage of passages) if (!passage.flags?.includes("clock_unreliable")) byTerminal.set(passage.terminalId, (byTerminal.get(passage.terminalId) ?? 0) + 1);
+  for (const passage of passages) if (!unknownDay(passage)) byTerminal.set(passage.terminalId, (byTerminal.get(passage.terminalId) ?? 0) + 1);
   const proof = proofFor(context, date, byTerminal);
-  const doubted = new Set(context.unreliable.filter((passage) => { const received = schoolToday(Date.parse(passage.receivedAt), context.timeZone); return date <= received && received <= addDays(date, UNRELIABLE_DAYS); }).map((passage) => passage.personId));
+  const doubted = new Set(context.unreliable.filter((passage) => doubtOn(passage, date, context.timeZone)).map((passage) => passage.personId));
   // Terminal neuf (Pacifique, 25/12/2026) : le jour du premier passage, personne n'est absent pour des heures d'avant ce passage.
   const firstDay = context.connection.since === date;
-  const first = firstDay ? passages.filter((passage) => passage.localTime && !passage.flags?.includes("clock_unreliable")).map((passage) => passage.localTime.slice(0, 5)).sort()[0] : null;
+  const first = firstDay ? passages.filter((passage) => passage.localTime && sureTime(passage)).map((passage) => passage.localTime.slice(0, 5)).sort()[0] : null;
   const counted = absenceCountedOn(context.connection, date);
   return {
     counted: (hours) => (counted && firstDay && hours && !(first && first <= hours.start) ? "too_early" : counted),

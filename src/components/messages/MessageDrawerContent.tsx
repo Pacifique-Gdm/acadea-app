@@ -40,6 +40,9 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
+/** Une heure (« 7 h 22 ») n'est jamais coupée en deux lignes. */
+const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2");
+
 export function MessageDrawerContent({
   user,
   data,
@@ -319,7 +322,7 @@ export function MessageDrawerContent({
         <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
         </p>
-        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{wholeHours(message.body)}</p>
         <MessageAttachments message={message} />
         <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} senderRole={senderRoleOf(message)} />
         <p className="msg-texte-doux mt-2 text-xs">{formatFeedDate(message.createdAt)}</p>

@@ -35,6 +35,7 @@ const seed = (extra: Record<string, Row> = {}, until = at("18:00")): Record<stri
   "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
   ...student("mat", "1ère année primaire"), ...student("vu", "1ère année primaire"), ...student("soir", "1ère Humanité"),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
+  "biometricPassages/ancien": { schoolId: "a", terminalId: "t", receivedAt: "2026-12-10T06:00:00Z" }, // premier vrai passage
   "biometricTerminalCoverage/t": covered(until), "biometricPassages/1": passage("vu", "07:10"), ...record("vu", "present", "biometric"),
   ...extra,
 });
@@ -72,9 +73,19 @@ describe("Présence des élèves", () => {
   });
   it("terminal neuf : aucune absence d'élève avant le premier VRAI passage, ni pour une vacation déjà commencée à ce passage", async () => {
     const terminal = { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z" }, noted = { ...terminal, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } };
-    for (const item of [terminal, noted]) expect(Object.values(await week({ "biometricTerminals/t": item, "biometricPassages/1": {} }, at("17:10")))).not.toContain("absent");
-    const first = { "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-15T09:01:00Z" } }, "biometricPassages/1": passage("vu", "10:00") };
+    for (const item of [terminal, noted]) expect(Object.values(await week({ "biometricTerminals/t": item, "biometricPassages/1": {}, "biometricPassages/ancien": {} }, at("17:10")))).not.toContain("absent");
+    const first = { "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "a", at: "2026-12-15T09:01:00Z" } }, "biometricPassages/1": passage("vu", "10:00"), "biometricPassages/ancien": {} };
     expect(await week(first, at("17:10"))).toEqual({ mat: "not_counted", vu: "present", soir: "absent" });
+  });
+  it("seul passage du jour à l'heure douteuse (an 2000, heure future, écart d'un jour) : « À vérifier », jamais « Absent » ni message", async () => {
+    const doubtful = (extra: Row) => ({ "biometricPassages/2": passage("mat", "01:12", { outcome: "to_check", ...extra }) });
+    for (const extra of [{ localDate: "2000-01-01", flags: ["clock_unreliable"] }, { localDate: "2031-05-02", flags: ["future_time"] }, { localDate: "2026-12-14", correctedLocalDate: DAY, flags: ["clock_drift"] }]) {
+      expect(await week(doubtful(extra), at("17:10")), extra.flags[0]).toEqual({ mat: "to_verify", vu: "present", soir: "absent" });
+    }
+    // Un écart d'un autre jour ne dit rien d'aujourd'hui.
+    expect(await week(doubtful({ localDate: "2026-12-11", correctedLocalDate: "2026-12-14", flags: ["clock_drift"] }), at("17:10"))).toMatchObject({ mat: "absent" });
+    // Terminal neuf à l'an 2000, seul : école pas active, aucune absence.
+    expect(Object.values(await week({ ...doubtful({ localDate: "2000-01-01", flags: ["clock_unreliable"] }), "biometricPassages/1": {}, "biometricPassages/ancien": {} }, at("17:10")))).not.toContain("absent");
   });
   it("ses sections seulement ; refusé aux autres rôles et aux demandes mal formées", async () => {
     expect(Object.keys(await week({}, at("17:10"), at("17:10"), "dp"))).toEqual(["mat", "vu"]);
@@ -124,6 +135,7 @@ describe("Message du verdict aux parents", () => {
   });
   it("à vérifier, vacances, parent d'un autre élève, autre école : aucun message ; jamais vu par le terminal : V3", async () => {
     expect(await store({ "biometricPassages/2": passage("mat", "07:20", { outcome: "to_check" }) }).send(at("12:40"))).toEqual({ vu: "present" });
+    expect(await store({ "biometricPassages/2": passage("mat", "01:12", { localDate: "2000-01-01", outcome: "to_check", flags: ["clock_unreliable"] }) }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store(pause).send(at("12:40"))).toEqual({});
     expect(await store({ [`biometricPersonNumbers/${enrollmentId("a", "student", "mat")}`]: { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual({ vu: "present" });
     expect(await store({ "parents/par-mat": { schoolId: "a", studentIds: ["autre"] } }).send(at("12:40"))).toEqual({ vu: "present" });
@@ -143,7 +155,7 @@ describe("Message du verdict aux parents", () => {
   });
   it("école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
     expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual({});
-    expect(await store({ "biometricPassages/1": {} }).send(at("17:10"))).toEqual({});
+    expect(await store({ "biometricPassages/1": {}, "biometricPassages/ancien": {} }).send(at("17:10"))).toEqual({});
   });
   it("présence manuelle : rien à la saisie ; « Présent » comme « Absent » partent au verdict, une seule fois", async () => {
     expect(await store(record("mat", "present")).send(at("12:40"))).toEqual({ mat: "present", vu: "present" });
