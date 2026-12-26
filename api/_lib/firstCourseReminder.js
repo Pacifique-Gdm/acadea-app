@@ -1,5 +1,5 @@
-// Rappel avant le premier cours de chaque enseignant (Pacifique, 25/12/2026, choix A) : lancé par le programme existant de
-// 10 minutes, sans abonnement. Une seule fois par jour, jamais à moins de 30 minutes du cours.
+// Deux rappels avant le premier cours de chaque enseignant (Pacifique, 25 et 26/12/2026) : lancés par le programme existant de
+// 10 minutes, sans abonnement. Chacun une seule fois par jour : l'un jamais à moins de 30 minutes du cours, l'autre jamais à moins de 15.
 import { createHash } from "node:crypto";
 import { wallTimeToInstant, resolveSchoolTimeZone } from "./biometricSync.js";
 import { leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
@@ -12,10 +12,17 @@ import { entriesStillTaught, unavailabilitiesOn } from "./teacherUnavailabilityR
 import { composePublishedEntries } from "./timetableValidationBundle.js";
 
 const MINUTE_MS = 60_000;
-/** Plus aucun envoi à moins de 30 minutes du cours ; 30 secondes de marge pour le trajet jusqu'au téléphone. */
-export const LAST_CALL_MS = 30 * MINUTE_MS;
-const EARLIEST_MS = 41 * MINUTE_MS, LATEST_MS = LAST_CALL_MS + 30_000;
-export const inReminderWindow = (courseMs, nowMs) => courseMs - nowMs >= LATEST_MS && courseMs - nowMs < EARLIEST_MS;
+/**
+ * Plus aucun envoi à moins de `minutes` du cours ; 30 secondes de marge pour le trajet jusqu'au téléphone. Chaque fenêtre dure
+ * 10 minutes et demie : un passage toutes les 10 minutes y tombe toujours. `trace` : une trace par rappel, jamais en double.
+ * « Moins de N minutes » reste vrai même sur un téléphone qui reçoit le rappel quelques minutes plus tard.
+ */
+export const REMINDERS = [
+  { minutes: 30, trace: "first_course_", text: ({ start, lesson }) => `Votre premier cours commence à ${start} : ${lesson}.` },
+  { minutes: 15, trace: "first_course_15_", text: ({ start, lesson, leftMs }) => `Votre premier cours commence dans moins de ${Math.ceil(leftMs / MINUTE_MS)} minutes : ${lesson}, ${start}.` },
+];
+/** Le rappel à envoyer maintenant pour un cours à cette heure-là, ou undefined. */
+export const reminderDue = (courseMs, nowMs) => REMINDERS.find(({ minutes }) => courseMs - nowMs >= minutes * MINUTE_MS + 30_000 && courseMs - nowMs < (minutes + 11) * MINUTE_MS);
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 const instantOf = (date, time, timeZone) => {
@@ -45,9 +52,9 @@ async function remindSchool({ db, schoolId, timetables, nowMs }) {
   const yearId = school.activeSchoolYearId, timeZone = resolveSchoolTimeZone(school.timeZone);
   const date = schoolToday(nowMs, timeZone), sections = getSchoolSections(school);
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
-  // Peu de lectures : presque toujours, aucune heure de cours ne commence dans 30 à 40 minutes et l'on s'arrête ici.
+  // Peu de lectures : presque toujours, aucune heure de cours ne commence bientôt et l'on s'arrête ici.
   const periods = (await scoped("schedulePeriods").get().then(rowsOf)).filter((period) => period.active !== false && validTime(period.startTime));
-  if (!periods.some((period) => inReminderWindow(instantOf(date, period.startTime, timeZone), nowMs))) return 0;
+  if (!periods.some((period) => reminderDue(instantOf(date, period.startTime, timeZone), nowMs))) return 0;
   const pauses = await readPauses(db, schoolId);
   if (schoolPauseOn(pauses, sections, date) || (sections.length && sections.every((section) => pauseOn(pauses, section, date)))) return 0;
   const [classes, settings, leaves, unavailabilities, teachers, subjects, ...entryLists] = await Promise.all([
@@ -68,17 +75,19 @@ async function remindSchool({ db, schoolId, timetables, nowMs }) {
     const course = firstCourse({ ...context, entries: entriesStillTaught({ entries: own, periods, unavailabilities: unavailabilitiesOn(unavailabilities, userId, date) }) });
     if (!course) return 0;
     const courseMs = instantOf(date, course.start, timeZone);
-    if (!inReminderWindow(courseMs, nowMs)) return 0;
+    const reminder = reminderDue(courseMs, nowMs);
+    if (!reminder) return 0;
     const names = [...new Set(course.items.map((item) => className(classById.get(item.classId))))].join(" + ");
     const lessons = [...new Set(course.items.map((item) => subjectById.get(item.subjectId)?.name).filter(Boolean))].join(" + ");
-    // Un seul rappel par enseignant et par jour, même si le programme est relancé ou si l'horaire change ensuite.
-    const id = `first_course_${createHash("sha256").update(`${schoolId}\0${userId}\0${date}`).digest("hex").slice(0, 32)}`, ref = db.doc(`notifications/${id}`);
+    const text = reminder.text({ start: course.start, lesson: `${names}${lessons ? `, ${lessons}` : ""}`, leftMs: courseMs - nowMs });
+    // Chaque rappel une seule fois par enseignant et par jour, même si le programme est relancé ou si l'horaire change ensuite.
+    const id = `${reminder.trace}${createHash("sha256").update(`${schoolId}\0${userId}\0${date}`).digest("hex").slice(0, 32)}`, ref = db.doc(`notifications/${id}`);
     return db.runTransaction(async (transaction) => {
       const [existing, user] = await Promise.all([transaction.get(ref), transaction.get(db.doc(`users/${userId}`))]);
       const account = user.exists ? user.data() : null;
       if (existing.exists || !account || account.schoolId !== schoolId || account.status === "inactive" || account.active === false) return 0;
       transaction.create(ref, { id, schoolId, schoolYearId: yearId, recipientUserId: userId, type: "first_course", destination: "/dashboard", title: "Votre premier cours",
-        body: `Votre premier cours commence à ${course.start} : ${names}${lessons ? `, ${lessons}` : ""}.`, sendBefore: new Date(courseMs - LAST_CALL_MS).toISOString(), createdAt: nowIso, read: false });
+        body: text, sendBefore: new Date(courseMs - reminder.minutes * MINUTE_MS).toISOString(), createdAt: nowIso, read: false });
       return 1;
     });
   }));

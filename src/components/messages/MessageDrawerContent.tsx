@@ -40,6 +40,9 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
+/** Une heure (« 7 h 22 ») n'est jamais coupée en deux lignes. */
+const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2");
+
 export function MessageDrawerContent({
   user,
   data,
@@ -50,6 +53,8 @@ export function MessageDrawerContent({
   loading = false,
   focusedMessageId,
   onOpenAvailabilityRequests,
+  onOpenArrivalTime,
+  onOpenUnregisteredStudents,
   onOpenPublishedGrades,
 }: {
   user: AppUser;
@@ -64,6 +69,8 @@ export function MessageDrawerContent({
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  onOpenArrivalTime?: () => void;
+  onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
 }) {
   const focusedMessageRef = useRef<HTMLDivElement | null>(null);
@@ -313,7 +320,7 @@ export function MessageDrawerContent({
         <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
         </p>
-        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{wholeHours(message.body)}</p>
         <MessageAttachments message={message} />
         <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} senderRole={senderRoleOf(message)} />
         <p className="msg-texte-doux mt-2 text-xs">{formatFeedDate(message.createdAt)}</p>
@@ -337,6 +344,12 @@ export function MessageDrawerContent({
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité
           </button>
+        )}
+        {item.notification.event === "arrival_time_missing" && onOpenArrivalTime && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenArrivalTime}>Régler l'heure d'arrivée</button>
+        )}
+        {item.notification.event === "roll_call_list" && Boolean(item.notification.unregistered) && onOpenUnregisteredStudents && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenUnregisteredStudents}>Voir les élèves à enregistrer</button>
         )}
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>

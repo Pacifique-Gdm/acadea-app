@@ -78,11 +78,17 @@ type TabKey = "numbers" | "passages" | "pending" | "export";
 
 type Props = {
   schoolId: string; scope: "students" | "personnel";
+  /** Ouvert par la notification : seulement les élèves pas encore enregistrés au terminal. */
+  startUnregistered?: boolean;
   /** Onglet « Préparer le terminal » (22/12/2026) : donné seulement par les menus de l'Administrateur et du Secrétaire. */
   terminalExport?: TerminalExportProps;
 };
 
-export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
+/** Ni empreinte, ni carte, ni passage : le terminal ne connaît pas encore cet élève (26/12/2026). */
+const UNREGISTERED = "pas-encore-enregistres";
+const isUnregistered = (person: BiometricDeskPerson) => !person.fingerprintAt && !person.cardAt && !person.last;
+
+export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregistered = false }: Props) {
   const students = scope === "students";
   const [overview, setOverview] = useState<BiometricOverview | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -91,12 +97,12 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const [message, setMessage] = useState("");
   const [assigning, setAssigning] = useState<{ number: string; personKey: string } | null>(null);
   const [assigned, setAssigned] = useState<{ number: string; name: string; count: number } | null>(null);
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(startUnregistered ? UNREGISTERED : "");
   /** « Plus tard » : le numéro attribué est replié jusqu'à la prochaine ouverture (rien ne change dans la base). */
   const [later, setLater] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   /** Onglet choisi ; avant tout choix : « À traiter » s'il reste quelque chose, sinon « Numéros ». */
-  const [chosen, setChosen] = useState<TabKey | null>(null);
+  const [chosen, setChosen] = useState<TabKey | null>(startUnregistered ? "numbers" : null);
   const today = schoolToday(overview?.timeZone);
   const narrow = useNarrowPhone();
   const remembered = useMemo(() => knownAttendanceConnection(schoolId), [schoolId]);
@@ -137,7 +143,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   // Liste rangée par numéro (PER000001, PER000002…), « Sans matricule » en premier ; recherche par nom ou matricule.
   const sortedPeople = useMemo(() => [...people].sort(byTerminalNumber), [people]);
   const needle = searchText(search);
-  const shownPeople = sortedPeople.filter((person) => (!filter || groupOf(person) === filter)
+  const shownPeople = sortedPeople.filter((person) => (!filter || (filter === UNREGISTERED ? isUnregistered(person) : groupOf(person) === filter))
     && (!needle || searchText(person.name).includes(needle) || searchText(person.terminalNumber ?? "").includes(needle.replace(/[^a-z0-9]/g, ""))));
   /** « 07 h 12 » aujourd'hui, « 18/12 à 07 h 12 » un autre jour ; rien s'il n'y a aucun passage. */
   const lastShort = (person: BiometricDeskPerson) => !person.last?.localDate ? null
@@ -306,6 +312,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           <ButtonBar phoneOnly>
           <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000${peopleUnit})` : `Toutes les fonctions (000${peopleUnit})`}>
             <option value="">{students ? `Toutes mes classes (${people.length}${peopleUnit})` : `Toutes les fonctions (${people.length}${peopleUnit})`}</option>
+            {students && <option value={UNREGISTERED}>Pas encore enregistrés ({people.filter(isUnregistered).length})</option>}
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>
           </ButtonBar>
