@@ -39,7 +39,7 @@ describe("coupure des mots", () => {
     expect(espacesInsecables("Les années passées sont dans l’onglet « Historique ».")).toBe("Les années passées sont dans l’onglet «\u00a0Historique\u00a0».");
     expect(espacesInsecables("Actuellement : Automatique")).toBe("Actuellement\u00a0: Automatique");
     expect(espacesInsecables("tapez « RENOMMER CETTE RUBRIQUE »").replace(/[«»\u00a0]/g, "").trim()).toBe("tapez RENOMMER CETTE RUBRIQUE");
-    for (const texte of ["RENOMMER CETTE RUBRIQUE", "08:00 – 10:00", "1 000,00 FC", "Montant supérieur au disponible de la rubrique : 80,00 FC", "https://acadea.example/?a=1"]) expect(espacesInsecables(texte)).toBe(texte);
+    for (const texte of ["RENOMMER CETTE RUBRIQUE", "08:00 – 10:00", "1 000,00 FC", "Montant supérieur au disponible de la rubrique : 80,00 FC", "Montant supérieur au disponible de la rubrique : ", "Non affecté : ", "https://acadea.example/?a=1"]) expect(espacesInsecables(texte)).toBe(texte);
     const code = read("src/utils/coupureMots.ts");
     for (const exclu of ["input", "textarea", "select", "option", ".acadea-pdf", ".acadea-pdf-viewer"]) expect(code.match(/const SANS_ESPACES = "([^"]*)"/)?.[1].split(", ")).toContain(exclu);
   });

@@ -23,7 +23,7 @@ export function outilTextes() {
       const noter = (sorte: DefautTexte["sorte"], detail = texte) => defauts.push({ sorte, texte: detail.slice(0, 110), balise: `${bloc.tagName.toLowerCase()} .${bloc.className} < ${bloc.parentElement?.tagName.toLowerCase()} .${bloc.parentElement?.className}`.slice(0, 260), fichier: (window as unknown as { __espace?: { origin(el: Element): string } }).__espace?.origin(bloc) ?? "" });
       for (const node of nodes) { range.selectNodeContents(node); for (const r of range.getClientRects()) if (r.width > 1 && !hauts.some((haut) => Math.abs(haut - r.bottom) < 6)) hauts.push(r.bottom); }
       // Guillemet ou deux-points qui pourrait rester seul en début ou en fin de ligne.
-      if (!bloc.closest("svg, select, option, input, textarea, .acadea-pdf, .acadea-pdf-viewer") && nodes.some((node) => / (?:[;!?»]|:(?!\s?\d))|« /.test(node.data))) noter("ponctuation seule");
+      if (!bloc.closest("svg, select, option, input, textarea, .acadea-pdf, .acadea-pdf-viewer") && nodes.some((node) => / (?:[;!?»]|:(?!\s?\d|\s$))|« /.test(node.data))) noter("ponctuation seule");
       // Texte coupé au bord droit de l'écran, sans rangée qui défile ni « … » : relevé.
       if (nodes.some((node) => { range.selectNodeContents(node); return range.getBoundingClientRect().right > innerWidth + 1 || (couches.length > 0 && range.getBoundingClientRect().right > racine.getBoundingClientRect().right + 1); })) {
         let parent: Element | null = bloc, libre = false;

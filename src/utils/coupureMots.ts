@@ -53,9 +53,9 @@ export function ligneInfo(texte: string | null | undefined): boolean {
 }
 
 /** Guillemets et deux-points jamais seuls en début ou en fin de ligne (Pacifique, 26/12/2026) : l'espace qui les touche devient
- * insécable. Un deux-points suivi d'un chiffre (« : 80,00 FC ») ne change jamais. Seuls ces espaces changent : une phrase à recopier à la main reste la même. */
+ * insécable. Un deux-points suivi d'une valeur (« : 80,00 FC », ou « : » puis un montant écrit dans un autre morceau) ne change jamais. Seuls ces espaces changent : une phrase à recopier à la main reste la même. */
 export function espacesInsecables(texte: string): string {
-  return texte.replace(/ (?=[;!?»]|:(?!\s?\d))/g, "\u00a0").replace(/« /g, "«\u00a0");
+  return texte.replace(/ (?=[;!?»]|:(?!\s?\d|\s$))/g, "\u00a0").replace(/« /g, "«\u00a0");
 }
 
 /** Jamais dans un champ, une liste, un dessin ou un PDF. */
