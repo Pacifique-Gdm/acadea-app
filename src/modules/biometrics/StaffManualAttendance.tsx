@@ -44,7 +44,7 @@ export function StaffManualAttendance({ rows, day, today, since, waiting = false
     </ButtonBar>
     <div className="grid min-w-0 divide-y divide-slate-200 rounded border border-slate-200">
       {rows.map((row) => { const id = row.person.personId, free = open.includes(row), on = chosen.includes(id); return <label key={id} className={`flex min-w-0 items-center justify-between gap-3 p-3 ${on ? "bg-emerald-50" : ""} ${free ? "cursor-pointer" : "text-slate-500"}`}>
-        <span className="min-w-0"><b className="block break-words text-sm">{row.person.name}</b><small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.manual ? `Saisie manuelle : ${outcomeLabel(row.state, row.person.gender)}` : ["present", "late", "absent", "on_leave"].includes(row.state) ? `Déjà marqué : ${outcomeLabel(row.state, row.person.gender)}` : "", departuresText(row.departures)].filter(Boolean).join(" · ")}</small></span>
+        <span className="min-w-0"><b className="block break-words text-sm">{row.person.name}</b><small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.manual ? `Saisie manuelle : ${outcomeLabel(row.state, row.person.gender)}` : ["present", "late", "absent", "on_leave"].includes(row.state) ? `Déjà marqué : ${outcomeLabel(row.state, row.person.gender)}` : "", departuresText(row.departures, row.person.gender)].filter(Boolean).join(" · ")}</small></span>
         <input type="checkbox" className="h-5 w-5 shrink-0" checked={on} disabled={!free} onChange={() => toggle(id)} />
       </label>; })}
       {rows.length === 0 && <p className="p-3 text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}

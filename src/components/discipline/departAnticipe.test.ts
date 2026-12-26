@@ -13,7 +13,7 @@ import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import { savedDepartureMessage } from "./manualAttendance";
 
 const JOUR = "2026-12-21", NB = "\u00a0", TEXTE = `Départ anticipé à 10${NB}h${NB}40`;
-const mireille = { id: "e1", schoolId: "s", schoolYearId: "y", nom: "Fictif", prenom: "Mireille", sexe: "F", className: "1ère année primaire" } as Student;
+const mireille = { id: "e1", schoolId: "s", schoolYearId: "y", nom: "Fictif", prenom: "Mireille", sexe: "F", className: "1ère année primaire" } as unknown as Student;
 const fiche = (status: string, source = "biometric") => ({ id: "a1", schoolId: "s", schoolYearId: "y", studentId: "e1", attendanceDate: JOUR, status, source }) as AttendanceRecord;
 const connection = { connected: true, since: "2026-12-01" };
 const parti = (reason: string | null = null) => [{ time: "10:40", source: reason ? "manual" as const : "terminal" as const, reason }];
@@ -41,7 +41,7 @@ describe("semaine des élèves", () => {
   it("D5.5 : la liste du Directeur de discipline donne le nom, la classe, le jour, l'heure et le motif", () => {
     const html = semaine(fiche("present"), { [JOUR]: { e1: parti("Renvoyé pour frais") } });
     const liste = texteDe(html.slice(html.indexOf("data-departs-anticipes"), html.indexOf("</section>", html.indexOf("data-departs-anticipes"))));
-    for (const attendu of ["Départs anticipés de la semaine (1)", "Fictif Mireille", "1ère année primaire · 21/12/2026", `${TEXTE} (Renvoyé pour frais)`]) expect(liste).toContain(attendu);
+    for (const attendu of ["Départs anticipés de la semaine (1)", "Fictif Mireille", "1ère année primaire · 21/12/2026", `${TEXTE} (Renvoyée pour frais)`]) expect(liste).toContain(attendu);
   });
   it("sans départ : ni liste ni mention, l'écran d'avant", () => {
     expect(semaine(fiche("present"), {})).not.toMatch(/départ/i);
@@ -54,7 +54,7 @@ describe("PDF", () => {
   const pdf = (left?: ReturnType<typeof parti>) => weeklyAttendancePdfSections({ groups: [{ className: "1ère année primaire", option: "—", students: [mireille] }], days: [{ key: JOUR, label: "Lundi 21/12" }],
     studentName: (student) => student.nom, records: new Map([[`e1__${JOUR}`, fiche("present")]]), passages: new Map(), departuresOf: left ? () => left : undefined }).join("");
   it("D8.3 : la semaine des élèves écrit le départ sous la présence, avec le motif", () => {
-    expect(pdf(parti("Parent venu le chercher"))).toContain(`Présente<span class="presence-pdf-depart">${TEXTE} (Parent venu le chercher)</span>`);
+    expect(pdf(parti("Parent venu le chercher"))).toContain(`Présente<span class="presence-pdf-depart">${TEXTE} (Parent venu la chercher)</span>`);
     expect(pdf()).toBe(pdf([]));
     expect(pdf()).not.toMatch(/départ/i);
   });

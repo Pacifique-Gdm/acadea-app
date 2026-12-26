@@ -95,7 +95,7 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
 export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual" | "departures">) {
   const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? ` (manuelle : ${row.manual.reason})` : ""}`;
   // D8.4 (26/12/2026) : le départ s'ajoute à l'état, heure et motif.
-  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departuresText(row.departures)}` : ""}`;
+  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departuresText(row.departures, row.person.gender)}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...days.map((day) => ({
               header: day.label,
               render: (student: S) => {
-                const left = departuresText(departuresOf?.(student.id, day.key));
+                const left = departuresText(departuresOf?.(student.id, day.key), student.sexe);
                 return `${weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe)}${left ? `${LEFT_OPEN}${left}${LEFT_CLOSE}` : ""}`;
               },
               align: "center" as const,

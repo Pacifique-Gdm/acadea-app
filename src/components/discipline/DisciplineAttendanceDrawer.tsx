@@ -592,7 +592,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               <li key={`${date}-${student.id}`} className="min-w-0 py-2 text-sm">
                 <b className="block break-words text-ink">{studentFullName(student)}</b>
                 <span className="block break-words text-xs font-semibold text-slate-600">{`${studentClassName(student)}${student.option ? ` · ${student.option}` : ""} · ${dayText(date)}`}</span>
-                <span className="block break-words text-xs font-bold text-amber-800">{departuresText(left)}</span>
+                <span className="block break-words text-xs font-bold text-amber-800">{departuresText(left, student.sexe)}</span>
               </li>
             ))}
           </ul>
@@ -671,7 +671,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                                 <span className="text-slate-300">—</span>
                               )}
                               {record?.source === "manual" && <span className="mt-1 block text-center text-[11px] font-semibold text-slate-400">Manuel</span>}
-                              <DepartureText departures={departuresOf(student.id, dateKey)} className="mt-1 max-w-[150px]" />
+                              <DepartureText departures={departuresOf(student.id, dateKey)} gender={student.sexe} className="mt-1 max-w-[150px]" />
                             </div>
                           </td>
                         );

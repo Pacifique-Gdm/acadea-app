@@ -198,7 +198,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                       {student.matricule || "Matricule non renseigné"}
                       {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${weekStatusLabel(marked, student.sexe)}` : "Déjà marqué"}</span>}
                     </span>
-                    {departing && <span className="block text-xs font-semibold text-slate-600" data-depart-ligne>{departuresText(departuresOn?.(student.id, date)) || (free ? "" : "Présence pas encore notée ce jour-là")}</span>}
+                    {departing && <span className="block text-xs font-semibold text-slate-600" data-depart-ligne>{departuresText(departuresOn?.(student.id, date), student.sexe) || (free ? "" : "Présence pas encore notée ce jour-là")}</span>}
                   </span>
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center">
                     <input type="checkbox" className="h-5 w-5 accent-mint" checked={isChecked} onChange={() => toggle(student.id)} disabled={saving || !free} aria-label={`Cocher ${fullName(student)}`} />

@@ -80,11 +80,25 @@ export function earlyDepartures({ counted, day, leave, end, times, presence, man
 export const earlyDeparture = (input, choices) => earlyDepartures(input, choices)[0] ?? null;
 
 const NBSP = "\u00a0";
+const clock = (time) => time.replace(":", `${NBSP}h${NBSP}`);
+const FEMININE = { "Renvoyé pour frais": "Renvoyée pour frais", "Parent venu le chercher": "Parent venu la chercher" };
+/** D5.3 : motif accordé pour une fille ou une femme ; sexe inconnu ou motif écrit à la main : tel quel. */
+export const reasonText = (reason, gender) => (gender === "F" ? FEMININE[reason] : null) ?? reason;
 /** D3.6 et D8 : « Départ anticipé à 10 h 40 », avec le motif s'il y en a un. */
-export const departureLabel = ({ time, reason }) => `Départ anticipé à ${time.replace(":", `${NBSP}h${NBSP}`)}${reason ? ` (${reason})` : ""}`;
+export const departureLabel = ({ time, reason }, gender) => `Départ anticipé à ${clock(time)}${reason ? ` (${reasonText(reason, gender)})` : ""}`;
 
 /** Tous les départs d'une personne ce jour-là, sur une ligne ; "" = aucun. */
-export const departuresText = (departures) => (departures ?? []).map(departureLabel).join(" ; ");
+export const departuresText = (departures, gender) => (departures ?? []).map((departure) => departureLabel(departure, gender)).join(" ; ");
+
+/**
+ * D5.1 à D5.4 : l'unique message d'un parent pour des départs arrivés en même temps. children : [{ firstName, gender, time, reason }].
+ * body : dans l'application, avec le motif d'un départ noté à la main ; pushBody : alerte du téléphone, motif selon le choix P9.
+ */
+export function departureMessage(children, choices = DEPARTURE_CHOICES) {
+  const sentence = ({ firstName, gender, time, reason }, withReason) => `${firstName} a quitté l'école à ${clock(time)}, avant la fin des cours.${withReason && reason ? ` Motif : ${reasonText(reason, gender).replace(/[.\s]+$/, "")}.` : ""}`;
+  const text = (withReason) => children.map((child) => sentence(child, withReason)).join(" ");
+  return { title: children.length > 1 ? "Départs anticipés" : "Départ anticipé", body: text(true), pushBody: text(choices.P9_reasonOnPhoneAlert) };
+}
 
 /** D4.3 à D4.5 : contrôle d'une saisie. Renvoie { time, reason } ou { error } en français simple. */
 export function checkManualDeparture({ time, reason, other }) {

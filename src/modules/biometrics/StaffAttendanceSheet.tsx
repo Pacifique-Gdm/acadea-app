@@ -83,7 +83,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const previous = useMemo(() => !fresh && overview?.presence ? buildStaffDaySheet(shownPeople, passages, overview.presence, overview.timeZone) : null, [fresh, shownPeople, passages, overview]);
   const dayRows = previous ? previous.rows.map((row): DaySheetRow => ({ person: row.person, state: "waiting", time: null, verification: null, passage: null, origin: "" })) : rows;
   const dayTiles = previous ? previous.tiles.map((tile, index) => index === 0 ? tile : { ...tile, value: loadError ? "—" : "…" }) : tiles;
-  const shownState = (row: DaySheetRow) => fresh ? <><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill><DepartureText departures={row.departures} className="mt-1 max-w-[150px]" /></>
+  const shownState = (row: DaySheetRow) => fresh ? <><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill><DepartureText departures={row.departures} gender={row.person.gender} className="mt-1 max-w-[150px]" /></>
     : loadError ? <Pill tone="grey">—</Pill> : <StatusLoading inline label="Chargement…" className="text-xs text-slate-600" />;
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);

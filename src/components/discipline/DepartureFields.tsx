@@ -12,6 +12,6 @@ export function DepartureFields({ time, reason, other, disabled, onTime, onOther
 }
 
 /** « Départ anticipé à 10 h 40 (Malade) » sous l'état du jour ; rien s'il n'y a pas de départ. */
-export function DepartureText({ departures, className = "" }: { departures?: readonly EarlyDeparture[]; className?: string }) {
-  return departures?.length ? <span className={`block break-words text-xs font-bold text-amber-800 ${className}`} data-depart-anticipe>{departuresText(departures)}</span> : null;
+export function DepartureText({ departures, gender, className = "" }: { departures?: readonly EarlyDeparture[]; gender?: string | null; className?: string }) {
+  return departures?.length ? <span className={`block break-words text-xs font-bold text-amber-800 ${className}`} data-depart-anticipe>{departuresText(departures, gender)}</span> : null;
 }
