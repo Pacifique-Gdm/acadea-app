@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.104.2] — 2026-12-26 — Correction
+- Petits défauts d'affichage : le Menu du personnel ne bouge plus après son affichage (Répartition des frais), titres du Menu sans mot coupé sur petit téléphone, date de l'historique de paie en jj/mm/aaaa
+
 ## [1.104.1] — 2026-12-25 — Correction
 - Textes justifiés partout, avec une seule règle commune ; mots coupés en français, jamais un nom ; « Ajouté par… le… » reste à gauche
 - Message : sur une année scolaire archivée, l'écran n'est plus vide ; une phrase explique pourquoi et quoi faire

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { historyDay } from "../../utils/auditLabels";
 
 const source = readFileSync(new URL("./PersonnelPayrollHistory.tsx", import.meta.url), "utf8");
 const coordination = readFileSync(new URL("../../modules/coordination/CoordinationControl.tsx", import.meta.url), "utf8");
@@ -18,6 +19,12 @@ describe("historique Salaire / Prime", () => {
     expect(source).toContain("Les avances déjà imputées ne peuvent pas être modifiées");
     expect(source).toContain("MODIFIER CE SALAIRE");
     expect(source).toContain("MODIFIER CETTE PRIME");
+  });
+  it("écrit la date en jj/mm/aaaa, sans changer la date enregistrée", () => {
+    expect(source).toContain('Date : {historyDay(payment.paidAt) || "Non renseignée"}');
+    expect(historyDay("2026-12-25")).toBe("25/12/2026");
+    expect(historyDay(undefined) || "Non renseignée").toBe("Non renseignée");
+    expect(source).toContain("setPaidAt(payment.paidAt)");
   });
   it("renomme seulement Coordination et place l'export après Date fin", () => {
     expect(coordination).toContain('<option value="payroll">Salaire / Prime</option>');

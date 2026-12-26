@@ -9,6 +9,7 @@
 // vers le haut ou vers le bas : son titre arrive juste sous l'en-tête. La fermer ne fait pas bouger l'écran.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Search, X, type LucideIcon } from "lucide-react";
+import { LoadingSkeleton } from "./Skeleton";
 
 export type MenuToolTrigger = (open: () => void, extra?: { description?: string }) => ReactNode;
 
@@ -126,8 +127,9 @@ function scrollerTop(scroller: HTMLElement) {
 /**
  * `footer` (bouton Déconnexion et version) vient juste après la dernière famille (11/12/2026, Pacifique : aucun vide,
  * nulle part). Plus aucun espace ajouté en bas : la famille ouverte monte seulement autant que la page le permet.
+ * `ready` à faux : la liste n'est pas encore connue en entier ; elle arrivera d'un seul coup (26/12/2026, aucune famille ne descend).
  */
-export function MenuFamilies({ families, initialOpen = [], footer }: { families: MenuFamily[]; initialOpen?: string[]; footer?: ReactNode }) {
+export function MenuFamilies({ families, initialOpen = [], footer, ready = true }: { families: MenuFamily[]; initialOpen?: string[]; footer?: ReactNode; ready?: boolean }) {
   const [query, setQuery] = useState("");
   const [openIds, setOpenIds] = useState<string[]>(initialOpen);
   const searching = normalizeMenuSearch(query) !== "";
@@ -150,6 +152,11 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
     });
     return () => cancelAnimationFrame(frame);
   }, [scrollTarget]);
+
+  if (!ready) return <div className="grid min-w-0 gap-3" data-menu-waiting>
+    <LoadingSkeleton label="Chargement du Menu…" shape="rows" />
+    {footer ? <div className="min-w-0" data-menu-footer>{footer}</div> : null}
+  </div>;
 
   return <div ref={rootRef} className="grid min-w-0 gap-3" data-menu-families>
     <div className="min-w-0">
@@ -183,13 +190,13 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
         return <section key={family.id} hidden={familyHidden} aria-labelledby={`menu-famille-${family.id}`} data-menu-family={family.id}
           className={`${familyHidden ? "hidden" : "block"} min-w-0 rounded-md border border-slate-200 bg-white shadow-sm`}>
           <button type="button" onClick={toggle} aria-expanded={open} aria-controls={`menu-famille-outils-${family.id}`}
-            className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md p-3 text-left transition hover:bg-slate-50 lg:min-h-16 lg:gap-3.5 lg:px-[18px] lg:py-3.5 ${open ? "rounded-b-none border-b border-slate-100" : ""}`}>
+            className={`flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md p-3 text-left max-[359px]:gap-1.5 max-[359px]:px-2.5 transition hover:bg-slate-50 lg:min-h-16 lg:gap-3.5 lg:px-[18px] lg:py-3.5 ${open ? "rounded-b-none border-b border-slate-100" : ""}`}>
             <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white lg:h-9 lg:w-9 ${family.colorClass}`}><FamilyIcon className="h-[17px] w-[17px] lg:h-[19px] lg:w-[19px]" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
-              <span id={`menu-famille-${family.id}`} className="block break-words text-[15px] font-bold text-ink lg:text-base">{family.title}</span>
+              <span id={`menu-famille-${family.id}`} className="block text-[15px] font-bold text-ink [overflow-wrap:normal] lg:text-base">{family.title}</span>
               <span className="hidden break-words text-[12.5px] text-slate-500 lg:block">{family.subtitle}</span>
             </span>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600" data-menu-family-count>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 max-[359px]:px-1.5 py-0.5 text-xs font-semibold text-slate-600" data-menu-family-count>
               {searching ? `${matches.length} sur ${family.tools.length}` : menuToolCountLabel(family.tools.length)}
             </span>
             <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />

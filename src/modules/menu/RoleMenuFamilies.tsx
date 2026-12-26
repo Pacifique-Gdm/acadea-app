@@ -51,7 +51,7 @@ export function myOwnSpaceFamily({ user, school, staffChildren = false, before =
 }
 
 /** Écran « Menu » d'un rôle : `top` (ex. notifications) au-dessus du titre, `notices` sous le titre, `children` (tiroirs) après. */
-export function RoleMenuFamilies({ role, families, onLogout, top, notices, children }: { role: string; families: MenuFamily[]; onLogout: () => void; top?: ReactNode; notices?: ReactNode; children?: ReactNode }) {
+export function RoleMenuFamilies({ role, families, onLogout, ready, top, notices, children }: { role: string; families: MenuFamily[]; onLogout: () => void; ready?: boolean; top?: ReactNode; notices?: ReactNode; children?: ReactNode }) {
   return <section className="grid min-w-0 content-start gap-3" data-role-menu-families={role}>
     {top}
     <div className="min-w-0" data-role-menu-title>
@@ -59,7 +59,7 @@ export function RoleMenuFamilies({ role, families, onLogout, top, notices, child
       <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
     </div>
     {notices}
-    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} footer={
+    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} ready={ready} footer={
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>

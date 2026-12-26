@@ -10,7 +10,7 @@ import { PushNotificationSettings } from "../../components/notifications/PushNot
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { MessagesModule } from "../messages/MessagesModule";
@@ -42,7 +42,7 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     ["Sans affectation", metrics?.teachersWithoutAssignment, "corail", UserX],
   ] as const;
   const close = () => setDrawer(null);
-  const feeAllocationVisible = useFeeAllocationVisible(user);
+  const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeTab === "menu");
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
       {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <Notice tone="info" role="status">{NO_TEACHER_IN_SECTION}</Notice>}
@@ -55,7 +55,7 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "visits" && <section className="grid gap-3"><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} page pdf={{ school, year }} /></section>}
     {activeTab === "schedules" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Horaires</h1><p className="text-sm text-slate-600">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
-    {activeTab === "menu" && <RoleMenuFamilies role="pedagogical_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
+    {activeTab === "menu" && <RoleMenuFamilies role="pedagogical_advisor" onLogout={onLogout} ready={menuReady} top={<PushNotificationSettings user={user} />} families={[
       roleFamily("ecole", "Vacances, congés et années scolaires.", [
         schoolLeaveTool(school),
         { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
