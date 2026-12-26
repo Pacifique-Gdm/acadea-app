@@ -45,12 +45,15 @@ describe("petits défauts F4", () => {
   it("7. boutons seuls : une ligne au téléphone, texte entier à l'ordinateur et pour les lecteurs d'écran", () => {
     const suite = (mot: string) => `<span className="max-sm:sr-only"> ${mot}</span>`;
     for (const [path, debut, mot] of [
-      ["components/personnel/ServicePersonnelForm.tsx", "Créer le personnel", "sans compte"],
-      ["modules/studies/StudyPeriodsModule.tsx", "Enregistrer les vacations", "sélectionnées"],
       ["modules/studies/StudyTeachersModule.tsx", "Modifier le nom du cours", "sélectionné"],
-      ["modules/menu/PersonnelDrawerContent.tsx", "Paiements du personnel", "— justificatifs"],
       ["components/personnel/OwnPayrollEntry.tsx", "Télécharger le bulletin", "PDF"],
       ["components/students/ImportStudentsDrawer.tsx", "Télécharger le modèle", "Excel"],
     ]) expect(source(path), path).toContain(debut + suite(mot));
+    // Raccourcis, ces trois textes changeraient de sens : ils restent entiers, dans la barre qui défile au téléphone.
+    for (const [path, texte] of [
+      ["components/personnel/ServicePersonnelForm.tsx", '{"Créer le personnel sans compte"}</ButtonLoading>'],
+      ["modules/studies/StudyPeriodsModule.tsx", '{"Enregistrer les vacations sélectionnées"}</ButtonLoading>'],
+      ["modules/menu/PersonnelDrawerContent.tsx", "Paiements du personnel — justificatifs"],
+    ]) expect(source(path), path).toContain(`${texte}</button></ButtonBar>`);
   });
 });
