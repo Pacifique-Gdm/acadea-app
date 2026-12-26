@@ -35,8 +35,8 @@ export function LateLimitAlerts({ issues }: { issues?: LateLimitIssue[] }) {
   if (!issues?.length) return null;
   return <div className="grid min-w-0 gap-2" data-late-limit-alerts>
     {issues.map((issue) => <Notice key={issue.text} tone="wait">
-      <span className="block">{issue.text}</span>
-      <span className="mt-1 block font-normal">{issue.classes.slice(0, SHOWN).join(", ")}{issue.classes.length > SHOWN ? ` et ${issue.classes.length - SHOWN} autres classes` : ""} · {attendanceSchoolDays.filter((day) => issue.days.includes(day)).map((day) => attendanceSchoolDayLabels[day].toLowerCase()).join(", ")}</span>
+      <p>{issue.text}</p>
+      <p className="mt-1 font-normal">{issue.classes.slice(0, SHOWN).join(", ")}{issue.classes.length > SHOWN ? ` et ${issue.classes.length - SHOWN} autres classes` : ""} · {attendanceSchoolDays.filter((day) => issue.days.includes(day)).map((day) => attendanceSchoolDayLabels[day].toLowerCase()).join(", ")}</p>
     </Notice>)}
   </div>;
 }

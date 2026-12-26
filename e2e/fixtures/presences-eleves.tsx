@@ -5,6 +5,10 @@ import { AttendanceSettingsDrawer } from "../../src/components/discipline/Attend
 import { DisciplineAttendanceDrawer } from "../../src/components/discipline/DisciplineAttendanceDrawer";
 import type { AppUser, AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
+import "../../src/styles/textesJustifies.css";
+import { startCoupureMots } from "../../src/utils/coupureMots";
+
+startCoupureMots(); // Comme le vrai site : textes justifiés.
 
 const params = new URLSearchParams(location.search);
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }

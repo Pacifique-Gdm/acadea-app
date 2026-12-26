@@ -26,6 +26,14 @@ describe("historique Salaire / Prime", () => {
     expect(historyDay(undefined) || "Non renseignée").toBe("Non renseignée");
     expect(source).toContain("setPaidAt(payment.paidAt)");
   });
+  it("au téléphone, place les boutons sous le texte ; dates affichées en jj/mm/aaaa dans les autres écrans de paie", () => {
+    expect(source).toContain("max-sm:grid-cols-1");
+    const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
+    expect(read("./PersonnelPaymentHistory.tsx")).toContain("Payé le {historyDay(payment.paidAt)}");
+    const form = read("./PersonnelPaymentForm.tsx");
+    expect(form).toContain("— {historyDay(advance.paidAt)} —");
+    expect(form).toContain('type="date" value={paidAt}');
+  });
   it("renomme seulement Coordination et place l'export après Date fin", () => {
     expect(coordination).toContain('<option value="payroll">Salaire / Prime</option>');
     expect(coordination.indexOf('aria-label="Date fin historique"')).toBeLessThan(coordination.indexOf('runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)'));

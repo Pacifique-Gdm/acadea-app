@@ -3,6 +3,7 @@ import { AdminDrawer, LoadingSkeleton } from "../ui";
 import { listPersonnelPayments } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
+import { historyDay } from "../../utils/auditLabels";
 import type { PersonnelPayment, School } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -24,7 +25,7 @@ export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { be
     {!loading && !error && payments.length === 0 && <p>Aucun paiement personnel enregistré.</p>}
     <div className="grid gap-2">{payments.map((payment) => <article key={payment.id} className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
       <strong>{payment.kind === "advance" ? "Avance sur salaire" : payment.kind === "salary" ? "Salaire" : "Prime"} {payment.kind === "advance" ? "" : `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}`}</strong>
-      <span>Payé le {payment.paidAt} · {payment.reference} · Net : {formatCurrencyMoney(payment.netPaid, payment.currency)}</span>
+      <span>Payé le {historyDay(payment.paidAt)} · {payment.reference} · Net : {formatCurrencyMoney(payment.netPaid, payment.currency)}</span>
       <button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(payment, school)}>{payment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin"}</button>
     </article>)}</div>
   </AdminDrawer>;
