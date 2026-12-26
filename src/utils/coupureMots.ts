@@ -52,26 +52,6 @@ export function ligneInfo(texte: string | null | undefined): boolean {
   return net.length <= 160 && !/[.!?…]\s+\p{Lu}/u.test(net) && !/^.{0,40}?\b(?:a|ont|est|sont|sera|seront|été)\s/iu.test(net) && LIGNE_INFO.test(net);
 }
 
-/** Guillemets et deux-points jamais seuls en début ou en fin de ligne (Pacifique, 26/12/2026) : l'espace qui les touche devient
- * insécable. Un deux-points suivi d'une valeur (« : 80,00 FC », ou « : » puis un montant écrit dans un autre morceau) ne change jamais. Seuls ces espaces changent : une phrase à recopier à la main reste la même. */
-export function espacesInsecables(texte: string): string {
-  return texte.replace(/ (?=[;!?»]|:(?!\s?\d|\s$))/g, "\u00a0").replace(/« /g, "«\u00a0");
-}
-
-/** Jamais dans un champ, une liste, un dessin ou un PDF. */
-const SANS_ESPACES = "input, textarea, select, option, [contenteditable], script, style, svg, .acadea-pdf, .acadea-pdf-viewer";
-
-export function appliquerEspaces(node: Node) {
-  const parent = node instanceof Element ? node : node.parentElement;
-  if (!parent || parent.closest(SANS_ESPACES)) return;
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (item) => item instanceof Element && item.matches(SANS_ESPACES) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
-  for (let item: Node | null = walker.currentNode; item; item = walker.nextNode()) {
-    if (!(item instanceof Text)) continue;
-    const net = espacesInsecables(item.data);
-    if (net !== item.data) item.data = net;
-  }
-}
-
 /** Pose ou retire `data-coupe`, `data-etiquette` et `data-ligne-info`. Sans effet sur le texte. */
 export function applyCoupure(root: ParentNode) {
   root.querySelectorAll(TEXTES).forEach((element) => {
@@ -92,13 +72,8 @@ export function startCoupureMots(root: HTMLElement = document.body): () => void 
   if (typeof MutationObserver === "undefined") return () => undefined;
   let frame = 0;
   const run = () => { frame = 0; applyCoupure(root); };
-  const observer = new MutationObserver((records) => {
-    // Seulement ce qui vient de changer ; fait avant l'affichage, donc aucun texte ne bouge à l'écran.
-    for (const record of records) { if (record.type === "characterData") appliquerEspaces(record.target); else record.addedNodes.forEach(appliquerEspaces); }
-    if (!frame) frame = requestAnimationFrame(run);
-  });
+  const observer = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(run); });
   observer.observe(root, { childList: true, subtree: true, characterData: true });
-  appliquerEspaces(root);
   run();
   return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
 }
