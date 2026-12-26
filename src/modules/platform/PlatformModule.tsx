@@ -1611,7 +1611,7 @@ export function PlatformModule({
                 {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2" data-school-search-slow><StatusLoading inline label="Recherche des écoles…" /></span>}</p>}
                 <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />
                 {listedSchools.length === 0 && !serverSearch.loading && (
-                  <div className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+                  <div data-texte className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
                     Aucune école ne correspond aux filtres.
                   </div>
                 )}
@@ -2171,7 +2171,7 @@ export function PlatformModule({
         <AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">
           <div className="grid min-w-0 gap-4" data-terminal-delete-dialog>
             <Notice tone="error">
-              <p lang="fr" className="terminal-suppression-justifiee" data-terminal-delete-warning>
+              <p data-terminal-delete-warning>
                 Le terminal « <span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span> » (n° de série <span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé (<span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) ».
               </p>
             </Notice>

@@ -72,7 +72,7 @@ export function PauseForm({ pause, sections, busy, error, onCancel, onSave }: Fo
     {split ? selected.map((section) => <div key={section} className="grid min-w-0 gap-2" data-pause-section={section}>
       <p className="text-sm font-bold text-ink">{section}{countOf(datesOf(section)) && <span className="font-semibold text-slate-600"> · {countOf(datesOf(section))}</span>}</p>
       <DatesFields value={datesOf(section)} oneDay={oneDay} onChange={(dates) => setBySection((current) => ({ ...current, [section]: dates }))} />
-    </div>) : <div className="grid min-w-0 gap-2"><DatesFields value={common} oneDay={oneDay} onChange={setCommon} />{!oneDay && countOf(common) && <p className="text-sm font-semibold text-slate-600">{countOf(common)}</p>}</div>}
+    </div>) : <div className="grid min-w-0 gap-2"><DatesFields value={common} oneDay={oneDay} onChange={setCommon} />{!oneDay && countOf(common) && <p data-texte-non className="text-sm font-semibold text-slate-600">{countOf(common)}</p>}</div>}
     {problem ? <Notice tone="error" role="alert">{problem}</Notice> : <ErrorNotice error={error} />}
     <Footer busy={busy} onCancel={onCancel} />
   </form>;

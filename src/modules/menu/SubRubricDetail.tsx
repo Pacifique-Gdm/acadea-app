@@ -69,7 +69,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
       <ul className="grid gap-1">{preview.lines.flatMap((line) => [<li key={line.subRubricId} className="flex justify-between gap-2"><span>{line.name}</span><span className="whitespace-nowrap font-semibold text-emerald-700">+ {money(line.amountMinor)}</span></li>,
         // Modèle ECP, version 3 : part des sous-sous-rubriques, comptée DANS la sous-rubrique.
         ...(line.children ?? []).map((child) => <li key={`${line.subRubricId}/${child.childId}`} className="flex justify-between gap-2 pl-4 text-xs text-slate-600" data-redistribute-child><span>↳↳ {child.name}</span><span className="whitespace-nowrap">dont {money(child.amountMinor)}</span></li>)])}
-        <li className="flex justify-between gap-2 italic text-slate-600"><span>Reste (ce qui n'a pas de %)</span><span className="whitespace-nowrap">{money(preview.remainingMinor)} restent</span></li></ul>
+        <li className="flex justify-between gap-2 italic text-slate-600"><span data-texte-non>Reste (ce qui n'a pas de %)</span><span className="whitespace-nowrap">{money(preview.remainingMinor)} restent</span></li></ul>
       <p>Un mouvement daté sera enregistré. Les anciens mouvements ne changent pas.</p>
       <label className="grid gap-1">Tapez exactement «&nbsp;{SUB_REST_PHRASE}&nbsp;»&nbsp;:
         <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label={`Tapez exactement « ${SUB_REST_PHRASE} »`} /></label>

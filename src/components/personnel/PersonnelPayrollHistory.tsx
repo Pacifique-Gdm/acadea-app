@@ -118,9 +118,9 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     {payments.map((payment) => <article key={payment.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border border-slate-200 p-3 text-sm">
       <div className="grid min-w-0 gap-1 break-words">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {payment.beneficiaryName || "Bénéficiaire non renseigné"}</strong>
-        <span>École : {schools.find((school) => school.id === payment.schoolId)?.name ?? payment.schoolId}</span>
-        <span>Net payé : {typeof payment.netPaid === "number" ? formatCurrencyMoney(payment.netPaid, payment.currency) : "Non renseigné"} · Date : {payment.paidAt || "Non renseignée"}</span>
-        <span>Période : {payment.periodMonth && payment.periodYear ? `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}` : "Non renseignée"} · Référence : {payment.reference || "Non renseignée"}</span>
+        <span data-texte>École : {schools.find((school) => school.id === payment.schoolId)?.name ?? payment.schoolId}</span>
+        <span data-texte-non>Net payé : {typeof payment.netPaid === "number" ? formatCurrencyMoney(payment.netPaid, payment.currency) : "Non renseigné"} · Date : {payment.paidAt || "Non renseignée"}</span>
+        <span data-texte-non>Période : {payment.periodMonth && payment.periodYear ? `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}` : "Non renseignée"} · Référence : {payment.reference || "Non renseignée"}</span>
       </div>
       <ButtonBar className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2">
         {allowEdit && <button type="button" title="Modifier le paiement du personnel" aria-label={`Modifier ${payment.kind === "salary" ? "le salaire" : "la prime"} ${payment.reference}`} className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" disabled={Boolean(busyId)} onClick={() => openEdit(payment)}><Edit3 className="h-4 w-4" /></button>}
@@ -129,7 +129,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     </article>)}
     {editTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
       <strong>Modifier {editTarget.kind === "salary" ? "le salaire" : "la prime"} — {editTarget.reference}</strong>
-      <span>Bénéficiaire : {editTarget.beneficiaryName} · Fonction : {payrollJobTitleText(editTarget.beneficiaryJobTitle, editTarget.beneficiaryHasAccount)} · École : {schools.find((item) => item.id === editTarget.schoolId)?.name}</span>
+      <span data-texte>Bénéficiaire : {editTarget.beneficiaryName} · Fonction : {payrollJobTitleText(editTarget.beneficiaryJobTitle, editTarget.beneficiaryHasAccount)} · École : {schools.find((item) => item.id === editTarget.schoolId)?.name}</span>
       <span>Nature : {editTarget.kind === "salary" ? "Salaire" : "Prime"} · Référence : {editTarget.reference} · Devise : {editTarget.currency}</span>
       <div className="grid grid-cols-2 gap-2"><label className="grid gap-1">Mois concerné<select className="input min-w-0" value={periodMonth} onChange={(event) => setPeriodMonth(Number(event.target.value))}>{months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></label><label className="grid gap-1">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>
       <label className="grid gap-1">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} /></label>

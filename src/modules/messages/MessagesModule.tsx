@@ -31,6 +31,9 @@ import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Matricule } from "../../components/ui/Matricule";
 
+/** Écran Message d'une année archivée : pourquoi il n'y a pas de formulaire, et quoi faire. */
+export const ARCHIVED_YEAR_MESSAGE_NOTICE = "Vous consultez une année scolaire archivée en lecture seule : aucun message ne peut être envoyé. Revenez à l'année active pour écrire un message.";
+
 type MessagesYearData = {
   parents: ParentProfile[];
   students: Student[];
@@ -472,6 +475,8 @@ export function MessagesModule({
 
   return (
     <section className="grid min-w-0 gap-4">
+      {/* 25/12/2026 : sur une année archivée, le formulaire est retiré ; sans cette phrase, l'écran restait vide. */}
+      {!canSend && user.role !== "parent" && <Notice tone="wait" role="status" data-message-annee-archivee>{ARCHIVED_YEAR_MESSAGE_NOTICE}</Notice>}
       {canSend && (
         <FormPanel title="Envoyer un message">
           <div className="grid min-w-0 gap-2">

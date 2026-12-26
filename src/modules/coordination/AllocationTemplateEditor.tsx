@@ -271,7 +271,7 @@ export function AllocationTemplateEditor() {
     </section>
 
     {notes.map((note) => <Notice tone="wait" key={note} data-template-currency-note>{note}</Notice>)}
-    {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
+    {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem} data-texte>{problem}</li>)}</ul>}
     {error ? <ErrorNotice error={error} fallback="Publication impossible." /> : null}
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <label className="grid min-w-0 gap-1 font-semibold">Pour publier, tapez exactement «&nbsp;{PUBLISH_CONFIRMATION}&nbsp;»

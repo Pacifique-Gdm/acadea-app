@@ -1,0 +1,39 @@
+/* TEXTES JUSTIFIÉS (règle permanente de Pacifique, 25/12/2026). UNE SEULE règle pour tout Acadéa, tous les rôles.
+   1. Un texte de deux lignes ou plus est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres.
+   2. Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
+   3. Jamais justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes, champs de formulaire, PDF.
+   4. Mots coupés en français (<html lang="fr">), jamais un nom de personne, un matricule ou un numéro de série : la coupure
+      n'est permise que dans les textes marqués « data-coupe » par utils/coupureMots.ts (aucun nom possible dedans).
+   Un écran n'écrit jamais sa propre justification : un <p> suffit ; pour un autre élément, ajouter « data-texte ».
+   « data-sans-nom » : texte fixe d'Acadéa (Bibliothèque), aucun nom de personne possible, donc coupure permise.
+   « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte.
+   5. Exception de Pacifique (25/12/2026) : « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (« data-ligne-info »,
+      posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots. */
+
+:is(p, dd, .acadea-notice__text, [data-texte]):not(
+  .acadea-pdf *, table *, button *, a *, summary *, [role="button"] *, [role="tab"] *, [role="option"] *,
+  h1 *, h2 *, h3 *, h4 *, h5 *, h6 *, .sphere-block *, .relief-case *, .relief-case, .sphere-notes *, .acadea-splash *,
+  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, .break-all, [data-etiquette], [data-ligne-info], [data-texte-non], [data-texte-non] *
+) { text-align: justify; overflow-wrap: break-word; }
+
+/* Texte centré : les lignes pleines sont justifiées, la dernière (ou la seule) reste au centre. */
+:is(p, dd, [data-texte]):is(.text-center, .text-center *):not(
+  .acadea-pdf *, table *, button *, a *, .sphere-block *, .relief-case *, .text-left, .text-left *, .font-bold, .font-extrabold, .font-black, [data-texte-non], [data-texte-non] *
+) { text-align-last: center; }
+
+/* Petite ligne d'information : à gauche, même dans un message justifié. */
+[data-ligne-info]:not(.acadea-pdf *, table *, button *, .text-center, .text-center *) { text-align: left; }
+
+/* Dans un message : titres et tableaux gardent leur place. */
+.acadea-notice__text :is(h1, h2, h3, h4, h5, h6, table) { text-align: left; }
+.acadea-notice__text button { text-align: center; }
+/* Case à cocher et champs dans un message : jamais justifiés. */
+.acadea-notice__text label { text-align: left; }
+
+/* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
+[data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }
+[data-coupe] { hyphenate-limit-chars: 5 2 3; }
+/* Grands vides : le navigateur ne coupe jamais le DERNIER mot d'un texte (« Enregistrement        préparatoire / uniquement. »).
+   Cette marque invisible, sans largeur, fait qu'il n'est plus le dernier. */
+[data-coupe]:not(.acadea-pdf *, .flex, .inline-flex, .grid, .truncate, :has(> :is(p, div, ul, ol, button, label, table, h2, h3, h4)))::after { content: ""; display: inline-block; width: 0; }
+:is(p, .acadea-notice__text, [data-texte]):not([data-coupe]), .sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }

@@ -5,6 +5,7 @@ import { PersistenceNotice } from "./components/layout/PersistenceNotice";
 import { InstallPwaProvider } from "./components/pwa/InstallPwaProvider";
 import PwaUpdatePrompt from "./PwaUpdatePrompt";
 import { registerServiceWorker } from "./pwa";
+import { startCoupureMots } from "./utils/coupureMots";
 import { startMoneyLayout } from "./utils/moneyLayout";
 import { AcadeaSplash } from "./components/ui/AcadeaSplash";
 import { initAppearance } from "./utils/appearance";
@@ -13,9 +14,8 @@ import "./styles.css";
 import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
 import "./styles/barreUneLigne.css";
+import "./styles/textesJustifies.css";
 import "./styles/espaceGauche.css";
-// Chargé avec la feuille principale : un CSS importé par un écran chargé à la demande crée un second fichier CSS.
-import "./modules/platform/terminalSuppression.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
@@ -42,3 +42,5 @@ createRoot(document.getElementById("root")!).render(
 registerServiceWorker();
 // Esthétique 3 : montants alignés à droite et jamais coupés (présentation seulement).
 startMoneyLayout();
+// Textes justifiés : mots coupés en français, jamais un nom.
+startCoupureMots();

@@ -88,6 +88,15 @@ Pour tout petit lot d'affichage (aucun montant, aucune règle de la base) :
 7. Tout AUTRE petit défaut vu : noté dans la PASSATION (« Petit lot groupé — défauts en attente ») pour le lot suivant, pas corrigé ; mise en ligne quand même. Seules exceptions qui bloquent : un montant faux, ou une donnée visible par quelqu'un qui ne devrait pas la voir.
 8. Rapport court : ce qui change, version vérifiée, commande de retour arrière ; PASSATION mise à jour aux deux endroits.
 
+## Textes justifiés (règle permanente de Pacifique, 25/12/2026)
+
+- Tout texte de DEUX LIGNES OU PLUS est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.
+- Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
+- JAMAIS justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes (statuts, pastilles), champs de formulaire. Les PDF ne changent pas.
+- Exception (Pacifique, 25/12/2026) : les petites lignes d'information « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » ne sont pas justifiées : texte normal à gauche.
+- Mots coupés en français ; jamais un nom de personne, un matricule ou un numéro de série (`src/utils/coupureMots.ts` ne permet la coupure que dans un texte sans nom possible).
+- UNE SEULE règle : `src/styles/textesJustifies.css`. Un écran écrit ses textes dans un `<p>` (ou ajoute `data-texte` à un autre élément) et n'écrit jamais sa propre justification. Essai : `e2e/textes-justifies.local.spec.ts`.
+
 ## Anciens tests (règle permanente de Pacifique, 14/12/2026, pour tous les comptes et toutes les sessions)
 - **Pas dangereux** = affichage, mise en page, couleurs, textes, libellés, noms, dates, ordre des éléments, icônes, animations, captures. L'accord de Pacifique n'est plus nécessaire : la **session mère** décide seule (jamais une sous-session) et note dans la PASSATION : fichier, ligne, ancien → nouveau, raison en une ligne.
 - **Dangereux** (oui de Pacifique AVANT, comme avant) = un test qui protège l'ARGENT (montants, calculs, caisse, paiements, frais, arriérés, résumés), les DROITS (qui voit quoi, sections, rôles, Super admin sans finances, une école ne voit jamais une autre), les RÈGLES DE LA BASE, les VRAIES DONNÉES, la SÉCURITÉ ou la vie privée.

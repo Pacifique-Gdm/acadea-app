@@ -358,10 +358,10 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             <div className="flex flex-wrap items-center gap-2">
               <ButtonBar phoneOnly className="w-full">
               <input id="ad-rotation-seconds" type="number" min={AD_MIN_ROTATION_SECONDS} max={AD_MAX_ROTATION_SECONDS} className="input w-24" value={rotationInput} onChange={(event) => setRotationInput(event.target.value)} />
-              {!phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
+              {!phone && <span data-texte className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
               <button type="button" className="secondary-button" onClick={() => void saveRotation()} disabled={busy || Number(rotationInput) === rotationSeconds}>Enregistrer</button>
               </ButtonBar>
-              {phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
+              {phone && <span data-texte className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
             </div>
           </div>
 
@@ -405,11 +405,11 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           <div className="grid gap-3">
             <div className="grid gap-1">
               <ImageUploadField label={`Image ordinateur (${AD_DESKTOP_IMAGE.width} × ${AD_DESKTOP_IMAGE.height} px conseillé)`} value={draft.desktopImage} maxWidth={AD_DESKTOP_IMAGE.width} maxBytes={AD_DESKTOP_IMAGE.maxBytes} previewFit="contain" onChange={(value) => { setDraft((current) => ({ ...current, desktopImage: value })); setImagesChanged((current) => ({ ...current, desktop: true })); }} />
-              <span className="text-xs text-slate-500">Allégée automatiquement : {Math.round(AD_DESKTOP_IMAGE.maxBytes / 1000)} Ko maximum.</span>
+              <span data-texte className="text-xs text-slate-500">Allégée automatiquement : {Math.round(AD_DESKTOP_IMAGE.maxBytes / 1000)} Ko maximum.</span>
             </div>
             <div className="grid gap-1">
               <ImageUploadField label={`Image téléphone (${AD_PHONE_IMAGE.width} × ${AD_PHONE_IMAGE.height} px conseillé)`} value={draft.phoneImage} maxWidth={AD_PHONE_IMAGE.width} maxBytes={AD_PHONE_IMAGE.maxBytes} previewFit="contain" onChange={(value) => { setDraft((current) => ({ ...current, phoneImage: value })); setImagesChanged((current) => ({ ...current, phone: true })); }} />
-              <span className="text-xs text-slate-500">Allégée automatiquement : {Math.round(AD_PHONE_IMAGE.maxBytes / 1000)} Ko maximum.</span>
+              <span data-texte className="text-xs text-slate-500">Allégée automatiquement : {Math.round(AD_PHONE_IMAGE.maxBytes / 1000)} Ko maximum.</span>
             </div>
           </div>
 
@@ -480,7 +480,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                 </label>
               ))}
             </div>
-            <span className="text-xs text-slate-500">« Coordination » : la bannière s'affiche aux coordinateurs seulement si cette case est cochée.</span>
+            <span data-texte className="text-xs text-slate-500">« Coordination » : la bannière s'affiche aux coordinateurs seulement si cette case est cochée.</span>
           </fieldset>
 
           <label className="grid gap-1 text-sm font-medium text-slate-700">Part d'affichage

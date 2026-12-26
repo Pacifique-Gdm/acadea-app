@@ -106,12 +106,12 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
     <button type="button" className="secondary-button w-full justify-center" aria-expanded={open} onClick={() => open ? setOpen(false) : begin()}>Partager</button>
     {open && <AdminDrawer title={`Partager « ${rubric.name} »`} closeLabel="Fermer le partage" onClose={() => { if (!busy) setOpen(false); }}>
       <div className="grid gap-1 text-left text-sm">
-      {several && <><p className="mb-2 text-left font-semibold">1. Que partager&nbsp;? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
+      {several && <><p data-texte-non className="mb-2 text-left font-semibold">1. Que partager&nbsp;? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
         <fieldset className="mb-3 grid gap-1" aria-label="Que partager&nbsp;?">
           {groups.flatMap((group) => [pick(group.rubric.id, 0, group.tree.length ? <><b>{group.rubric.name}</b> (toute la rubrique, avec toutes ses sous-lignes)</> : <b>{group.rubric.name}</b>),
             ...group.tree.map((line) => pick(line.key, line.depth, <TreeArrowName text={`${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`} />))])}
         </fieldset></>}
-      <p className="mb-2 text-left font-semibold">{several ? `2. Avec qui partager «\u00a0${targetName}\u00a0»\u00a0?` : "Avec qui partager cette rubrique\u00a0?"}</p>
+      <p data-texte-non className="mb-2 text-left font-semibold">{several ? `2. Avec qui partager «\u00a0${targetName}\u00a0»\u00a0?` : "Avec qui partager cette rubrique\u00a0?"}</p>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "all"} onChange={() => setMode("all")} />Tout le personnel (y compris celui ajouté plus tard)</label>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "some"} onChange={() => setMode("some")} />Des personnes au choix :</label>
       {mode === "some" && <fieldset className="ml-6 grid gap-1" aria-label="Personnes au choix">
@@ -150,7 +150,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
   return <div className="grid gap-2 text-sm">
     {!viewers.length && <Notice tone="info" role="status">Aucune rubrique n'est partagée. Utilisez « Partager » dans « Rubriques de l'année ».</Notice>}
     {viewers.map((viewer) => <div key={viewer.id} className="relative grid gap-2 rounded border p-3">
-      <span><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
+      <span data-texte-non><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
       <span className="relative block"><button type="button" className="secondary-button w-full justify-center" aria-expanded={revoking === viewer.id} onClick={() => { setRevoking(revoking === viewer.id ? null : viewer.id); setWhole(true); setPicked([]); setFailure(""); setTyped(""); }}>Retirer…</button>
         {revoking === viewer.id && <SidePopover title={`Retirer à ${viewer.label}`} onClose={() => setRevoking(null)}>
           <label className="flex items-start gap-2 py-1"><input type="radio" name={`retrait-${viewer.id}`} checked={whole} onChange={() => setWhole(true)} />Tout le drawer</label>

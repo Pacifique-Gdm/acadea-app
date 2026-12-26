@@ -28,7 +28,7 @@ describe("nature des brouillons avant la déconnexion", () => {
     expect(text).toContain("2 paiements (30,00 FC), dont 1 refusé");
     expect(text).not.toContain("seront envoyés à votre prochaine connexion");
   });
-  it("texte à gauche, boutons 50/50, « Voir les brouillons » seulement si la liste peut s'ouvrir", () => {
+  it("texte sans justification propre (règle commune du 25/12/2026), boutons 50/50, « Voir les brouillons » seulement si la liste peut s'ouvrir", () => {
     expect(html([enrol], () => {})).toContain("Voir les brouillons");
     expect(html([enrol])).not.toContain("Voir les brouillons");
     expect(html([enrol])).not.toContain("text-justify");

@@ -181,7 +181,7 @@ export function TransactionComboChart({
           <div className="grid min-w-0 justify-items-center gap-1 text-center">
             <span className="text-sm text-slate-500">Il reste</span>
             <strong className={`max-w-full break-words text-2xl font-bold ${summary.balance < 0 ? "text-red-600" : "text-ink"}`} data-testid="cash-flow-balance">{signedAmount(summary.balance)}</strong>
-            <span className="max-w-full break-words text-sm text-slate-600" data-testid="cash-flow-sentence">{cashFlowSentence(summary, currency)}</span>
+            <span data-texte className="max-w-full break-words text-sm text-slate-600" data-testid="cash-flow-sentence">{cashFlowSentence(summary, currency)}</span>
           </div>
           <ul className="grid min-w-0 gap-1 border-t border-slate-100 pt-2" aria-label="Solde par jour">
             {summary.days.map((day) => {

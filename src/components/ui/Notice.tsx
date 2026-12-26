@@ -14,7 +14,7 @@ type NoticeProps = HTMLAttributes<HTMLDivElement> & {
 };
 
 /** Modèle unique des messages (erreur, avertissement, information) : une carte, une icône,
- * un texte aligné à gauche et, au besoin, un bouton. Les styles sont dans `styles.css`. */
+ * un texte (justifié, `styles/textesJustifies.css`) et, au besoin, un bouton. Les styles sont dans `styles.css`. */
 export function Notice({ tone, action, children, className = "", ...rest }: NoticeProps) {
   const Icon = ICONS[tone];
   return (

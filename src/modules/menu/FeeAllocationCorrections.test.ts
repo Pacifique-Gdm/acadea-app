@@ -67,7 +67,7 @@ describe("3 à 11. présentation", () => {
     expect(activation).toContain("{plan.locked > 0 && !planCount && <p className=\"text-left text-sm\" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}");
     expect(DRAFT_LOCKED_TEXT).toContain("déjà réparti");
   });
-  it("8. textes alignés à gauche, jamais justifiés, dans le drawer et ses formulaires", () => {
+  it("8. drawer et formulaires : aucune justification propre, la règle commune du 25/12/2026 s'en charge", () => {
     for (const source of [drawer, social, sharing, activation]) expect(source).not.toContain("text-justify");
     expect(social).toContain("<div className=\"text-left\" data-justified>");
     expect(sharing).toContain("grid gap-1 text-left text-sm");

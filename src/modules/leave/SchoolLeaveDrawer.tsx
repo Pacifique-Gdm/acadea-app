@@ -64,7 +64,7 @@ function LeaveCard({ title, detail, status, item, busy, timeZone, onEdit, onFixE
 
 function DatesLines({ dates, status }: { dates: string; status: LeaveStatus }) {
   const text = capital(progressText(status));
-  return <p className="break-words">{dates}{text && <span className={`block ${status.state === "ended" ? "" : "font-bold"}`}>{text}</span>}</p>;
+  return <p data-texte-non className="break-words">{dates}{text && <span className={`block ${status.state === "ended" ? "" : "font-bold"}`}>{text}</span>}</p>;
 }
 function PauseBody({ pause }: { pause: SchoolPauseCard }) {
   const { rows } = pause.status;
@@ -76,7 +76,7 @@ function PauseBody({ pause }: { pause: SchoolPauseCard }) {
 function LeaveBody({ leave }: { leave: StaffLeaveCard }) {
   if (leave.kind) return <><DatesLines dates={leaveDatesText(leave)} status={leave.status} /><p className="break-words text-xs font-semibold text-slate-700">Lecture seule : cette indisponibilité a été validée par le {leave.validatedBy?.function || "Directeur des études"}.</p></>;
   if (leave.to) return <DatesLines dates={leaveDatesText(leave)} status={leave.status} />;
-  return <p className="break-words">{leaveDatesText(leave)}{leave.status.state === "current" && <> · <b>{progressText(leave.status)}</b></>}<span className="block">Fin pas encore fixée</span>{leave.status.state === "upcoming" && <b className="block">{progressText(leave.status)}</b>}</p>;
+  return <p data-texte-non className="break-words">{leaveDatesText(leave)}{leave.status.state === "current" && <> · <b>{progressText(leave.status)}</b></>}<span className="block">Fin pas encore fixée</span>{leave.status.state === "upcoming" && <b className="block">{progressText(leave.status)}</b>}</p>;
 }
 
 /** Au téléphone, les deux onglets sont à 50/50 dès 320 (maquette acceptée) : sans marge autour du texte ; sur une police trop large, la barre défile. */

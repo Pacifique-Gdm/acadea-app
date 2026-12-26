@@ -58,32 +58,17 @@ describe("en-têtes et messages de toute l'application", () => {
     expect(withButton.sort()).toEqual(["src/App.tsx", "src/components/auth/OfflineAccessScreen.tsx", "src/components/offline/OfflineQueuePanel.tsx", "src/components/ui/ErrorNotice.tsx"]);
   });
 
-  it("les textes des messages et des fenêtres sont alignés à gauche, jamais justifiés", () => {
+  // 25/12/2026 (règle permanente de Pacifique, remplace « alignés à gauche, jamais justifiés ») : textes de deux lignes ou plus justifiés.
+  it("une seule règle justifie les textes : aucun écran ni aucune autre feuille de style n'écrit la sienne", () => {
     for (const path of screens) {
       const source = read(path);
       if (/SecretaryCorrespondenceModule/.test(path)) continue; // Courrier officiel imprimé, pas un message.
       expect(source, path).not.toMatch(/text-justify|textAlign:\s*"justify"/);
+      expect(withoutComments(source), path).not.toMatch(/msg-texte-justifie|passage-explication-justifiee|terminal-suppression-justifiee/);
     }
-    // Aucune feuille de style ne justifie un texte, sauf DEUX exceptions nommées : le texte bleu du Passage d'année
-    // (demande de Pacifique, 16/12/2026) et le corps des messages de la Messagerie (demande de Pacifique, 19/12/2026),
-    // chacune dans le CSS de son module et pour sa seule classe.
     const sheets = (readdirSync("src", { recursive: true }) as string[]).map((path) => `src/${path.replace(/\\/g, "/")}`).filter((path) => path.endsWith(".css"));
     expect(sheets).toContain("src/styles.css");
-    const exceptions: Record<string, string[]> = {
-      "src/components/students/passageExplication.css": [".passage-explication-justifiee .acadea-notice__text"],
-      "src/components/messages/messagerie.css": [".msg-texte-justifie"],
-      "src/modules/platform/terminalSuppression.css": [".terminal-suppression-justifiee"],
-    };
-    for (const path of sheets) {
-      const rules = withoutComments(read(path)).split("}").filter((rule) => /text-align:\s*justify/.test(rule));
-      if (!exceptions[path]) { expect(rules, path).toEqual([]); continue; }
-      expect(rules.map((rule) => rule.split("{")[0].trim())).toEqual(exceptions[path]);
-    }
-    const usages = screens.filter((path) => read(path).includes("passage-explication-justifiee"));
-    expect(usages).toEqual(["src/components/students/ArchivedStudentsImportDrawer.tsx"]);
-    expect(read(usages[0]).match(/passage-explication-justifiee/g)).toHaveLength(1);
-    // Le texte justifié de la Messagerie : seulement le corps des messages (écoles et Super admin).
-    const messageUsages = screens.filter((path) => withoutComments(read(path)).includes("msg-texte-justifie"));
-    expect(messageUsages.sort()).toEqual(["src/components/messages/MessageDrawerContent.tsx", "src/modules/platform/PlatformMessages.tsx"]);
+    expect(sheets.filter((path) => /text-align:\s*justify/.test(withoutComments(read(path))))).toEqual(["src/styles/textesJustifies.css"]);
+    expect(read("src/main.tsx")).toContain('import "./styles/textesJustifies.css";');
   });
 });
