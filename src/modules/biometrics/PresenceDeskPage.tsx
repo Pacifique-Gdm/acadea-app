@@ -12,7 +12,7 @@ import {
 } from "../../services/provisioning";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
-import { ButtonLoading } from "../../components/ui/ButtonLoading";
+import { ButtonLoading, StatusLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
@@ -21,7 +21,10 @@ import {
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { useNarrowPhone } from "../../hooks/useSmallPhone";
 import { Reserved } from "../../components/ui/Reserved";
+import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
+import { NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -95,10 +98,16 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   /** Onglet choisi ; avant tout choix : « À traiter » s'il reste quelque chose, sinon « Numéros ». */
   const [chosen, setChosen] = useState<TabKey | null>(null);
   const today = schoolToday(overview?.timeZone);
+  const narrow = useNarrowPhone();
+  const remembered = useMemo(() => knownAttendanceConnection(schoolId), [schoolId]);
 
   const load = useCallback(async () => {
     setLoadError(null);
-    try { setOverview(await requestBiometricOverview({ schoolId, date: schoolToday(overview?.timeZone), withPending: true })); }
+    try {
+      const value = await requestBiometricOverview({ schoolId, date: schoolToday(overview?.timeZone), withPending: true });
+      setOverview(value);
+      if (value.connection) rememberAttendanceConnection(schoolId, value.connection);
+    }
     catch (error) { setLoadError(error); }
   // Le fuseau vient de la première lecture ; on ne relit pas à chaque changement.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,6 +146,9 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const lateAfter = dayLateAfter(passages);
   const zone = schoolZoneLabel(overview?.timeZone);
   const peopleWord = students ? (people.length > 1 ? "élèves" : "élève") : (people.length > 1 ? "membres" : "membre");
+
+  /** Sous 360 px, le nombre seul, comme dans la Fiche de présence : la liste tient en entier, sans défiler (26/12/2026). */
+  const peopleUnit = narrow ? "" : ` ${peopleWord}`;
 
   const nameOf = (passage: BiometricPassageRow) => byKey.get(personKey(passage.personType, passage.personId))?.name ?? (passage.personId ? "Personne de l'école" : "Numéro inconnu");
   const detailOf = (passage: BiometricPassageRow) => {
@@ -179,6 +191,14 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
     return `${result.counted} passage(s) compté(s) pour le n° ${number}.${manual}`;
   });
 
+  // 26/12/2026 (Pacifique) : l'état d'abord, comme la Fiche de présence. Jamais lu = une seule ligne « Vérification… », sans
+  // cartes grises ; école pas encore active = le message tout de suite (numéros et préparation du terminal restent utilisables).
+  const connection = overview ? overview.connection : remembered;
+  const notActive = connection?.connected === false && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>;
+  if (!overview && !loadError && !connection?.connected) return <div className="grid min-w-0 gap-4" data-presence-verification>
+    {notActive}
+    <StatusLoading label={notActive ? "Chargement des numéros…" : "Vérification de la présence par terminal…"} className="text-sm text-slate-600" />
+  </div>;
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
   if (!overview) return <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} />;
 
@@ -206,6 +226,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         </button>;
       })}
     </ButtonBar></div>
+    {notActive}
     {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
@@ -283,8 +304,8 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
           <ButtonBar phoneOnly>
-          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000 ${peopleWord})` : `Toutes les fonctions (000 ${peopleWord})`}>
-            <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
+          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000${peopleUnit})` : `Toutes les fonctions (000${peopleUnit})`}>
+            <option value="">{students ? `Toutes mes classes (${people.length}${peopleUnit})` : `Toutes les fonctions (${people.length}${peopleUnit})`}</option>
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>
           </ButtonBar>

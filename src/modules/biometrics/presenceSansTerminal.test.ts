@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDaySheet } from "./presenceDesk";
 import { StaffAttendanceSheet } from "./StaffAttendanceSheet";
+import { PresenceDeskPage } from "./PresenceDeskPage";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { staffAttendancePdfSection, weeklyAttendancePdfSections, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
@@ -31,6 +32,17 @@ describe("Fiche de présence du personnel", () => {
   });
 });
 
+describe("changement de jour dans la Fiche du personnel (26/12/2026)", () => {
+  it("les états d'un autre jour ne sont jamais montrés sous la date choisie ; une réponse tardive est laissée de côté", () => {
+    const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
+    expect(sheet).toContain("const fresh = overviewDay === day;");
+    expect(sheet).toContain("const presence = fresh ? overview?.presence : undefined;");
+    expect(sheet).toContain("if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day);");
+    expect(sheet.match(/\{shownState\(row\)\}/g)).toHaveLength(2);
+    expect(read("modules/biometrics/StaffManualAttendance.tsx")).toContain("disabled={busy || waiting || !chosen.length");
+  });
+});
+
 describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
   const school = { id: "ecole", name: "École", timeZone: "Africa/Kinshasa" } as unknown as School;
   const first = () => renderToStaticMarkup(createElement(StaffAttendanceSheet, { school }));
@@ -51,6 +63,20 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
     expect(first()).toContain("Présence manuelle");
     expect(first()).not.toMatch(/<button[^>]*disabled[^>]*>Présence manuelle/);
     expect(knownAttendanceConnection("autre")).toBeUndefined();
+  });
+  it("Empreintes et Cartes (élèves et personnel) : l'état d'abord, puis le message ou l'écran", () => {
+    for (const scope of ["students", "personnel"] as const) {
+      const desk = () => renderToStaticMarkup(createElement(PresenceDeskPage, { schoolId: "ecole", scope }));
+      store.clear();
+      expect(desk()).toContain("Vérification de la présence par terminal…");
+      expect(desk()).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
+      rememberAttendanceConnection("ecole", { connected: false, since: null });
+      expect(desk()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
+      expect(desk()).not.toMatch(/<button|skeleton|Vérification/);
+      rememberAttendanceConnection("ecole", { connected: true, since: "2026-12-22" });
+      expect(desk()).toContain("Chargement des passages et des numéros…");
+      expect(desk()).not.toContain("pas encore active");
+    }
   });
   it("panne : l'état n'a pas pu être lu, jamais « pas encore active »", () => {
     const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
