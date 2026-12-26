@@ -30,7 +30,7 @@ const seed = (): Record<string, Row> => ({
   "classes/p": classes[0], ...Object.fromEntries(students.map((item) => [`students/${item.id}`, item])), ...Object.fromEntries(attendance.map((item) => [`attendance/${item.id}`, item])),
   "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
   "attendanceSettings/attendance-settings__a__y": settings,
-  "biometricTerminals/t": { schoolId: "a", name: "Entrée", status: "connected", lastSyncAt: `${DAY}T13:50:00Z`, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
+  "biometricTerminals/t": { schoolId: "a", name: "Entrée", status: "connected", lastSyncAt: `${DAY}T13:50:00Z`, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
   "biometricTerminalCoverage/t": { terminalId: "t", schoolId: "a", state: "ok", covered: [{ from: "2026-12-10T06:00:00.000Z", to: `${DAY}T13:50:00.000Z` }], unreachable: [] },
   // Élève et caissier partis en avance, vus par le terminal ; Grâce repasse après la fin : ignoré.
   ...passage("student", "p0", "2026-12-16", "07:50"), ...passage("student", "p0", "2026-12-16", "11:05"), ...passage("student", "p0", DAY, "07:20"), ...passage("student", "p2", DAY, "07:52"), ...passage("student", "p2", DAY, "12:45"),

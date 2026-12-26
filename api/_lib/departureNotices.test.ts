@@ -37,7 +37,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "schedulePeriods/m1": period("07:30", "09:00", "morning"), "schedulePeriods/m2": period("11:40", "12:30", "morning"), "schedulePeriods/a1": period("13:00", "17:00", "afternoon"),
   ...pupil("mireille", "Mireille", "F", "p1", "11"), ...pupil("jonathan", "Jonathan", "M", "p1", "12"), ...parent("p1", ["mireille", "jonathan"]),
   ...pupil("grace", "Grâce", "F", "p2", "13"), ...parent("p2", ["grace"]), ...pupil("soir", "Ruth", "F", "p3", "14", "1ère Humanité"), ...parent("p3", ["soir"]),
-  "biometricTerminals/t": { schoolId: "a", serialNumber: "SN-A-001", status: "connected", lastSyncAt: "2026-12-14T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } },
+  "biometricTerminals/t": { schoolId: "a", serialNumber: "SN-A-001", status: "connected", lastSyncAt: "2026-12-14T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } },
   "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active", keyHash: hashTerminalKey("cle-d-essai") },
   ...extra,
 });

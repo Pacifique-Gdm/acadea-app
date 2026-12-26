@@ -36,7 +36,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "classes/p": { ...year, name: "1ère année primaire", section: "Primaire", vacation: "morning" }, "classes/s": { ...year, name: "1ère Humanité", section: "Secondaire", vacation: "afternoon" },
   "schedulePeriods/m1": period("07:30", "09:00", "morning"), "schedulePeriods/m2": period("11:40", "12:30", "morning"), "schedulePeriods/a1": period("13:00", "17:00", "afternoon"),
   ...student("mireille", "1ère année primaire"), ...student("jonathan", "1ère année primaire"), ...student("soir", "1ère Humanité"),
-  "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
+  "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
   ...passage("1", "student", "mireille", "07:20"), ...record("mireille", "present", "biometric"), ...passage("3", "teacher", "prof", "07:10"), ...passage("4", "staff", "caisse", "07:15"),
   ...extra,
 });
@@ -193,7 +193,7 @@ describe("les trois conditions sur les données", () => {
     expect(await read(db)).toBe(before);
   });
   it("3 — un passage plus tôt reçu après coup remplace l'arrivée, jamais le départ manuel", async () => {
-    const { db, rows } = fakeDb(seed({ "biometricTerminals/t": { schoolId: "a", serialNumber: "SN-A-001", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } },
+    const { db, rows } = fakeDb(seed({ "biometricTerminals/t": { schoolId: "a", serialNumber: "SN-A-001", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } },
       "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active", keyHash: hashTerminalKey("cle-d-essai") }, "biometricPersonNumbers/a__12": { schoolId: "a", number: "12", personType: "student", personId: "jonathan" } }));
     const receive = (time: string) => { const moment = `${DAY}T${time}:00+01:00`;
       return receiveTerminalPassages({ db, key: "cle-d-essai", nowMs: at("17:30"), rateLimit: async () => undefined, body: { terminalSerial: "SN-A-001", passages: [{ idempotencyKey: `essai:${time.replace(":", "")}`, terminalSerial: "SN-A-001", employeeNo: "12",
