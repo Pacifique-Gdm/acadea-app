@@ -614,7 +614,7 @@ export async function requestPersonBiometricStatus(input: { schoolId: string; pe
  * Tout passe par le serveur (règle de la base inchangée : ces espaces restent fermés aux écrans).
  * Élèves : Directeur de discipline (ses sections) ; personnel : Administrateur et Secrétaire.
  */
-export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day";
+export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day" | "after_classes";
 export type BiometricVerification = "fingerprint" | "card" | "card_and_fingerprint" | "combination";
 export type BiometricPassageRow = {
   id: string; personNumber: string; personType: "student" | "teacher" | "staff" | null; personId: string | null;

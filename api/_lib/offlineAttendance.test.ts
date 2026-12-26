@@ -43,12 +43,12 @@ function fixture() {
 }
 
 describe("présence locale transactionnelle", () => {
-  it("enregistre une seule présence, une notification et un accusé idempotent", async () => {
+  it("enregistre une seule présence, aucun message à la saisie (il part au verdict) et un accusé idempotent", async () => {
     const { db, rows } = fixture();
     await expect(syncOfflineAttendance({ db, caller, body })).resolves.toMatchObject({ ok: true, idempotent: false });
     await expect(syncOfflineAttendance({ db, caller, body })).resolves.toMatchObject({ ok: true, idempotent: true });
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toHaveLength(1);
-    expect([...rows.keys()].filter((key) => key.startsWith("notifications/"))).toHaveLength(1);
+    expect([...rows.keys()].filter((key) => key.startsWith("notifications/"))).toHaveLength(0);
     expect([...rows.keys()].filter((key) => key.startsWith("auditLogs/"))).toHaveLength(1);
   });
 
@@ -56,10 +56,8 @@ describe("présence locale transactionnelle", () => {
     const { db, rows } = fixture();
     await syncOfflineAttendance({ db, caller, body: { ...body, status: "late" } });
     expect([...rows.entries()].find(([key]) => key.startsWith("attendance/"))![1]).toMatchObject({ status: "present", source: "manual" });
-    const notice = [...rows.entries()].find(([key]) => key.startsWith("notifications/"))![1];
-    expect(notice.event).toBeUndefined();
-    expect([...rows.keys()].filter((key) => key.startsWith("notifications/notif-late-"))).toEqual([]);
-    expect(notice.body).toMatch(/a été noté présent le \d{2}\/\d{2}\/\d{4}\.$/);
+    // 26/12/2026 : ni avis de retard, ni message à la saisie ; le parent reçoit le message du verdict.
+    expect([...rows.keys()].filter((key) => key.startsWith("notifications/"))).toEqual([]);
   });
 
   it("refuse une présence déjà modifiée et un élève transféré", async () => {

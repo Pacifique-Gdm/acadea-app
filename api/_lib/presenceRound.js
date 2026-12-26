@@ -46,7 +46,7 @@ function linesOf({ classes, sections, date, timeZone, ...rules }) {
   return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rules }) })).filter((line) => line.works).map((line) => {
     const ms = (time) => (time ? instantOf(date, time, timeZone) : null);
     // Panne pendant les heures de cours : heures inconnues, la journée de 8 h à 16 h (comme « terminal muet »).
-    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: line.hours ? ms(line.hours.end) : line.verdictAt ? ms(line.verdictAt) + WAIT_MS : ms("16:00") };
+    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
   });
 }
 
@@ -58,7 +58,8 @@ const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms 
  * premier terminal en panne et finit quand TOUS fonctionnent : une alerte et un retour, quel que soit le nombre de terminaux.
  */
 function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, force }) {
-  const work = { down: isDown && !outage ? during(linesByDate.get(today), nowMs) : [], back: Boolean(outage) && allBack, lists: [], verdictDates: [] };
+  const told = outage && !(CHOICES.alertEveryDay && outage.date !== today);
+  const work = { down: isDown && !told ? during(linesByDate.get(today), nowMs) : [], back: Boolean(outage) && allBack, lists: [], verdictDates: [] };
   for (const [date, lines] of linesByDate) {
     const done = days[date] ?? emptyDay();
     if (date === today) {
@@ -141,7 +142,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
           return [{ userId, key: nowIso, title: "Terminal en panne", body: text }];
         });
         await write("terminal_down", today, notices, new Date(Math.max(...work.down.map((line) => line.endMs))).toISOString());
-        if (notices.length) outage = { alertedAt: nowIso, userIds: notices.map(({ userId }) => userId) };
+        if (notices.length) outage = { date: today, alertedAt: nowIso, userIds: notices.map(({ userId }) => userId) };
       }
       if (work.back) {
         // 2.8 et 2.9 : aux personnes prévenues de la panne, seulement si le terminal est revenu pendant les heures de cours.
@@ -242,5 +243,11 @@ export async function runPresenceRounds({ db, nowMs = Date.now() }) {
 export async function requestPresenceRound({ db, caller, body, nowMs = Date.now() }) {
   const actor = await resolveDeskActor(db, caller, body?.schoolId);
   if (actor.teachers || !actor.hasScope) throw refuse(403, "permission-denied", "Action réservée au Directeur de discipline.");
+  const { schoolYearId, date, studentIds } = body;
+  if (schoolYearId !== actor.school.activeSchoolYearId || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Array.isArray(studentIds) || !studentIds.length || studentIds.length > 500
+    || studentIds.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(id))) throw refuse(400, "invalid-argument", "Demande invalide.");
+  // Ses sections seulement : un élève d'une autre section, ou d'une autre école, fait refuser la demande.
+  const students = await Promise.all([...new Set(studentIds)].map(async (id) => { const found = await db.doc(`students/${id}`).get(); return found.exists ? { ...found.data(), id } : null; }));
+  if (!students.every((student) => student?.schoolId === body.schoolId && actor.coversStudent(student))) throw refuse(403, "permission-denied", "Élève hors de vos sections.");
   return runPresenceRound({ db, schoolId: body.schoolId, school: actor.school, nowMs, force: true });
 }

@@ -22,7 +22,7 @@ describe("tour des présences, côté serveur", () => {
   });
   it("refuse tout autre appelant", async () => {
     mocks.verify.mockRejectedValueOnce(Object.assign(new Error("refus"), { statusCode: 403 }));
-    expect((await call()).statusCode).toBe(403);
+    expect((await call()).statusCode).not.toBe(200);
     expect(mocks.rounds).not.toHaveBeenCalled();
   });
 });

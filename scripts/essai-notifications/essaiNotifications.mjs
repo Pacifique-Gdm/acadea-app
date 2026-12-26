@@ -2,6 +2,9 @@
 //   node scripts/essai-notifications/essaiNotifications.mjs preparer     école, comptes enseignant et parent ; mots de passe dans le dossier privé
 //   … enseignant   premier cours dans 45 à 55 minutes : les deux rappels partent par le VRAI programme de 10 minutes
 //   … parent       passage en retard d'un élève, par le vrai chemin du terminal : l'avis part tout de suite
+//   … panne        le terminal fictif « ne répond plus » : alerte au Directeur de discipline après 15 minutes, par le VRAI programme
+//   … retour       le terminal fictif répond de nouveau : message de retour tout de suite
+//   … verdict      un parent, deux enfants (un présent, une absente) : UN seul message, à l'heure du verdict (3 minutes après)
 //   … etat         téléphones inscrits, notifications créées, envois acceptés (lecture seule)
 //   … effacer      efface TOUT ce que l'essai a créé
 // Variables : ACADEA_SOCIAL_STAGING=YES GOOGLE_CLOUD_PROJECT=acadea-staging ACADEA_STAGING_ACCESS_TOKEN=(jeton gcloud)
@@ -19,8 +22,8 @@ import { TERMINAL_COVERAGE } from '../../api/_lib/terminalCoverage.js';
 import { guard, projectId, services } from '../socialFinanceStagingFixture.mjs';
 import { fixtureLeftovers, purgeStagingFixture } from '../stagingFixturePurge.mjs';
 
-const phase = process.argv[2];
-if (!['preparer', 'enseignant', 'parent', 'etat', 'effacer'].includes(phase)) throw Error('Usage : essaiNotifications.mjs preparer | enseignant | parent | etat | effacer');
+const phase = process.argv[2], PHASES = ['preparer', 'enseignant', 'parent', 'panne', 'retour', 'verdict', 'etat', 'effacer'];
+if (!PHASES.includes(phase)) throw Error(`Usage : essaiNotifications.mjs ${PHASES.join(' | ')}`);
 guard();
 const folder = resolve(process.env.ACADEA_ESSAI_DOSSIER || (() => { throw Error('ACADEA_ESSAI_DOSSIER manquant : dossier privé, hors du dépôt.'); })());
 if ((folder + sep).startsWith(process.cwd() + sep)) throw Error('Refusé : le dossier des mots de passe doit être hors du dépôt.');
@@ -39,13 +42,13 @@ function manifest() {
   assert.equal(m.projectId, 'acadea-staging'); assert.match(m.tag, /^e2e-notif-[a-f0-9]{32}$/);
   return m;
 }
-const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, parent: `${tag}-parent`,
-  late: `${tag}-eleve-retard`, witness: `${tag}-eleve-temoin`, teacherClass: `${tag}-classe-enseignant`, studentClass: `${tag}-classe-eleves`,
+const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, directorUser: `${tag}-directeur`, parent: `${tag}-parent`,
+  late: `${tag}-eleve-retard`, absent: `${tag}-eleve-absente`, witness: `${tag}-eleve-temoin`, teacherClass: `${tag}-classe-enseignant`, studentClass: `${tag}-classe-eleves`,
   teacherPeriod: `${tag}-heure-enseignant`, studentPeriod: `${tag}-heure-eleves`, entry: `${tag}-cours`, timetable: `${tag}-horaire`, subject: `${tag}-matiere` });
 const dayScope = weekDay === 'saturday' ? 'saturday' : 'weekdays';
 
 const s = services();
-try { await { preparer, enseignant, parent, etat, effacer }[phase](); } finally { await s.close(); }
+try { await { preparer, enseignant, parent, panne, retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
 
 async function preparer() {
   if (existsSync(manifestPath) && !manifest().retired) throw Error('Un essai est déjà préparé : lancez « effacer » avant d\'en créer un autre.');
@@ -53,7 +56,8 @@ async function preparer() {
   const scope = { schoolId: id.school, schoolYearId: id.year }, before = `${addDays(today, -1)}T07:00:00.000Z`;
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789', password = () => `Essai-${Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join('')}`;
   const users = [{ uid: id.teacherUser, email: `prof.${short}@example.invalid`, label: 'Enseignant', claims: { role: 'teacher', schoolId: id.school } },
-    { uid: id.parentUser, email: `parent.${short}@example.invalid`, label: 'Parent', claims: { role: 'parent', schoolId: id.school, parentId: id.parent } }];
+    { uid: id.parentUser, email: `parent.${short}@example.invalid`, label: 'Parent', claims: { role: 'parent', schoolId: id.school, parentId: id.parent } },
+    { uid: id.directorUser, email: `discipline.${short}@example.invalid`, label: 'Directeur de discipline', claims: { role: 'discipline_director', schoolId: id.school } }];
   const documents = [];
   const add = (collection, docId, data) => documents.push({ path: `${collection}/${docId}`, data: { id: docId, fixtureId: tag, ...data } });
   add('schools', id.school, { name: 'École fictive — essai notifications', status: 'active', active: true, currency: 'CDF', activeSchoolYearId: id.year, timeZone, schoolOptions: [], schoolType: 'Primaire uniquement', educationLevels: ['Primaire'], subscriptionStatus: 'active', subscriptionPlan: 'premium' });
@@ -61,13 +65,14 @@ async function preparer() {
   const account = { schoolId: id.school, active: true, status: 'active', activeSchoolYearId: id.year };
   add('users', id.teacherUser, { ...account, role: 'teacher', name: 'Enseignant fictif', email: users[0].email, sectionIds: ['Primaire'] });
   add('users', id.parentUser, { ...account, role: 'parent', parentId: id.parent, name: 'Parent fictif', email: users[1].email });
+  add('users', id.directorUser, { ...account, role: 'discipline_director', name: 'Directeur fictif', email: users[2].email, sectionIds: ['Primaire'] });
   add('teachers', `${tag}-fiche-enseignant`, { ...scope, userId: id.teacherUser, name: 'Enseignant fictif', status: 'active', active: true });
-  add('parents', id.parent, { schoolId: id.school, fullName: 'Parent fictif', email: users[1].email, studentIds: [id.late], status: 'active' });
+  add('parents', id.parent, { schoolId: id.school, fullName: 'Parent fictif', email: users[1].email, studentIds: [id.late, id.absent], status: 'active' });
   // Deux classes à part : les heures de l'essai « enseignant » ne changent jamais celles de l'essai « parent ».
   add('classes', id.teacherClass, { ...scope, name: '2ème Primaire', section: 'Primaire', active: true, vacation: 'afternoon', saturdayVacation: 'afternoon', saturdayEnabled: true });
   add('classes', id.studentClass, { ...scope, name: '1ère Primaire', section: 'Primaire', active: true, vacation: 'morning', saturdayVacation: 'morning', saturdayEnabled: true });
-  for (const [studentId, prenom, number] of [[id.late, 'Retard', 1], [id.witness, 'Témoin', 3]]) {
-    add('students', studentId, { ...scope, nom: 'FICTIF', postnom: 'ESSAI', prenom, matricule: `ACD-26-000${number}`, className: '1ère Primaire', classId: id.studentClass, section: 'Primaire', status: 'ACTIVE', sexe: 'M', ...(studentId === id.witness ? {} : { parentId: id.parent }) });
+  for (const [studentId, prenom, number, sexe] of [[id.late, 'Jonathan', 1, 'M'], [id.absent, 'Mireille', 2, 'F'], [id.witness, 'Témoin', 3, 'M']]) {
+    add('students', studentId, { ...scope, nom: 'FICTIF', postnom: 'ESSAI', prenom, matricule: `ACD-26-000${number}`, className: '1ère Primaire', classId: id.studentClass, section: 'Primaire', status: 'ACTIVE', sexe, ...(studentId === id.witness ? {} : { parentId: id.parent }) });
     // Élève déjà connu du terminal (carte enregistrée la veille).
     documents.push({ path: `biometricPersonNumbers/${enrollmentId(id.school, 'student', studentId)}`, data: { schoolId: id.school, personType: 'student', personId: studentId, firstCardAt: before } });
   }
@@ -121,9 +126,9 @@ async function enseignant() {
 async function parent() {
   schoolDay();
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
-  // Élève en retard : il passe maintenant, 20 minutes après le début. La vacation finit une heure plus tard.
-  const startMs = minute(now) - 20 * 60_000, endMs = minute(now) + 60 * 60_000, start = clock(startMs), end = clock(endMs);
-  if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Lancez cet essai entre 2 heures du matin et 22 h 55.');
+  // Élève en retard : il passe maintenant, 20 minutes après le début. Les cours finissent deux heures plus tard : le verdict est loin.
+  const startMs = minute(now) - 20 * 60_000, endMs = minute(now) + 120 * 60_000, start = clock(startMs), end = clock(endMs);
+  if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Lancez cet essai entre 2 heures du matin et 21 h 55.');
   const period = { id: id.studentPeriod, ...scope, startTime: start, endTime: end, type: 'course', active: true, vacation: 'morning', dayScope };
   const schoolClass = { ...(await s.db.doc(`classes/${id.studentClass}`).get()).data(), id: id.studentClass };
   assert.deepEqual(classDay({ schoolClass, periods: [period], settings: { schoolDays: DAYS }, pauses: [], date: today }).hours, { start, end });
@@ -132,7 +137,7 @@ async function parent() {
   for (const [collection, field] of [['attendance', 'attendanceDate'], ['biometricPassages', 'localDate']]) {
     await Promise.all((await s.db.collection(collection).where('schoolId', '==', id.school).where(field, '==', today).get()).docs.map((row) => row.ref.delete()));
   }
-  const coverage = [`${TERMINAL_COVERAGE}/${id.terminal}`, `${TERMINAL_COVERAGE}/absence-notices__${id.school}`];
+  const coverage = [`${TERMINAL_COVERAGE}/${id.terminal}`, roundPath(id)];
   await Promise.all(coverage.map((path) => s.db.doc(path).delete()));
   await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set(period);
   await s.db.doc(`attendanceSettings/${attendanceSettingsId(id.school, id.year)}`).set({ defaultLateAfter: start }, { merge: true });
@@ -144,12 +149,59 @@ async function parent() {
   console.log(`Retard envoyé à ${clock(now)} : l'avis doit arriver dans la minute. Vérifier avec « etat ».`);
 }
 
+const roundPath = (id) => `${TERMINAL_COVERAGE}/presence-round__${id.school}`;
+const iso = (ms) => new Date(ms).toISOString();
+/** Heures de cours des élèves fictifs ; l'état du terminal et le tour des présences de CETTE école repartent de zéro. */
+async function studentHours(id, startMs, endMs) {
+  if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Heure trop proche de minuit pour cet essai.');
+  await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs) }, { merge: true });
+  await Promise.all([`${TERMINAL_COVERAGE}/${id.terminal}`, roundPath(id)].map((path) => s.db.doc(path).delete()));
+}
+async function ready(id) {
+  schoolDay();
+  if (!(await s.db.doc(`schedulePeriods/${id.studentPeriod}`).get()).exists) throw Error('Lancez d\'abord « parent ».');
+}
+
+async function panne() {
+  const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
+  await ready(id);
+  await studentHours(id, minute(now) - 60 * 60_000, minute(now) + 120 * 60_000);
+  const { send } = await terminal(m, id, scope);
+  assert.equal((await send([], { 'x-acadea-terminal-state': 'unreachable' })).statusRecorded, true);
+  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 15 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
+}
+
+async function retour() {
+  const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
+  await ready(id);
+  const since = (await s.db.doc(`${TERMINAL_COVERAGE}/${id.terminal}`).get()).data()?.downSince;
+  if (!since) throw Error('Aucune panne en cours : lancez d\'abord « panne ».');
+  if (!(await s.db.doc(roundPath(id)).get()).data()?.outage) throw Error('L\'alerte de panne n\'est pas encore partie : attendez-la.');
+  const { send } = await terminal(m, id, scope);
+  assert.equal((await send([], { 'x-acadea-terminal-state': 'ok', 'x-acadea-unreachable-periods': `${iso(Date.parse(since) - 5 * 60_000)}/${iso(now)}` })).statusRecorded, true);
+  console.log(`Retour envoyé : « Le terminal fonctionne de nouveau depuis ${clock(now).replace(':', ' h ')}. » attendu dans la minute.`);
+}
+
+async function verdict() {
+  const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
+  await ready(id);
+  if ((await s.db.collection('attendance').where('schoolId', '==', id.school).where('attendanceDate', '==', today).get()).size !== 2) throw Error('Lancez d\'abord « parent » aujourd\'hui : Jonathan doit être passé.');
+  // Verdict dans 2 à 3 minutes, donc fin des cours 40 minutes plus tard ; le terminal dit ensuite qu'il a tout envoyé.
+  const verdictMs = minute(now) + 3 * 60_000, startMs = minute(now) - 60 * 60_000;
+  await studentHours(id, startMs, verdictMs + 40 * 60_000);
+  const { send } = await terminal(m, id, scope);
+  console.log(`Verdict à ${clock(verdictMs)} : « Jonathan : présent · Mireille : absente », un seul message. Ne pas arrêter ce programme avant.`);
+  await new Promise((done) => setTimeout(done, verdictMs + 5_000 - Date.now()));
+  assert.equal((await send([], { 'x-acadea-terminal-state': 'ok', 'x-acadea-complete-from': iso(startMs - 65 * 60_000), 'x-acadea-complete-until': iso(verdictMs) })).statusRecorded, true);
+  console.log(`Terminal à jour à ${clock(Date.now())} : le message part tout de suite, ou au passage suivant du programme (10 minutes au plus). Vérifier avec « etat ».`);
+}
+
 /** Terminal fictif de CETTE école. Clé neuve à chaque lancement : elle reste en mémoire, jamais écrite ni affichée. */
 async function terminal(m, id, scope) {
   const key = generateTerminalKey(), serial = (await s.db.doc(`biometricTerminals/${id.terminal}`).get()).data().serialNumber;
   await s.db.doc(`biometricTerminalKeys/${id.terminal}`).set({ ...scope, terminalId: id.terminal, keyHash: hashTerminalKey(key), status: 'active' });
-  const send = async (passages) => {
-    const response = await fetch(`${origin}/api/manage-school?route=biometric-sync`, { method: 'POST', signal: AbortSignal.timeout(50_000), headers: { 'Content-Type': 'application/json', 'x-acadea-terminal-key': key }, body: JSON.stringify({ terminalSerial: serial, passages }) });
+  const send = async (passages, headers = {}) => {
+    const response = await fetch(`${origin}/api/manage-school?route=biometric-sync`, { method: 'POST', signal: AbortSignal.timeout(50_000), headers: { 'Content-Type': 'application/json', 'x-acadea-terminal-key': key, ...headers }, body: JSON.stringify({ terminalSerial: serial, passages }) });
     const body = await response.json().catch(() => ({}));
     if (response.status !== 200) throw Error(`Envoi refusé (${response.status}) : ${body.message ?? body.error ?? ''}`);
     return body;
@@ -159,7 +211,7 @@ async function terminal(m, id, scope) {
 
 async function etat() {
   const m = manifest(), id = ids(m.tag);
-  for (const [label, uid] of [['Enseignant', id.teacherUser], ['Parent', id.parentUser]]) console.log(`${label} : ${(await s.db.collection(`users/${uid}/pushTokens`).where('active', '==', true).get()).size} téléphone(s) inscrit(s)`);
+  for (const [label, uid] of [['Enseignant', id.teacherUser], ['Parent', id.parentUser], ['Directeur de discipline', id.directorUser]]) console.log(`${label} : ${(await s.db.collection(`users/${uid}/pushTokens`).where('active', '==', true).get()).size} téléphone(s) inscrit(s)`);
   const rows = (await s.db.collection('notifications').where('schoolId', '==', id.school).get()).docs.sort((left, right) => String(left.data().createdAt).localeCompare(String(right.data().createdAt)));
   for (const row of rows) {
     const sent = (await Promise.all(dispatchIds(row).map((path) => s.db.doc(`pushDispatches/${path}`).get()))).find((item) => item.exists)?.data();

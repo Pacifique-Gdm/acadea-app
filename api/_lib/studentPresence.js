@@ -5,6 +5,7 @@ import { resolveDeskActor, resolveSchoolTimeZone } from "./biometricSync.js";
 import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { addDays, schoolToday } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, studentClass, studentSection } from "./presenceDay.js";
+import { afterClasses } from "./presenceVerdict.js";
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 const chunks = (values, size) => Array.from({ length: Math.ceil(values.length / size) }, (_, index) => values.slice(index * size, index * size + size));
@@ -23,7 +24,7 @@ function classIn(context, student) {
 
 /**
  * État de chaque élève ce jour-là, SANS regarder les présences enregistrées : { state, line, arrivedAt }. line : sa classe et ses
- * heures (null = classe inconnue) ; arrivedAt : heure de son premier passage. L'écran montre d'abord la présence enregistrée ;
+ * heures (null = classe inconnue) ; arrivedAt : heure de son premier passage, jamais après la fin des cours. L'écran montre d'abord la présence enregistrée ;
  * seule une pause efface une absence ou un retard.
  */
 export function studentDayStates(context, { date, students, passages }) {
@@ -35,7 +36,7 @@ export function studentDayStates(context, { date, students, passages }) {
     const section = schoolClass ? null : studentSection(student), key = schoolClass?.id ?? `sans:${section}`;
     if (!byClass.has(key)) byClass.set(key, classPresence(context, { date, schoolClass, section, passages }));
     const { line, state } = byClass.get(key), mine = own.get(student.id) ?? [];
-    const arrivedAt = mine.map(countedTime).filter(Boolean).sort()[0]?.slice(0, 5) ?? null;
+    const arrivedAt = mine.map(countedTime).filter((time) => time && !afterClasses(time, line?.endAt)).sort()[0]?.slice(0, 5) ?? null;
     let value = state({ personId: student.id, ...(arrivedAt ? { arrival: { time: arrivedAt, late: false } } : {}) });
     // Un passage encore à traiter : cet élève est peut-être venu.
     if (!arrivedAt && !["paused", "no_class"].includes(value) && mine.some((passage) => !passage.resolution && ["to_check", "incomplete"].includes(passage.outcome))) value = "to_verify";

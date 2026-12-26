@@ -7,6 +7,8 @@ import { blockConcernsClass, periodAppliesToClass } from "./timetableValidationB
 
 /** 5.1 : verdict 40 minutes avant la fin du dernier cours. 5.2 et 3.2 : horaire inconnu, à partir de l'heure d'arrivée. */
 export const VERDICT_BEFORE_END = 40, VERDICT_AFTER_ARRIVAL = 4 * 60 + 20, ROLL_CALL_AFTER_ARRIVAL = 2 * 60 + 30;
+/** P5 : fin des cours, horaire inconnu : heure d'arrivée + 5 h (40 minutes après le verdict). */
+const END_AFTER_ARRIVAL = 5 * 60;
 
 /**
  * Choix qui ATTENDENT LE OUI DE PACIFIQUE : chacun se change ici seulement. En attendant, sa règle écrite s'applique.
@@ -21,9 +23,15 @@ export const CHOICES = {
   unknownToTerminal: "absent",
   /** V5 : « Excusé » : « absent » (5.5) ou null (aucun message). */
   excused: "absent",
+  /** V7 : coupure de moins de 15 minutes, toutes les données reçues ensuite : met quand même « À vérifier » ? */
+  shortCutToVerify: true,
+  /** V8 : panne de plusieurs jours : une alerte par jour de cours, ou une seule en tout ? */
+  alertEveryDay: false,
 };
 /** 2.6 : panne = le terminal ne répond pas depuis 15 minutes de suite. Le silence complet (PC éteint) attend le oui : pas une panne. */
 const OUTAGE_MS = 15 * 60_000;
+/** V7 : seul endroit où une coupure courte peut être laissée de côté pour le verdict. */
+export const cutsForVerdict = (cuts) => (CHOICES.shortCutToVerify ? cuts : cuts.filter((cut) => cut.to - cut.from >= OUTAGE_MS));
 export const terminalDown = (terminal, nowMs) => terminal.state === "unreachable" && Boolean(terminal.downSince) && nowMs - Date.parse(terminal.downSince) >= OUTAGE_MS;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -33,6 +41,10 @@ const shift = (time, minutes) => {
   const total = minutesOf(time) + minutes;
   return total >= 0 && total < 24 * 60 ? `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}` : null;
 };
+/** P5 : fin des cours d'une classe ce jour-là ; null = ni horaire ni heure d'arrivée. */
+export const classEnd = (hours, arrival) => hours?.end ?? shift(TIME.test(arrival ?? "") ? arrival : null, END_AFTER_ARRIVAL);
+/** P5 : un passage après la fin des cours reste dans l'historique, mais ne compte ni comme arrivée ni comme retard. */
+export const afterClasses = (time, end) => Boolean(end) && String(time).slice(0, 5) > end;
 const isRecess = (label) => /^recreation\b/.test(String(label ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase());
 
 /** 3.1 : fin de la première « Récréation » de la classe, période ou heure réservée de « Périodes & tranches horaires ». */
@@ -46,16 +58,16 @@ function firstRecessEnd({ schoolClass, periods, blocks, date }) {
 }
 
 /**
- * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, verdictAt }. arrival = « Limite de retard » du
+ * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, verdictAt, endAt }. arrival = « Limite de retard » du
  * Directeur de discipline. Une heure null = pas réglée. Pause ou jour sans cours : works faux, aucune heure (7.1 à 7.3).
  */
 export function classTimeline({ schoolClass, classes, periods, settings, pauses, blocks, date }) {
   const day = classDay({ schoolClass, periods, settings, pauses, date });
-  if (!day.works) return { ...day, arrival: null, rollCallAt: null, verdictAt: null };
+  if (!day.works) return { ...day, arrival: null, rollCallAt: null, verdictAt: null, endAt: null };
   const arrival = classLateLimit({ schoolClass, classes, periods, settings, date }).lateAfter;
   return { ...day, arrival,
     rollCallAt: firstRecessEnd({ schoolClass, periods, blocks, date }) ?? shift(arrival, ROLL_CALL_AFTER_ARRIVAL),
-    verdictAt: day.hours ? shift(day.hours.end, -VERDICT_BEFORE_END) : shift(arrival, VERDICT_AFTER_ARRIVAL) };
+    verdictAt: day.hours ? shift(day.hours.end, -VERDICT_BEFORE_END) : shift(arrival, VERDICT_AFTER_ARRIVAL), endAt: classEnd(day.hours, arrival) };
 }
 
 /**

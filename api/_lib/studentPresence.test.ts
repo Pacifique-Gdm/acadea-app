@@ -1,7 +1,8 @@
-// Présence des élèves et messages d'absence aux parents (règles définitives, Pacifique, 25/12/2026) : un essai par cas.
+// Présence des élèves et message du verdict aux parents (règles définitives, Pacifique, 25 et 26/12/2026) : un essai par cas.
 import { describe, expect, it } from "vitest";
 import { computePrefectDashboard } from "./prefectDashboard.js";
-import { readStudentPresence, requestManualAbsenceNotices, sendAbsenceNotices } from "./studentPresence.js";
+import { requestPresenceRound, runPresenceRound } from "./presenceRound.js";
+import { readStudentPresence } from "./studentPresence.js";
 
 type Row = Record<string, unknown>;
 const DAY = "2026-12-15"; // mardi, Kinshasa (UTC+1) : matin 07:30-12:30, après-midi 13:00-17:00
@@ -16,7 +17,8 @@ function fakeDb(seed: Record<string, Row>) {
     limit: () => query(name, filters),
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
   });
-  return { rows, db: { doc, collection: (name: string) => query(name, []), batch: () => ({ set: (ref: { path: string }, data: Row) => set(ref.path, data), commit: async () => undefined }) } };
+  return { rows, db: { doc, collection: (name: string) => query(name, []), batch: () => ({ set: (ref: { path: string }, data: Row) => set(ref.path, data), commit: async () => undefined }),
+    runTransaction: async (run: (transaction: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: (ref: { path: string }, data: Row) => set(ref.path, data) }) } };
 }
 const year = { schoolId: "a", schoolYearId: "y" };
 const student = (id: string, className: string, extra: Row = {}) => ({ [`students/${id}`]: { ...year, nom: id.toUpperCase(), prenom: "Fictif", className, status: "ACTIVE", parentId: `par-${id}`, sexe: "F", ...extra },
@@ -88,71 +90,84 @@ describe("Présence des élèves", () => {
   });
 });
 
-describe("Messages d'absence aux parents", () => {
-  const store = (extra: Record<string, Row> = {}) => {
-    const { rows, db } = fakeDb(seed(extra));
-    const send = async (nowMs: number, until = nowMs) => {
-      rows.set("biometricTerminalCoverage/t", covered(until));
-      const list = (name: string) => [...rows].filter(([key]) => key.startsWith(`${name}/`)).map(([key, value]) => ({ ...value, id: key.split("/")[1] }));
-      await sendAbsenceNotices({ db, schoolId: "a", school: rows.get("schools/a"), schoolYearId: "y", classes: list("classes"), periods: list("schedulePeriods"), settings: undefined, pauses: list("schoolPauses"), nowMs } as never);
-      return notices();
-    };
-    const notices = () => [...rows].filter(([key]) => key.startsWith("notifications/")).map(([, value]) => value.studentId);
-    return { rows, db, send, notices };
+// Décision du 26/12/2026 : le verdict, 40 minutes avant la fin des cours, remplace le message d'absence de fin de vacation. Les mêmes
+// protections sont vérifiées ici sur la nouvelle règle ; le détail de chaque point est dans presenceRound.test.ts.
+describe("Message du verdict aux parents", () => {
+  const YESTERDAY = "2026-12-14";
+  const accounts = Object.fromEntries(["mat", "vu", "soir"].map((id) => [`users/compte-${id}`, { role: "parent", schoolId: "a", parentId: `par-${id}`, status: "active" }]));
+  // since : l'école était déjà suivie la veille ; null = tout premier tour.
+  const store = (extra: Record<string, Row> = {}, since: string | null = YESTERDAY) => {
+    const { rows, db } = fakeDb(seed({ ...accounts, ...(since ? { "biometricTerminalCoverage/presence-round__a": { schoolId: "a", since, days: { [YESTERDAY]: { lists: [], verdicts: ["11:50", "16:20"], reminded: [], open: false, triedAt: null } } } } : {}), ...extra }));
+    const verdicts = () => Object.fromEntries([...rows].filter(([key, value]) => key.startsWith("notifications/") && value.event === "attendance_verdict").flatMap(([, value]) => Object.entries(value.verdicts as Record<string, string>)));
+    const count = () => [...rows].filter(([key, value]) => key.startsWith("notifications/") && value.event === "attendance_verdict").length;
+    const send = async (nowMs: number, until = nowMs) => { rows.set("biometricTerminalCoverage/t", covered(until)); await runPresenceRound({ db, schoolId: "a", nowMs } as never); return verdicts(); };
+    return { rows, db, send, verdicts, count };
   };
-  it("rien avant la fin de la vacation ; puis un seul message, à chaque fin de vacation", async () => {
-    const { rows, send } = store();
-    expect(await send(at("10:00"))).toEqual([]);
-    expect(await send(at("12:40"))).toEqual(["mat"]);
-    expect(await send(at("12:45"))).toEqual(["mat"]);
-    expect(await send(at("17:05"))).toEqual(["mat", "soir"]);
-    const notice = rows.get(`notifications/notif-absence-attendance__a__y__mat__${DAY}`);
-    expect(notice).toMatchObject({ recipientRole: "parent", parentId: "par-mat", type: "attendance", body: "Votre enfant MAT Fictif n'est pas arrivée à l'école le 15/12/2026 (cours terminés à 12 h 30)." });
-    expect(notice).not.toHaveProperty("event");
+  it("rien avant l'heure du verdict ; puis un seul message par élève, à chaque verdict", async () => {
+    const { rows, send, count } = store();
+    expect(await send(at("10:00"))).toEqual({});
+    expect(await send(at("11:49"))).toEqual({});
+    expect(await send(at("11:50"))).toEqual({ mat: "absent", vu: "present" });
+    expect(await send(at("12:45"))).toEqual({ mat: "absent", vu: "present" });
+    expect(await send(at("17:05"))).toEqual({ mat: "absent", vu: "present", soir: "absent" });
+    expect(count()).toBe(3);
+    const notice = [...rows.values()].find((row) => row.event === "attendance_verdict" && row.recipientUserId === "compte-mat");
+    expect(notice).toMatchObject({ type: "attendance", studentId: "mat", body: "Fictif est absente aujourd'hui." });
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toHaveLength(1);
   });
   it("données en retard : le message attend, puis part à la reprise, même le lendemain ; jamais de vieux messages au départ", async () => {
     const { send } = store();
-    expect(await send(at("12:40"), at("11:00"))).toEqual([]);
-    expect(await send(at("08:00", "2026-12-16"))).toEqual(["mat", "soir"]);
-    expect(await store().send(at("08:00", "2026-12-16"))).toEqual([]);
+    expect(await send(at("12:40"), at("11:00"))).toEqual({ vu: "present" });
+    expect(await send(at("08:00", "2026-12-16"))).toEqual({ mat: "absent", vu: "present", soir: "absent" });
+    expect(await store({}, null).send(at("08:00", "2026-12-16"))).toEqual({});
   });
-  it("à vérifier, vacances, jamais vu par le terminal, parent d'un autre élève : aucun message", async () => {
-    expect(await store({ "biometricPassages/2": passage("mat", "07:20", { outcome: "to_check" }) }).send(at("12:40"))).toEqual([]);
-    expect(await store(pause).send(at("12:40"))).toEqual([]);
-    expect(await store({ "biometricPersonNumbers/mat": { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual([]);
-    expect(await store({ "parents/par-mat": { schoolId: "a", studentIds: ["autre"] } }).send(at("12:40"))).toEqual([]);
+  it("à vérifier, vacances, parent d'un autre élève, autre école : aucun message ; jamais vu par le terminal : V3", async () => {
+    expect(await store({ "biometricPassages/2": passage("mat", "07:20", { outcome: "to_check" }) }).send(at("12:40"))).toEqual({ vu: "present" });
+    expect(await store(pause).send(at("12:40"))).toEqual({});
+    // V3 attend le oui : en attendant, un élève sans empreinte ni carte suit la règle 5.5 (absent).
+    expect(await store({ "biometricPersonNumbers/mat": { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual({ mat: "absent", vu: "present" });
+    expect(await store({ "parents/par-mat": { schoolId: "a", studentIds: ["autre"] } }).send(at("12:40"))).toEqual({ vu: "present" });
+    expect(await store({ "parents/par-mat": { schoolId: "b", studentIds: ["mat"] } }).send(at("12:40"))).toEqual({ vu: "present" });
+    expect(await store({ "users/compte-mat": { role: "parent", schoolId: "b", parentId: "par-mat", status: "active" } }).send(at("12:40"))).toEqual({ vu: "present" });
   });
-  it("retard au terminal : la fin de la vacation n'envoie rien, le message part dès le passage", async () => {
+  it("retard au terminal : le verdict dit « présente », jamais « absente », ni le jour même ni le lendemain", async () => {
     const { send } = store({ ...record("mat", "late", "biometric"), "biometricPassages/2": passage("mat", "08:10", { outcome: "late" }) });
-    expect(await send(at("12:40"))).toEqual([]);
-    expect(await send(at("00:20", "2026-12-16"))).toEqual(["soir"]);
+    expect(await send(at("12:40"))).toEqual({ mat: "present", vu: "present" });
+    expect(await send(at("06:20", "2026-12-16"))).toEqual({ mat: "present", vu: "present", soir: "absent" });
   });
   it("1.4 — le retard est à part : il n'empêche pas d'annoncer une absence notée ensuite à la main", async () => {
     const late = { [`notifications/notif-late-attendance__a__y__mat__${DAY}`]: { schoolId: "a", studentId: "mat", type: "attendance", event: "student_late" } };
     const { rows, send } = store({ ...late, ...record("mat", "absent") });
-    expect(await send(at("12:40"))).toEqual(["mat", "mat"]);
-    expect(rows.get(`notifications/notif-attendance__a__y__mat__${DAY}`)).toMatchObject({ event: "student_absent" });
+    expect(await send(at("12:40"))).toEqual({ mat: "absent", vu: "present" });
+    expect(rows.has(`notifications/notif-late-attendance__a__y__mat__${DAY}`)).toBe(true);
   });
-  it("absence : école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
-    expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual([]);
-    expect(await store({ "biometricPassages/1": {} }).send(at("17:10"))).toEqual([]);
+  it("école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
+    expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual({});
+    expect(await store({ "biometricPassages/1": {} }).send(at("17:10"))).toEqual({});
   });
-  it("présence manuelle : « Présent » n'envoie rien ; « Absent » attend la fin de la vacation, avec sa fiche", async () => {
-    expect(await store(record("mat", "present")).send(at("12:40"))).toEqual([]);
-    const { rows, send, db } = store(record("mat", "absent"));
-    const ask = (nowMs: number, uid = "dd") => requestManualAbsenceNotices({ db, caller: { uid, role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", date: DAY, studentIds: ["mat", "vu"] }, nowMs } as never);
+  it("présence manuelle : rien à la saisie ; « Présent » comme « Absent » partent au verdict, une seule fois", async () => {
+    expect(await store(record("mat", "present")).send(at("12:40"))).toEqual({ mat: "present", vu: "present" });
+    const { send, db, count } = store(record("mat", "absent"));
+    const ask = (nowMs: number) => requestPresenceRound({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", date: DAY, studentIds: ["mat", "vu"] }, nowMs } as never);
     expect(await ask(at("09:00"))).toEqual({ sent: 0 });
-    expect(await send(at("09:05"))).toEqual([]);
+    expect(await send(at("09:05"))).toEqual({});
     // La fiche notée à la main est le dernier mot : elle n'attend pas les données du terminal.
-    expect(await send(at("12:35"), at("09:00"))).toEqual(["mat"]);
-    expect(rows.get(`notifications/notif-attendance__a__y__mat__${DAY}`)).toMatchObject({ module: "attendance", event: "student_absent", attendanceId: `attendance__a__y__mat__${DAY}` });
+    expect(await send(at("12:35"), at("09:00"))).toEqual({ mat: "absent", vu: "present" });
     expect(await ask(at("12:50"))).toEqual({ sent: 0 });
+    expect(count()).toBe(2);
   });
-  it("absence notée après la fin de la vacation : message tout de suite ; hors de ses sections ou vacances : rien", async () => {
-    const ask = (extra: Record<string, Row>, uid: string, id: string) => requestManualAbsenceNotices({ db: store({ ...record(id, "absent"), ...extra }).db, caller: { uid, role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", date: DAY, studentIds: [id] }, nowMs: at("18:00") } as never);
-    expect(await ask({}, "dd", "mat")).toEqual({ sent: 1 });
-    expect(await ask({}, "dp", "soir")).toEqual({ sent: 0 });
-    expect(await ask(pause, "dd", "mat")).toEqual({ sent: 0 });
+  it("absence notée après le verdict, terminal muet : message tout de suite ; vacances : rien ; autre rôle, Directeur sans section ou hors de ses sections : refusés", async () => {
+    const ask = async (extra: Record<string, Row>, uid = "dd", role = "discipline_director") => {
+      const one = store({ "users/sans": { role: "discipline_director", schoolId: "a" }, ...extra });
+      await one.send(at("12:00"), at("09:00"));
+      expect(one.verdicts().mat).toBeUndefined();
+      one.rows.set(`attendance/attendance__a__y__mat__${DAY}`, Object.values(record("mat", "absent"))[0]!);
+      return requestPresenceRound({ db: one.db, caller: { uid, role, schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", date: DAY, studentIds: ["mat"] }, nowMs: at("12:02") } as never);
+    };
+    expect(await ask({})).toEqual({ sent: 1 });
+    expect(await ask(pause)).toEqual({ sent: 0 });
+    await expect(ask({ "users/ds": { role: "discipline_director", schoolId: "a", sectionIds: ["Secondaire"] } }, "ds")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(ask({}, "sans")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(ask({}, "admin", "school_admin")).rejects.toMatchObject({ statusCode: 403 });
   });
 });
