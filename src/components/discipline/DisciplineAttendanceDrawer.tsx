@@ -260,7 +260,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     onShowWeek(shownWeekKeys).catch((loadError) => setError(loadErrorMessage(loadError)));
   }, [attendance, onShowWeek, shownWeekKeys]);
 
-  // Règles définitives (25/12/2026) : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé. Le serveur le
+  // Règles définitives (26/12/2026) : « Absent » seulement à l'heure du verdict, 40 minutes avant la fin des cours, quand le terminal a tout envoyé. Le serveur le
   // dit ; tant que sa réponse manque (chargement, erreur), aucun « Absent » n'est affiché.
   const [presence, setPresence] = useState<StudentPresenceWeek | undefined>(initialPresence);
   const [presenceError, setPresenceError] = useState<unknown>(null);
@@ -314,6 +314,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     });
     return records;
   }, [attendance]);
+  // Verdict du jour impossible (terminal en panne) : la présence manuelle reste à faire. Une présence déjà notée ne compte plus.
+  const toVerify = useMemo(() => presence?.groups.filter((group) => group.days[presence.today] === "to_verify").flatMap((group) => group.students)
+    .filter((id) => !attendanceByStudentDate.has(passageKey(id, presence.today))).length ?? 0, [attendanceByStudentDate, presence]);
 
   const filteredStudents = useMemo(() => {
     const normalizedSearch = normalizeSearch(search);
@@ -542,6 +545,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}
+      {toVerify > 0 && <Notice tone="wait" data-presence-a-verifier>{`${countLabel(toVerify, "élève")} « À vérifier » aujourd'hui : faites la présence manuelle.`}</Notice>}
       <LateLimitAlerts issues={limits?.issues} />
       {manualClass && (
         <ManualAttendanceClassDrawer

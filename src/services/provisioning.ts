@@ -658,7 +658,7 @@ export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: 
 export function requestStudentPresence(input: { schoolId: string; schoolYearId: string; dates: string[] }) {
   return provisionSchoolAccount<StudentPresenceWeek>({ action: "student-presence", ...input });
 }
-/** Absences notées à la main : le serveur prévient les parents à la fin de la vacation, tout de suite si elle est finie. */
+/** Présences notées à la main : après l'heure du verdict, le serveur prévient tout de suite les parents qui attendaient. */
 export function requestStudentAbsenceNotices(input: { schoolId: string; schoolYearId: string; date: string; studentIds: string[] }) {
   return provisionSchoolAccount<{ sent: number }>({ action: "student-absence-notices", ...input });
 }

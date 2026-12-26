@@ -42,10 +42,10 @@ const query = (name: string, filters: [string, unknown][]): unknown => ({
 const db = { doc: (path: string) => ({ path, get: async () => snap(path) }), collection: (name: string) => query(name, []) };
 const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits } as const;
 
-async function open(page: Page, ecran: string, width: number, height: number, theme: string) {
+async function open(page: Page, ecran: string, width: number, height: number, theme: string, nowMs = NOW) {
   await mkdir(OUT, { recursive: true });
   await page.setViewportSize({ width, height });
-  await page.clock.setFixedTime(new Date(NOW));
+  await page.clock.setFixedTime(new Date(nowMs));
   await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { students, attendance, classes, settings });
   // Les vrais fichiers sont gardés ; seul l'appel au serveur est remplacé.
   for (const [file, name, input] of [["provisioning", "provisionSchoolAccount", "input"], ["attendanceSettingsScope", "callServer", "input"]]) await page.route((url) => url.pathname.endsWith(`/src/services/${file}.ts`), async (route) => {
@@ -55,7 +55,7 @@ async function open(page: Page, ecran: string, width: number, height: number, th
   });
   await page.route("**/__serveur", async (route) => {
     const { action, ...body } = route.request().postDataJSON() as Row & { action: keyof typeof ACTIONS };
-    try { await route.fulfill({ json: await (ACTIONS[action] as (input: unknown) => Promise<unknown>)({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body, nowMs: NOW }) }); }
+    try { await route.fulfill({ json: await (ACTIONS[action] as (input: unknown) => Promise<unknown>)({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body, nowMs }) }); }
     catch (error) { await route.fulfill({ status: 500, json: { error: (error as Error).message } }); }
   });
   await page.goto(`/e2e/fixtures/presences-eleves.html?ecran=${ecran}&theme=${theme}`);
@@ -113,3 +113,24 @@ test("PDF de la semaine : « Absente » pour une fille, « Absent » pour un gar
   await expect(page.locator(".presence-pdf-rouge")).toHaveText(["Absente", "Absente (M)", "Absent", "Absent", "Absente", "Absente"]);
   await page.screenshot({ path: join(OUT, "semaine-pdf.png"), fullPage: true });
 });
+
+// 26/12/2026, 5.7 et 5.8 : jeudi 12 h, le terminal ne répond plus depuis 8 h ; verdict passé (11 h 50), jamais « Absent ».
+for (const [width, height, theme] of [[320, 780, "clair"], [390, 844, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
+  test(`Terminal en panne au verdict, ${width}, ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const before = rows["biometricTerminalCoverage/t"];
+    rows["biometricTerminalCoverage/t"] = { ...before, state: "unreachable", stateAt: at("2026-12-17", "08:00"), covered: [{ from: "2026-12-10T06:00:00.000Z", to: at("2026-12-17", "07:50") }] };
+    try {
+      await open(page, "semaine", width, height, theme, Date.parse(at("2026-12-17", "12:00")));
+      const notice = page.locator("[data-presence-a-verifier]");
+      await expect(notice).toContainText("5 élèves « À vérifier » aujourd'hui : faites la présence manuelle.", { timeout: 60_000 });
+      await expect(page.locator("[data-presence-en-attente]")).toHaveCount(0);
+      await fits(page);
+      await page.screenshot({ path: join(OUT, `verdict-panne-${width}-${theme}.png`), fullPage: true });
+      if (width < 768) {
+        await page.evaluate(() => { for (const box of document.querySelectorAll<HTMLElement>("[data-attendance-class] .overflow-x-auto")) box.scrollLeft = 480; });
+        await page.locator("[data-attendance-class]").first().screenshot({ path: join(OUT, `verdict-panne-${width}-${theme}-jours.png`) });
+      }
+    } finally { rows["biometricTerminalCoverage/t"] = before; }
+  });
+}

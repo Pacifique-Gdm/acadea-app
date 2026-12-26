@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.107.0] — 2026-12-26 — Fonctionnalité
+- Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
+
 ## [1.106.0] — 2026-12-26 — Fonctionnalité
 - Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée
 

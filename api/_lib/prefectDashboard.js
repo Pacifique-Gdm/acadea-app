@@ -87,7 +87,7 @@ export function computePrefectDashboard({ connection = NOT_CONNECTED, states = n
 
   const todayRecords = new Map();
   for (const record of attendance) if (record.attendanceDate === today && studentIds.has(record.studentId)) todayRecords.set(record.studentId, record.status);
-  // Règles définitives (25/12/2026), comme l'écran Présence : une absence compte à la fin de la vacation, quand tout est arrivé ;
+  // Règles définitives (25/12/2026), comme l'écran Présence : une absence compte à l'heure du verdict, quand tout est arrivé ;
   // une pause l'efface. « Pas encore arrivé », « En attente » et « À vérifier » ne comptent ni présents ni absents.
   for (const student of scopedStudents) {
     const state = states.get(student.id)?.state, status = todayRecords.get(student.id);

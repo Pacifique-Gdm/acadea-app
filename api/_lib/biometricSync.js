@@ -17,7 +17,8 @@ import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
-import { sendAbsenceNotices, sendLateNotices } from "./studentPresence.js";
+import { runPresenceRound } from "./presenceRound.js";
+import { sendLateNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
@@ -619,9 +620,10 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // Retard : le parent est prévenu tout de suite. Ni un échec ni une lenteur (5 secondes au plus) ne gêne la réponse au terminal.
   if (lateArrivals.length) await within(LATE_NOTICE_MS, sendLateNotices({ db, schoolId, school, schoolYearId, arrivals: lateArrivals, nowMs }))
     .catch((error) => console.error("Messages de retard non envoyés.", error instanceof Error ? error.message : error));
-  // Fin d'une vacation : messages d'absence aux parents. Un problème ici ne gêne jamais la réception du terminal.
-  if (report?.ok && hours) await sendAbsenceNotices({ db, schoolId, school, schoolYearId, ...hours, settings, pauses, nowMs })
-    .catch((error) => console.error("Messages d'absence non envoyés.", error instanceof Error ? error.message : error));
+  // Terminal en panne, ou données attendues enfin là : le tour des présences n'attend pas le programme de 10 minutes. Un problème ici
+  // ne gêne jamais la réception du terminal.
+  if (report?.ok) await runPresenceRound({ db, schoolId, school, nowMs })
+    .catch((error) => console.error("Tour des présences non terminé.", error instanceof Error ? error.message : error));
   return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
