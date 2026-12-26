@@ -4,6 +4,7 @@
 // le style plus lisible (lignes visibles, colonne N° au minimum, en-tête compact) est ajouté ici, seulement pour elles.
 import type { AttendanceRecord, AttendanceStatus, Student } from "../types";
 import { sexLabel } from "./sexLabel";
+import { departuresText, type EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
 import type { BiometricPassageRow, StaffPresenceState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
@@ -18,11 +19,15 @@ const RED_OPEN = "\uE000";
 const RED_CLOSE = "\uE001";
 export const redText = (text: string) => `${RED_OPEN}${text}${RED_CLOSE}`;
 export const RED_CLASS = "presence-pdf-rouge";
+/** Départ anticipé (26/12/2026) : sur sa propre ligne sous l'arrivée, avec retour à la ligne permis dans la colonne d'un jour. */
+const LEFT_OPEN = "\uE002";
+const LEFT_CLOSE = "\uE003";
 export function applyRedText(html: string) {
-  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>");
+  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>")
+    .replaceAll(LEFT_OPEN, `<span class="presence-pdf-depart">`).replaceAll(LEFT_CLOSE, "</span>");
 }
 /** Texte de la case sans les marques du rouge (pour les tests et la lecture). */
-export const plainCellText = (text: string) => text.replace(/[\uE000\uE001]/g, "");
+export const plainCellText = (text: string) => text.replace(/[\uE000-\uE003]/g, "");
 
 /**
  * Titre de classe jamais seul en bas d'une page : le cadre du titre réserve, sans rien décaler, la place de
@@ -52,6 +57,7 @@ export const presencePdfStyles = `<style>
   .acadea-pdf .presence-pdf .presence-pdf-note { margin: 3px 0 0; color: #334155; font-size: 9.5px; }
   .acadea-pdf .presence-pdf.pdf-section { margin-bottom: 10px; }
   .acadea-pdf .presence-pdf.pdf-section h2 { margin-bottom: 4px; }
+  .acadea-pdf .presence-pdf td .presence-pdf-depart { display: block; white-space: normal; font-size: 0.9em; }
   .acadea-pdf .presence-pdf .presence-pdf-rouge { color: #b91c1c; font-weight: 700; }
 </style>`;
 
@@ -86,9 +92,10 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
 }
 
 /** Statut : « En retard » et « Absent(e) » en rouge. */
-export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual">) {
+export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual" | "departures">) {
   const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? ` (manuelle : ${row.manual.reason})` : ""}`;
-  return row.state === "late" || row.state === "absent" ? redText(label) : label;
+  // D8.4 (26/12/2026) : le départ s'ajoute à l'état, heure et motif.
+  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departuresText(row.departures, row.person.gender)}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -134,10 +141,10 @@ export const weekStatusLabel = (status: AttendanceStatus, gender?: string | null
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
 
 /**
- * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Le départ
- * est reporté à 2027. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
+ * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Un départ
+ * anticipé s'ajoute à part (weeklyAttendancePdfSections, departuresOf). Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
  * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout : l'état du
- * serveur (« Absent » en rouge seulement à la fin de sa vacation), sinon « — ».
+ * serveur (« Absent » en rouge seulement à l'heure du verdict), sinon « — ».
  */
 export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState, gender?: string | null) {
   const record = recordInPause(saved, state);
@@ -148,7 +155,7 @@ export function weeklyCellText(saved: AttendanceRecord | undefined, passages: Bi
   return state === "absent" ? redText(outcomeLabel("absent", gender)) : emptyDayLabel(state);
 }
 
-export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage à la fin de ses cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal injoignable ou sans passage ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
+export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = ni passage ni présence manuelle 40 minutes avant la fin des cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal en panne ou sans passage, présence manuelle à faire ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
 
 /** 24/12/2026 : semaine sans aucun jour où les absences comptent (école sans terminal connecté, ou avant le premier envoi). */
 export const weeklyLegendWithoutAbsence = "« Retard » en rouge ; « — » = aucune présence enregistrée ; (M) = présence saisie à la main.";
@@ -164,9 +171,11 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
   studentName: (student: S) => string;
   records: Map<string, AttendanceRecord>;
   passages: Map<string, BiometricPassageRow[]>;
+  /** D8.3 (26/12/2026) : départs anticipés de l'élève ce jour-là, écrits sous son arrivée. */
+  departuresOf?: (studentId: string, date: string) => readonly EarlyDeparture[] | undefined;
   legend?: string;
 }) {
-  const { groups, days, studentName, records, passages, stateOf, legend = weeklyLegend } = options;
+  const { groups, days, studentName, records, passages, stateOf, departuresOf, legend = weeklyLegend } = options;
   return groups.map((group, index) =>
     presenceSection(
       `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} · ${group.students.length} élève${group.students.length > 1 ? "s" : ""}`,
@@ -181,7 +190,10 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...(group.subclasses ? [{ header: "Sous-classe", render: (student: S) => group.subclasses?.get(student.id) ?? "—", align: "center" as const }] : []),
             ...days.map((day) => ({
               header: day.label,
-              render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe),
+              render: (student: S) => {
+                const left = departuresText(departuresOf?.(student.id, day.key), student.sexe);
+                return `${weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe)}${left ? `${LEFT_OPEN}${left}${LEFT_CLOSE}` : ""}`;
+              },
               align: "center" as const,
             })),
           ],

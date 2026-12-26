@@ -83,6 +83,9 @@ type HeaderComponentProps = {
   onCloseNotifications: () => void;
   onRealtimeNotifications: (notifications: AppNotification[]) => void;
   onRealtimeMessages: (messages: Message[]) => void;
+  onOpenDepartures: () => void;
+  onOpenArrivalTime: () => void;
+  onOpenUnregisteredStudents: () => void;
 };
 
 type DisciplineBottomNavigationComponentProps = {
@@ -123,6 +126,8 @@ export function DisciplinePortal({
   selectAttendanceSettingsForYear,
   maxValveDocumentBytes,
   renderPublishedTimetable,
+  startWithArrivalTime = false,
+  onArrivalTimeOpened,
 }: {
   user: AppUser;
   data: AppData;
@@ -144,6 +149,8 @@ export function DisciplinePortal({
   selectAttendanceSettingsForYear: (settings: AttendanceSettings[], schoolId: string, schoolYearId: string) => AttendanceSettings | undefined;
   maxValveDocumentBytes: number;
   renderPublishedTimetable?: () => ReactNode;
+  startWithArrivalTime?: boolean;
+  onArrivalTimeOpened?: () => void;
 }) {
   const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>("status");
   // Lot « Présence rapide » : une fois ouvert, l'onglet Présence reste en mémoire (caché quand on change d'onglet).
@@ -176,11 +183,14 @@ export function DisciplinePortal({
   }, [school.id, year.id, user.id, user.role, user.section, user.sectionIds, isRefreshing]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newSanctionOpen, setNewSanctionOpen] = useState(false);
-  const [presenceDeskOpen, setPresenceDeskOpen] = useState(false);
+  /** « unregistered » : ouvert par la notification, sur les élèves pas encore enregistrés au terminal. */
+  const [presenceDeskOpen, setPresenceDeskOpen] = useState<boolean | "unregistered">(false);
   const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeDisciplineTab === "menu");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
-  const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(false);
+  // Alerte du téléphone « Heure d'arrivée à régler » : le réglage s'ouvre tout de suite.
+  const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(startWithArrivalTime);
+  useEffect(() => { if (startWithArrivalTime) onArrivalTimeOpened?.(); }, [startWithArrivalTime, onArrivalTimeOpened]);
   const [disciplineValvesOpen, setDisciplineValvesOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -565,8 +575,8 @@ export function DisciplinePortal({
 
       const parent = findDisciplineSignalParent(student);
       const notificationId = `notif-${recordId}`;
-      // Absence : le serveur prévient le parent à la fin de la vacation (règle 5, 25/12/2026), jamais à la saisie.
-      if (parent && !existingNotificationIds.has(notificationId) && !(resolvedStatus === "absent" && canUseFirestoreData())) {
+      // Le parent reçoit un seul message, présence ou absence, à l'heure du verdict (26/12/2026) : jamais à la saisie.
+      if (parent && !existingNotificationIds.has(notificationId) && !canUseFirestoreData()) {
         const attendanceDate = new Date(`${input.attendanceDate}T00:00:00`);
         const statusText = attendanceStatusText(resolvedStatus);
         notifications.push({
@@ -611,10 +621,10 @@ export function DisciplinePortal({
     }
 
     if (canUseFirestoreData()) {
-      const absentByDate = new Map<string, string[]>();
-      records.filter((item) => item.status === "absent").forEach((item) => absentByDate.set(item.attendanceDate, [...(absentByDate.get(item.attendanceDate) ?? []), item.studentId]));
-      // Les présences sont enregistrées : un message en échec repart avec les envois du terminal.
-      absentByDate.forEach((studentIds, date) => { requestStudentAbsenceNotices({ schoolId: school.id, schoolYearId: year.id, date, studentIds }).catch((error) => console.warn("Message d'absence non envoyé.", error)); });
+      const savedByDate = new Map<string, string[]>();
+      records.forEach((item) => savedByDate.set(item.attendanceDate, [...(savedByDate.get(item.attendanceDate) ?? []), item.studentId]));
+      // Les présences sont enregistrées : un message en échec repart avec le programme de 10 minutes.
+      savedByDate.forEach((studentIds, date) => { requestStudentAbsenceNotices({ schoolId: school.id, schoolYearId: year.id, date, studentIds }).catch((error) => console.warn("Message du verdict non envoyé.", error)); });
     }
 
     return { created: records.length, existing, failed };
@@ -729,6 +739,9 @@ export function DisciplinePortal({
           if (messages.length === 0) return;
           updateData({ messages: mergeMessagesById(data.messages, messages) }, { persist: false });
         },
+        onOpenDepartures: () => setActiveDisciplineTab("attendance"),
+        onOpenArrivalTime: () => setAttendanceSettingsOpen(true),
+        onOpenUnregisteredStudents: () => setPresenceDeskOpen("unregistered"),
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {feedback && <p className={`rounded border p-3 text-sm font-semibold ${feedbackTone}`}>{feedback}</p>}
@@ -790,7 +803,8 @@ export function DisciplinePortal({
       />
       {presenceDeskOpen && (
         <AdminDrawer title="Empreintes et Cartes · Élèves" width="full" shortTitle="Empreintes et Cartes" onClose={() => setPresenceDeskOpen(false)} closeLabel="Fermer Empreintes et Cartes">
-          <PresenceDeskPage schoolId={school.id} scope="students" />
+          {presenceDeskOpen === "unregistered" ? <PresenceDeskPage schoolId={school.id} scope="students" startUnregistered />
+            : <PresenceDeskPage schoolId={school.id} scope="students" />}
         </AdminDrawer>
       )}
       {newSanctionOpen && (

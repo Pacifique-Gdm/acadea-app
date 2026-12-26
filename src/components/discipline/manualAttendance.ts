@@ -7,6 +7,15 @@ export const MANUAL_REASONS = ["panne du terminal", "coupure d'électricité", "
 /** Une présence manuelle n'a ni heure ni retard (règle définitive, 25/12/2026). */
 export const MANUAL_STATUSES = ["present", "absent"] as const satisfies readonly AttendanceStatus[];
 
+/** Départ anticipé (26/12/2026) : choix à part, jamais un statut de présence. */
+export const DEPARTURE_STATUS = "departure";
+
+/** « 3 départs enregistrés. 1 départ déjà noté, gardé tel quel. » */
+export function savedDepartureMessage({ created, existing }: { created: number; existing: number }) {
+  const parts = [created > 0 ? countLabel(created, "départ enregistré", "départs enregistrés") : "", existing > 0 ? `${countLabel(existing, "départ déjà noté", "départs déjà notés")}, ${isPluralCount(existing) ? "gardés tels quels" : "gardé tel quel"}` : ""].filter(Boolean);
+  return parts.length ? `${parts.join(". ")}.` : "Aucun départ enregistré.";
+}
+
 export type ManualAttendanceInput = { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string };
 export type ManualAttendanceSaveResult = { created: number; existing: number; failed: number };
 

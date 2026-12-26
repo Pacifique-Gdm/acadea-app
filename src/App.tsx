@@ -86,7 +86,7 @@ import { YearPassageCardEntry } from "./components/students/YearPassageCard";
 import { StudentsToPlaceReminder } from "./components/students/StudentsToPlaceReminder";
 import { StudentsToPlaceEntry } from "./components/students/StudentsToPlaceEntry";
 import { ImportStudentsEntry } from "./components/students/ImportStudentsEntry";
-import { MENU_OPEN_EVENT, requestMenuFamily } from "./utils/menuIntent";
+import { MENU_OPEN_EVENT, requestMenuFamily, requestStaffAttendanceSheet } from "./utils/menuIntent";
 import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
 import { formatDateAtHour } from "./utils/roleLabels";
@@ -1459,6 +1459,8 @@ export default function App() {
         MessagesModuleComponent={MessagesModule}
         createId={uid}
         selectAttendanceSettingsForYear={selectAttendanceSettingsForYear}
+        startWithArrivalTime={pendingOperationalPush.kind === "arrival-time"}
+        onArrivalTimeOpened={dismissOperationalPush}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
         renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={currentSchool} year={selectedYear} />}
       />
@@ -1592,6 +1594,7 @@ export default function App() {
         }}
         roleLabels={roleLabels}
         focusedMessageId={focusedPushMessage?.id}
+        onOpenDepartures={user.role === "school_admin" ? () => { if (route !== "/dashboard") navigate("/dashboard"); requestStaffAttendanceSheet(); } : undefined}
       />
 
       <main className={`w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8 ${user.role === "school_admin" ? "acadea-mobile-tables" : ""}`}>

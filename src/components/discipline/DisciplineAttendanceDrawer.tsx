@@ -1,8 +1,8 @@
 import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
-import { requestBiometricConnection, requestBiometricOverview, requestStudentPresence, type BiometricPassageRow, type StudentPresenceWeek } from "../../services/provisioning";
+import { cancelManualDepartureRequest, recordManualDepartureRequest, requestBiometricConnection, requestBiometricOverview, requestDepartures, requestStudentPresence, type BiometricPassageRow, type DeparturesByDay, type ManualDepartureInput, type StudentPresenceWeek } from "../../services/provisioning";
 import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -16,6 +16,8 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
 import { StatusLoading } from "../ui/ButtonLoading";
+import { DepartureText } from "./DepartureFields";
+import { EarlyDeparturesList, type DepartureItem } from "./EarlyDeparturesList";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
 import { dateHourText } from "../../utils/schoolTime.js";
@@ -54,6 +56,10 @@ type DisciplineAttendanceDrawerProps = {
   /** 25/12/2026 : état de chaque élève et de chaque jour, calculé par le serveur. Remplaçable pour les essais. */
   loadPresence?: typeof requestStudentPresence;
   initialPresence?: StudentPresenceWeek;
+  /** 26/12/2026 : départs anticipés de la semaine, et leur saisie à la main. Remplaçables pour les essais. */
+  loadDepartures?: typeof requestDepartures;
+  initialDepartures?: DeparturesByDay;
+  onSaveDeparture?: typeof recordManualDepartureRequest;
 };
 
 /** Passages du jour lus par la lecture « biometric-overview » qui existe déjà (élèves des sections du compte seulement). */
@@ -198,10 +204,11 @@ function groupStudents(students: Student[]) {
 }
 
 const noClassRecords: SchoolClassRecord[] = [];
+const noDepartures: DeparturesByDay = {};
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection, loadPresence = requestStudentPresence, initialPresence }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection, loadPresence = requestStudentPresence, initialPresence, loadDepartures = requestDepartures, initialDepartures, onSaveDeparture = recordManualDepartureRequest }: DisciplineAttendanceDrawerProps) {
   const compact = useCompactControls();
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
@@ -260,7 +267,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     onShowWeek(shownWeekKeys).catch((loadError) => setError(loadErrorMessage(loadError)));
   }, [attendance, onShowWeek, shownWeekKeys]);
 
-  // Règles définitives (25/12/2026) : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé. Le serveur le
+  // Règles définitives (26/12/2026) : « Absent » seulement à l'heure du verdict, 40 minutes avant la fin des cours, quand le terminal a tout envoyé. Le serveur le
   // dit ; tant que sa réponse manque (chargement, erreur), aucun « Absent » n'est affiché.
   const [presence, setPresence] = useState<StudentPresenceWeek | undefined>(initialPresence);
   const [presenceError, setPresenceError] = useState<unknown>(null);
@@ -282,6 +289,26 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       return state === "paused" || (absenceCountedOn(connection, date) && date <= (presence?.today ?? todayKey)) ? state : undefined;
     };
   }, [connection, presence, todayKey]);
+  // Départs anticipés (26/12/2026) : lus à part, par jour ; l'état du jour ne change pas. « week » : la semaine reçue.
+  const [departures, setDepartures] = useState<{ week: string; days: DeparturesByDay }>({ week: "", days: initialDepartures ?? noDepartures });
+  const [departuresError, setDeparturesError] = useState<unknown>(null);
+  const [departuresTry, setDeparturesTry] = useState(0);
+  useEffect(() => {
+    if (initialDepartures || !connection?.connected || !weekKey) return undefined;
+    let active = true;
+    setDeparturesError(null);
+    loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") })
+      .then((value) => { if (active) setDepartures({ week: weekKey, days: value.departures ?? noDepartures }); })
+      .catch((cause) => { if (active) setDeparturesError(cause); });
+    return () => { active = false; };
+  }, [connection?.connected, connectionTry, departuresTry, initialDepartures, loadDepartures, school.id, settings?.updatedAt, weekKey, year.id]);
+  const departuresOf = useCallback((studentId: string, date: string) => departures.days[date]?.[studentId], [departures]);
+  const departureList = useMemo(() => {
+    const known = new Map(students.map((student) => [student.id, student]));
+    return weekKey.split(",").flatMap((date) => Object.entries(departures.days[date] ?? {}).flatMap(([id, left]) => { const student = known.get(id); return student && left.length ? [{ date, student, left }] : []; }))
+      .sort((first, second) => nameCollator.compare(second.date, first.date) || nameCollator.compare(first.left[0].time, second.left[0].time) || compareStudentNames(first.student, second.student))
+      .map(({ date, student, left }): DepartureItem => ({ date, personId: student.id, name: studentFullName(student), gender: student.sexe, detail: `${studentClassName(student)}${student.option ? ` · ${student.option}` : ""} · ${dayText(date)}`, departures: left }));
+  }, [departures, students, weekKey]);
   const waitingForTerminal = Boolean(presence?.lastSyncAt) && weekDateKeys.some((date) => absenceCountedOn(connection, date) && presence!.groups.some((group) => group.days[date] === "waiting"));
   const limits = useLateLimits(school.id, year.id, settings?.updatedAt);
 
@@ -314,6 +341,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     });
     return records;
   }, [attendance]);
+  // Verdict du jour impossible (terminal en panne) : la présence manuelle reste à faire. Une présence déjà notée ne compte plus.
+  const toVerify = useMemo(() => presence?.groups.filter((group) => group.days[presence.today] === "to_verify").flatMap((group) => group.students)
+    .filter((id) => !attendanceByStudentDate.has(passageKey(id, presence.today))).length ?? 0, [attendanceByStudentDate, presence]);
 
   const filteredStudents = useMemo(() => {
     const normalizedSearch = normalizeSearch(search);
@@ -408,6 +438,17 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     return onSaveManualAttendance(input);
   }
 
+  async function saveDeparture(input: ManualDepartureInput) {
+    const result = await onSaveDeparture({ schoolId: school.id, ...input });
+    setDeparturesTry((count) => count + 1);
+    return result;
+  }
+
+  async function cancelDeparture({ date, personId }: DepartureItem) {
+    await cancelManualDepartureRequest({ schoolId: school.id, date, personId });
+    setDeparturesTry((count) => count + 1);
+  }
+
   async function exportAttendancePdf() {
     // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
     let weekRecords: AttendanceRecord[] = [];
@@ -418,10 +459,16 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       const shown = shownAttendanceRecord(record, connection);
       if (shown) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, shown);
     });
-    // Point D (22/12/2026) : chaque jour affiche l'heure d'arrivée (1er passage qui compte) ; départ reporté à 2027.
+    // Point D (22/12/2026) : chaque jour affiche l'heure d'arrivée (1er passage qui compte) ; départ anticipé dessous (26/12/2026).
     // Les passages sont lus jour par jour ; si la lecture échoue, la case garde le libellé de la présence enregistrée.
     const dayPassages = !connection?.connected ? [] : await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
     const passagesForPdf = groupStudentPassages(dayPassages.flat());
+    // Départs pas encore reçus pour cette semaine : lus maintenant, jamais un PDF qui les oublie sans le dire.
+    let left = departures.days;
+    if (!initialDepartures && connection?.connected && departures.week !== weekKey) {
+      try { left = (await loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekDateKeys })).departures ?? noDepartures; }
+      catch (loadError) { setDeparturesError(loadError); return; }
+    }
     const sections = weeklyAttendancePdfSections({
       groups: groupedStudents.map((group) => ({ ...group, subclasses: mixedSubclasses.get(group.key) })),
       // Jour sans présence enregistrée : même état du serveur que l'écran.
@@ -434,6 +481,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       studentName: studentFullName,
       records: recordsForPdf,
       passages: passagesForPdf,
+      departuresOf: (studentId, date) => left[date]?.[studentId],
     });
 
     await renderAcadPdfPreview({ vectorText: true,
@@ -542,7 +590,11 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}
+      {toVerify > 0 && <Notice tone="wait" data-presence-a-verifier>{`${countLabel(toVerify, "élève")} « À vérifier » aujourd'hui : faites la présence manuelle.`}</Notice>}
       <LateLimitAlerts issues={limits?.issues} />
+      <ErrorNotice error={departuresError} load="Les départs anticipés n'ont pas pu être lus" onRetry={() => setDeparturesTry((count) => count + 1)} />
+      {/* D5.5 (26/12/2026) : liste des départs anticipés de la semaine, seulement s'il y en a. */}
+      <EarlyDeparturesList title="Départs anticipés de la semaine" items={departureList} onCancel={cancelDeparture} />
       {manualClass && (
         <ManualAttendanceClassDrawer
           key={manualClass.key}
@@ -555,6 +607,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           absenceAllowed={(date) => absenceCountedOn(connection, date)}
           onClose={() => setManualClassKey("")}
           onSaved={setSuccess}
+          onSaveDeparture={saveDeparture}
+          departuresOn={departuresOf}
         />
       )}
 
@@ -614,6 +668,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                                 <span className="text-slate-300">—</span>
                               )}
                               {record?.source === "manual" && <span className="mt-1 block text-center text-[11px] font-semibold text-slate-400">Manuel</span>}
+                              <DepartureText departures={departuresOf(student.id, dateKey)} gender={student.sexe} className="mt-1 max-w-[150px]" />
                             </div>
                           </td>
                         );

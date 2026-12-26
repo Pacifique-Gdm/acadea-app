@@ -55,7 +55,10 @@ type HeaderProps = {
   focusedMessageId?: string;
   messagingEnabled?: boolean;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  onOpenArrivalTime?: () => void;
+  onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
+  onOpenDepartures?: () => void;
 };
 
 export function Header({
@@ -78,7 +81,10 @@ export function Header({
   focusedMessageId,
   messagingEnabled = true,
   onOpenAvailabilityRequests,
+  onOpenArrivalTime,
+  onOpenUnregisteredStudents,
   onOpenPublishedGrades,
+  onOpenDepartures,
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
   // Esthétique, point 1 : fiche « École » ouverte en touchant le logo.
@@ -290,9 +296,21 @@ export function Header({
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenAvailabilityRequests(requestId);
             } : undefined}
+            onOpenArrivalTime={onOpenArrivalTime ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenArrivalTime();
+            } : undefined}
+            onOpenUnregisteredStudents={onOpenUnregisteredStudents ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenUnregisteredStudents();
+            } : undefined}
             onOpenPublishedGrades={onOpenPublishedGrades ? (studentId, slot) => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenPublishedGrades(studentId, slot);
+            } : undefined}
+            onOpenDepartures={onOpenDepartures ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenDepartures();
             } : undefined}
           />
         </MessagingDrawerShell>

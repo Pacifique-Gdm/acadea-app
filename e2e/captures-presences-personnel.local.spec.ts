@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { readBiometricOverview } from "../api/_lib/biometricSync.js";
 import { recordStaffManualAttendance } from "../api/_lib/staffManualAttendance.js";
+import { readDepartures } from "../api/_lib/manualDeparture.js";
 import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
 
 // 25/12/2026 (Pacifique) : présences du personnel. Les écrans réels parlent au VRAI code du serveur, sur une base en mémoire fictive.
@@ -40,7 +41,7 @@ const seeded = () => fakeDb({
   "biometricTerminalCoverage/t": { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: `${DAY}T17:20:00.000Z` }], unreachable: [], state: "ok" },
   "biometricPassages/1": passage("caisse", "07:55"), "biometricPassages/2": passage("sec", "07:41"), "biometricPassages/3": passage("garde", "18:05"),
 });
-const ACTIONS = { "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "biometric-overview": readBiometricOverview, "record-staff-manual-attendance": recordStaffManualAttendance } as const;
+const ACTIONS = { "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "biometric-overview": readBiometricOverview, "record-staff-manual-attendance": recordStaffManualAttendance, "early-departures": readDepartures } as const;
 const call = (db: unknown, action: keyof typeof ACTIONS, body: Row, nowMs = NOW) => ACTIONS[action]({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body: { schoolId: "a", ...body }, nowMs } as never) as Promise<unknown>;
 
 /** Le vrai fichier est gardé ; seul l'appel au serveur est remplacé, erreurs comprises. */

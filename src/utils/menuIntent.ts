@@ -9,6 +9,18 @@ export function requestMenuFamily(familyId: string) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(MENU_OPEN_EVENT, { detail: familyId }));
 }
 
+/** Fiche de présence du personnel (départs anticipés, 26/12/2026) : demandée depuis un message, lue une seule fois par le Menu. */
+let pendingStaffSheet = false;
+export function requestStaffAttendanceSheet() {
+  pendingStaffSheet = true;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(MENU_OPEN_EVENT));
+}
+export function takePendingStaffSheet() {
+  const wanted = pendingStaffSheet;
+  pendingStaffSheet = false;
+  return wanted;
+}
+
 /** Famille demandée (une seule fois), ou null. */
 export function takePendingMenuFamily() {
   const familyId = pendingFamily;

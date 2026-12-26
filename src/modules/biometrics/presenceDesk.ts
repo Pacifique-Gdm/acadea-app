@@ -2,6 +2,7 @@
 // Calculs seulement, sans écran : libellés, passages à traiter, numéros inconnus, fiche de présence du jour.
 // Les droits sont vérifiés par le serveur : ces fonctions ne reçoivent que ce que le compte peut voir.
 import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState, TerminalAlert } from "../../services/provisioning";
+import type { EarlyDeparture } from "../../../api/_lib/earlyDeparture.js";
 import { dateHourText, DEFAULT_SCHOOL_TIME_ZONE, hourText } from "../../utils/schoolTime.js";
 import { personFunctionLabel } from "../../utils/roleLabels";
 
@@ -53,6 +54,8 @@ export function outcomeLabel(outcome: BiometricOutcome | "absent" | string | nul
     case "unknown_person": return "Inconnu";
     case "incomplete": return "Incomplet";
     case "not_school_day": return "Jour sans classe";
+    case "after_classes": return "Après les cours";
+    case "after_day": return "Après sa journée";
     case "absent": return gender === "F" ? "Absente" : "Absent";
     case "to_verify": return "À vérifier";
     case "not_arrived": return "Pas encore arrivé";
@@ -190,6 +193,8 @@ export type DaySheetRow = {
   origin: string;
   /** Saisie manuelle : sans heure ni retard, avec son motif et son auteur. */
   manual?: { reason: string; byName: string | null };
+  /** Départs anticipés du jour (26/12/2026), s'il y en a : la personne reste présente. */
+  departures?: EarlyDeparture[];
 };
 export type DaySheetTotals = { members: number; present: number; late: number; toCheck: number; absent: number; notSchoolDay: number };
 
@@ -325,7 +330,7 @@ function stateNote(state: StaffPresenceState, terminal: NonNullable<BiometricOve
     case "unavailable": return "Indisponibilité validée par le Directeur des études";
     case "paused": return "Pause de l'école";
     case "no_class": return "Aucun cours ou travail prévu ce jour-là";
-    default: return "Aucun passage";
+    default: return state.passedAfter ? `Passage à ${hourText(state.passedAfter)}, après sa journée` : "Aucun passage";
   }
 }
 
@@ -342,11 +347,11 @@ export function buildStaffDaySheet(people: BiometricDeskPerson[], passages: Biom
     if (known.state === "to_verify" && row.state === "to_check") return row;
     if (known.state === "present" || known.state === "late") return { ...row, state: known.state, time: known.time };
     return { person: row.person, state: known.state, time: known.state === "info_only" ? known.time : null, verification: null, passage: null, origin: stateNote(known, presence.terminal, timeZone) };
-  });
+  }).map((row): DaySheetRow => { const left = presence.departures?.[row.person.personId]; return left?.length ? { ...row, departures: left } : row; });
   const order = (state: DayState) => (["present", "late", "to_check", "to_verify"].includes(state) ? 0 : state === "absent" ? 1 : ["on_leave", "unavailable", "paused", "no_class"].includes(state) ? 3 : 2);
   rows.sort((left, right) => order(left.state) - order(right.state) || String(left.time ?? "99").localeCompare(String(right.time ?? "99")) || left.person.name.localeCompare(right.person.name, "fr"));
   const count = (...wanted: DayState[]) => rows.filter((row) => wanted.includes(row.state)).length;
-  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Indisponibles", value: count("unavailable") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }];
+  const optional = [{ label: "En attente", value: count("waiting", "not_arrived", "unknown_hours", "info_only") }, { label: "Pas comptés", value: count("not_counted") }, { label: "En congé", value: count("on_leave") }, { label: "Indisponibles", value: count("unavailable") }, { label: "Vacances", value: count("paused") }, { label: "Pas de cours", value: count("no_class") }, { label: "Départs anticipés", value: rows.filter((row) => row.departures).length }];
   const tiles = [{ label: "Membres", value: rows.length }, { label: "Présents", value: count("present") }, { label: "En retard", value: count("late") }, { label: "À vérifier", value: count("to_check", "to_verify") }, { label: "Absents", value: count("absent") }, ...optional.filter((tile) => tile.value > 0)];
   return { rows, tiles };
 }

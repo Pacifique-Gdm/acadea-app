@@ -1,4 +1,5 @@
 import type { AttendanceConnection } from "../../api/_lib/attendanceConnection.js";
+import type { EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
 import { getCurrentFirebaseIdToken } from "./auth";
 import type { AppUser, AuditLog, ParentProfile, School, SchoolSection, SchoolYear, Student } from "../types";
 import { resolveApiUrl } from "../config/apiUrl";
@@ -614,7 +615,7 @@ export async function requestPersonBiometricStatus(input: { schoolId: string; pe
  * Tout passe par le serveur (règle de la base inchangée : ces espaces restent fermés aux écrans).
  * Élèves : Directeur de discipline (ses sections) ; personnel : Administrateur et Secrétaire.
  */
-export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day";
+export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day" | "after_classes" | "after_day";
 export type BiometricVerification = "fingerprint" | "card" | "card_and_fingerprint" | "combination";
 export type BiometricPassageRow = {
   id: string; personNumber: string; personType: "student" | "teacher" | "staff" | null; personId: string | null;
@@ -640,7 +641,9 @@ export type BiometricOverview = {
   pending?: BiometricPassageRow[];
   timeZone?: string;
   /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
-  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null };
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null;
+    /** Départs anticipés du jour, par personne (26/12/2026) : ajoutés par la fiche, lus avec requestDepartures. */
+    departures?: Record<string, EarlyDeparture[]> };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
 /** Terminal qui ne répond pas, pour l'Administrateur (règle 6, 25/12/2026). */
@@ -649,6 +652,8 @@ export type StaffPresenceState = {
   personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "unavailable" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
   leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
+  /** P5 (26/12/2026) : heure de son seul passage, arrivé après la fin de sa journée : pour information, jamais compté. */
+  passedAfter?: string;
 };
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
@@ -658,7 +663,7 @@ export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: 
 export function requestStudentPresence(input: { schoolId: string; schoolYearId: string; dates: string[] }) {
   return provisionSchoolAccount<StudentPresenceWeek>({ action: "student-presence", ...input });
 }
-/** Absences notées à la main : le serveur prévient les parents à la fin de la vacation, tout de suite si elle est finie. */
+/** Présences notées à la main : après l'heure du verdict, le serveur prévient tout de suite les parents qui attendaient. */
 export function requestStudentAbsenceNotices(input: { schoolId: string; schoolYearId: string; date: string; studentIds: string[] }) {
   return provisionSchoolAccount<{ sent: number }>({ action: "student-absence-notices", ...input });
 }
@@ -676,6 +681,26 @@ export function saveStaffScheduleRequest(input: { schoolId: string; functionName
 /** Présence manuelle du personnel : dernier mot, jamais changée une fois saisie, sans heure ni retard. */
 export function recordStaffManualAttendanceRequest(input: { schoolId: string; date: string; status: "present" | "absent"; reason: string; personIds: string[] }) {
   return provisionSchoolAccount<{ created: number; existing: number }>({ action: "record-staff-manual-attendance", ...input });
+}
+/** Départs anticipés (26/12/2026) par jour puis par personne : élèves pour le Directeur de discipline, personnel pour l'Administrateur et le Secrétaire. */
+export type DeparturesByDay = Record<string, Record<string, EarlyDeparture[]>>;
+export function requestDepartures(input: { schoolId: string; schoolYearId?: string; dates: string[] }) {
+  return provisionSchoolAccount<{ departures: DeparturesByDay }>({ action: "early-departures", ...input });
+}
+/** Motif d'un départ, lu par le parent pour son message (P9) : jamais gardé sur l'appareil. reason null : départ annulé ou changé. */
+export type DepartureReasons = { reasons: { firstName: string; reason: string | null }[] };
+export function requestDepartureReasons(input: { schoolId: string; notificationId: string }) {
+  return provisionSchoolAccount<DepartureReasons>({ action: "departure-reasons", ...input });
+}
+/** Départ noté à la main, avec l'heure et le motif : la présence ne change pas, un départ déjà noté est gardé. */
+export type ManualDepartureInput = { date: string; personIds: string[]; time: string; reason: string; other?: string };
+export type ManualDepartureResult = { created: number; existing: number };
+export function recordManualDepartureRequest(input: ManualDepartureInput & { schoolId: string }) {
+  return provisionSchoolAccount<ManualDepartureResult>({ action: "record-manual-departure", ...input });
+}
+/** Retire un départ noté à la main par erreur (réponse P8) ; jamais un départ vu par le terminal. */
+export function cancelManualDepartureRequest(input: { schoolId: string; date: string; personId: string }) {
+  return provisionSchoolAccount<{ cancelled: true }>({ action: "cancel-manual-departure", ...input });
 }
 // « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
 export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };

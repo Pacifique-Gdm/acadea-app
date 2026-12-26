@@ -3,6 +3,25 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.108.0] — 2026-12-26 — Fonctionnalité
+- Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
+- Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
+- Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
+- Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
+- Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+
+## [1.107.0] — 2026-12-26 — Fonctionnalité
+- Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
+- Parents : un message de correction si la présence manuelle change le verdict ; un message à chaque verdict quand les heures des enfants sont différentes.
+- Directeur de discipline : liste des élèves pas encore enregistrés au terminal, rappel de l'heure d'arrivée à régler, alerte après 45 minutes de silence du terminal, une fois par jour de cours.
+- Présences : une école devient active après son premier passage à l'heure sûre ; un passage à l'heure douteuse ne compte plus, et l'élève est « À vérifier ».
+
+## [1.106.0] — 2026-12-26 — Fonctionnalité
+- Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée
+
+## [1.105.0] — 2026-12-26 — Fonctionnalité
+- Enseignants : un second rappel, 15 minutes au moins avant le premier cours
+
 ## [1.104.6] — 2026-12-26 — Correction
 - Titres et notes : même taille, même police et même gris que « Contrôle » sur tous les écrans, tiroirs et fenêtres
 

@@ -11,7 +11,7 @@ const TARGETS: Record<string, string> = {
   "acadea-staging": "https://acadea-staging.vercel.app",
 };
 
-export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders") {
+export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders" | "presence-rounds") {
   const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? "";
   const target = TARGETS[project];
   if (!target) { logger.warn("Projet sans serveur Acadéa connu : maintenance ignorée.", { project }); return null; }
@@ -29,8 +29,14 @@ export const withFirstCourseReminder = (work: () => Promise<void>) => async () =
     const published = await getFirestore().collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).limit(1).get();
     if (!published.empty) await callMaintenance("first-course-reminders");
   };
+  // 26/12/2026 : panne du terminal, liste après la récréation, verdict des présences. Seulement si une école a un terminal.
+  const presence = async () => {
+    const terminals = await getFirestore().collection("biometricTerminals").limit(1).get();
+    if (!terminals.empty) await callMaintenance("presence-rounds");
+  };
+  const rounds = presence().catch((error: unknown) => logger.error("Tour des présences non lancé.", { error: String(error) }));
   const reminders = remind().catch((error: unknown) => logger.error("Rappel du premier cours non envoyé.", { error: String(error) }));
-  try { await work(); } finally { await reminders; }
+  try { await work(); } finally { await Promise.all([reminders, rounds]); }
 };
 
 /** Toutes les 10 minutes : reprend les paiements en attente de répartition et alerte après une heure. */

@@ -612,7 +612,11 @@ export interface AppNotification {
   schoolRecipient?: "admin" | "cashier" | "discipline" | "both";
   type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course";
   module?: "payments" | "attendance" | "discipline" | "announcements" | "grades";
-  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "discipline_incident_created" | "announcement_published" | "grades_published";
+  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "attendance_verdict" | "terminal_down" | "terminal_back" | "arrival_time_missing" | "roll_call_list" | "roll_call_reminder" | "student_early_departure" | "staff_early_departure" | "discipline_incident_created" | "announcement_published" | "grades_published";
+  /** Départs anticipés de ce message qui ont un motif : le motif lui-même est lu par le serveur, jamais écrit ici. */
+  departuresWithReason?: { studentId: string; time: string }[];
+  /** Élèves pas encore enregistrés au terminal, dans la liste d'après la récréation. */
+  unregistered?: number;
   destination?: "/dashboard";
   title: string;
   body: string;
