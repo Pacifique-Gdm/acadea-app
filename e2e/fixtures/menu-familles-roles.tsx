@@ -13,6 +13,7 @@ import { OrientationAdvisorPortal } from "../../src/modules/advisors/Orientation
 import { CoordinationMenu } from "../../src/modules/coordination/CoordinationMenu";
 import { PublishedTimetableDrawerEntry } from "../../src/modules/studies/PublishedTimetableReadOnly";
 import type { AppData, AppUser, Coordination, School, SchoolYear } from "../../src/types";
+import { PersonnelPayrollHistory } from "../../src/components/personnel/PersonnelPayrollHistory";
 import { auth } from "../../src/firebase";
 import "../../src/styles.css";
 
@@ -21,6 +22,8 @@ const role = (params.get("role") ?? "cashier") as AppUser["role"];
 // Pour l'essai du drawer « Année scolaire » : personne connectée fictive (jeton d'essai), activée par Playwright juste
 // avant d'ouvrir le drawer, pour lire les archives fictives que l'essai renvoie à la place du serveur.
 (window as unknown as { activerArchivesEssai: () => void }).activerArchivesEssai = () => { if (auth) Object.defineProperty(auth, "currentUser", { configurable: true, get: () => ({ uid: "essai", getIdToken: async () => "jeton-essai" }) }); };
+// ?connecte=1 (26/12/2026) : personne connectée fictive dès le départ ; l'essai répond à la place du serveur.
+if (params.has("connecte")) (window as unknown as { activerArchivesEssai: () => void }).activerArchivesEssai();
 const year: SchoolYear = { id: "annee-essai", schoolId: "ecole-essai", name: "2026-2027", startsAt: "2026-09-01", endsAt: "2027-07-01", status: "active" };
 const school: School = { id: "ecole-essai", name: "Complexe Scolaire Les Étoiles", address: "12, avenue des Écoles, Lubumbashi", email: "", phone: "+243 900 000 000", activeSchoolYearId: year.id, status: "active", subscriptionPlan: "Starter", subscriptionAmount: 0 };
 const user: AppUser = { id: "essai", name: "Marie KABILA", email: "marie.kabila@example.invalid", role, schoolId: school.id, status: "active", parentId: "parent-essai", studyFunction: "prefect_of_studies" } as AppUser;
@@ -33,6 +36,7 @@ const banner = () => null;
 const tabButton = (onClick: () => void) => <nav className="fixed inset-x-0 bottom-0 border-t bg-white p-2"><button type="button" data-fixture-menu onClick={onClick}>Menu</button></nav>;
 
 function Fixture() {
+  if (params.get("ecran") === "paie") return <main className="p-3"><PersonnelPayrollHistory schools={[school]} allowEdit /></main>;
   if (role === "teacher") return <TeacherPortal user={user} school={school} year={year} appData={data} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "pedagogical_advisor") return <PedagogicalAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "orientation_advisor") return <OrientationAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;

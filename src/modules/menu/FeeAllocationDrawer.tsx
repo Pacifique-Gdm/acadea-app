@@ -77,9 +77,11 @@ const lastShared = {
   get(uid: string) { try { const value = localStorage.getItem(SHARED_KEY + uid); return value === null ? undefined : value === "1"; } catch { return undefined; } },
   set(uid: string, shown: boolean) { try { localStorage.setItem(SHARED_KEY + uid, shown ? "1" : "0"); } catch { /* sans stockage : l'outil arrive après la réponse */ } },
 };
-/** Réponse demandée dès la connexion, avant l'ouverture du Menu (Secrétaire). */
+/** Réponse demandée une fois dès la connexion, avant l'ouverture du Menu (Secrétaire). */
+const prepared = new Set<string>();
 export async function prepareAllocationVisibility(user: AppUser) {
-  if (!staffRoles.has(user.role) || lastShared.get(user.id) !== undefined) return;
+  if (!staffRoles.has(user.role) || prepared.has(user.id)) return;
+  prepared.add(user.id);
   const answer = await loadMySharedRubrics().catch(() => undefined);
   if (answer) lastShared.set(user.id, answer.rubricIds.length + (answer.lineKeys ?? []).length > 0);
 }
@@ -103,6 +105,28 @@ function useHasSharedRubrics(user: AppUser) {
 export function useFeeAllocationVisible(user: AppUser) {
   const shared = useHasSharedRubrics(user);
   return roles.has(user.role) || shared === true;
+}
+/**
+ * Menu du personnel stable dès son premier affichage (26/12/2026) : `ready` attend la réponse, au plus ce délai, puis le Menu
+ * s'affiche sans la Répartition. Une réponse positive arrivée pendant que le Menu est affiché ne déplace rien : l'outil est à sa
+ * place à l'ouverture suivante. Un partage retiré, lui, disparaît tout de suite.
+ */
+export const ALLOCATION_MENU_WAIT_MS = 2_500;
+export function useFeeAllocationMenu(user: AppUser, menuOpen: boolean) {
+  const shared = useHasSharedRubrics(user);
+  const manager = roles.has(user.role);
+  const waiting = !manager && menuOpen && shared === null;
+  const [late, setLate] = useState(false);
+  const [atOpening, setAtOpening] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setLate(true), ALLOCATION_MENU_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  const ready = !waiting || late;
+  if (!menuOpen && atOpening !== null) setAtOpening(null);
+  else if (menuOpen && ready && atOpening === null) setAtOpening(shared === true);
+  return { ready, visible: manager || (shared === true && atOpening !== false) };
 }
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 /** Lot « Arbre complet » : dans l'arbre, le nom de la ligne sans son pourcentage (il est dans la colonne « % »). */

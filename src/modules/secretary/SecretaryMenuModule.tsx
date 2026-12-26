@@ -15,7 +15,7 @@ import { takePendingMenuFamily } from "../../utils/menuIntent";
 import { MenuFamilies, type MenuFamily, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry, useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry, useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -99,7 +99,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [medicalError, setMedicalError] = useState("");
   const [medicalToken, setMedicalToken] = useState(0);
   const retryMedical = () => { setMedicalError(""); setMedicalToken((value) => value + 1); };
-  const feeAllocationVisible = useFeeAllocationVisible(user);
+  const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, true);
   // Rappel « Élèves à placer » : le Menu s'ouvre avec la famille demandée (« Personnes ») dépliée.
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
 
@@ -185,7 +185,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     </div>
     {year.status === "archived" && <Notice tone="wait" role="status">Vous consultez une année scolaire archivée en lecture seule.</Notice>}
     {/* Bouton Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
-    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
+    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} ready={menuReady} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>
