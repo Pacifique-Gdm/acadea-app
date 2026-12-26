@@ -155,7 +155,7 @@ describe("Message du verdict aux parents", () => {
   });
   it("école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
     expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual({});
-    expect(await store({ "biometricPassages/1": {} }).send(at("17:10"))).toEqual({});
+    expect(await store({ "biometricPassages/1": {}, "biometricPassages/ancien": {} }).send(at("17:10"))).toEqual({});
   });
   it("présence manuelle : rien à la saisie ; « Présent » comme « Absent » partent au verdict, une seule fois", async () => {
     expect(await store(record("mat", "present")).send(at("12:40"))).toEqual({ mat: "present", vu: "present" });
