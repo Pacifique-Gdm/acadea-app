@@ -640,9 +640,11 @@ export type BiometricOverview = {
   pending?: BiometricPassageRow[];
   timeZone?: string;
   /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
-  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null } | null };
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
+/** Terminal qui ne répond pas, pour l'Administrateur (règle 6, 25/12/2026). */
+export type TerminalAlert = { kind: "password-refused" | "clock-wrong" | "unreachable" | "silent"; name: string; lastSyncAt: string | null };
 export type StaffPresenceState = {
   personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
@@ -709,11 +711,11 @@ export type PlatformPassages = { date: string; schoolId: string | null; limit: n
 export function requestPlatformPassages(input: { date: string; schoolId?: string }) {
   return provisionSchoolAccount<PlatformPassages>({ action: "platform-biometric-passages", ...input });
 }
-export type PlatformTerminalReason = "key_refused" | "nothing_7_days" | "not_read_1_day" | "never_received" | "clock" | "time_zone" | "no_key";
+export type PlatformTerminalReason = "key_refused" | "nothing_7_days" | "not_read_1_day" | "never_received" | "unreachable" | "password_refused" | "clock" | "time_zone" | "no_key";
 export type PlatformTerminalRow = {
   schoolId: string; schoolName: string; terminalId: string; terminalName: string; deviceId: string | null; deviceName: string;
   lastReceivedAt: string | null; passagesToday: number; passagesTodayByResult?: { received: number; unknownNumber: number; toCheck: number }; clockOffsetSeconds: number | null; timeZone: string; lastKeyRefusedAt: string | null;
-  syncVersion: string | null; status: "green" | "orange" | "red"; reasons: PlatformTerminalReason[];
+  syncVersion: string | null; status: "green" | "red"; reasons: PlatformTerminalReason[];
 };
 export function requestPlatformTerminals() {
   return provisionSchoolAccount<{ checkedAt: string; rows: PlatformTerminalRow[] }>({ action: "platform-biometric-terminals" });

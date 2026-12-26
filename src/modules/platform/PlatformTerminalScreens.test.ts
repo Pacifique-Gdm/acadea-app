@@ -60,11 +60,12 @@ describe("écrans", () => {
   it("terminaux : couleurs, raisons en français, version de Sync « — » ; aucun bouton Actualiser", () => {
     const rows = [
       row({ schoolName: "École Fictive B", terminalName: "Portail", status: "red", reasons: ["key_refused", "nothing_7_days"], lastKeyRefusedAt: "2026-12-21T06:00:00.000Z", timeZone: "Africa/Lubumbashi", passagesToday: 0 }),
-      row({ deviceId: "0a1b2c3d4e5f", deviceName: "Portable", status: "orange", reasons: ["not_read_1_day", "clock"], lastReceivedAt: "2026-12-20T06:00:00.000Z" }),
+      row({ deviceId: "0a1b2c3d4e5f", deviceName: "Portable", status: "red", reasons: ["not_read_1_day", "clock", "unreachable", "password_refused"], lastReceivedAt: "2026-12-20T06:00:00.000Z" }),
       row({}),
     ];
     const html = renderToStaticMarkup(createElement(PlatformTerminalsScreen, { refreshToken: 0, initialRows: rows }));
-    for (const text of ["Problème", "À surveiller", "Tout va bien", "1 en rouge", "1 en orange", "1 en vert", "Clé refusée le\u00a021/12/2026", "Rien reçu depuis 7 jours", "Pas relevé depuis 1 jour", "Écart d&#x27;horloge à vérifier", "Entrée · Portable", "Portail · PC", "Lubumbashi (UTC+2)", "Kinshasa (UTC+1)", "Version de Sync"]) expect(html).toContain(text);
+    for (const text of ["Problème", "Tout va bien", "2 en rouge", "1 en vert", "Terminal injoignable", "Mot de passe du terminal refusé", "Clé refusée le\u00a021/12/2026", "Rien reçu depuis 7 jours", "Rien reçu depuis plus de 24 heures", "Écart d&#x27;horloge à vérifier", "Entrée · Portable", "Portail · PC", "Lubumbashi (UTC+2)", "Kinshasa (UTC+1)", "Version de Sync"]) expect(html).toContain(text);
+    expect(html).not.toMatch(/orange|À surveiller/i);
     expect(html.match(/>—</g)?.length).toBeGreaterThanOrEqual(6);
     expect(html).not.toMatch(/Actualiser/);
   });

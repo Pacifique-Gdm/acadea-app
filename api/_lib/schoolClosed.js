@@ -42,6 +42,21 @@ function openingOf({ classes, periods, settings, pauses, sections, date }) {
   return hours.length ? { start: hours.map((item) => item.start).sort()[0], end: hours.map((item) => item.end).sort().at(-1) } : null;
 }
 
+/** L'école a-t-elle été ouverte entre deux instants (30 jours au plus) ? Sinon un terminal muet est normal : nuit, dimanche, vacances. */
+export function schoolOpenBetween({ timeZone, fromMs, toMs, ...hours }) {
+  const today = schoolToday(toMs, timeZone);
+  for (let index = 0; index <= 30; index += 1) {
+    const date = addDays(today, -index), dayEnd = instantOf(addDays(date, 1), "00:00", timeZone);
+    if (dayEnd <= fromMs) return false;
+    const opening = openingOf({ ...hours, date });
+    if (!opening) continue;
+    // Heures de cours pas réglées : la journée seulement, jamais une alerte la nuit.
+    const start = instantOf(date, opening.unknown ? "08:00" : opening.start, timeZone), end = instantOf(date, opening.unknown ? "16:00" : opening.end, timeZone);
+    if (start < toMs && end > fromMs) return true;
+  }
+  return false;
+}
+
 /** Fermetures des 14 jours à venir, triées, sans chevauchement : [{ from, to, pauseUntil? }]. Vide = aucune fermeture. */
 export function schoolClosedPeriods({ classes, periods, settings, pauses, sections, timeZone, nowMs }) {
   const today = schoolToday(nowMs, timeZone);

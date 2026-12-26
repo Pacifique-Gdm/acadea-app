@@ -1,7 +1,7 @@
 // Lot 2 présence par empreintes (maquettes P2a, P2b et P3 validées par Pacifique, 19/12/2026).
 // Calculs seulement, sans écran : libellés, passages à traiter, numéros inconnus, fiche de présence du jour.
 // Les droits sont vérifiés par le serveur : ces fonctions ne reçoivent que ce que le compte peut voir.
-import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState } from "../../services/provisioning";
+import type { BiometricDeskPerson, BiometricOutcome, BiometricOverview, BiometricPassageRow, BiometricVerification, StaffPresenceState, TerminalAlert } from "../../services/provisioning";
 import { dateHourText, DEFAULT_SCHOOL_TIME_ZONE, hourText } from "../../utils/schoolTime.js";
 import { personFunctionLabel } from "../../utils/roleLabels";
 
@@ -148,6 +148,17 @@ export function deletedTerminalText(passage: Pick<BiometricPassageRow, "deletedT
 export function lastTerminalSend(terminals: ReadonlyArray<{ lastSyncAt?: string | null }>, passageCount: number) {
   const lastSync = terminals.map((terminal) => terminal.lastSyncAt).filter((value): value is string => Boolean(value)).sort().pop() ?? null;
   return { lastSync, nothingReceived: !lastSync && passageCount === 0 };
+}
+
+/** Message simple, avec quoi faire (règle 6, Pacifique, 25/12/2026). */
+export function terminalAlertText({ kind, name, lastSyncAt }: TerminalAlert, timeZone?: string) {
+  const terminal = name ? `Le terminal « ${name} »` : "Le terminal";
+  switch (kind) {
+    case "unreachable": return `${terminal} ne répond pas. Vérifiez qu'il est allumé et branché au réseau de l'école.`;
+    case "password-refused": return `${terminal} refuse le mot de passe d'Acadéa Sync. Prévenez l'assistance Acadéa.`;
+    case "clock-wrong": return `${terminal} n'est pas à l'heure. Réglez son heure : les passages restent « À vérifier » en attendant.`;
+    default: return `${terminal} n'a rien envoyé depuis le ${dateHourText(lastSyncAt, timeZone).replace(/^le\s/, "")}. Vérifiez que le terminal et l'ordinateur d'Acadéa Sync sont allumés et reliés à Internet.`;
+  }
 }
 
 /** Passages à vérifier (heure du terminal fausse, vérification incomplète), encore à traiter, tous jours confondus. */
