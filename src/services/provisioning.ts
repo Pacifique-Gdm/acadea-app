@@ -691,6 +691,10 @@ export type ManualDepartureResult = { created: number; existing: number };
 export function recordManualDepartureRequest(input: ManualDepartureInput & { schoolId: string }) {
   return provisionSchoolAccount<ManualDepartureResult>({ action: "record-manual-departure", ...input });
 }
+/** Retire un départ noté à la main par erreur (réponse P8) ; jamais un départ vu par le terminal. */
+export function cancelManualDepartureRequest(input: { schoolId: string; date: string; personId: string }) {
+  return provisionSchoolAccount<{ cancelled: true }>({ action: "cancel-manual-departure", ...input });
+}
 // « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
 export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };
 export type LeaveAuthor = { uid: string; name: string; function: string };

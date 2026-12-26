@@ -237,7 +237,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         </label>
       </div>
       {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={setTime} onOther={setOther} />}
-      <p className="text-xs font-semibold text-slate-500">{departing ? "L'élève reste présent : son départ avant la fin des cours s'ajoute à sa présence. Une fois enregistré, un départ ne change plus." : "Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date."}</p>
+      <p className="text-xs font-semibold text-slate-500">{departing ? "L'élève reste présent : son départ avant la fin des cours s'ajoute à sa présence. Un départ noté par erreur s'annule dans la liste des départs." : "Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date."}</p>
       </>}
 
       {/* Retour d'un seul niveau (règle commune, 1.96.6) : la question posée par-dessus la liste compte comme un niveau ;

@@ -56,7 +56,7 @@ export function StaffManualAttendance({ rows, day, today, since, waiting = false
     </div>
     {departing && <DepartureFields time={time} reason={reason} other={other} disabled={busy} onTime={setTime} onOther={setOther} />}
     {!departing && reason === "Autre" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Préciser le motif<input className="input min-w-0" maxLength={120} value={other} onChange={(event) => setOther(event.target.value)} /></label>}
-    <p className="text-sm text-slate-600">{departing ? "La personne reste présente : son départ avant la fin de sa journée s'ajoute. Votre nom et le moment de la saisie sont gardés. Une fois enregistré, un départ ne change plus." : "Sans heure et sans retard. Votre nom et le moment de la saisie sont gardés. Une fois enregistrée, une présence manuelle ne change plus."}</p>
+    <p className="text-sm text-slate-600">{departing ? "La personne reste présente : son départ avant la fin de sa journée s'ajoute. Votre nom et le moment de la saisie sont gardés. Un départ noté par erreur s'annule dans la liste des départs." : "Sans heure et sans retard. Votre nom et le moment de la saisie sont gardés. Une fois enregistrée, une présence manuelle ne change plus."}</p>
     <ErrorNotice error={error} />
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onCancel}>Annuler</button>

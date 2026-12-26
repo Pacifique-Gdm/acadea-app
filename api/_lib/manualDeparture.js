@@ -5,7 +5,7 @@
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "./attendanceConnection.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor } from "./biometricSync.js";
-import { checkManualDeparture, DEPARTURE_CHOICES, earlyDepartures, studentEnd } from "./earlyDeparture.js";
+import { checkManualDeparture, earlyDepartures, studentEnd } from "./earlyDeparture.js";
 import { schoolToday, validDay } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, staffPresence, studentClass, studentSection, studentShift } from "./presenceDay.js";
 import { schoolFullDay, weekDayOf } from "./presenceRules.js";
@@ -17,8 +17,8 @@ const part = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 export const DEPARTURE_PEOPLE_MAX = 200;
 export const departureId = (schoolId, date, personType, personId) => `departure__${[schoolId, date, personType, personId].map(part).join("__")}`;
 
-/** Départs notés à la main ce jour-là. */
-export const readManualDepartures = async (db, schoolId, date) => rowsOf(await db.collection(STAFF_ATTENDANCE).where("schoolId", "==", schoolId).where("departureDate", "==", date).get());
+/** Départs notés à la main ce jour-là, sans ceux qui ont été annulés (P8). */
+export const readManualDepartures = async (db, schoolId, date) => rowsOf(await db.collection(STAFF_ATTENDANCE).where("schoolId", "==", schoolId).where("departureDate", "==", date).get()).filter((item) => !item.cancelledAt);
 
 const localTime = (iso, timeZone) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 /** Présence manuelle telle que le calcul la lit ; at : heure de la saisie, seulement si elle a été faite ce jour-là. */
@@ -74,7 +74,7 @@ const READ_DAYS_MAX = 7;
 /**
  * D5.5, D5.6 et D8 : départs de la semaine montrée. Élèves de ses sections pour le Directeur de discipline ; personnel pour
  * l'Administrateur et le Secrétaire : le motif n'est lu par personne d'autre. Réponse : { departures: { jour: { personne: [départs] } } }.
- * Un départ demande deux passages ou une saisie : les autres personnes ne sont même pas lues.
+ * Un départ demande deux passages, un passage après une présence manuelle (P1) ou une saisie : les autres personnes ne sont pas lues.
  */
 export async function readDepartures({ db, caller, body, nowMs = Date.now() }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "", dates = body?.dates;
@@ -83,13 +83,15 @@ export async function readDepartures({ db, caller, body, nowMs = Date.now() }) {
   if (!actor.hasScope) return { departures: {} };
   const mine = (type) => (actor.teachers ? type !== "student" : type === "student");
   const on = async (name, field, date) => rowsOf(await db.collection(name).where("schoolId", "==", schoolId).where(field, "==", date).get());
+  // Présences manuelles seulement : celles des passages n'apprennent rien au calcul.
+  const presences = async (date) => (actor.teachers ? on(STAFF_ATTENDANCE, "date", date)
+    : rowsOf(await db.collection("attendance").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).where("attendanceDate", "==", date).where("source", "==", "manual").get()));
   const read = await Promise.all(days.map(async (date) => {
-    const [passages, manual] = await Promise.all([on("biometricPassages", "localDate", date), readManualDepartures(db, schoolId, date)]);
+    const [passages, manual, attendance] = await Promise.all([on("biometricPassages", "localDate", date), readManualDepartures(db, schoolId, date), presences(date)]);
     const own = passages.filter((passage) => passage.personId && mine(passage.personType)), noted = manual.filter((item) => mine(item.personType)), seen = new Map();
     for (const passage of own) seen.set(passage.personId, (seen.get(passage.personId) ?? 0) + 1);
-    // Choix P1 : après une présence manuelle, un seul passage suffit.
-    const enough = DEPARTURE_CHOICES.P1_firstPassageAfterManualPresence ? 1 : 2;
-    return { date, passages: own, manual: noted, ids: new Set([...[...seen].filter(([, count]) => count >= enough).map(([id]) => id), ...noted.map((item) => item.personId)]) };
+    const byHand = new Set(attendance.map((item) => item.studentId ?? item.personId));
+    return { date, passages: own, manual: noted, attendance, ids: new Set([...[...seen].filter(([id, count]) => count > 1 || byHand.has(id)).map(([id]) => id), ...noted.map((item) => item.personId)]) };
   }));
   const wanted = [...new Set(read.flatMap((day) => [...day.ids]))], useful = read.filter((day) => day.ids.size);
   if (!wanted.length) return { departures: {} };
@@ -97,13 +99,12 @@ export async function readDepartures({ db, caller, body, nowMs = Date.now() }) {
   const people = actor.teachers ? (await listDeskPeople(db, actor, schoolId, new Map())).filter((person) => wanted.includes(person.personId))
     : (await Promise.all(wanted.map(async (id) => { const found = await db.doc(`students/${id}`).get(); return found.exists ? { ...found.data(), id } : null; })))
       .filter((student) => student && student.schoolId === schoolId && student.schoolYearId === yearId && !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE" && actor.coversStudent(student));
-  const found = await Promise.all(useful.map(async ({ date, passages, manual, ids }) => {
+  const found = useful.map(({ date, passages, manual, attendance, ids }) => {
     const departures = actor.teachers
-      ? staffDepartures(context, { date, people: people.filter((person) => ids.has(person.personId)), passages, manual, attendance: await on(STAFF_ATTENDANCE, "date", date) })
-      : studentDepartures(context, { date, students: people.filter((student) => ids.has(student.id)), passages, manual,
-        records: rowsOf(await db.collection("attendance").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).where("attendanceDate", "==", date).get()) });
+      ? staffDepartures(context, { date, people: people.filter((person) => ids.has(person.personId)), passages, manual, attendance })
+      : studentDepartures(context, { date, students: people.filter((student) => ids.has(student.id)), passages, manual, records: attendance });
     return [date, Object.fromEntries([...departures].map(([id, list]) => [id, list.map(({ time, source, reason }) => ({ time, source, reason }))]))];
-  }));
+  });
   return { departures: Object.fromEntries(found.filter(([, byPerson]) => Object.keys(byPerson).length)) };
 }
 
@@ -152,15 +153,37 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
   return db.runTransaction(async (transaction) => {
     const refs = people.map((person) => db.doc(`${STAFF_ATTENDANCE}/${departureId(schoolId, date, person.personType, person.id)}`));
     const known = await Promise.all(refs.map((ref) => transaction.get(ref)));
-    const created = people.filter((_, index) => !known[index].exists);
-    // Déjà noté : jamais changé (choix P8), comme une présence manuelle.
+    // Déjà noté : gardé ; pour le changer, il est d'abord annulé (P8).
+    const kept = known.map((item) => item.exists && !item.data().cancelledAt), created = people.filter((_, index) => !kept[index]);
     refs.forEach((ref, index) => {
-      if (known[index].exists) return;
-      transaction.create(ref, { id: ref.path.split("/")[1], kind: "departure", schoolId, schoolYearId: yearId, departureDate: date, personType: people[index].personType, personId: people[index].id,
+      if (kept[index]) return;
+      transaction.set(ref, { id: ref.path.split("/")[1], kind: "departure", schoolId, schoolYearId: yearId, departureDate: date, personType: people[index].personType, personId: people[index].id,
         time: checked.time, reason: checked.reason, source: "manual", recordedAt: nowIso, recordedBy: actor.uid, recordedByRole: actor.role, recordedByName: actor.name });
     });
     // Historique sans le motif : il est lu par d'autres comptes.
     if (created.length) deskAudit(db, transaction, actor, schoolId, "attendance.departure_manual", `Départ anticipé noté à la main : ${created.length} ${created.length > 1 ? "personnes" : "personne"}, ${date} à ${checked.time}`, STAFF_ATTENDANCE, date, nowIso);
     return { created: created.length, existing: people.length - created.length, createdIds: created.map((person) => person.id) };
+  });
+}
+
+/** P8 : annule un départ noté à la main par erreur. La fiche reste, marquée annulée ; un départ vu par le terminal n'est pas touché. */
+export async function cancelManualDeparture({ db, caller, body, nowMs = Date.now() }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "", { date, personId } = body ?? {};
+  const actor = await resolveDeskActor(db, caller, schoolId);
+  if (!validDay(date) || typeof personId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(personId)) throw refuse(400, "invalid-argument", "Demande invalide.");
+  const missing = () => refuse(404, "not-found", "Ce départ n'est plus dans la liste : il a peut-être déjà été annulé.");
+  const noted = (await readManualDepartures(db, schoolId, date)).find((item) => item.personId === personId && (item.personType === "student") !== actor.teachers);
+  if (!noted) throw missing();
+  if (!actor.teachers) {
+    const student = await db.doc(`students/${personId}`).get();
+    if (!actor.hasScope || !student.exists || student.data().schoolId !== schoolId || !actor.coversStudent(student.data())) throw refuse(404, "not-found", "Élève introuvable dans vos sections.");
+  }
+  const nowIso = new Date(nowMs).toISOString(), ref = db.doc(`${STAFF_ATTENDANCE}/${noted.id}`);
+  return db.runTransaction(async (transaction) => {
+    const current = await transaction.get(ref);
+    if (!current.exists || current.data().cancelledAt) throw missing();
+    transaction.set(ref, { ...current.data(), cancelledAt: nowIso, cancelledBy: actor.uid, cancelledByRole: actor.role, cancelledByName: actor.name });
+    deskAudit(db, transaction, actor, schoolId, "attendance.departure_cancelled", `Départ anticipé annulé : ${date} à ${current.data().time}`, STAFF_ATTENDANCE, noted.id, nowIso);
+    return { cancelled: true };
   });
 }

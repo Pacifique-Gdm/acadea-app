@@ -5,11 +5,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
-import { recordManualDepartureRequest, recordStaffManualAttendanceRequest, requestBiometricOverview, requestDepartures, type BiometricOverview } from "../../services/provisioning";
+import { cancelManualDepartureRequest, recordManualDepartureRequest, recordStaffManualAttendanceRequest, requestBiometricOverview, requestDepartures, type BiometricOverview } from "../../services/provisioning";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
 import { DepartureText } from "../../components/discipline/DepartureFields";
+import { EarlyDeparturesList } from "../../components/discipline/EarlyDeparturesList";
 import { Notice } from "../../components/ui/Notice";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
@@ -161,6 +162,9 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         </div>)}
       </div>
 
+      {/* D5.6 (26/12/2026) : départs du personnel ce jour-là, seulement s'il y en a. */}
+      <EarlyDeparturesList title="Départs anticipés du jour" items={rows.flatMap((row) => row.departures ? [{ date: day, personId: row.person.personId, name: row.person.name, gender: row.person.gender, detail: personFunction(row.person), departures: row.departures }] : [])}
+        onCancel={async ({ date: left, personId }) => { await cancelManualDepartureRequest({ schoolId: school.id, date: left, personId }); await load(); }} />
       <Card title={`Liste du jour · ${weekdayDayText(day)}`} description={description}>
         {dayRows.length === 0 && <p className="text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-sheet-list>

@@ -112,34 +112,33 @@ describe("départ anticipé : jamais ces jours-là", () => {
   });
 });
 
-describe("choix P1 à P9 : à un seul endroit, la règle écrite en attendant la réponse de Pacifique", () => {
+describe("choix P1 à P9 : à un seul endroit, réponses de Pacifique (26/12/2026, 10 h)", () => {
   const day = classDay({ ...base, schoolClass: morning } as never);
   const on = (times: string[], choice: Partial<Record<keyof typeof DEPARTURE_CHOICES, boolean>>, extra: Partial<Input> = {}) =>
     earlyDepartures({ counted: true, day, end: "12:30", times: passages(...times), ...extra } as Input, { ...DEPARTURE_CHOICES, ...choice } as typeof DEPARTURE_CHOICES).map((item) => item.time);
   it("P1 — présence manuelle le matin, puis un seul passage en sortant", () => {
     const presence = { status: "present", at: "10:05" };
-    expect(on(["10:40"], {}, { presence })).toEqual([]);
-    expect(on(["10:40"], { P1_firstPassageAfterManualPresence: true }, { presence })).toEqual(["10:40"]);
+    expect(on(["10:40"], {}, { presence })).toEqual(["10:40"]);
+    // D3.1 garde sa place : l'élève noté à la main qui pose son doigt tout de suite après n'est pas parti.
+    expect(on(["10:12"], {}, { presence })).toEqual([]);
+    expect(on(["10:40"], {})).toEqual([]);
     // Saisie faite après le passage, ou un autre jour : on ne devine rien.
-    expect(on(["10:00"], { P1_firstPassageAfterManualPresence: true }, { presence })).toEqual([]);
-    expect(on(["10:40"], { P1_firstPassageAfterManualPresence: true }, { presence: { status: "present", at: null } })).toEqual([]);
+    expect(on(["10:00"], {}, { presence })).toEqual([]);
+    expect(on(["10:40"], {}, { presence: { status: "present", at: null } })).toEqual([]);
   });
   it("P2 — sorti puis revenu ; deux doigts posés de suite en sortant ne font qu'un départ", () => {
-    expect(on(["07:20", "10:40", "11:20"], {})).toEqual(["10:40", "11:20"]);
-    expect(on(["07:20", "10:40", "11:20"], { P2_onePerDay: true })).toEqual(["10:40"]);
+    expect(on(["07:20", "10:40", "11:20"], {})).toEqual(["10:40"]);
     expect(on(["07:20", "10:40", "10:41"], {})).toEqual(["10:40"]);
   });
   it("P3 — doigt reposé avant le premier cours", () => {
-    expect(on(["06:50", "07:20"], {})).toEqual(["07:20"]);
-    expect(on(["06:50", "07:20"], { P3_notBeforeStart: true })).toEqual([]);
-    expect(on(["06:50", "07:20", "10:40"], { P3_notBeforeStart: true })).toEqual(["10:40"]);
+    expect(on(["06:50", "07:20"], {})).toEqual([]);
+    expect(on(["06:50", "07:20", "10:40"], {})).toEqual(["10:40"]);
   });
   it("P4 — enseignant de deux vacations qui repointe entre deux cours", () => {
     const extra = { end: "16:00", courses: [{ start: "07:30", end: "09:00" }, { start: "14:00", end: "16:00" }] };
-    expect(on(["07:20", "13:50"], {}, extra)).toEqual(["13:50"]);
-    expect(on(["07:20", "13:50"], { P4_notBetweenCourses: true }, extra)).toEqual([]);
-    expect(on(["07:20", "08:30"], { P4_notBetweenCourses: true }, extra)).toEqual(["08:30"]);
-    expect(on(["07:20", "15:00"], { P4_notBetweenCourses: true }, extra)).toEqual(["15:00"]);
+    expect(on(["07:20", "13:50"], {}, extra)).toEqual([]);
+    expect(on(["07:20", "08:30"], {}, extra)).toEqual(["08:30"]);
+    expect(on(["07:20", "15:00"], {}, extra)).toEqual(["15:00"]);
   });
   it("P6 — aucune heure de fin connue : à la main seulement", () => {
     expect(on(["07:20", "10:40"], {}, { end: null })).toEqual([]);

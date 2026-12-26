@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
 import { readBiometricConnection, readBiometricOverview } from "../api/_lib/biometricSync.js";
-import { readDepartures, recordManualDeparture } from "../api/_lib/manualDeparture.js";
+import { cancelManualDeparture, readDepartures, recordManualDeparture } from "../api/_lib/manualDeparture.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
 // Départ anticipé (Pacifique, 26/12/2026) : écrans réels, VRAI code du serveur, base en mémoire fictive. Un rôle par essai.
@@ -45,7 +45,7 @@ function fakeDb() {
   const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
   return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
 }
-const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits, "biometric-overview": readBiometricOverview, "early-departures": readDepartures, "record-manual-departure": recordManualDeparture } as const;
+const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits, "biometric-overview": readBiometricOverview, "early-departures": readDepartures, "cancel-manual-departure": cancelManualDeparture, "record-manual-departure": recordManualDeparture } as const;
 
 async function open(page: Page, role: "dd" | "admin" | "sec", ecran: string, width: number, height: number, theme: string) {
   const { db, rows } = fakeDb(), caller = { uid: role, schoolId: "a", role: (rows.get(`users/${role}`) as Row).role, name: (rows.get(`users/${role}`) as Row).name };
@@ -129,9 +129,15 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await check(page, `${name}-2-saisie`);
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(shown).toHaveCount(2);
-    await expect(page.getByText(`Départ anticipé à 11${NB}h${NB}15 (Autorisation)`).filter({ visible: true })).toHaveCount(1);
+    await expect(shown.filter({ hasText: `Départ anticipé à 11${NB}h${NB}15 (Autorisation)` })).toHaveCount(1);
     await expect(page.locator("[data-sheet-totals]")).toContainText("Départs anticipés");
     await check(page, `${name}-1-fiche`);
+    // P8 : noté par erreur, retiré ; le départ vu par le terminal n'a pas de bouton.
+    await expect(page.getByRole("button", { name: "Annuler ce départ" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Annuler ce départ" }).click();
+    await check(page, `${name}-3-annuler`);
+    await page.getByRole("button", { name: "Retirer", exact: true }).click();
+    await expect(shown).toHaveText([A1040]);
   });
 }
 

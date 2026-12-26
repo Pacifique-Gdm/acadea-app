@@ -2,7 +2,7 @@ import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
-import { recordManualDepartureRequest, requestBiometricConnection, requestBiometricOverview, requestDepartures, requestStudentPresence, type BiometricPassageRow, type DeparturesByDay, type ManualDepartureInput, type StudentPresenceWeek } from "../../services/provisioning";
+import { cancelManualDepartureRequest, recordManualDepartureRequest, requestBiometricConnection, requestBiometricOverview, requestDepartures, requestStudentPresence, type BiometricPassageRow, type DeparturesByDay, type ManualDepartureInput, type StudentPresenceWeek } from "../../services/provisioning";
 import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -15,9 +15,9 @@ import { sexLabel } from "../../utils/sexLabel";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
-import { departuresText } from "../../../api/_lib/earlyDeparture.js";
 import { StatusLoading } from "../ui/ButtonLoading";
 import { DepartureText } from "./DepartureFields";
+import { EarlyDeparturesList, type DepartureItem } from "./EarlyDeparturesList";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
 import { dateHourText } from "../../utils/schoolTime.js";
@@ -306,7 +306,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const departureList = useMemo(() => {
     const known = new Map(students.map((student) => [student.id, student]));
     return weekKey.split(",").flatMap((date) => Object.entries(departures.days[date] ?? {}).flatMap(([id, left]) => { const student = known.get(id); return student && left.length ? [{ date, student, left }] : []; }))
-      .sort((first, second) => nameCollator.compare(second.date, first.date) || nameCollator.compare(first.left[0].time, second.left[0].time) || compareStudentNames(first.student, second.student));
+      .sort((first, second) => nameCollator.compare(second.date, first.date) || nameCollator.compare(first.left[0].time, second.left[0].time) || compareStudentNames(first.student, second.student))
+      .map(({ date, student, left }): DepartureItem => ({ date, personId: student.id, name: studentFullName(student), gender: student.sexe, detail: `${studentClassName(student)}${student.option ? ` · ${student.option}` : ""} · ${dayText(date)}`, departures: left }));
   }, [departures, students, weekKey]);
   const waitingForTerminal = Boolean(presence?.lastSyncAt) && weekDateKeys.some((date) => absenceCountedOn(connection, date) && presence!.groups.some((group) => group.days[date] === "waiting"));
   const limits = useLateLimits(school.id, year.id, settings?.updatedAt);
@@ -438,6 +439,11 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const result = await onSaveDeparture({ schoolId: school.id, ...input });
     setDeparturesTry((count) => count + 1);
     return result;
+  }
+
+  async function cancelDeparture({ date, personId }: DepartureItem) {
+    await cancelManualDepartureRequest({ schoolId: school.id, date, personId });
+    setDeparturesTry((count) => count + 1);
   }
 
   async function exportAttendancePdf() {
@@ -584,20 +590,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       <LateLimitAlerts issues={limits?.issues} />
       <ErrorNotice error={departuresError} load="Les départs anticipés n'ont pas pu être lus" onRetry={() => setDeparturesTry((count) => count + 1)} />
       {/* D5.5 (26/12/2026) : liste des départs anticipés de la semaine, seulement s'il y en a. */}
-      {departureList.length > 0 && (
-        <section className="grid min-w-0 gap-2 rounded border border-slate-200 bg-white p-4 shadow-sm" data-departs-anticipes>
-          <h2 className="font-bold text-ink">{`Départs anticipés de la semaine (${departureList.length})`}</h2>
-          <ul className="grid min-w-0 divide-y divide-slate-200">
-            {departureList.map(({ date, student, left }) => (
-              <li key={`${date}-${student.id}`} className="min-w-0 py-2 text-sm">
-                <b className="block break-words text-ink">{studentFullName(student)}</b>
-                <span className="block break-words text-xs font-semibold text-slate-600">{`${studentClassName(student)}${student.option ? ` · ${student.option}` : ""} · ${dayText(date)}`}</span>
-                <span className="block break-words text-xs font-bold text-amber-800">{departuresText(left, student.sexe)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <EarlyDeparturesList title="Départs anticipés de la semaine" items={departureList} onCancel={cancelDeparture} />
       {manualClass && (
         <ManualAttendanceClassDrawer
           key={manualClass.key}

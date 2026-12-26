@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hashTerminalKey, readBiometricOverview, receiveTerminalPassages } from "./biometricSync.js";
-import { readDepartures, readManualDepartures, recordManualDeparture, staffDepartures, studentDepartures } from "./manualDeparture.js";
+import { cancelManualDeparture, readDepartures, readManualDepartures, recordManualDeparture, staffDepartures, studentDepartures } from "./manualDeparture.js";
 import { loadPresenceContext } from "./presenceDay.js";
 import { readStudentPresence } from "./studentPresence.js";
 
@@ -94,11 +94,36 @@ describe("départ noté à la main", () => {
     await expect(save(db, admin, { personIds: ["caisse"] })).rejects.toMatchObject({ statusCode: 409 });
     expect([...(await departures(db, rows)).keys()]).toEqual(["mireille"]);
   });
-  it("P8 — déjà noté : gardé tel quel", async () => {
+  it("déjà noté : gardé tel quel, jamais remplacé en silence", async () => {
     const { db, rows } = fakeDb(seed());
     await save(db, dd);
     await expect(save(db, dd, { time: "11:00", reason: "Malade" })).resolves.toEqual({ created: 0, existing: 1, createdIds: [] });
     expect((await departures(db, rows)).get("mireille")).toMatchObject([{ time: "10:40", reason: "Renvoyé pour frais" }]);
+  });
+});
+
+describe("P8 — annuler un départ noté par erreur", () => {
+  const cancel = (db: unknown, caller: unknown, personId: string) => cancelManualDeparture({ db, caller, body: { schoolId: "a", date: DAY, personId }, nowMs: at("17:40") } as never);
+  it("le départ disparaît, la trace reste, la présence ne change pas ; il peut être noté de nouveau", async () => {
+    const { db, rows } = fakeDb(seed()), before = JSON.stringify(rows.get("attendance/mireille"));
+    await save(db, dd);
+    await expect(cancel(db, dd, "mireille")).resolves.toEqual({ cancelled: true });
+    expect((await departures(db, rows)).size).toBe(0);
+    expect(rows.get(`staffAttendance/departure__a__${DAY}__student__mireille`)).toMatchObject({ time: "10:40", cancelledBy: "dd" });
+    expect(JSON.stringify(rows.get("attendance/mireille"))).toBe(before);
+    await expect(cancel(db, dd, "mireille")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(save(db, dd, { time: "11:00", reason: "Malade" })).resolves.toMatchObject({ created: 1, existing: 0 });
+    expect((await departures(db, rows)).get("mireille")).toMatchObject([{ time: "11:00", reason: "Malade" }]);
+  });
+  it("droits : chacun les siens ; un départ du terminal ne s'annule pas", async () => {
+    const { db } = fakeDb(seed({ ...passage("5", "student", "mireille", "10:40") }));
+    await expect(cancel(db, dd, "mireille")).rejects.toMatchObject({ statusCode: 404 });
+    await save(db, dd);
+    await save(db, admin, { personIds: ["caisse"] });
+    await expect(cancel(db, admin, "mireille")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(cancel(db, dd, "caisse")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(cancel(db, who("prof", "teacher"), "mireille")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(cancel(db, admin, "caisse")).resolves.toEqual({ cancelled: true });
   });
 });
 
@@ -126,6 +151,11 @@ describe("lecture pour les écrans", () => {
     const { db } = fakeDb(out());
     await save(db, admin, { personIds: ["prof"], time: "08:10", reason: "Malade" });
     for (const caller of [admin, who("sec", "secretary")]) await expect(read(db, caller)).resolves.toEqual({ departures: { [DAY]: { caisse: [{ time: "14:00", source: "terminal", reason: null }], prof: [{ time: "08:10", source: "manual", reason: "Malade" }] } } });
+  });
+  it("P1 — présence manuelle le matin, un seul passage en sortant : départ lu ; sans présence manuelle : rien", async () => {
+    const alone = passage("j1", "student", "jonathan", "11:20");
+    await expect(read(fakeDb(seed(alone)).db, dd)).resolves.toEqual({ departures: {} });
+    await expect(read(fakeDb(seed({ ...alone, ...record("jonathan", "present", "manual") })).db, dd)).resolves.toEqual({ departures: { [DAY]: { jonathan: [{ time: "11:20", source: "terminal", reason: null }] } } });
   });
   it("aucun autre rôle, aucune autre école ; jour sans départ : réponse vide ; demande trop longue refusée", async () => {
     const { db } = fakeDb(seed());

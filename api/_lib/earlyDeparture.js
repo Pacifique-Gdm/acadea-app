@@ -2,25 +2,25 @@
 // Aucun accès à la base ici, et rien n'est écrit : le départ est lu dans les passages déjà enregistrés. L'arrivée, le retard et
 // l'absence ne changent jamais. Les heures de fin viennent de presenceRules.js (classDay, teacherDay, staffDay).
 /**
- * LES NEUF CHOIX P1 à P9 (questions à Pacifique, 26/12/2026) : ce seul endroit change quand il répond. En attendant : sa règle écrite.
+ * LES NEUF CHOIX P1 à P9 : RÉPONSES DE PACIFIQUE (26/12/2026, 10 h), réunies à ce seul endroit.
  */
 export const DEPARTURE_CHOICES = Object.freeze({
-  /** P1. Présence manuelle « Présent », puis un premier passage plus tard : c'est un départ (doigt oublié le matin). */
-  P1_firstPassageAfterManualPresence: false,
+  /** P1. Présence manuelle « Présent », puis un premier passage au moins 25 minutes plus tard : c'est un départ (doigt oublié le matin). */
+  P1_firstPassageAfterManualPresence: true,
   /** P2. Un seul départ par jour, le premier, même si la personne revient puis repasse. */
-  P2_onePerDay: false,
+  P2_onePerDay: true,
   /** P3. Jamais de départ avant le début de la journée (doigt reposé avant le premier cours). */
-  P3_notBeforeStart: false,
+  P3_notBeforeStart: true,
   /** P4. Enseignant : un passage entre deux de ses cours n'est pas un départ. */
-  P4_notBetweenCourses: false,
-  /** P5. Seul passage du jour après la fin : ignoré. false = arrivée en retard, comme aujourd'hui (rien n'est changé). */
-  P5_ignoreOnlyPassageAfterEnd: false,
+  P4_notBetweenCourses: true,
+  /** P5. Passage après la fin : gardé dans l'historique, sans changer ni verdict, ni statut, ni envoyer de message (réception des passages). */
+  P5_ignoreOnlyPassageAfterEnd: true,
   /** P6. Aucune heure réglée, ou gardien : départ à la main seulement (aucune autre règle n'est écrite). */
   P6_manualOnlyWithoutHours: true,
   /** P7. Vu par le terminal puis noté à la main : un seul départ, aucun second message. */
   P7_manualCompletesTerminal: true,
-  /** P8. Un départ noté à la main peut être annulé. false = jamais changé, comme une présence manuelle. */
-  P8_manualCanBeCancelled: false,
+  /** P8. Un départ noté à la main par erreur peut être annulé (cancelManualDeparture). */
+  P8_manualCanBeCancelled: true,
   /** P9. Le motif s'affiche aussi dans l'alerte du téléphone. false = règle actuelle des alertes (écran verrouillé). */
   P9_reasonOnPhoneAlert: false,
 });
@@ -62,7 +62,7 @@ export function earlyDepartures({ counted, day, leave, end, times, presence, man
   const betweenCourses = (minutes) => slots.some((item) => item.end <= minutes) && slots.some((item) => item.start > minutes) && !slots.some((item) => item.start <= minutes && minutes < item.end);
   const seen = [];
   let from = passages[0]?.minutes;
-  if (choices.P1_firstPassageAfterManualPresence && noted !== null && from > noted) from = noted - MIN_MINUTES_AFTER_ARRIVAL;
+  if (choices.P1_firstPassageAfterManualPresence && noted !== null && from > noted) from = noted;
   for (const item of last === null ? [] : passages) {
     if (item.minutes - from < MIN_MINUTES_AFTER_ARRIVAL || item.minutes >= last) continue;
     if (choices.P3_notBeforeStart && start !== null && item.minutes < start) continue;
