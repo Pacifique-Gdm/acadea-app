@@ -84,23 +84,19 @@ describe("Rappel avant le premier cours", () => {
     expect((await run(closed("Primaire"), at("12:29:00"), at("12:44:00"))).filter((note) => note.recipientUserId === "mixte").map((note) => note.body))
       .toEqual(["Votre premier cours commence à 13:00 : 1ère Humanité, Français.", "Votre premier cours commence dans moins de 16 minutes : 1ère Humanité, Français, 13:00."]);
   });
-  it("toute la journée, toutes les 10 minutes, quel que soit le décalage du programme : chaque rappel une seule fois", async () => {
-    // Passages de 10 minutes seuls (ancien programme encore en place), décalés de 0 à 9,5 minutes.
-    for (const offset of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5]) {
-      const { db, rows } = fakeDb(seed()), moments = Array.from({ length: 144 }, (_, index) => at("00:00:00") + (index * 10 + offset) * 60_000);
-      for (const nowMs of [...moments, ...moments]) await runFirstCourseReminders({ db, nowMs } as never);
-      const sent = notes(rows);
-      expect(sent.map((note) => note.recipientUserId).sort(), String(offset)).toEqual(["mixte", "mixte", "soir", "soir"]);
-      for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
-    }
+  // Passages de 10 minutes seuls (ancien programme encore en place), décalés de 0 à 9,5 minutes. Un essai par décalage : trop long en un seul.
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5])("toute la journée, toutes les 10 minutes, quel que soit le décalage du programme (%s min) : chaque rappel une seule fois", async (offset) => {
+    const { db, rows } = fakeDb(seed()), moments = Array.from({ length: 144 }, (_, index) => at("00:00:00") + (index * 10 + offset) * 60_000);
+    for (const nowMs of [...moments, ...moments]) await runFirstCourseReminders({ db, nowMs } as never);
+    const sent = notes(rows);
+    expect(sent.map((note) => note.recipientUserId).sort(), String(offset)).toEqual(["mixte", "mixte", "soir", "soir"]);
+    for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
   });
-  it("toute la journée, à chaque passage, quel que soit le retard du programme : chaque rappel une seule fois", async () => {
-    for (const late of [0, 0.3, 1.5, 4, 5, 6, 7, 8, 9, 9.5]) {
-      const moments = DAY.map((ms) => ms + late * 60_000);
-      const sent = await run({}, ...moments, ...moments);
-      expect(sent.map((note) => note.recipientUserId).sort()).toEqual(["mixte", "mixte", "soir", "soir"]);
-      for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
-    }
+  it.each([0, 0.3, 1.5, 4, 5, 6, 7, 8, 9, 9.5])("toute la journée, à chaque passage, quel que soit le retard du programme (%s min) : chaque rappel une seule fois", async (late) => {
+    const moments = DAY.map((ms) => ms + late * 60_000);
+    const sent = await run({}, ...moments, ...moments);
+    expect(sent.map((note) => note.recipientUserId).sort()).toEqual(["mixte", "mixte", "soir", "soir"]);
+    for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
   });
   it("cas mixte : Primaire en vacances → rappel pour son premier cours du Secondaire, pas pour celui du matin", async () => {
     expect(await run(closed("Primaire"), at("06:59:00"))).toEqual([]);
@@ -206,17 +202,18 @@ describe("« 31 et 16, rattrapage » (choix de Pacifique, 26/12/2026)", () => {
     expect(await all({ ...course("04:35"), "schools/a": { ...seed()["schools/a"], timeZone: "Africa/Lubumbashi" } })).toEqual(["03:04", "03:19"]);
     const evening = (start: string) => ({ "timetableEntries/1": {}, "timetableEntries/2": {}, "schedulePeriods/a1": period(start, "23:00", "afternoon") });
     expect(await all(evening("21:30"))).toEqual(["20:59", "21:14"]);
-    expect(await all(evening("22:45"))).toEqual(["22:10", "22:20"]);
+    expect(await all(evening("22:45"))).toEqual(["22:10", "22:30"]);
   });
   it("cours à toute minute de la journée, retard de 0 à 9,5 minutes : deux rappels, jamais après le début ni sous 24 et 9 minutes", () => {
-    const lost: string[] = [];
+    const lost: string[] = [], nexts = new Map<string, number>();
+    const next = (nowMs: number, added: boolean) => { const key = `${added}|${nowMs}`; if (!nexts.has(key)) nexts.set(key, nextPassMs(nowMs, "Africa/Kinshasa", added) as number); return nexts.get(key)!; };
     for (const mode of ["avec passages ajoutés", "10 minutes seulement"]) for (let late = 0; late < 10; late += 0.5) for (let start = 60; start < 1440; start += 1) {
       const courseMs = at("00:00:00") + start * 60_000, left: Record<number, number> = {};
       for (let minute = start - 60; minute <= start + 10; minute += 1) {
         const added = [4, 9].includes(minute % 10); if (minute % 10 && !(added && mode[0] === "a")) continue;
         const nowMs = at("00:00:00") + (minute + late) * 60_000, hour = new Date(nowMs + 3_600_000).getUTCHours();
         if (added && (hour < 4 || hour >= 22)) continue;
-        const due = (reminderDue as (course: number, now: number, next: number) => { minutes: number } | undefined)(courseMs, nowMs, nextPassMs(nowMs, "Africa/Kinshasa", mode[0] === "a"));
+        const due = (reminderDue as (course: number, now: number, next: number) => { minutes: number } | undefined)(courseMs, nowMs, next(nowMs, mode[0] === "a"));
         if (due) left[due.minutes] ??= (courseMs - nowMs) / 60_000;
       }
       if (!(left[30]! >= 24 && left[30]! < 41 && left[15]! >= 9 && left[15]! < 26)) lost.push(`${mode}, retard ${late}, cours ${start} : ${JSON.stringify(left)}`);

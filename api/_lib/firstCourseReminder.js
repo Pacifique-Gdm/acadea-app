@@ -30,7 +30,12 @@ const lastSendMs = (courseMs, minutes) => courseMs - (minutes - 6) * MINUTE_MS;
 /** Le rappel à envoyer maintenant, ou undefined : trop tard, ou trop tôt (le passage suivant, à `nextMs`, laissera encore assez de temps). */
 export const reminderDue = (courseMs, nowMs, nextMs = nowMs + 10 * MINUTE_MS) => REMINDERS.find(({ minutes }) => courseMs - nextMs < minutes * MINUTE_MS + TRAVEL_MS && lastSendMs(courseMs, minutes) - nowMs >= TRAVEL_MS);
 /** Passages ajoutés : de 4 h à 22 h, à l'heure de CHAQUE école, pour lire moins. */
-const usefulHour = (nowMs, timeZone) => { const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(nowMs))); return hour >= 4 && hour < 22; };
+const hourFormats = new Map(); // un seul lecteur d'heure par fuseau : le créer est lent
+const usefulHour = (nowMs, timeZone) => {
+  if (!hourFormats.has(timeZone)) hourFormats.set(timeZone, new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }));
+  const hour = Number(hourFormats.get(timeZone).format(new Date(nowMs)));
+  return hour >= 4 && hour < 22;
+};
 /**
  * Passage suivant : minutes en 4 et 9 (4, 9, 14, 19…). Hors des heures utiles, ou si le programme en place ne connaît pas les passages
  * ajoutés, il ne vient que 10 minutes plus tard : le rappel part alors plus tôt (40 à 31 puis 25 à 16 minutes avant), jamais perdu.
