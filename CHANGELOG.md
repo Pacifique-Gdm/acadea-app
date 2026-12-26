@@ -3,8 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.104.5] — 2026-12-26 — Correction
+## [1.104.6] — 2026-12-26 — Correction
 - Titres et notes : même taille, même police et même gris que « Contrôle » sur tous les écrans, tiroirs et fenêtres
+
+## [1.104.5] — 2026-12-26 — Correction
+- Présences : « Empreintes et Cartes » vérifie d'abord si l'école est active et affiche le message, sans cartes grises ; dans la présence manuelle d'une classe, la liste des élèves reste affichée pendant le chargement d'un jour
+- Fiche de présence du personnel : au changement de jour, les états de l'ancien jour ne paraissent plus sous la nouvelle date ; « Chargement… » à côté des noms
 
 ## [1.104.4] — 2026-12-26 — Correction
 - Présences : « Présente » et « Excusée » pour une fille, à l'écran et dans les PDF ; comptes : plus aucun compte créé sans sexe, parents et Coordinateurs compris

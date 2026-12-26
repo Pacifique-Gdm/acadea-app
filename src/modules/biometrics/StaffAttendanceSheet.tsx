@@ -2,7 +2,7 @@
 // Outil du Menu de l'Administrateur et du Secrétaire : TOUT le personnel de l'école (enseignants, caissier,
 // secrétaire, sentinelle, personnel de service…), un état par personne et par jour, chiffres justes :
 // Présents + En retard + À vérifier + Absents (+ jour sans classe) = Membres. Lecture seule, par le serveur.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
 import { recordStaffManualAttendanceRequest, requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
@@ -30,6 +30,9 @@ const OriginText = ({ row }: { row: DaySheetRow }) => <small className="block br
 export function StaffAttendanceSheet({ school }: { school: School }) {
   const [date, setDate] = useState("");
   const [overview, setOverview] = useState<BiometricOverview | null>(null);
+  /** Jour des états reçus : ceux d'un autre jour ne sont jamais montrés sous la date choisie (Pacifique, 26/12/2026). */
+  const [overviewDay, setOverviewDay] = useState("");
+  const lastRequest = useRef(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -45,10 +48,12 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const day = date || today;
 
   const load = useCallback(async () => {
+    // Seule la dernière demande compte : une réponse lente d'un autre jour est laissée de côté.
+    const request = ++lastRequest.current;
     setLoading(true); setLoadError(null);
-    try { const value = await requestBiometricOverview({ schoolId: school.id, date: day, withStates: true }); setOverview(value); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
-    catch (error) { setLoadError(error); }
-    finally { setLoading(false); }
+    try { const value = await requestBiometricOverview({ schoolId: school.id, date: day, withStates: true }); if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
+    catch (error) { if (request === lastRequest.current) setLoadError(error); }
+    finally { if (request === lastRequest.current) setLoading(false); }
   }, [school.id, day]);
   useEffect(() => { void load(); }, [load]);
 
@@ -62,8 +67,15 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const connection = overview ? overview.connection : remembered;
   const connected = connection?.connected === true;
   const absencesCounted = absenceCountedOn(connection, day);
-  const presence = overview?.presence;
+  const fresh = overviewDay === day;
+  const presence = fresh ? overview?.presence : undefined;
   const { rows, tiles } = useMemo(() => presence ? buildStaffDaySheet(shownPeople, passages, presence, overview?.timeZone) : { rows: [], tiles: [] }, [shownPeople, passages, presence, overview?.timeZone]);
+  // Jour en cours de lecture : les noms restent, chaque état et chaque nombre du jour attendent. Pas de PDF non plus (« rows » vide).
+  const previous = useMemo(() => !fresh && overview?.presence ? buildStaffDaySheet(shownPeople, passages, overview.presence, overview.timeZone) : null, [fresh, shownPeople, passages, overview]);
+  const dayRows = previous ? previous.rows.map((row): DaySheetRow => ({ person: row.person, state: "waiting", time: null, verification: null, passage: null, origin: "" })) : rows;
+  const dayTiles = previous ? previous.tiles.map((tile, index) => index === 0 ? tile : { ...tile, value: loadError ? "—" : "…" }) : tiles;
+  const shownState = (row: DaySheetRow) => fresh ? <Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill>
+    : loadError ? <Pill tone="grey">—</Pill> : <StatusLoading inline label="Chargement…" className="text-xs text-slate-600" />;
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
   const lastSyncText = lastSync ? dateHourText(lastSync, overview?.timeZone ?? zoneSource) : "";
@@ -99,7 +111,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
   </div>;
 
-  if (manualOpen && overview) return <StaffManualAttendance rows={rows} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
+  if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
 
   const dayField = <input className="input w-full min-w-0 md:order-2" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />;
   return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
@@ -125,33 +137,33 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
 
     {overview && <>
-      {presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}
-      <div className={`grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 ${tiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`} data-sheet-totals>
-        {tiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}>
+      {overview.presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}
+      <div className={`grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 ${dayTiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`} data-sheet-totals>
+        {dayTiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}>
           <b className="text-2xl text-ink">{tile.value}</b><span className="truncate text-xs font-semibold text-slate-600">{tile.label}</span>
         </div>)}
       </div>
 
       <Card title={`Liste du jour · ${weekdayDayText(day)}`} description={description}>
-        {rows.length === 0 && <p className="text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}
+        {dayRows.length === 0 && <p className="text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-sheet-list>
-          {rows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
+          {dayRows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
             <div className="min-w-0"><b className="block break-words text-sm text-ink">{row.person.name}</b>
               <small className="block break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule"].join(" · ")}</small><OriginText row={row} /></div>
-            <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></div>
+            <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b>{shownState(row)}</div>
           </div>)}
         </div>
-        {rows.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
+        {dayRows.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Nom", "Fonction", "Numéro pour le terminal", "Arrivée", "État", "Origine"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
             </tr></thead>
-            <tbody>{rows.map((row) => <tr key={`${row.person.personType}:${row.person.personId}`} className="border-t border-slate-100">
+            <tbody>{dayRows.map((row) => <tr key={`${row.person.personType}:${row.person.personId}`} className="border-t border-slate-100">
               <td className="px-3 py-2 font-semibold text-ink">{row.person.name}</td>
               <td className="px-3 py-2">{personFunction(row.person)}</td>
               <td className="whitespace-nowrap px-3 py-2 font-mono">{row.person.terminalNumber ?? "—"}</td>
               <td className="whitespace-nowrap px-3 py-2 font-semibold">{timeLabel(row)}</td>
-              <td className="px-3 py-2"><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></td>
+              <td className="px-3 py-2">{shownState(row)}</td>
               <td className="px-3 py-2"><OriginText row={row} /></td>
             </tr>)}</tbody>
           </table>

@@ -41,8 +41,6 @@ describe("titres et notes uniformes", () => {
   it("aucun écran n'écrit la taille ou la couleur d'un titre ou d'une note", () => {
     expect(screens.length).toBeGreaterThan(150);
     const fautes = screens
-      // PR 425 (Fiche de présence) en cours sur ce fichier : à passer sur la règle après sa fusion.
-      .filter((path) => path !== "src/modules/biometrics/PresenceDeskPage.tsx")
       .flatMap((path) => titresEcritsALaMain(read(path), path).map((faute) => `${path} : ${faute}`));
     expect(fautes).toEqual([]);
   });
