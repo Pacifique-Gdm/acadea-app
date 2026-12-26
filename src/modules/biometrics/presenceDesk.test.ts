@@ -75,7 +75,7 @@ describe("Fiche de présence du jour (P3)", () => {
     // H5 : chacun a sa propre heure ; des heures différentes ne sont jamais résumées par une seule.
     expect(dayLateAfter([...day, passage("50", "08:50", "present", { lateAfter: "09:00" })])).toBeNull();
     expect(lateRuleNote(passage("50", "08:50", "present", { flags: ["late_rule_missing"] }))).toBe("heure de travail pas encore réglée");
-    expect(lateRuleNote(passage("7", "07:00", "present", { personType: "student", flags: ["late_rule_missing"] }))).toBe("");
+    expect(lateRuleNote(passage("7", "07:00", "present", { personType: "student", flags: ["late_rule_missing"] }))).toBe("heure limite de retard pas encore réglée");
     expect(functionChoices(people)).toEqual([
       { label: "Administrateur", count: 1 }, { label: "Caissier", count: 1 }, { label: "Enseignants", count: 4 },
       { label: "Personnel de service", count: 1 }, { label: "Secrétaire", count: 1 }, { label: "Sentinelle", count: 1 },

@@ -22,13 +22,15 @@ for (const etat of AVANT ? ["non-connectee"] as const : ["non-connectee", "conne
     const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection,
       // Règles définitives (25/12/2026) : l'état de chacun vient du serveur.
       presence: { terminal: null, states: people.map((person) => ({ personId: person.personId, state: etat === "connectee" ? "absent" : "waiting", time: null, passageId: null, lateAfter: null, hours: null })) } };
+    const presence = { connection, timeZone: "Africa/Kinshasa", today: "2026-12-24", lastSyncAt: null, groups: [{ students: ["e0", "e1", "e2", "e3"], days: Object.fromEntries(["2026-12-21", "2026-12-22", "2026-12-23"].map((date) => [date, "absent"])) }] };
     // Le vrai fichier est gardé (d'autres écrans en utilisent le reste) ; seules ces deux réponses du serveur sont fictives.
     await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
       const response = await route.fetch();
       const body = (await response.text())
         .replace(/export (async )?function requestBiometricOverview\b/, "$1function requestBiometricOverviewServeur")
+        .replace(/export (async )?function requestStudentPresence\b/, "$1function requestStudentPresenceServeur")
         .replace(/export (async )?function requestBiometricConnection\b/, "$1function requestBiometricConnectionServeur");
-      await route.fulfill({ response, body: `${body}\nexport const requestBiometricConnection = async () => (${JSON.stringify(connection)}); export const requestBiometricOverview = async () => (${JSON.stringify(overview)});` });
+      await route.fulfill({ response, body: `${body}\nexport const requestBiometricConnection = async () => (${JSON.stringify(connection)}); export const requestStudentPresence = async () => (${JSON.stringify(presence)}); export const requestBiometricOverview = async () => (${JSON.stringify(overview)});` });
     });
     for (const ecran of ["eleves", "personnel"] as const) for (const largeur of [320, 360, 390, 430, 1440]) {
       await page.setViewportSize({ width: largeur, height: largeur >= 1024 ? 900 : 780 });

@@ -27,7 +27,7 @@ function fixture() {
     get: async () => ({ docs: [...rows].filter(([path, row]) => path.startsWith(`${name}/`) && filters.every(([field, value]) => row[field] === value))
       .map(([path, row]) => ({ id: path.split("/")[1], data: () => row })) }),
   });
-  const db = { doc: (path: string) => ({ path, get: async () => snapshot(path) }), collection: (name: string) => query(name, []), runTransaction: async (callback: (transaction: {
+  const db = { doc: (path: string) => ({ path, get: async () => snapshot(path) }), collection: (name: string) => query(name, []), batch: () => ({ set: (ref: { path: string }, data: Record<string, unknown>) => { rows.set(ref.path, data); }, commit: async () => undefined }), runTransaction: async (callback: (transaction: {
     get: (ref: { path: string }) => Promise<ReturnType<typeof snapshot>>;
     set: (ref: { path: string }, data: Record<string, unknown>) => void;
     create: (ref: { path: string }, data: Record<string, unknown>) => void;
