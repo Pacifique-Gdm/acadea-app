@@ -5,7 +5,6 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.104.1] — 2026-12-25 — Correction
 - Textes justifiés partout, avec une seule règle commune ; mots coupés en français, jamais un nom ; « Ajouté par… le… » reste à gauche
-- Guillemets et deux-points jamais seuls en début ou en fin de ligne
 - Message : sur une année scolaire archivée, l'écran n'est plus vide ; une phrase explique pourquoi et quoi faire
 - Répartition des frais : dans la fenêtre « Partager », les textes ne sont plus coupés à droite au téléphone
 
