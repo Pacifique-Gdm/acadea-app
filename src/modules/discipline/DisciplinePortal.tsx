@@ -801,7 +801,8 @@ export function DisciplinePortal({
       />
       {presenceDeskOpen && (
         <AdminDrawer title="Empreintes et Cartes · Élèves" width="full" shortTitle="Empreintes et Cartes" onClose={() => setPresenceDeskOpen(false)} closeLabel="Fermer Empreintes et Cartes">
-          <PresenceDeskPage schoolId={school.id} scope="students" startUnregistered={presenceDeskOpen === "unregistered"} />
+          {presenceDeskOpen === "unregistered" ? <PresenceDeskPage schoolId={school.id} scope="students" startUnregistered />
+            : <PresenceDeskPage schoolId={school.id} scope="students" />}
         </AdminDrawer>
       )}
       {newSanctionOpen && (

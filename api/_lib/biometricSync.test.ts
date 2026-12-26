@@ -1328,6 +1328,35 @@ describe("horloge du terminal douteuse (« clock-unreliable »)", () => {
   });
 });
 
+describe("école active après son premier VRAI passage (heure sûre, Pacifique, 26/12/2026)", () => {
+  const DAY_2 = Date.parse("2026-12-15T09:00:00Z"), DAY_3 = Date.parse("2026-12-16T09:00:00Z");
+  const old2000 = (no: string, time = "01:12") => event(no, `2000-01-01T${time}:00+01:00`, { flags: ["clock-unreliable"], clockDriftSeconds: -850_000_000 });
+  const connection = (db: unknown) => readAttendanceConnection({ db, schoolId: "school-a", timeZone: "Africa/Kinshasa" } as never);
+  const first = (rows: Map<string, Row>) => rows.get("biometricTerminals/term-a")?.firstSync;
+  it("terminal neuf à l'an 2000 : école pas active ; puis un passage à l'heure sûre : active à partir de ce jour", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([old2000("1")]));
+    expect([first(rows), await connection(db)]).toEqual([{ schoolId: "school-a", at: null, sure: true }, { connected: false, since: null }]);
+    await receive(db, KEY_A, body([old2000("2", "02:12")]), DAY_2);
+    expect(await connection(db)).toEqual({ connected: false, since: null });
+    await receive(db, KEY_A, body([old2000("3", "03:12"), event("4", "2026-12-16T07:10:00+01:00")]), DAY_3);
+    expect([first(rows), await connection(db)]).toEqual([{ schoolId: "school-a", at: new Date(DAY_3).toISOString(), sure: true }, { connected: true, since: "2026-12-16" }]);
+  });
+  it("école déjà active, puis un passage douteux : rien ne change", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]));
+    await receive(db, KEY_A, body([old2000("2")]), DAY_2);
+    expect([first(rows), await connection(db)]).toEqual([{ schoolId: "school-a", at: new Date(NOW).toISOString(), sure: true }, { connected: true, since: "2026-12-14" }]);
+  });
+  it("écart d'horloge à vérifier et heure future : pas de vrai passage non plus", async () => {
+    for (const doubtful of [event("1", "2026-12-14T07:10:00+01:00", { clockDriftSeconds: 3600 }), event("1", "2026-12-14T15:10:00+01:00")]) {
+      const { db } = fakeDb(seed());
+      await expect(receive(db, KEY_A, body([doubtful]))).resolves.toMatchObject({ saved: 1, toCheck: 1 });
+      expect(await connection(db)).toEqual({ connected: false, since: null });
+    }
+  });
+});
+
 describe("samedi : le passage d'un enseignant suit les jours de SA section (Pacifique, 25/12/2026)", () => {
   const five = ["monday", "tuesday", "wednesday", "thursday", "friday"], six = [...five, "saturday"];
   const SATURDAY = "2026-12-19T07:10:00+01:00";
@@ -1395,7 +1424,8 @@ describe("avis de retard au parent, dès le passage au terminal (26/12/2026)", (
     }
   });
   it("école coupée : message à la reprise avec la date du retard, trois jours au plus ; jamais avant le premier passage de l'école", async () => {
-    const connected = { "biometricTerminals/term-a": { ...seed()["biometricTerminals/term-a"], firstSync: { schoolId: "school-a", at: "2026-12-01T06:00:00.000Z" } } };
+    const connected = { "biometricTerminals/term-a": { ...seed()["biometricTerminals/term-a"], firstSync: { schoolId: "school-a", at: "2026-12-01T06:00:00.000Z" } },
+      "biometricPassages/vrai": { schoolId: "school-a", terminalId: "term-a", receivedAt: "2026-12-01T06:00:00.000Z" } };
     const after = async (extra: Record<string, Row>, day: string) => { const { db, rows } = fakeDb(family(extra)); await receive(db, KEY_A, body([lateAt("1")]), Date.parse(`${day}T09:00:00Z`)); return notices(rows).map((note) => note.body); };
     expect(await after(connected, "2026-12-17")).toEqual(["Votre enfant FICTIF Grâce est arrivée en retard à l'école le 14/12/2026 à 07 h 52."]);
     expect(await after(connected, "2026-12-18")).toEqual([]);

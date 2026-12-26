@@ -25,11 +25,11 @@ const rows: Record<string, Row> = {
   "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Primaire", "Secondaire"] },
   "users/dd": { role: "discipline_director", schoolId: "a", name: "Directeur Fictif", sectionIds: ["Primaire", "Secondaire"] },
   ...Object.fromEntries(classes.map((item) => [`classes/${item.id}`, item])), ...Object.fromEntries(students.map((item) => [`students/${item.id}`, item])),
-  ...Object.fromEntries(students.map((item) => [`biometricPersonNumbers/${enrollmentId("a", "student", item.id)}`, { schoolId: "a", personType: "student", personId: item.id, firstCardAt: at("2026-12-10", "07:20") }])),
+  ...Object.fromEntries(students.map((item) => [`biometricPersonNumbers/${enrollmentId("a", "student", item.id)}`, { kind: "enrollment", schoolId: "a", personType: "student", personId: item.id, firstCardAt: at("2026-12-10", "07:20") }])),
   "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
   "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
   "attendanceSettings/attendance-settings__a__y": settings,
-  "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: at("2026-12-17", "11:40"), firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
+  "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: at("2026-12-17", "11:40"), firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
   // Mercredi : terminal injoignable le matin. Jeudi : tout reçu jusqu'à 11 h 40 seulement.
   "biometricTerminalCoverage/t": { terminalId: "t", schoolId: "a", state: "ok", covered: [{ from: "2026-12-10T06:00:00.000Z", to: at("2026-12-17", "11:40") }], unreachable: [{ from: at("2026-12-16", "07:00"), to: at("2026-12-16", "09:00") }] },
   "biometricPassages/1": passage("2026-12-14"), "biometricPassages/2": passage("2026-12-15"), "biometricPassages/3": passage("2026-12-16"), "biometricPassages/4": passage("2026-12-17"),

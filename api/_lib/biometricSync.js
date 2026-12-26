@@ -10,7 +10,7 @@
 // collection fermée à tous les écrans (règle générale « tout refuser » de firestore.rules).
 // L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
+import { firstSyncOf, readAttendanceConnection, sureTime } from "./attendanceConnection.js";
 import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { pauseOn, schoolPauseOn } from "./leaveRules.js";
@@ -475,6 +475,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   const notProcessed = [];
   let sawMismatch = false;
   let sawUnreliableClock = false;
+  let sawSureTime = false;
   let lastDrift = null;
   const personCache = new Map();
   const sectionsCache = new Map();
@@ -510,6 +511,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     if (time.needsReview) flags.push("clock_drift");
     if (clockUnreliable) flags.push("clock_unreliable");
     if (inFuture) flags.push("future_time");
+    if (sureTime({ flags })) sawSureTime = true;
     if (!terminalModeMatchesRule(event.terminalVerifyMode, verificationRule)) flags.push("terminal_mode_differs");
     // Carte ou empreinte : compte si carte, empreinte, ou les deux. Carte et empreinte : seulement les deux ensemble.
     const verificationOk = verificationRule === "card_and_fingerprint"
@@ -603,14 +605,16 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // Version d'Acadéa Sync de CET appareil, à côté de son dernier envoi ; sans version (ou version refusée), rien ne change.
   const version = cleanSyncVersion(syncVersion);
   // 24/12/2026 (Pacifique) : jour du premier envoi, pour ne compter les absences qu'à partir de là. Noté une seule fois par école.
-  const firstSyncNoted = terminal.firstSync?.schoolId === schoolId && terminal.firstSync.at;
+  // 26/12/2026 : premier VRAI passage seulement. Passages douteux seuls : noté « aucun », et recherché au prochain passage à l'heure sûre.
+  const firstNote = terminal.firstSync?.schoolId === schoolId && terminal.firstSync.sure === true ? terminal.firstSync : null;
+  const firstSyncNoted = Boolean(firstNote && (firstNote.at || !sawSureTime));
   // 25/12/2026 : un envoi VIDE ne rend jamais l'école « connectée » et ne prouve pas que le terminal répond ; c'est l'état écrit
   // dans les en-têtes qui le dit. Sans « ok », « dernier envoi » ne bouge pas : seul le contact de l'appareil est noté.
   const withPassages = payload.passages.length > 0;
   const report = withPassages ? null : readCoverageHeaders(headers, nowMs);
   const reached = withPassages || (report?.ok === true && report.state === "ok");
   const terminalPatch = {
-    ...(firstSyncNoted || !withPassages ? {} : { firstSync: { schoolId, at: await firstSyncOf(db, terminal) ?? nowIso } }),
+    ...(firstSyncNoted || !withPassages ? {} : { firstSync: { schoolId, at: await firstSyncOf(db, { ...terminal, schoolId, lastSyncAt: nowIso, ...(firstNote ? { firstSync: null } : {}) }), sure: true } }),
     updatedAt: nowIso, clockNeedsCheck, [`keyDevices.${deviceId}.lastContactAt`]: nowIso,
     // Dernier envoi de CET appareil, gardé sur la fiche du terminal (jamais sur la fiche de la clé).
     ...(reached ? { lastSyncAt: nowIso, [`keyDevices.${deviceId}.lastSyncAt`]: nowIso, lastSyncDeviceId: deviceId } : {}),

@@ -7,6 +7,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
 - Parents : un message de correction si la présence manuelle change le verdict ; un message à chaque verdict quand les heures des enfants sont différentes.
 - Directeur de discipline : liste des élèves pas encore enregistrés au terminal, rappel de l'heure d'arrivée à régler, alerte après 45 minutes de silence du terminal, une fois par jour de cours.
+- Présences : une école devient active après son premier passage à l'heure sûre ; un passage à l'heure douteuse ne compte plus, et l'élève est « À vérifier ».
 
 ## [1.106.0] — 2026-12-26 — Fonctionnalité
 - Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée
