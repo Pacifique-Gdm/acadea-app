@@ -84,7 +84,9 @@ describe("présence manuelle : tiroir de la classe", () => {
     expect(portailSource).toContain('source: "manual",');
   });
   it("chargement officiel, confirmation à la fermeture, erreur avec les cases gardées, message puis fermeture", () => {
-    expect(tiroirSource).toContain('<LoadingSkeleton label="Chargement des présences du jour…"');
+    // 26/12/2026 (Pacifique) : la liste déjà connue ne disparaît plus pendant la lecture d'un jour.
+    expect(tiroirSource).toContain('{loadingDate && <StatusLoading label="Chargement des présences du jour…"');
+    expect(tiroirSource).not.toContain("LoadingSkeleton");
     expect(tiroirSource).toContain(`if (checked.length > 0) setConfirmation({ kind: "close" });`);
     expect(tiroirSource).toContain("Les élèves restent cochés : réessayez.");
     expect(tiroirSource).toMatch(/onSaved\(savedMessage\(result\)\);\r?\n\s*onClose\(\);/);
