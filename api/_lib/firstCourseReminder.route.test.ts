@@ -8,9 +8,9 @@ vi.mock("./firstCourseReminder.js", () => ({ runFirstCourseReminders: mocks.remi
 vi.mock("./feeAllocationMaintenance.js", () => ({ runAllocationMaintenance: mocks.money, runAllocationNightlyCheck: mocks.money }));
 import handler from "../manage-financial-transaction.js";
 
-async function call(action: string) {
+async function call(action: string, extra?: unknown) {
   const res = { statusCode: 0, body: "", setHeader: vi.fn(), end(text: string) { this.body = text; } };
-  await handler({ method: "POST", headers: { authorization: "Bearer jeton", "x-acadea-maintenance": "1" }, body: { action } } as never, res as never);
+  await handler({ method: "POST", headers: { authorization: "Bearer jeton", "x-acadea-maintenance": "1" }, body: { action, ...(extra === undefined ? {} : { extra }) } } as never, res as never);
   return res;
 }
 describe("programme de 10 minutes, côté serveur", () => {
@@ -19,6 +19,10 @@ describe("programme de 10 minutes, côté serveur", () => {
     const res = await call("first-course-reminders");
     expect([res.statusCode, JSON.parse(res.body)]).toEqual([200, { schools: 1, sent: 2, failed: 0 }]);
     expect(mocks.money).not.toHaveBeenCalled();
+  });
+  it("passage ajouté : dit au rappel, et seulement par « extra: true »", async () => {
+    await call("first-course-reminders", true); await call("first-course-reminders"); await call("first-course-reminders", "oui");
+    expect(mocks.remind.mock.calls.map(([input]) => input.extra)).toEqual([true, false, false]);
   });
   it("refuse tout autre appelant et toute autre action", async () => {
     expect((await call("autre")).statusCode).toBe(400);

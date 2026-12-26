@@ -77,7 +77,7 @@ export default async function handler(req, res) {
       if (maintenanceBody.action === "fee-allocation-maintenance") return sendJson(res, 200, await runAllocationMaintenance({ db: maintenanceDb }));
       if (maintenanceBody.action === "fee-allocation-nightly-check") return sendJson(res, 200, await runAllocationNightlyCheck({ db: maintenanceDb }));
       // 25/12/2026 : rappel du premier cours des enseignants, par le même programme (aucun montant lu ni écrit).
-      if (maintenanceBody.action === "first-course-reminders") return sendJson(res, 200, await runFirstCourseReminders({ db: maintenanceDb }));
+      if (maintenanceBody.action === "first-course-reminders") return sendJson(res, 200, await runFirstCourseReminders({ db: maintenanceDb, extra: maintenanceBody.extra === true }));
       // 26/12/2026 : pannes du terminal, liste après la récréation, verdict des présences (aucun montant lu ni écrit).
       if (maintenanceBody.action === "presence-rounds") return sendJson(res, 200, await runPresenceRounds({ db: maintenanceDb }));
       throw new FinancialApiError(400, "invalid-argument", "Action de maintenance inconnue.");

@@ -67,7 +67,7 @@ export function personalText(event: PersonalEvent, message?: { senderName?: unkn
 export async function handlePersonalNotification(notificationId: string, value: NotificationValue, database: Firestore = getFirestore(), messaging: Messaging = getMessaging()) {
   const event = personalEvent(value);
   if (!event) return { status: "ignored" as const };
-  // Jamais livré après « sendBefore », même à un téléphone qui était éteint : rappel du premier cours (30 minutes avant), présence
+  // Jamais livré après « sendBefore », même à un téléphone qui était éteint : rappel du premier cours (24 ou 9 minutes avant), présence
   // (« aujourd'hui » serait faux le lendemain).
   const limited = event === "first_course" || (event === "presence" && typeof value.sendBefore === "string");
   const secondsLeft = limited ? Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000) : TTL_SECONDS;
