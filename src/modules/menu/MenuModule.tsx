@@ -8,7 +8,7 @@ import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } fr
 import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
 import { canReadPublishedTimetable } from "../studies/publishedTimetableService";
 import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Users, Wallet } from "lucide-react";
-import { takePendingMenuFamily } from "../../utils/menuIntent";
+import { MENU_OPEN_EVENT, takePendingMenuFamily, takePendingStaffSheet } from "../../utils/menuIntent";
 import { STUDENTS_TO_PLACE_DESCRIPTION } from "../../components/students/StudentsToPlaceEntry";
 import { IMPORT_STUDENTS_DESCRIPTION, IMPORT_STUDENTS_TITLE } from "../../components/students/importStudentsLabels";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
@@ -224,6 +224,13 @@ export function MenuModule({
   const askCloseFeeEdit = usePhoneBack(feeEditPending, closeFeeEditDialog, "fenetre", () => !feeSubmitting && Boolean(feeEditConfirmation));
   const askCloseFeeAdd = usePhoneBack(feeAddPending, closeFeeAddDialog, "fenetre", () => !feeSubmitting && Boolean(feeAddConfirmation));
   const [activeMenuSection, setActiveMenuSection] = useState<MenuSection | null>(initialBiometricsOpen ? "biometrics" : null);
+  // « Voir les départs » d'un message (26/12/2026) : la Fiche de présence s'ouvre, que le Menu soit déjà affiché ou non.
+  useEffect(() => {
+    const openSheet = () => { if (takePendingStaffSheet()) setActiveMenuSection("staffAttendance"); };
+    openSheet();
+    window.addEventListener(MENU_OPEN_EVENT, openSheet);
+    return () => window.removeEventListener(MENU_OPEN_EVENT, openSheet);
+  }, []);
   const [createPersonnelOpen, setCreatePersonnelOpen] = useState(false);
   const [personnelCreationKind, setPersonnelCreationKind] = useState<"account" | "service">("account");
   const [newYearOpen, setNewYearOpen] = useState(false);

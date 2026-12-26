@@ -51,6 +51,7 @@ export function MessageDrawerContent({
   focusedMessageId,
   onOpenAvailabilityRequests,
   onOpenPublishedGrades,
+  onOpenDepartures,
 }: {
   user: AppUser;
   data: Pick<AppData, "users">;
@@ -65,6 +66,7 @@ export function MessageDrawerContent({
   focusedMessageId?: string;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
+  onOpenDepartures?: () => void;
 }) {
   const focusedMessageRef = useRef<HTMLDivElement | null>(null);
   const isParent = user.role === "parent";
@@ -340,6 +342,9 @@ export function MessageDrawerContent({
         )}
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>
+        )}
+        {(item.notification.event === "student_early_departure" || item.notification.event === "staff_early_departure") && onOpenDepartures && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenDepartures}>Voir les départs</button>
         )}
         </ButtonBar>
         <p className="mt-2 text-xs text-slate-500">{formatFeedDate(item.createdAt)}</p>

@@ -83,6 +83,7 @@ type HeaderComponentProps = {
   onCloseNotifications: () => void;
   onRealtimeNotifications: (notifications: AppNotification[]) => void;
   onRealtimeMessages: (messages: Message[]) => void;
+  onOpenDepartures: () => void;
 };
 
 type DisciplineBottomNavigationComponentProps = {
@@ -729,6 +730,7 @@ export function DisciplinePortal({
           if (messages.length === 0) return;
           updateData({ messages: mergeMessagesById(data.messages, messages) }, { persist: false });
         },
+        onOpenDepartures: () => setActiveDisciplineTab("attendance"),
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {feedback && <p className={`rounded border p-3 text-sm font-semibold ${feedbackTone}`}>{feedback}</p>}

@@ -5,10 +5,12 @@
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "./attendanceConnection.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor } from "./biometricSync.js";
-import { checkManualDeparture, earlyDepartures, studentEnd } from "./earlyDeparture.js";
+import { writeDepartureNotices } from "./departureNotices.js";
+import { checkManualDeparture, earlyDepartures } from "./earlyDeparture.js";
 import { schoolToday, validDay } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, staffPresence, studentClass, studentSection, studentShift } from "./presenceDay.js";
 import { schoolFullDay, weekDayOf } from "./presenceRules.js";
+import { classEnd } from "./presenceVerdict.js";
 import { STAFF_ATTENDANCE } from "./staffManualAttendance.js";
 
 const refuse = (statusCode, code, message) => new BiometricSyncError(statusCode, code, message);
@@ -26,12 +28,14 @@ const presenceOf = (status, recordedAt, date, { timeZone }) => ({ status, at: re
 const timesOf = (passages, personId) => passages.filter((passage) => passage.personId === personId && !passage.flags?.includes("clock_unreliable"))
   .map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time);
 
-/** Fin des cours d'un élève ce jour-là, et sa journée. */
+/** Fin des cours d'un élève ce jour-là (« endAt », jamais l'heure du verdict, 40 minutes plus tôt), et sa journée. */
 function studentDay(context, date, student) {
   const schoolClass = studentClass(context, student), section = studentSection(student), base = context.classes.find((item) => item.id === schoolClass?.parentClassId) ?? schoolClass;
-  const { day } = classPresence(context, { date, schoolClass, section, passages: [] });
+  const { day, line } = classPresence(context, { date, schoolClass, section, passages: [] });
+  if (line) return { day: { works: line.works, paused: line.paused, hours: line.hours }, end: line.endAt };
+  // Élève sans classe connue : sa limite de retard + 5 h (D3.3).
   const { lateAfter } = pickLateLimit(context.settings, { className: base?.name ?? student.className, option: student.option, section, day: weekDayOf(date), shift: studentShift(context, student, date) });
-  return { day, end: studentEnd(day, lateAfter) };
+  return { day, end: classEnd(day.hours, lateAfter) };
 }
 
 /** Élèves : Map élève → départs du jour. records : leurs fiches de présence ; manual : départs notés à la main. */
@@ -132,7 +136,7 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
     const attendance = rowsOf(await db.collection(STAFF_ATTENDANCE).where("schoolId", "==", schoolId).where("date", "==", date).get());
     const states = new Map(staffPresence(context, { date, people: ids.map((id) => known.get(id)), passages, manual: attendance }).map((state) => [state.personId, state]));
     const away = awayOn(context, date);
-    people = ids.map((id) => { const state = states.get(id); return { id, personType: known.get(id).personType, away: away(state), end: state.hours?.end ?? null, arrival: state.time,
+    people = ids.map((id) => { const state = states.get(id); return { id, name: known.get(id).name, personType: known.get(id).personType, away: away(state), end: state.hours?.end ?? null, arrival: state.time,
       here: ["present", "late", "manual_present"].includes(state.state) || (state.state === "info_only" && Boolean(state.time)) }; });
   } else {
     const students = await Promise.all(ids.map(async (id) => { const found = await db.doc(`students/${id}`).get(); return found.exists ? { ...found.data(), id } : null; }));
@@ -141,7 +145,7 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
     people = students.map((student) => {
       const record = attendance.find((item) => item.studentId === student.id), { day, end } = studentDay(context, date, student);
       const arrival = timesOf(passages, student.id).map((item) => item.time.slice(0, 5)).sort()[0] ?? null;
-      return { id: student.id, personType: "student", away: !day.works, end, arrival, here: ["present", "late"].includes(record?.status) };
+      return { id: student.id, student, personType: "student", away: !day.works, end, arrival, here: ["present", "late"].includes(record?.status) };
     });
   }
   if (people.some((person) => person.away)) throw refuse(409, "failed-precondition", "Pas de départ ce jour-là : congé, vacances ou jour sans cours.");
@@ -150,11 +154,12 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
   if (people.some((person) => person.arrival && checked.time <= person.arrival)) throw refuse(400, "invalid-argument", "Cette heure est avant l'arrivée.");
 
   const nowIso = new Date(nowMs).toISOString();
-  return db.runTransaction(async (transaction) => {
+  const { corrected, ...saved } = await db.runTransaction(async (transaction) => {
     const refs = people.map((person) => db.doc(`${STAFF_ATTENDANCE}/${departureId(schoolId, date, person.personType, person.id)}`));
     const known = await Promise.all(refs.map((ref) => transaction.get(ref)));
     // Déjà noté : gardé ; pour le changer, il est d'abord annulé (P8).
     const kept = known.map((item) => item.exists && !item.data().cancelledAt), created = people.filter((_, index) => !kept[index]);
+    const corrected = people.filter((_, index) => known[index].exists && known[index].data().cancelledAt && known[index].data().time !== checked.time).map((person) => person.id);
     refs.forEach((ref, index) => {
       if (kept[index]) return;
       transaction.set(ref, { id: ref.path.split("/")[1], kind: "departure", schoolId, schoolYearId: yearId, departureDate: date, personType: people[index].personType, personId: people[index].id,
@@ -162,8 +167,14 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
     });
     // Historique sans le motif : il est lu par d'autres comptes.
     if (created.length) deskAudit(db, transaction, actor, schoolId, "attendance.departure_manual", `Départ anticipé noté à la main : ${created.length} ${created.length > 1 ? "personnes" : "personne"}, ${date} à ${checked.time}`, STAFF_ATTENDANCE, date, nowIso);
-    return { created: created.length, existing: people.length - created.length, createdIds: created.map((person) => person.id) };
+    return { created: created.length, existing: people.length - created.length, createdIds: created.map((person) => person.id), corrected };
   });
+  // Le départ est enregistré : un message en échec ne l'annule pas.
+  const created = people.filter((person) => saved.createdIds.includes(person.id));
+  await writeDepartureNotices({ db, schoolId, school, yearId, date, by: actor.uid, corrected: new Set(corrected), nowMs,
+    ...(actor.teachers ? { staff: created.map(({ id, name }) => ({ personId: id, name, time: checked.time })) } : { students: created.map(({ student }) => ({ student, ...checked })) }) })
+    .catch((error) => console.error("Messages de départ anticipé non envoyés.", error instanceof Error ? error.message : error));
+  return saved;
 }
 
 /** P8 : annule un départ noté à la main par erreur. La fiche reste, marquée annulée ; un départ vu par le terminal n'est pas touché. */

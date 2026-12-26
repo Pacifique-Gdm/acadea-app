@@ -13,10 +13,11 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
 import { pickLateLimit } from "./attendanceLimits.js";
-import { pauseOn, schoolPauseOn } from "./leaveRules.js";
+import { pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
+import { sendTerminalDepartures } from "./departureNotices.js";
 import { runPresenceRound } from "./presenceRound.js";
 import { sendLateNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
@@ -485,6 +486,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   const seenInBatch = new Set();
   // Élèves en retard de cet envoi : leurs parents sont prévenus une fois tous les passages traités.
   const lateArrivals = [];
+  // Personnes de cet envoi : un second passage peut être un départ anticipé (26/12/2026).
+  const passers = [];
 
   async function resolvePerson(number) {
     if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
@@ -589,6 +592,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
       return attendanceWritten ? "saved+attendance" : "saved";
     });
     if (status === "late" && person?.type === "student" && (result === "saved+attendance" || result === "duplicate+late")) lateArrivals.push({ studentId: person.id, date: time.localDate });
+    // Déjà reçu : seulement aujourd'hui, si l'envoi d'avant a été coupé juste avant le message (jamais deux fois, il a sa trace).
+    if (person && !clockUnreliable && ["present", "late", "not_school_day"].includes(outcome) && (result.startsWith("saved") || time.localDate === schoolToday(nowMs, timeZone))) passers.push({ personId: person.id, personType: person.type, date: time.localDate });
     if (result === "duplicate" || result === "duplicate+late") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
     summary.saved += 1;
     if (result === "saved+attendance") summary.attendanceWritten += 1;
@@ -624,6 +629,9 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // Retard : le parent est prévenu tout de suite. Ni un échec ni une lenteur (5 secondes au plus) ne gêne la réponse au terminal.
   if (lateArrivals.length) await within(LATE_NOTICE_MS, sendLateNotices({ db, schoolId, school, schoolYearId, arrivals: lateArrivals, nowMs }))
     .catch((error) => console.error("Messages de retard non envoyés.", error instanceof Error ? error.message : error));
+  // Départ anticipé : dès réception, une fois tout l'envoi enregistré ; même délai, et jamais un échec pour le terminal.
+  if (passers.length) await within(LATE_NOTICE_MS, sendTerminalDepartures({ db, schoolId, school, schoolYearId, people: passers, nowMs }))
+    .catch((error) => console.error("Messages de départ anticipé non envoyés.", error instanceof Error ? error.message : error));
   // Terminal en panne, ou données attendues enfin là : le tour des présences n'attend pas le programme de 10 minutes. Un problème ici
   // ne gêne jamais la réception du terminal.
   if (report?.ok) await runPresenceRound({ db, schoolId, school, nowMs })

@@ -236,7 +236,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
           {reasonMissing && <span className="text-xs font-semibold text-red-700">Choisissez le motif avant d'enregistrer.</span>}
         </label>
       </div>
-      {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={setTime} onOther={setOther} />}
+      {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={(value) => { setTime(value); setError(""); }} onOther={(value) => { setOther(value); setError(""); }} />}
       <p className="text-xs font-semibold text-slate-500">{departing ? "L'élève reste présent : son départ avant la fin des cours s'ajoute à sa présence. Un départ noté par erreur s'annule dans la liste des départs." : "Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date."}</p>
       </>}
 

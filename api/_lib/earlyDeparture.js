@@ -28,8 +28,6 @@ export const DEPARTURE_CHOICES = Object.freeze({
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
 /** D3.1 : un passage plus proche de l'arrivée est un doigt posé deux fois. */
 export const MIN_MINUTES_AFTER_ARRIVAL = 25;
-/** D3.3 : horaire de la classe non défini, heure d'arrivée réglée + 5 h. */
-export const FALLBACK_MINUTES = 5 * 60;
 
 /** D4.4 : motifs d'un départ noté à la main ; « Autre » demande un motif écrit (D4.5). */
 export const DEPARTURE_REASONS = Object.freeze(["Renvoyé pour frais", "Malade", "Parent venu le chercher", "Autorisation", "Autre"]);
@@ -37,14 +35,6 @@ export const OTHER_REASON = "Autre";
 export const DEPARTURE_REASON_MAX = 120;
 
 const minutesOf = (time) => (TIME.test(time ?? "") ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null);
-const timeOf = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-
-/** Fin des cours d'un élève : celle de sa classe (D3.2), sinon l'heure d'arrivée réglée + 5 h (D3.3) ; null = inconnue. */
-export function studentEnd(day, arrivalLimit) {
-  if (day?.hours?.end) return day.hours.end;
-  const limit = minutesOf(arrivalLimit);
-  return limit === null || limit + FALLBACK_MINUTES >= 24 * 60 ? null : timeOf(limit + FALLBACK_MINUTES);
-}
 
 /**
  * Départs d'une personne pour un jour, dans l'ordre ; [] = aucun.
@@ -81,6 +71,9 @@ export const earlyDeparture = (input, choices) => earlyDepartures(input, choices
 
 const NBSP = "\u00a0";
 const clock = (time) => time.replace(":", `${NBSP}h${NBSP}`);
+const dayText = (date) => date.split("-").reverse().join("/"), onDay = (date) => (date ? `le ${dayText(date)} ` : "");
+/** Dans un message : « 8 h 10 », comme le message de présence. */
+const spoken = (time) => clock(time).replace(/^0/, "");
 const FEMININE = { "Renvoyé pour frais": "Renvoyée pour frais", "Parent venu le chercher": "Parent venu la chercher" };
 /** D5.3 : motif accordé pour une fille ou une femme ; sexe inconnu ou motif écrit à la main : tel quel. */
 export const reasonText = (reason, gender) => (gender === "F" ? FEMININE[reason] : null) ?? reason;
@@ -92,12 +85,28 @@ export const departuresText = (departures, gender) => (departures ?? []).map((de
 
 /**
  * D5.1 à D5.4 : l'unique message d'un parent pour des départs arrivés en même temps. children : [{ firstName, gender, time, reason }].
- * body : dans l'application, avec le motif d'un départ noté à la main ; pushBody : alerte du téléphone, motif selon le choix P9.
+ * body : dans l'application, avec le motif d'un départ noté à la main ; pushBody : alerte du téléphone, motif selon le choix P9. past : date d'un message
+ * parti après une coupure, ou d'un départ noté un autre jour.
  */
-export function departureMessage(children, choices = DEPARTURE_CHOICES) {
-  const sentence = ({ firstName, gender, time, reason }, withReason) => `${firstName} a quitté l'école à ${clock(time)}, avant la fin des cours.${withReason && reason ? ` Motif : ${reasonText(reason, gender).replace(/[.\s]+$/, "")}.` : ""}`;
+export function departureMessage(children, choices = DEPARTURE_CHOICES, past = null) {
+  const sentence = ({ firstName, gender, time, reason }, withReason) => `${firstName} a quitté l'école ${onDay(past)}à ${spoken(time)}, avant la fin des cours.${withReason && reason ? ` Motif : ${reasonText(reason, gender).replace(/[.\s]+$/, "")}.` : ""}`;
   const text = (withReason) => children.map((child) => sentence(child, withReason)).join(" ");
   return { title: children.length > 1 ? "Départs anticipés" : "Départ anticipé", body: text(true), pushBody: text(choices.P9_reasonOnPhoneAlert) };
+}
+
+/** Trois noms au plus ; au-delà, le nombre seulement. */
+const NAMES_MAX = 3;
+/**
+ * D5.5 et D5.6 : message du Directeur de discipline (« student ») ou de l'Administrateur (« staff »). people : [{ name, time }]. Jamais
+ * le motif : il est dans la liste. pushBody : l'alerte du téléphone dit le nombre, sans aucun nom.
+ */
+export function staffDepartureMessage(people, kind, past = null) {
+  const many = people.length > 1, before = kind === "student" ? "avant la fin des cours" : `avant la fin de ${many ? "leur" : "sa"} journée`, day = past ? ` le ${dayText(past)}` : "";
+  const who = kind === "student" ? (many ? "élèves" : "élève") : many ? "membres du personnel" : "membre du personnel";
+  const count = `${people.length} ${who} ${many ? "ont" : "a"} quitté l'école${day}, ${before}.`;
+  const names = [...people].sort((left, right) => left.time.localeCompare(right.time) || left.name.localeCompare(right.name, "fr")).map(({ name, time }) => `${name} (${spoken(time)})`);
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names.at(-1)}` : names[0];
+  return { title: many ? "Départs anticipés" : "Départ anticipé", body: people.length <= NAMES_MAX ? `${listed} ${many ? "ont" : "a"} quitté l'école${day}, ${before}.` : count, pushBody: count };
 }
 
 /** D4.3 à D4.5 : contrôle d'une saisie. Renvoie { time, reason } ou { error } en français simple. */

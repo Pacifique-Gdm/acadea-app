@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
 import { readBiometricConnection, readBiometricOverview } from "../api/_lib/biometricSync.js";
+import { sendTerminalDepartures } from "../api/_lib/departureNotices.js";
 import { cancelManualDeparture, readDepartures, recordManualDeparture } from "../api/_lib/manualDeparture.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
@@ -14,7 +15,7 @@ const DAY = "2026-12-17", NOW = Date.parse(`${DAY}T14:00:00Z`); // jeudi, 15 h �
 const year = { schoolId: "a", schoolYearId: "y" }, NB = "\u00a0", A1040 = `Départ anticipé à 10${NB}h${NB}40`;
 const classes = [{ id: "p", ...year, name: "1ère année primaire", vacation: "morning", active: true }];
 const students = [["Ilunga", "Kabeya", "Merveille", "F"], ["Kasongo", "Mwamba", "David", "M"], ["Mbuyi", "Tshibanda", "Grâce", "F"], ["Ngalula", "Kapinga", "Ruth", "F"]]
-  .map(([nom, postnom, prenom, sexe], index) => ({ id: `p${index}`, ...year, nom, postnom, prenom, sexe, matricule: `ACD-27-0${index}`, className: classes[0].name, classId: "p", section: "Primaire", status: "ACTIVE" }));
+  .map(([nom, postnom, prenom, sexe], index) => ({ id: `p${index}`, ...year, nom, postnom, prenom, sexe, matricule: `ACD-27-0${index}`, className: classes[0].name, classId: "p", section: "Primaire", status: "ACTIVE", parentId: index < 2 ? "famille" : undefined }));
 const attendance = [["p0", "2026-12-16", "late", "biometric"], ["p0", DAY, "present", "biometric"], ["p1", DAY, "present", "manual"], ["p2", DAY, "late", "biometric"]]
   .map(([studentId, attendanceDate, status, source]) => ({ id: `${studentId}-${attendanceDate}`, ...year, studentId, attendanceDate, status, source, recordedAt: `${attendanceDate}T07:00:00Z` }));
 const settings = { id: "r", ...year, schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"], defaultLateAfter: "07:45" };
@@ -25,6 +26,7 @@ const seed = (): Record<string, Row> => ({
   "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Primaire"] },
   "users/dd": account("discipline_director", "Directeur Fictif", "M", { sectionIds: ["Primaire"] }), "users/admin": account("school_admin", "Kasongo Mwamba Alice", "F"), "users/sec": account("secretary", "Ngalula Kapinga Rose", "F"),
   "users/caisse": account("cashier", "Ilunga Tshibanda Paul"), "users/etudes": account("study_director", "Tshimanga Kabongo Marc"),
+  "users/parent": account("parent", "Parent Fictif", "F", { parentId: "famille" }), "parents/famille": { schoolId: "a", studentIds: ["p0", "p1"] },
   "classes/p": classes[0], ...Object.fromEntries(students.map((item) => [`students/${item.id}`, item])), ...Object.fromEntries(attendance.map((item) => [`attendance/${item.id}`, item])),
   "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
   "attendanceSettings/attendance-settings__a__y": settings,
@@ -43,7 +45,7 @@ function fakeDb() {
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
   });
   const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
-  return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
+  return { rows, db: { doc, collection: (name: string) => query(name, []), batch: () => ({ set: write, commit: async () => undefined }), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
 }
 const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits, "biometric-overview": readBiometricOverview, "early-departures": readDepartures, "cancel-manual-departure": cancelManualDeparture, "record-manual-departure": recordManualDeparture } as const;
 
@@ -92,6 +94,7 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await page.locator("[data-presence-manuelle-enregistrer]").click();
     await expect(page.getByText("Indiquez l'heure du départ.")).toBeVisible();
     await page.getByLabel("Heure du départ").fill("10:40");
+    await expect(page.getByText("Indiquez l'heure du départ.")).toHaveCount(0);
     await page.locator("[data-depart-champs]").scrollIntoViewIfNeeded();
     await check(page, `${name}-2-saisie`);
     await fields.getByLabel("Motif").selectOption("Autre");
@@ -140,6 +143,27 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await expect(shown).toHaveText([A1040]);
   });
 }
+
+// Messages écrits par le vrai code du serveur : un départ d'hier et un membre du personnel vus par le terminal, deux enfants notés à la main.
+for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [390, 844, "clair"], [1440, 900, "clair"]] as const) for (const [uid, label] of [["parent", "parent"], ["dd", "directeur-discipline"], ["admin", "administrateur"]] as const)
+  test(`D5.1 à D5.6, P9 — messages, ${label}, ${width}, ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const { db, rows } = fakeDb(), school = rows.get("schools/a");
+    await sendTerminalDepartures({ db, schoolId: "a", school, schoolYearId: "y", nowMs: NOW, people: [{ personId: "p0", personType: "student", date: "2026-12-16" }, { personId: "caisse", personType: "staff", date: DAY }] } as never);
+    await recordManualDeparture({ db, caller: { uid: "dd", schoolId: "a", role: "discipline_director", name: "Directeur Fictif" }, body: { schoolId: "a", date: DAY, personIds: ["p0", "p1"], time: "10:40", reason: "Renvoyé pour frais" }, nowMs: NOW + 60_000 } as never);
+    const notifications = [...rows].filter(([key, row]) => key.startsWith("notifications/") && row.recipientUserId === uid).map(([, row]) => row);
+    await mkdir(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(new Date(NOW + 120_000));
+    await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { user: { id: uid, ...rows.get(`users/${uid}`) }, notifications });
+    await page.goto(`/e2e/fixtures/messages-depart.html?theme=${theme}`);
+    // Le Directeur n'est pas prévenu des départs qu'il vient de noter ; un seul message pour les deux enfants du parent.
+    await expect(page.locator("article")).toHaveCount(uid === "parent" ? 2 : 1, { timeout: 60_000 });
+    await expect(page.getByText(/Motif/)).toHaveCount(uid === "parent" ? 1 : 0);
+    await expect(page.getByRole("button", { name: "Voir les départs" })).toHaveCount(uid === "parent" ? 0 : 1);
+    await check(page, `${label}-${width}-${theme}-4-message`);
+    if (uid !== "parent") { await page.getByRole("button", { name: "Voir les départs" }).click(); await expect(page.locator("[data-liste-ouverte]")).toHaveCount(1); }
+  });
 
 test("D8.3, D8.4 — PDF de la semaine des élèves et fiche du personnel", async ({ page }) => {
   test.setTimeout(120_000);

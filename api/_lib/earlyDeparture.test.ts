@@ -1,6 +1,7 @@
 // Départ anticipé (Pacifique, 26/12/2026) : un essai par détail, son numéro dans le nom. Calcul pur, données inventées.
 import { describe, expect, it } from "vitest";
-import { checkManualDeparture, DEPARTURE_CHOICES, departureLabel, departureMessage, DEPARTURE_REASONS, earlyDeparture, earlyDepartures, studentEnd } from "./earlyDeparture.js";
+import { classEnd } from "./presenceVerdict.js";
+import { checkManualDeparture, DEPARTURE_CHOICES, departureLabel, departureMessage, DEPARTURE_REASONS, earlyDeparture, earlyDepartures } from "./earlyDeparture.js";
 import { classDay, staffDay, teacherDay } from "./presenceRules.js";
 
 const DATE = "2026-12-15"; // mardi
@@ -13,7 +14,7 @@ const passages = (...times: string[]) => times.map((time) => ({ time, passageId:
 type Input = Parameters<typeof earlyDeparture>[0];
 const student = (times: string[], extra: Partial<Input> = {}, schoolClass: unknown = morning) => {
   const day = classDay({ ...base, schoolClass } as never);
-  return earlyDeparture({ counted: true, day, leave: null, end: studentEnd(day, "07:30"), times: passages(...times), presence: undefined, manual: undefined, ...extra } as Input);
+  return earlyDeparture({ counted: true, day, leave: null, end: classEnd(day.hours, "07:30"), times: passages(...times), presence: undefined, manual: undefined, ...extra } as Input);
 };
 
 describe("départ anticipé : reconnaître", () => {
@@ -36,10 +37,10 @@ describe("départ anticipé : reconnaître", () => {
   });
   it("D3.3 — école sans horaire : heure d'arrivée réglée + 5 h ; rien de réglé : aucun départ automatique", () => {
     const day = classDay({ ...base, periods: [], schoolClass: morning } as never);
-    expect(studentEnd(day, "07:30")).toBe("12:30");
-    expect(student(["07:20", "12:29"], { day, end: studentEnd(day, "07:30") })).toMatchObject({ time: "12:29" });
-    expect(student(["07:20", "12:30"], { day, end: studentEnd(day, "07:30") })).toBeNull();
-    expect(studentEnd(day, null)).toBeNull();
+    expect(classEnd(day.hours, "07:30")).toBe("12:30");
+    expect(student(["07:20", "12:29"], { day, end: classEnd(day.hours, "07:30") })).toMatchObject({ time: "12:29" });
+    expect(student(["07:20", "12:30"], { day, end: classEnd(day.hours, "07:30") })).toBeNull();
+    expect(classEnd(day.hours, null)).toBeNull();
     expect(student(["07:20", "10:40"], { day, end: null })).toBeNull();
   });
   it("D2.2, D3.4 — enseignant : avant la fin de SON dernier cours", () => {

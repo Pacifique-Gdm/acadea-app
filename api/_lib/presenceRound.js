@@ -85,7 +85,7 @@ async function claim(db, ref, { nowMs, fresh }) {
 }
 
 /** Personnel prévenu : { userId, role, covers(section) }, chacun ses sections. Sans section : rien, comme partout. */
-async function staffOf(db, schoolId, school, roles) {
+export async function staffOf(db, schoolId, school, roles) {
   const users = (await Promise.all(roles.map((role) => db.collection("users").where("schoolId", "==", schoolId).where("role", "==", role).get().then(rowsOf)))).flat();
   return users.filter((user) => user.status !== "inactive" && user.status !== "archived" && user.active !== false && !user.archivedAt).map((user) => {
     const authority = resolveSectionAuthority(user, school);

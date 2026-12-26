@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.108.0] — 2026-12-26 — Fonctionnalité
+- Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
+- Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
+- Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
+
 ## [1.107.0] — 2026-12-26 — Fonctionnalité
 - Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
 

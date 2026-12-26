@@ -84,7 +84,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const previous = useMemo(() => !fresh && overview?.presence ? buildStaffDaySheet(shownPeople, passages, overview.presence, overview.timeZone) : null, [fresh, shownPeople, passages, overview]);
   const dayRows = previous ? previous.rows.map((row): DaySheetRow => ({ person: row.person, state: "waiting", time: null, verification: null, passage: null, origin: "" })) : rows;
   const dayTiles = previous ? previous.tiles.map((tile, index) => index === 0 ? tile : { ...tile, value: loadError ? "—" : "…" }) : tiles;
-  const shownState = (row: DaySheetRow) => fresh ? <><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill><DepartureText departures={row.departures} gender={row.person.gender} className="mt-1 max-w-[150px]" /></>
+  const shownState = (row: DaySheetRow) => fresh ? <><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill><DepartureText departures={row.departures} gender={row.person.gender} className="ml-auto mt-1 max-w-[150px] text-right sm:ml-0 sm:text-left" /></>
     : loadError ? <Pill tone="grey">—</Pill> : <StatusLoading inline label="Chargement…" className="text-xs text-slate-600" />;
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
@@ -157,7 +157,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     {overview && <>
       {overview.presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}
       <div className={`grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 ${dayTiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`} data-sheet-totals>
-        {dayTiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}>
+        {dayTiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 || (index === dayTiles.length - 1 && index % 2 === 1) ? "col-span-2 sm:col-span-1" : ""}`}>
           <b className="text-2xl text-ink">{tile.value}</b><span className="truncate text-xs font-semibold text-slate-600">{tile.label}</span>
         </div>)}
       </div>

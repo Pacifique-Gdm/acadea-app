@@ -20,7 +20,7 @@ function fakeDb(seed: Record<string, Row>) {
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
     doc: () => doc(`${name}/auto-${rows.size}`),
   });
-  return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
+  return { rows, db: { batch: () => ({ set: write, commit: async () => undefined }), doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
 }
 const year = { schoolId: "a", schoolYearId: "y" };
 const student = (id: string, className: string) => ({ [`students/${id}`]: { ...year, nom: "FICTIF", prenom: id, className, status: "ACTIVE", sexe: "F" } });
@@ -133,6 +133,11 @@ describe("départ vu par le terminal", () => {
     const { db, rows } = fakeDb(seed({ ...passage("5", "student", "mireille", "10:40"), ...passage("6", "teacher", "prof", "08:15"), ...passage("7", "staff", "caisse", "14:00") }));
     const found = await departures(db, rows);
     expect(Object.fromEntries([...found].map(([id, list]) => [id, list.map((item) => item.time)]))).toEqual({ mireille: ["10:40"], prof: ["08:15"], caisse: ["14:00"] });
+  });
+  it("D3.2 — fin du DERNIER COURS (12 h 30), jamais l'heure du verdict, 40 minutes plus tôt", async () => {
+    const late = fakeDb(seed({ ...passage("5", "student", "mireille", "12:10") })), end = fakeDb(seed({ ...passage("5", "student", "mireille", "12:30") }));
+    expect((await departures(late.db, late.rows)).get("mireille")).toMatchObject([{ time: "12:10" }]);
+    expect((await departures(end.db, end.rows)).size).toBe(0);
   });
   it("D3.3 — école sans horaire : limite réglée 7 h 30 + 5 h", async () => {
     const without = (time: string) => { const rows = seed({ ...passage("5", "student", "mireille", time), "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30" } }); for (const key of Object.keys(rows)) if (key.startsWith("schedulePeriods/")) delete rows[key]; return fakeDb(rows); };
