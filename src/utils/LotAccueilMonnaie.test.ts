@@ -59,7 +59,6 @@ describe("« Dashboard » devient « Accueil »", () => {
       expect(source, path).not.toMatch(/>Dashboard( Enseignant)?<\/h1>/);
       expect(source, path).toContain(">Accueil</h1>");
     }
-    expect(read("../modules/studies/SchoolCalendarDrawer.tsx")).not.toContain("Dashboard Enseignant");
   });
 
   it("PDF : titre « Accueil – Résumé … » et nom de fichier « Accueil – [école] – [date] »", () => {

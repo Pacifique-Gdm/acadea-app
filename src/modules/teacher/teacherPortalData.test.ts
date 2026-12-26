@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { PedagogicalAssignment, SchedulePeriod, StudyClass, StudySubject, TimetableEntry } from "../studies/studyTypes";
-import { currentStudyDay, nextTeacherEntry, schoolCivilDateLabel, schoolStudyDay, scopeTeacherPortalData, teacherCourseState, teacherEntriesForDay, teacherNextAvailableCourse, weeklyWorkload } from "./teacherPortalData";
-import type { SchoolCalendar } from "../studies/schoolCalendar";
+import { courseSuspension, currentStudyDay, nextTeacherEntry, schoolCivilDateLabel, schoolStudyDay, scopeTeacherPortalData, teacherCourseState, teacherEntriesForDay, teacherNextAvailableCourse, weeklyWorkload } from "./teacherPortalData";
 
 const periods = [
   { id: "p2", order: 2, startTime: "09:00", endTime: "10:00", active: true },
@@ -65,13 +64,24 @@ describe("données du portail Enseignant", () => {
   it("ignore une séance terminée ou suspendue et trouve le prochain jour", () => {
     const monday = new Date("2026-08-10T10:30:00Z");
     expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true)).toMatchObject({ status: "future", entry: { id: "e3" }, date: "2026-08-11" });
-    const calendar: SchoolCalendar = { schoolId: "a", schoolYearId: "y", status: "validated", updatedAt: "now", updatedBy: "u", events: [{ id: "s", title: "Suspension", kind: "suspension", startsAt: "2026-08-11", endsAt: "2026-08-11", origin: "local", suspendsCourses: true }] };
-    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, calendar)).toMatchObject({ status: "future", entry: { id: "e1" }, date: "2026-08-17" });
-    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, { ...calendar, status: "draft" })).toMatchObject({ status: "future", entry: { id: "e3" } });
+    const away = (section: string | null, to = "2026-08-11") => ({ personId: "u", pauses: [{ name: "Vacances", ranges: [{ section, from: "2026-08-11", to }] }], leaves: [] });
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, away(null))).toMatchObject({ status: "future", entry: { id: "e1" }, date: "2026-08-17" });
+    // Longues vacances : le prochain cours est celui de la reprise, même des semaines plus tard.
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, away(null, "2026-08-31"))).toMatchObject({ status: "future", entry: { id: "e3" }, date: "2026-09-01" });
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, { ...away("Primaire"), leaves: [{ personId: "u", from: "2026-08-11", to: "2026-08-12" }] })).toMatchObject({ entry: { id: "e1" }, date: "2026-08-17" });
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, { ...away("Primaire"), leaves: [{ personId: "autre", from: "2026-08-11", to: null }] })).toMatchObject({ entry: { id: "e3" }, date: "2026-08-11" });
     expect(teacherNextAvailableCourse(entries, periods, monday, "Invalid/Zone", true)).toEqual({ status: "timezone-missing" });
   });
 
-  it("écarte seulement les cours du niveau suspendu par un PDF vérifié", () => {
+  it("indisponibilité de quelques heures : ce cours est sauté, le suivant du même jour reste", () => {
+    const monday = new Date("2026-08-10T07:00:00Z");
+    const away = { personId: "u", pauses: [], leaves: [{ kind: "unavailability" as const, personId: "u", from: "2026-08-10", to: "2026-08-10", startTime: "08:00", endTime: "09:00" }] };
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, away)).toMatchObject({ entry: { id: "e2" } });
+    expect(courseSuspension(away, "2026-08-10", undefined, periods[1])).toBe("Indisponible");
+    expect(courseSuspension(away, "2026-08-10", undefined, periods[0])).toBe("");
+  });
+
+  it("écarte seulement les cours du niveau de la section en vacances (cas mixte)", () => {
     const monday = new Date("2026-08-10T10:30:00Z");
     const scopedEntries = [
       { ...entries[2], classId: "primary", id: "primary-course" },
@@ -81,8 +91,8 @@ describe("données du portail Enseignant", () => {
       { id: "primary", name: "1ère Primaire", section: "Primaire" },
       { id: "secondary", name: "1ère Humanité", section: "Secondaire" },
     ] as StudyClass[];
-    const calendar: SchoolCalendar = { schoolId: "a", schoolYearId: "y", status: "validated", updatedAt: "now", updatedBy: "u", events: [{ id: "s", title: "Suspension primaire", kind: "suspension", startsAt: "2026-08-11", endsAt: "2026-08-11", origin: "pdf-import", sourcePdfPath: "school-calendars/a/y/123e4567-e89b-12d3-a456-426614174000.pdf", sourcePage: 1, educationLevel: "Primaire", suspendsCourses: true }] };
-    expect(teacherNextAvailableCourse(scopedEntries, periods, monday, "UTC", true, calendar, classes)).toMatchObject({ status: "future", entry: { id: "secondary-course" }, date: "2026-08-11" });
+    const away = { personId: "u", pauses: [{ name: "Vacances", ranges: [{ section: "Primaire", from: "2026-08-11", to: "2026-08-11" }] }], leaves: [] };
+    expect(teacherNextAvailableCourse(scopedEntries, periods, monday, "UTC", true, away, classes)).toMatchObject({ status: "future", entry: { id: "secondary-course" }, date: "2026-08-11" });
   });
 
   it("calcule uniquement la charge des affectations actives", () => {

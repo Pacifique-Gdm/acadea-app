@@ -646,7 +646,7 @@ export type BiometricOverview = {
 /** Terminal qui ne répond pas, pour l'Administrateur (règle 6, 25/12/2026). */
 export type TerminalAlert = { kind: "password-refused" | "clock-wrong" | "unreachable" | "silent"; name: string; lastSyncAt: string | null };
 export type StaffPresenceState = {
-  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
+  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "unavailable" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
   leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
 };
@@ -684,10 +684,13 @@ export type LeaveAuthor = { uid: string; name: string; function: string };
 type LeaveTrace = { canDelete?: boolean; version?: number; createdBy?: LeaveAuthor; createdAt?: string; updatedBy?: LeaveAuthor | null; updatedAt?: string | null };
 export type PauseRange = { section: string | null; from: string; to: string };
 export type SchoolPauseCard = LeaveTrace & { id: string; name: string; ranges: (PauseRange & { resume: string })[]; status: LeaveStatus & { rows: (PauseRange & { status: LeaveStatus })[] } };
-export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string };
-export type SchoolLeaveView = { today: string; sections: string[]; canEdit: boolean; pauses: SchoolPauseCard[]; leaves: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
-/** Cours du jour dont l'enseignant est en congé (Directeur des études, Administrateur, Secrétaire). */
-export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string };
+export type StaffLeaveCard = LeaveTrace & { id: string; personId: string; personName: string; personFunction: string; from: string; to: string | null; status: LeaveStatus; type?: string; reason?: string;
+  /** Indisponibilité validée d'un enseignant : une seule date, en lecture seule. */
+  kind?: "unavailability"; startTime?: string; endTime?: string; validatedBy?: { name: string; function: string }; validatedAt?: string | null };
+/** Parent : ni congés, ni sections, ni droit de modifier. */
+export type SchoolLeaveView = { today: string; sections?: string[]; canEdit?: boolean; pauses: SchoolPauseCard[]; leaves?: StaffLeaveCard[]; people?: { personId: string; name: string; function: string }[]; uncovered?: UncoveredCourse[] };
+/** Cours du jour dont l'enseignant est en congé ou indisponible (Directeur des études, Administrateur, Secrétaire). */
+export type UncoveredCourse = { id: string; className: string; subject: string; start: string; end: string; teacherName: string; reason: string };
 export function requestSchoolLeave(schoolId: string, options: { withClasses?: boolean } = {}) {
   return provisionSchoolAccount<SchoolLeaveView>({ action: "school-leave", schoolId, ...options });
 }

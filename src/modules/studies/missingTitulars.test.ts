@@ -35,7 +35,7 @@ describe("carte « X classes sans titulaire »", () => {
   it("sur l'Accueil du Directeur et du Préfet, avec l'écran de désignation déjà en place", () => {
     const portal = readFileSync(new URL("./StudyDirectorPortal.tsx", import.meta.url), "utf8");
     const card = readFileSync(new URL("./MissingTitularsCard.tsx", import.meta.url), "utf8");
-    expect(portal).toContain('{activeTab === "dashboard" && <section className="grid gap-4"><MissingTitularsCard');
+    expect(portal).toContain('{activeTab === "dashboard" && <section className="grid gap-4"><ClassesWithoutTeacherCard schoolId={school.id} refreshToken={refreshToken} /><MissingTitularsCard');
     expect(card).toContain("<TitularChoice");
     expect(card).toContain("data.titularsReady ?");
   });

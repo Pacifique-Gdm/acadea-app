@@ -65,7 +65,7 @@ describe("revue à 320 px : composants", () => {
     for (const chemin of [
       "../modules/students/StudentsModule.tsx", "../modules/biometrics/BiometricStudentsPage.tsx", "../modules/coordination/CoordinationStudents.tsx",
       "../modules/parent/ParentPublishedGradesDrawer.tsx", "../modules/secretary/SecretaryCorrespondenceModule.tsx", "../modules/secretary/SecretaryReportsModule.tsx",
-      "../modules/studies/SchoolCalendarDrawer.tsx", "../modules/studies/StudySchedulesModule.tsx", "../modules/studies/StudyTeachersModule.tsx",
+      "../modules/studies/StudySchedulesModule.tsx", "../modules/studies/StudyTeachersModule.tsx",
       "../modules/teacher/ConsolidatedGradesView.tsx", "../components/discipline/DisciplineAttendanceDrawer.tsx",
       // Petit lot n° 5 (Pacifique) : Élèves, barre au-dessus du tableau à l'horizontale (toujours visible).
     ]) expect(lire(chemin), chemin).toContain(chemin.endsWith("StudentsModule.tsx") ? "<ReliefTable simple barreEnHautALHorizontale>" : "<ReliefTable simple>");

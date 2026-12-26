@@ -122,7 +122,6 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
     for (const [id, scopedSchool, name] of [[yearId, schoolId, "2026-2027"], [otherYearId, schoolId, "2027-2028"], [foreignYearId, foreignSchoolId, "2026-2027"]]) {
       await put(`schoolYears/${id}`, { id, schoolId: scopedSchool, name, status: id === yearId ? "active" : "future", startsAt: id === otherYearId ? "2027-09-01" : "2026-09-01", endsAt: id === otherYearId ? "2028-07-31" : "2027-07-31" });
     }
-    await put(`schoolCalendars/${yearId}`, { schoolId, schoolYearId: yearId, status: "validated", events: [{ id: "legacy-holiday", title: "Congé historique", kind: "holiday", startsAt: "2026-10-16", endsAt: "2026-10-16", origin: "local" }], updatedAt: "2026-10-13T00:00:00Z", updatedBy: accounts.studies.uid });
     for (const account of Object.values(accounts)) {
       await auth.createUser({ uid: account.uid, email: `${account.uid}@local-e2e.invalid`, password });
       await auth.setCustomUserClaims(account.uid, { role: account.role, schoolId });
@@ -144,7 +143,6 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
   });
   test.afterAll(async () => {
     assertLocalOnly();
-    for (const reference of await db.collection(`schoolCalendars/${yearId}/events`).listDocuments()) await reference.delete();
     for (const path of fixturePaths.reverse()) await db.doc(path).delete();
     for (const account of Object.values(accounts)) await auth.deleteUser(account.uid);
     await deleteApp(app);
@@ -532,19 +530,13 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
     }
   });
 
-  test("Calendrier : minuit local, suspension validée et reprise sans rechargement", async ({ browser }) => {
+  test("Accueil Enseignant : minuit local et changement d'année active sans rechargement", async ({ browser }) => {
     const teacher = await contextFor(browser, { time: "2026-10-13T22:59:30Z" });
-    const studies = await contextFor(browser);
     try {
       await login(teacher.page, accounts.teacher);
       await expect(teacher.page.getByText("Aucun cours n'est programmé pour aujourd'hui.", { exact: true })).toBeVisible();
       await teacher.page.clock.fastForward(70_000);
       await expect(teacher.page.getByText("Géographie").first()).toBeVisible();
-      const existingCalendar = await db.doc(`schoolCalendars/${yearId}`).get();
-      await db.doc(`schoolCalendars/${yearId}`).delete();
-      await expect(teacher.page.getByText("Géographie").first()).toBeVisible();
-      await db.doc(`schoolCalendars/${yearId}`).set(existingCalendar.data()!);
-
       await db.doc(`schoolYears/${otherYearId}`).update({ status: "active", startsAt: "2026-09-01", endsAt: "2027-07-31" });
       await expect(teacher.page.getByText("Plusieurs années scolaires couvrent cette date.")).toHaveCount(0);
       await expect(teacher.page.getByText("Géographie").first()).toBeVisible();
@@ -554,58 +546,10 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await db.doc(`schools/${schoolId}`).update({ activeSchoolYearId: yearId });
       await expect(teacher.page.getByText("Géographie").first()).toBeVisible();
       await db.doc(`schoolYears/${otherYearId}`).update({ status: "future", startsAt: "2027-09-01", endsAt: "2028-07-31" });
-
-      await login(studies.page, accounts.studies);
-      await studies.page.getByRole("button", { name: "Menu", exact: true }).last().click();
-      await studies.page.getByRole("button", { name: "Calendrier scolaire" }).click();
-      const calendar = studies.page.getByRole("dialog", { name: "Calendrier scolaire" });
-      await expect(calendar).toBeVisible();
-      await expect(calendar.getByText("Congé historique")).toBeVisible();
-      for (const width of [375, 390, 768, 1440]) {
-        await studies.page.setViewportSize({ width, height: 900 });
-        const [draft, validate] = await Promise.all([calendar.getByRole("button", { name: "Enregistrer le brouillon" }).boundingBox(), calendar.getByRole("button", { name: "Valider pour l’établissement" }).boundingBox()]);
-        expect(draft && validate && Math.abs(draft.width - validate.width)).toBeLessThanOrEqual(1);
-        expect(await studies.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
-      }
-      await calendar.getByRole("button", { name: "Ajouter un événement" }).click();
-      await calendar.getByRole("textbox", { name: "Titre de l’événement" }).fill("Suspension locale contrôlée");
-      await calendar.getByRole("combobox", { name: "Type d’événement" }).selectOption("meeting");
-      await expect(calendar.getByRole("checkbox", { name: "Suspendre les cours pendant cet événement" })).not.toBeChecked();
-      await calendar.getByRole("combobox", { name: "Type d’événement" }).selectOption("suspension");
-      await calendar.locator('input[type="date"]').nth(0).fill("2026-10-14");
-      await calendar.locator('input[type="date"]').nth(1).fill("2026-10-14");
-      await expect(calendar.getByRole("checkbox", { name: "Suspendre les cours pendant cet événement" })).toBeChecked();
-      for (const width of [375, 390, 768, 1440]) {
-        await studies.page.setViewportSize({ width, height: 900 });
-        const [add, cancel] = await Promise.all([calendar.getByRole("button", { name: "Ajouter à la liste" }).boundingBox(), calendar.getByRole("button", { name: "Annuler" }).boundingBox()]);
-        expect(add && cancel && Math.abs(add.width - cancel.width)).toBeLessThanOrEqual(1);
-        expect(await studies.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
-      }
-      await calendar.getByRole("button", { name: "Ajouter à la liste" }).click();
-      await calendar.getByRole("button", { name: "Enregistrer le brouillon" }).click();
-      await expect(teacher.page.getByText("Suspendu", { exact: true })).toHaveCount(0);
-      await expect(teacher.page.getByText("Géographie").first()).toBeVisible();
-      studies.page.once("dialog", (dialog) => void dialog.accept());
-      await calendar.getByRole("button", { name: "Valider pour l’établissement" }).click();
-      await expect(teacher.page.getByText("Suspendu", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
-      await expect(teacher.page.getByText("Prochain cours le", { exact: false })).toBeVisible();
-
-      studies.page.once("dialog", (dialog) => void dialog.accept());
-      await calendar.getByText("Suspension locale contrôlée").locator("..").getByRole("button", { name: "Supprimer" }).click();
-      studies.page.once("dialog", (dialog) => void dialog.accept());
-      await calendar.getByRole("button", { name: "Valider pour l’établissement" }).click();
-      await expect(teacher.page.getByText("Géographie").first()).toBeVisible({ timeout: 15_000 });
-      await expect(teacher.page.getByText("Suspendu", { exact: true })).toHaveCount(0);
-      const migrated = await db.collection(`schoolCalendars/${yearId}/events`).get();
-      expect(migrated.docs.map((item) => item.id)).toEqual(["legacy-holiday"]);
-      expect((await db.doc(`schoolCalendars/${yearId}`).get()).data()).not.toHaveProperty("events");
-      await fit(studies.page);
       await fit(teacher.page);
       expect(teacher.remote).toEqual([]);
-      expect(studies.remote).toEqual([]);
     } finally {
       await teacher.context.close();
-      await studies.context.close();
     }
   });
 

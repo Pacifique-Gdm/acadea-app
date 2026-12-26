@@ -4,7 +4,7 @@
 // Retiré : création d'enseignant, publication des cotes, périodes, écriture du calendrier, demandes d'indisponibilité.
 // AUCUN accès à l'argent de l'école. Rechargement par la flèche ronde de l'en-tête (pas de bouton « Actualiser »).
 import { useState, type ReactNode } from "react";
-import { BookOpen, BookOpenCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Clock, GraduationCap, MessageSquare, Library, UserX, Users } from "lucide-react";
+import { BookOpen, BookOpenCheck, CalendarRange, ClipboardCheck, ClipboardList, Clock, GraduationCap, MessageSquare, Library, UserX, Users } from "lucide-react";
 import { AdminDrawer, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
@@ -15,14 +15,15 @@ import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { MessagesModule } from "../messages/MessagesModule";
 import { PublishedTimetableReadOnly } from "../studies/PublishedTimetableReadOnly";
-import { AdvisorCalendarContent, AdvisorGradesContent, AdvisorStudentsContent, AdvisorTeachersContent, sectionsNote } from "./AdvisorContents";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { AdvisorGradesContent, AdvisorStudentsContent, AdvisorTeachersContent, sectionsNote } from "./AdvisorContents";
 import { ClassVisitsContent } from "./ClassVisitsContent";
 import { NO_TEACHER_IN_SECTION } from "../studies/studyDashboardScope";
 import { useAdvisorData, type AdvisorOverview, type ClassVisit } from "./advisorService";
 import { pedagogicalAdvisorTabs, type PedagogicalAdvisorTab } from "./advisorNavigation";
 import { Notice } from "../../components/ui/Notice";
 
-type MenuDrawer = "students" | "grades" | "library" | "messages" | "calendar" | "school-years" | null;
+type MenuDrawer = "students" | "grades" | "library" | "messages" | "school-years" | null;
 
 export function PedagogicalAdvisorPortal({ user, school, year, appData, updateData, createId, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void; createId: (prefix: string) => string; renderHeader: () => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<PedagogicalAdvisorTab>("dashboard");
@@ -55,8 +56,8 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "schedules" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Horaires</h1><p className="text-sm text-slate-600">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="pedagogical_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
-      roleFamily("ecole", "Calendrier et années scolaires.", [
-        { key: "calendar", title: "Calendrier scolaire", description: "Jours de cours, congés et événements.", icon: CalendarDays, onOpen: () => setDrawer("calendar") },
+      roleFamily("ecole", "Vacances, congés et années scolaires.", [
+        schoolLeaveTool(school),
         { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
       ]),
       roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
@@ -75,7 +76,6 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
   {drawer === "grades" && <AdminDrawer title="Cotes (lecture)" closeLabel="Fermer les cotes" onClose={close}><AdvisorGradesContent scope={scope} /></AdminDrawer>}
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={close} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={close}><MessagesModule user={user} data={appData} yearData={{ parents: [], students: [], messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}
-  {drawer === "calendar" && <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={close}><AdvisorCalendarContent user={user} school={school} year={year} /></AdminDrawer>}
   {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={close} />}
   <MobileBottomNavigation ariaLabel="Navigation Conseiller pédagogique" items={pedagogicalAdvisorTabs} activeId={activeTab} onSelect={setActiveTab} maxWidthClass="max-w-3xl" />
   </div>;

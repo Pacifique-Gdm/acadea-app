@@ -27,7 +27,8 @@ const toolsByFamily: Record<string, string[]> = {
   ecole: ["Horaire publié", "Empreintes et Cartes", "Année scolaire", "Passage d&#x27;année", "Paramètres école"],
   // 19/12/2026 (lot 2 présence, maquette P3 validée par Pacifique) : « Fiche de présence » ajoutée après « Personnels ».
   // 25/12/2026 (maquette acceptée par Pacifique) : « Horaires du personnel » ajouté après la fiche.
-  personnes: ["Personnels", "Fiche de présence", "Horaires du personnel", "Parents / Tuteurs", "Fiches médicales"],
+  // 25/12/2026 (maquette acceptée par Pacifique) : « Vacances et congés » ajouté après « Horaires du personnel ».
+  personnes: ["Personnels", "Fiche de présence", "Horaires du personnel", "Vacances et congés", "Parents / Tuteurs", "Fiches médicales"],
   argent: ["Cas sociaux et prises en charge", "Rapport financier", "Types de frais", "Répartition des frais"],
   pedagogie: ["Fiches de visite", "Notes de suivi (orientation)", "Bibliothèque"],
   communication: ["Valves", "Historique"],
@@ -36,9 +37,9 @@ const toolsByFamily: Record<string, string[]> = {
 
 describe("Menu de l'Administrateur rangé par familles (9/12/2026)", () => {
   const markup = renderMenu("school_admin");
-  it("montre la recherche et « 23 outils dans 6 familles »", () => {
+  it("montre la recherche et « 24 outils dans 6 familles »", () => {
     expect(markup).toContain('placeholder="Rechercher un outil…"');
-    expect(markup).toContain("23 outils dans 6 familles");
+    expect(markup).toContain("24 outils dans 6 familles");
   });
   it("range les 6 familles dans l'ordre, fermées au départ", () => {
     const positions = familyOrder.map((title) => markup.indexOf(`>${title}</span>`));

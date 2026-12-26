@@ -85,7 +85,6 @@ describe("autres écrans", () => {
     const html = renderToStaticMarkup(createElement(YearScreen, { user: { id: "u", role: "school_admin" } as AppUser, years: [year], activeYearId: "y", onSelect: none, onLogout: none, onCreate: none, createId: () => "x", currency: "USD" }));
     expect(html).toMatch(/01\/09\/2026 au 31\/07\/2027/);
     expect(read("modules/menu/MenuModule.tsx")).toContain("{historyDay(year.startsAt)} au {historyDay(year.endsAt)}");
-    expect(read("modules/studies/SchoolCalendarDrawer.tsx")).toContain('{historyDay(year.startsAt) || "non définie"} — {historyDay(year.endsAt) || "non définie"}');
     expect(coordinationYearPeriod({ ...year, name: "" })).toEqual({ value: "dates:2026-09-01:2027-07-31", label: "01/09/2026 – 31/07/2027" });
   });
 
