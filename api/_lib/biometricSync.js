@@ -17,7 +17,7 @@ import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
-import { sendAbsenceNotices } from "./studentPresence.js";
+import { sendAbsenceNotices, sendLateNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
@@ -390,6 +390,14 @@ function keyMatches(storedHash, key) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+const LATE_NOTICE_MS = 5_000;
+/** Attend ce travail, mais jamais plus longtemps que `ms`. */
+function within(ms, work) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Délai dépassé.")), ms); });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
 /** Le réglage du terminal (lu par Acadéa Sync) correspond-il au réglage du Super admin ? */
 function terminalModeMatchesRule(terminalVerifyMode, rule) {
   if (!terminalVerifyMode) return true;
@@ -472,6 +480,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     return sectionsCache.get(userId);
   };
   const seenInBatch = new Set();
+  // Élèves en retard de cet envoi : leurs parents sont prévenus une fois tous les passages traités.
+  const lateArrivals = [];
 
   async function resolvePerson(number) {
     if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
@@ -536,7 +546,11 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
 
     const result = await db.runTransaction(async (transaction) => {
       const prior = await transaction.get(passageRef);
-      if (prior.exists) return "duplicate";
+      if (prior.exists) {
+        // Envoi coupé après l'enregistrement : l'avis de retard n'est peut-être pas parti (jamais deux fois, il a sa trace).
+        const known = prior.data();
+        return known.personType === "student" && known.outcome === "late" && known.attendanceWritten ? "duplicate+late" : "duplicate";
+      }
       let attendanceRef = null;
       let attendancePrior = null;
       // Horloge douteuse : le jour n'est pas sûr, « premier passage » et « dernier passage » de la personne ne bougent pas.
@@ -569,7 +583,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
       }
       return attendanceWritten ? "saved+attendance" : "saved";
     });
-    if (result === "duplicate") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
+    if (status === "late" && person?.type === "student" && (result === "saved+attendance" || result === "duplicate+late")) lateArrivals.push({ studentId: person.id, date: time.localDate });
+    if (result === "duplicate" || result === "duplicate+late") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
     summary.saved += 1;
     if (result === "saved+attendance") summary.attendanceWritten += 1;
     if (outcome === "to_check") summary.toCheck += 1;
@@ -601,6 +616,9 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
+  // Retard : le parent est prévenu tout de suite. Ni un échec ni une lenteur (5 secondes au plus) ne gêne la réponse au terminal.
+  if (lateArrivals.length) await within(LATE_NOTICE_MS, sendLateNotices({ db, schoolId, school, schoolYearId, arrivals: lateArrivals, nowMs }))
+    .catch((error) => console.error("Messages de retard non envoyés.", error instanceof Error ? error.message : error));
   // Fin d'une vacation : messages d'absence aux parents. Un problème ici ne gêne jamais la réception du terminal.
   if (report?.ok && hours) await sendAbsenceNotices({ db, schoolId, school, schoolYearId, ...hours, settings, pauses, nowMs })
     .catch((error) => console.error("Messages d'absence non envoyés.", error instanceof Error ? error.message : error));

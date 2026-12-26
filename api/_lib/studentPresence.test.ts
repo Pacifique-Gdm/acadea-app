@@ -123,6 +123,21 @@ describe("Messages d'absence aux parents", () => {
     expect(await store({ "biometricPersonNumbers/mat": { schoolId: "a", personType: "student", personId: "mat", number: "12" } }).send(at("12:40"))).toEqual([]);
     expect(await store({ "parents/par-mat": { schoolId: "a", studentIds: ["autre"] } }).send(at("12:40"))).toEqual([]);
   });
+  it("retard au terminal : la fin de la vacation n'envoie rien, le message part dès le passage", async () => {
+    const { send } = store({ ...record("mat", "late", "biometric"), "biometricPassages/2": passage("mat", "08:10", { outcome: "late" }) });
+    expect(await send(at("12:40"))).toEqual([]);
+    expect(await send(at("00:20", "2026-12-16"))).toEqual(["soir"]);
+  });
+  it("1.4 — le retard est à part : il n'empêche pas d'annoncer une absence notée ensuite à la main", async () => {
+    const late = { [`notifications/notif-late-attendance__a__y__mat__${DAY}`]: { schoolId: "a", studentId: "mat", type: "attendance", event: "student_late" } };
+    const { rows, send } = store({ ...late, ...record("mat", "absent") });
+    expect(await send(at("12:40"))).toEqual(["mat", "mat"]);
+    expect(rows.get(`notifications/notif-attendance__a__y__mat__${DAY}`)).toMatchObject({ event: "student_absent" });
+  });
+  it("absence : école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
+    expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual([]);
+    expect(await store({ "biometricPassages/1": {} }).send(at("17:10"))).toEqual([]);
+  });
   it("présence manuelle : « Présent » n'envoie rien ; « Absent » attend la fin de la vacation, avec sa fiche", async () => {
     expect(await store(record("mat", "present")).send(at("12:40"))).toEqual([]);
     const { rows, send, db } = store(record("mat", "absent"));

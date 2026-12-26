@@ -52,12 +52,13 @@ describe("présence locale transactionnelle", () => {
     expect([...rows.keys()].filter((key) => key.startsWith("auditLogs/"))).toHaveLength(1);
   });
 
-  it("présence manuelle sans retard (25/12/2026) : un « retard » gardé d'avant est enregistré « présent », message en français", async () => {
+  it("1.3 — présence manuelle sans retard (25/12/2026) : un « retard » gardé d'avant est enregistré « présent », message en français", async () => {
     const { db, rows } = fixture();
     await syncOfflineAttendance({ db, caller, body: { ...body, status: "late" } });
     expect([...rows.entries()].find(([key]) => key.startsWith("attendance/"))![1]).toMatchObject({ status: "present", source: "manual" });
     const notice = [...rows.entries()].find(([key]) => key.startsWith("notifications/"))![1];
     expect(notice.event).toBeUndefined();
+    expect([...rows.keys()].filter((key) => key.startsWith("notifications/notif-late-"))).toEqual([]);
     expect(notice.body).toMatch(/a été noté présent le \d{2}\/\d{2}\/\d{4}\.$/);
   });
 

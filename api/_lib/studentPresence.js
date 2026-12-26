@@ -2,7 +2,7 @@
 // élève et chaque jour, et les messages d'absence aux parents. « Absent » seulement à la fin de sa vacation, quand le terminal a
 // tout envoyé. Les états sont calculés à la lecture : aucune présence n'est créée ni changée ici.
 import { resolveDeskActor, resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
-import { absenceCountedOn } from "./attendanceConnection.js";
+import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { addDays, schoolToday } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, studentClass, studentSection } from "./presenceDay.js";
 import { classDay } from "./presenceRules.js";
@@ -70,7 +70,7 @@ export async function readStudentPresence({ db, caller, body, nowMs = Date.now()
 }
 
 // ---------------------------------------------------------------------------
-// Messages d'absence aux parents.
+// Messages aux parents (Pacifique, 25 et 26/12/2026) : retard dès le passage au terminal ; absence à la fin de la vacation.
 // ---------------------------------------------------------------------------
 const instantOf = (date, time, timeZone) => {
   const [year, month, day] = date.split("-").map(Number), [hour, minute] = time.split(":").map(Number);
@@ -84,20 +84,24 @@ const dayText = (date) => date.split("-").reverse().join("/");
 const part = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 const recordIdOf = (schoolId, yearId, studentId, date) => `attendance__${[schoolId, yearId, studentId, date].map(part).join("__")}`;
 
-/** Écrit les messages dus, un seul par élève et par jour, au parent lié seulement. manual : l'absence notée à la main (avec sa fiche). */
+/**
+ * Écrit les messages dus, au parent lié seulement : une absence au plus par élève et par jour, et un retard au plus. Le retard est
+ * à part (Pacifique, 26/12/2026) : il n'empêche jamais d'annoncer une absence notée ensuite. manual : l'absence notée à la main
+ * (avec sa fiche) ; late : l'arrivée en retard au terminal (avec sa fiche).
+ */
 async function writeNotices({ db, schoolId, yearId, date, rows, nowIso }) {
   const ready = [];
-  for (const group of chunks(rows, 50)) ready.push(...(await Promise.all(group.map(async ({ student, manual, end }) => {
+  for (const group of chunks(rows, 50)) ready.push(...(await Promise.all(group.map(async ({ student, manual, late, time, end }) => {
     if (typeof student.parentId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(student.parentId)) return null;
-    const recordId = recordIdOf(schoolId, yearId, student.id, date), ids = [`notif-${recordId}`, `notif-absence-${recordId}`];
+    const recordId = recordIdOf(schoolId, yearId, student.id, date), ids = late ? [`notif-late-${recordId}`] : [`notif-${recordId}`, `notif-absence-${recordId}`];
     const [parent, ...known] = await Promise.all([db.doc(`parents/${student.parentId}`).get(), ...ids.map((id) => db.doc(`notifications/${id}`).get())]);
     if (known.some((item) => item.exists) || !parent.exists || parent.data().schoolId !== schoolId || !parent.data().studentIds?.includes(student.id)) return null;
-    const studentName = fullName(student), agreed = student.sexe === "F" ? "e" : "", id = ids[manual ? 0 : 1];
+    const studentName = fullName(student), agreed = student.sexe === "F" ? "e" : "", id = ids[manual || late ? 0 : 1];
     return { id, schoolId, schoolYearId: yearId, recipientRole: "parent", parentId: student.parentId, studentId: student.id, studentName, type: "attendance",
-      // L'alerte du téléphone relit la fiche de présence : elle n'existe que pour une absence notée à la main.
-      ...(manual ? { module: "attendance", event: "student_absent", attendanceId: recordId } : {}),
-      title: manual ? "Présence enregistrée" : "Absence", createdAt: nowIso, read: false,
-      body: manual ? `Votre enfant ${studentName} a été noté${agreed} absent${agreed} le ${dayText(date)}.`
+      // L'alerte du téléphone relit la fiche de présence : elle n'existe que pour un retard ou une absence notée à la main.
+      ...(manual || late ? { module: "attendance", event: late ? "student_late" : "student_absent", attendanceId: recordId } : {}), ...(late ? { attendanceDate: date, arrivalTime: time } : {}),
+      title: manual ? "Présence enregistrée" : late ? "Retard" : "Absence", createdAt: nowIso, read: false,
+      body: late ? `Votre enfant ${studentName} est arrivé${agreed} en retard à l'école le ${dayText(date)} à ${time.replace(":", " h ")}.` : manual ? `Votre enfant ${studentName} a été noté${agreed} absent${agreed} le ${dayText(date)}.`
         : `Votre enfant ${studentName} n'est pas arrivé${agreed} à l'école le ${dayText(date)} (cours terminés à ${end.replace(":", " h ")}).` };
   }))).filter(Boolean));
   for (const group of chunks(ready, 400)) {
@@ -108,6 +112,7 @@ async function writeNotices({ db, schoolId, yearId, date, rows, nowIso }) {
   return ready.length;
 }
 
+const isTerminalLate = (record) => record?.source === "biometric" && record.status === "late";
 const isManualAbsence = (record) => record?.source === "manual" && record.status === "absent";
 
 /**
@@ -137,6 +142,28 @@ export async function requestManualAbsenceNotices({ db, caller, body, nowMs = Da
   if (schoolYearId !== actor.school.activeSchoolYearId || typeof date !== "string" || !DATE.test(date) || !Array.isArray(studentIds) || !studentIds.length || studentIds.length > 500
     || studentIds.some((id) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(id))) throw refuse(400, "invalid-argument", "Demande invalide.");
   return sendManualAbsenceNotices({ db, schoolId, school: actor.school, schoolYearId, date, studentIds, nowMs, covers: (student) => actor.coversStudent(student) });
+}
+
+/**
+ * Retards, dès la réception des passages (26/12/2026) : à appeler une fois TOUT l'envoi traité, car un passage plus tôt du même
+ * envoi peut mettre l'élève à l'heure. La fiche de présence est relue : elle a le dernier mot. École coupée : le message part à
+ * la reprise avec la date du retard, trois jours au plus. Pause et jour sans cours : le passage n'est jamais « en retard ».
+ */
+export async function sendLateNotices({ db, schoolId, school, schoolYearId, arrivals, nowMs = Date.now() }) {
+  const timeZone = resolveSchoolTimeZone(school.timeZone), today = schoolToday(nowMs, timeZone), byDate = new Map();
+  for (const { studentId, date } of arrivals) if (date >= addDays(today, -DAYS_BACK) && date <= today) byDate.set(date, (byDate.get(date) ?? new Set()).add(studentId));
+  if (!byDate.size) return { sent: 0 };
+  const connection = await readAttendanceConnection({ db, schoolId, timeZone });
+  const hour = new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const sent = await Promise.all([...byDate].filter(([date]) => absenceCountedOn(connection, date)).map(async ([date, studentIds]) => {
+    const rows = (await Promise.all([...studentIds].map(async (id) => {
+      const [student, record] = await Promise.all([db.doc(`students/${id}`).get(), db.doc(`attendance/${recordIdOf(schoolId, schoolYearId, id, date)}`).get()]);
+      if (!student.exists || student.data().schoolId !== schoolId || !record.exists || !isTerminalLate(record.data())) return null;
+      return { student: { ...student.data(), id }, late: true, time: hour.format(new Date(record.data().recordedAt)) };
+    }))).filter(Boolean);
+    return writeNotices({ db, schoolId, yearId: schoolYearId, date, rows, nowIso: new Date(nowMs).toISOString() });
+  }));
+  return { sent: sent.reduce((total, count) => total + count, 0) };
 }
 
 const noticesPath = (schoolId) => `${TERMINAL_COVERAGE}/absence-notices__${part(schoolId)}`;
