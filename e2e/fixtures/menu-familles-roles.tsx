@@ -13,6 +13,8 @@ import { OrientationAdvisorPortal } from "../../src/modules/advisors/Orientation
 import { CoordinationMenu } from "../../src/modules/coordination/CoordinationMenu";
 import { PublishedTimetableDrawerEntry } from "../../src/modules/studies/PublishedTimetableReadOnly";
 import type { AppData, AppUser, Coordination, School, SchoolYear } from "../../src/types";
+import { PersonnelPayrollHistory } from "../../src/components/personnel/PersonnelPayrollHistory";
+import { signInAnonymously } from "firebase/auth";
 import { auth } from "../../src/firebase";
 import "../../src/styles.css";
 
@@ -33,6 +35,7 @@ const banner = () => null;
 const tabButton = (onClick: () => void) => <nav className="fixed inset-x-0 bottom-0 border-t bg-white p-2"><button type="button" data-fixture-menu onClick={onClick}>Menu</button></nav>;
 
 function Fixture() {
+  if (params.get("ecran") === "paie") return <main className="p-3"><PersonnelPayrollHistory schools={[school]} allowEdit /></main>;
   if (role === "teacher") return <TeacherPortal user={user} school={school} year={year} appData={data} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "pedagogical_advisor") return <PedagogicalAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "orientation_advisor") return <OrientationAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
@@ -60,4 +63,7 @@ function Fixture() {
   </div>;
 }
 
-createRoot(document.getElementById("root")!).render(<Fixture />);
+const show = () => createRoot(document.getElementById("root")!).render(<Fixture />);
+// ?connecte=1 (26/12/2026) : compte anonyme de l'émulateur local, connecté avant le premier affichage ; l'essai répond à la place du serveur.
+if (params.has("connecte") && auth?.emulatorConfig) void signInAnonymously(auth).then(show);
+else show();

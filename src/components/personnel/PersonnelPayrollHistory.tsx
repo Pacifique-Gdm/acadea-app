@@ -4,6 +4,7 @@ import { MoneyInput, LoadingSkeleton } from "../ui";
 import { listPayrollHistoryPage, updatePersonnelPayment, type PayrollHistoryCursor, type PayrollHistoryEntry } from "../../services/personnelPayroll";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
+import { historyDay } from "../../utils/auditLabels";
 import { payrollJobTitleText } from "../../utils/roleLabels";
 import type { School } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
@@ -119,7 +120,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
       <div className="grid min-w-0 gap-1 break-words">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {payment.beneficiaryName || "Bénéficiaire non renseigné"}</strong>
         <span data-texte>École : {schools.find((school) => school.id === payment.schoolId)?.name ?? payment.schoolId}</span>
-        <span data-texte-non>Net payé : {typeof payment.netPaid === "number" ? formatCurrencyMoney(payment.netPaid, payment.currency) : "Non renseigné"} · Date : {payment.paidAt || "Non renseignée"}</span>
+        <span data-texte-non>Net payé : {typeof payment.netPaid === "number" ? formatCurrencyMoney(payment.netPaid, payment.currency) : "Non renseigné"} · Date : {historyDay(payment.paidAt) || "Non renseignée"}</span>
         <span data-texte-non>Période : {payment.periodMonth && payment.periodYear ? `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}` : "Non renseignée"} · Référence : {payment.reference || "Non renseignée"}</span>
       </div>
       <ButtonBar className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2">

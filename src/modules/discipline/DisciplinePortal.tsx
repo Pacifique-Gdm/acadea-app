@@ -11,7 +11,7 @@ import { DisciplineStatus } from "../../components/discipline/DisciplineStatus";
 import { NewSanctionDrawer } from "../../components/discipline/NewSanctionDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { AdminDrawer } from "../../components/ui";
-import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
@@ -177,7 +177,7 @@ export function DisciplinePortal({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newSanctionOpen, setNewSanctionOpen] = useState(false);
   const [presenceDeskOpen, setPresenceDeskOpen] = useState(false);
-  const feeAllocationVisible = useFeeAllocationVisible(user);
+  const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeDisciplineTab === "menu");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(false);
@@ -757,7 +757,7 @@ export function DisciplinePortal({
         {activeDisciplineTab === "children" && <StaffChildrenContent school={school} />}
         {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
         {activeDisciplineTab === "menu" && (
-          <RoleMenuFamilies role="discipline_director" onLogout={onLogout} families={[
+          <RoleMenuFamilies role="discipline_director" onLogout={onLogout} ready={menuReady} families={[
             roleFamily("ecole", "Horaire, présences et années scolaires.", [
               ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
               // Lot 2 présence (maquette P2a validée par Pacifique) : élèves de SES sections seulement.

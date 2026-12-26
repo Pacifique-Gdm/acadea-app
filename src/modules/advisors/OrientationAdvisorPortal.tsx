@@ -10,7 +10,7 @@ import { PushNotificationSettings } from "../../components/notifications/PushNot
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { MessagesModule } from "../messages/MessagesModule";
@@ -60,7 +60,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   // Chiffre absent : sphère d'attente pendant la lecture, « — » si la lecture a échoué.
   const notesMissing = notes.error ? "—" : undefined;
   const close = () => setDrawer(null);
-  const feeAllocationVisible = useFeeAllocationVisible(user);
+  const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeTab === "menu");
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} load="Les notes de suivi n'ont pas pu être chargées" />
@@ -79,7 +79,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
-    {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
+    {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} ready={menuReady} top={<PushNotificationSettings user={user} />} families={[
       roleFamily("ecole", "Vacances, congés et années scolaires.", [
         schoolLeaveTool(school),
         { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },

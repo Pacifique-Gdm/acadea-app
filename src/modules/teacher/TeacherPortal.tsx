@@ -17,7 +17,7 @@ import { TeacherStudentsDrawer } from "./TeacherStudentsDrawer";
 import { GradeValidationContent } from "../studies/GradeValidationContent";
 import { teacherClassScopeLabel } from "./teacherCourseLabels";
 import { LibraryDrawer } from "../library/LibraryDrawer";
-import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { schoolWeekDate } from "../../../api/_lib/teacherAway.js";
 import { schoolCivilDate } from "../../utils/schoolCivilDate";
 import { useSchoolLeave } from "../leave/useSchoolLeave";
@@ -82,7 +82,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const next = useMemo(() => teacherNextAvailableCourse(canShowCourses ? data.entries : [], periods, now, school.timeZone, Boolean(data.activeTimetable), away, data.classes), [canShowCourses, data.entries, periods, now, school.timeZone, data.activeTimetable, away, data.classes]);
   // Lot 26b : le Menu reste toujours affiché ; seuls les boutons liés au profil pédagogique attendent.
   const menuProfile = teacherMenuProfileState(data);
-  const feeAllocationVisible = useFeeAllocationVisible(user);
+  const { ready: menuReady, visible: feeAllocationVisible } = useFeeAllocationMenu(user, activeTab === "menu");
   const label = (items: Array<{ id: string; name: string }>, id: string, fallback: string) => items.find((item) => item.id === id)?.name ?? fallback;
   const classLabel = (classId: string, assignmentId: string) => { const name = label(data.classes, classId, "Classe non renseignée"); const assignment = data.assignments.find((item) => item.id === assignmentId); return assignment ? teacherClassScopeLabel(name, assignment, data.classes) : name; };
   const periodLabel = (id: string) => { const period = periods.find((item) => item.id === id); return period ? `${period.label} · ${period.startTime}–${period.endTime}` : "Période indisponible"; };
@@ -112,7 +112,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {!data.loading && data.teacher && activeTab === "schedule" && <section className="grid gap-4" data-active-schedule-id={data.activeTimetable?.id ?? "none"}><div><h1 className="text-2xl font-bold text-ink">Mon horaire</h1><p className="text-sm text-slate-600">Horaire publié actif, en lecture seule.{data.activeTimetable ? ` Version ${data.activeTimetable.version}.` : ""}</p></div><FormPanel title="">{data.entries.length === 0 ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="grid gap-4">{orderedStudyDays.map((day) => { const entries = teacherEntriesForDay(data.entries, periods, day); if (!entries.length) return null; return <section key={day} className="rounded border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-ink">{studyDayLabels[day]}</h2><div className="mt-3 grid gap-2">{entries.map(courseCard)}</div></section>; })}</div>}</FormPanel></section>}
     {activeTab === "children" && <StaffChildrenContent school={school} />}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils ; ceux liés au profil pédagogique restent grisés tant qu'il n'est pas prêt. */}
-    {activeTab === "menu" && <RoleMenuFamilies role="teacher" onLogout={onLogout} top={<PushNotificationSettings user={user} />}
+    {activeTab === "menu" && <RoleMenuFamilies role="teacher" onLogout={onLogout} ready={menuReady} top={<PushNotificationSettings user={user} />}
       notices={!menuProfile.ready && !data.loading && <Notice tone="wait" role="status">{menuProfile.message}</Notice>}
       families={[
         roleFamily("ecole", "Années scolaires de l’établissement.", [

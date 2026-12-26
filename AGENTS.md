@@ -88,6 +88,18 @@ Pour tout petit lot d'affichage (aucun montant, aucune règle de la base) :
 7. Tout AUTRE petit défaut vu : noté dans la PASSATION (« Petit lot groupé — défauts en attente ») pour le lot suivant, pas corrigé ; mise en ligne quand même. Seules exceptions qui bloquent : un montant faux, ou une donnée visible par quelqu'un qui ne devrait pas la voir.
 8. Rapport court : ce qui change, version vérifiée, commande de retour arrière ; PASSATION mise à jour aux deux endroits.
 
+## Pas de blocage technique (règle permanente de Pacifique, 25/12/2026)
+
+Pour la session mère, les sous-sessions et Acadéa Sync.
+
+1. Un blocage technique qui n'est pas une vraie erreur du code (images GitHub qui n'arrivent pas, téléchargement, serveur lent, outil muet) : 15 minutes d'attente au maximum, puis plan B, sans attendre un message de Pacifique.
+2. Plan B des captures : la version va d'abord sur le SITE D'ESSAI ; la mère y prend et regarde les captures finales (320, 390, ordinateur, chaque rôle concerné). Si elles sont bonnes et les contrôles verts, elle met sur le vrai site. Le compte rendu dit que les captures viennent du site d'essai.
+3. Sans plan B possible : passer à une autre tâche et revenir plus tard ; ne jamais attendre sans rien faire.
+4. La qualité ne baisse jamais : contrôles verts, captures regardées, rien qui dépasse à 320, tout en français.
+5. Demandent toujours le oui de Pacifique : vraies données, argent, firestore.rules, terminal, désinstallation, redémarrage du PC, réglage de Windows, achats.
+
+Après chaque mise en ligne, une ligne : version, heure, « plan B utilisé » ou non.
+
 ## Textes justifiés (règle permanente de Pacifique, 25/12/2026)
 
 - Tout texte de DEUX LIGNES OU PLUS est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.
