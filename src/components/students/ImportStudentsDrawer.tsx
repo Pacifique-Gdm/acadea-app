@@ -159,10 +159,10 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
       <p className="note-titre">Remplissez le modèle Excel Acadéa, puis choisissez-le : rien n'est enregistré avant que vous ayez vu l'aperçu.</p>
       <Step number={1} title="Télécharger le modèle">
         <button type="button" className="secondary-button w-full justify-center sm:w-auto" onClick={onTemplate} disabled={busy}>Télécharger le modèle Excel</button>
-        <p className="text-[13px] text-slate-600">Modèle Excel Acadéa · il contient la liste des classes de votre école.</p>
+        <p className="note-titre">Modèle Excel Acadéa · il contient la liste des classes de votre école.</p>
       </Step>
       <Step number={2} title="Remplir une ligne par élève">
-        <p className="text-[13px] text-slate-600">Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement.</p>
+        <p className="note-titre">Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement.</p>
       </Step>
       <Step number={3} title="Choisir le fichier rempli">
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-dashed border-slate-300 p-3">

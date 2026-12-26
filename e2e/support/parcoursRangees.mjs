@@ -110,7 +110,7 @@ export async function parcourirRangees(p) {
     for (const label of path) { if (JETON.test(label)) { st = await agir(label).catch(() => null); if (!st) return null; continue; } let f = st.buttons.find((b) => b.label === label); for (let i = 0; !f && i < 6; i++) { await page.waitForTimeout(400); st = await settle(); f = st.buttons.find((b) => b.label === label); } if (!f) return reload ? null : replay(tab, path, true); await press(f.id); st = await settle(); } return st; }
   const same = (a, b) => a.layers.join('>') === b.layers.join('>') && a.heads === b.heads, done = new Set();
   async function explore(tab, path, start) {
-    await record(tab, path, start); if (path.length >= 5) return; let st = start;
+    await record(tab, path, start); if (path.length >= (p.profondeur ?? 5)) return; let st = start;
     for (const { label, genre } of start.buttons) {
       if (late()) return; const place = /^(Fiche de l'école|Actualiser|Messagerie|Notifications)$/.test(label) && !start.layers.length ? label : `${tab}|${start.layers.join('>')}|${genre}`; if (done.has(place) || !label) continue; done.add(place); if (NEVER.test(label)) { skipped.add([tab, ...path, label].join(' > ')); continue; }
       const layer = (start.layers.at(-1) ?? '').toLowerCase(), verb = label.split(' ')[0].toLowerCase();
@@ -128,7 +128,7 @@ export async function parcourirRangees(p) {
         if (/^Afficher cette année/.test(label)) { await open(); next = await settle(); }
       } st = next;
     }
-    if (path.some((x) => JETON.test(x))) return; // une seule action de champ par chemin
+    if (p.sansChamps || path.some((x) => JETON.test(x))) return; // une seule action de champ par chemin
     let au = same(st, start) ? st : await replay(tab, path).catch(() => null); if (!au) return;
     for (const jeton of await champs()) { if (late()) return; const place = `${tab}|${start.layers.join('>')}|${start.heads}|${jeton}`; if (done.has(place)) continue; done.add(place); step = [tab, ...path, jeton].join(' > ');
       const vu = await replay(tab, [...path, jeton]).catch(() => null); if (!vu) { notes.push(`Champ non rejoint : ${step}`); continue; } await explore(tab, [...path, jeton], vu); if (/Année/.test(start.layers.at(-1) ?? '')) await open(); }

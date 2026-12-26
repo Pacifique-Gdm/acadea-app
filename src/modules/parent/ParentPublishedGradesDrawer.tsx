@@ -52,7 +52,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
     {(loading || reading) && <LoadingSkeleton label="Chargement des cotes publiées…" shape="rows" />}
     {!loading && !selected && !reading && children.length === 0 && !error && <p className="rounded bg-slate-50 p-4 text-sm text-slate-700">Aucune fiche de cotes disponible.<br /><br />Les fiches consolidées de vos enfants apparaîtront ici dès leur publication par la direction des études.</p>}
     {!selected && <div className="grid gap-3">{children.map((child) => <article key={child.studentId} className="grid gap-2 rounded border bg-white p-4">
-      <h3>{child.studentName}</h3><p className="note-titre">{child.className} · {year.name}</p>
+      <div><h3>{child.studentName}</h3><p className="note-titre">{child.className} · {year.name}</p></div>
       <p className="text-sm">{child.publications.map((item) => gradingSlotLabels[item.slot]).join(" · ")}</p>
       <div className="grid gap-2">{child.publications.map((item) => <button key={item.slot} type="button" className="primary-button w-full justify-center" onClick={() => { direct.current = false; void open(child.studentId, item.slot); }}>Consulter les cotes — {gradingSlotLabels[item.slot]}</button>)}</div>
     </article>)}</div>}

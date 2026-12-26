@@ -70,8 +70,8 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
       const published = status?.publication;
       return <article key={item.id} className="grid min-w-0 content-between gap-3 rounded border border-slate-200 bg-white p-4">
         <div className="grid min-w-0 gap-1">
-          <h3>{item.name}</h3>
-          {item.option && <p className="note-titre">Option : {schoolOptionDisplayName(school, item.option)}</p>}
+          <div><h3>{item.name}</h3>
+          {item.option && <p className="note-titre">Option : {schoolOptionDisplayName(school, item.option)}</p>}</div>
           <div className="grid min-h-14 content-start gap-1">{state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="line" />}</div>
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>

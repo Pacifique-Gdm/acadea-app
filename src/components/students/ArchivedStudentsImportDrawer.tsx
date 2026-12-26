@@ -407,8 +407,8 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle, decisions
   const byClass = new Map<string, AnnualRosterStudent[]>();
   for (const student of shown) byClass.set(student.className, [...(byClass.get(student.className) ?? []), student]);
   return <div className="grid min-w-0 gap-3 text-sm" aria-label="Redoublants">
-    <h3>Tous les élèves passent en classe supérieure, sauf :</h3>
-    <p className="note-titre">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{isPluralCount(repeaters.size) ? "s" : ""}.</p>
+    <div><h3>Tous les élèves passent en classe supérieure, sauf :</h3>
+    <p className="note-titre">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{isPluralCount(repeaters.size) ? "s" : ""}.</p></div>
     {status.decisionsLocked && <p role="status">Le passage d'année a déjà commencé : la liste des redoublants ne peut plus être modifiée.</p>}
     <input className="input" type="search" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     {roster.length === 0 && <p>Aucun élève à afficher.</p>}

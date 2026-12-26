@@ -53,7 +53,7 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "teachers" && <AdvisorTeachersContent overview={overview.value} loading={overview.loading} error={overview.error} onRetry={overview.retry} />}
     {/* 15/12/2026 : le titre est dans le contenu (« Fiches de visite », « Fiche de visite », « Nouvelle fiche de visite »). */}
     {activeTab === "visits" && <section className="grid gap-3"><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} page pdf={{ school, year }} /></section>}
-    {activeTab === "schedules" && <section className="grid gap-3"><h1>Horaires</h1><p className="note-titre">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
+    {activeTab === "schedules" && <section className="grid gap-3"><div data-section-title><h1>Horaires</h1><p className="note-titre">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p></div><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="pedagogical_advisor" onLogout={onLogout} ready={menuReady} top={<PushNotificationSettings user={user} />} families={[
       roleFamily("ecole", "Vacances, congés et années scolaires.", [

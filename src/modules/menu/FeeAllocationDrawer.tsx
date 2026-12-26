@@ -515,8 +515,8 @@ function AllocationEditor({ workspace, config, onClose, onSaved }: { workspace: 
       <button type="button" className="secondary-button" disabled={rubrics.length >= 40} onClick={() => setRubrics((rows) => [...rows, { id: "", name: "", mode: "percent", value: "" }])}>+ Ajouter une ligne</button>
     </fieldset>
     {showSocial && <section className="mt-4 grid gap-2 rounded border p-3" aria-label="Partie des cas sociaux" data-social-draft>
-      <h3>Cas sociaux et prises en charge</h3>
-      <p className="note-titre">Partie des élèves qui ont une réduction ou une prise en charge. Elle reprend les mêmes rubriques ; les pourcentages s'appliquent à ce que l'élève paie vraiment (tarif moins sa réduction), et le reste va dans « Non affecté ». Elle sera publiée en même temps que la partie des élèves normaux ; si elle est différente, la phrase « PUBLIER LA PARTIE DEUX » sera demandée.</p>
+      <div><h3>Cas sociaux et prises en charge</h3>
+      <p className="note-titre">Partie des élèves qui ont une réduction ou une prise en charge. Elle reprend les mêmes rubriques ; les pourcentages s'appliquent à ce que l'élève paie vraiment (tarif moins sa réduction), et le reste va dans « Non affecté ». Elle sera publiée en même temps que la partie des élèves normaux ; si elle est différente, la phrase « PUBLIER LA PARTIE DEUX » sera demandée.</p></div>
       {socialLines.length ? <SocialLinesEditor lines={socialLines} currency={workspace.currency} disabled={busy || uncertain} copyLabel="Recopier la partie des élèves normaux"
         onChange={(next) => { request.current = null; setSocialOverrides(Object.fromEntries(next.filter((line) => { const own = rubrics.find((rubric) => rubric.id === line.id); return !own || line.removed || own.mode !== line.mode || own.value !== line.value; })
           .map((line) => [line.id, { mode: line.mode, value: line.value, ...(line.removed ? { removed: true } : {}) }]))); }}

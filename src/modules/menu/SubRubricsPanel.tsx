@@ -76,8 +76,8 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     } catch (cause) { setError(userFacingError(cause, "Sous-rubriques non enregistrées.")); } finally { setBusy(false); }
   }
   return <section className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-2" aria-label={`Sous-rubriques de « ${rubric.name} »`} data-sub-rubrics-panel>
-    <h4>Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»</h4>
-    <p className="note-titre" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p>
+    <div><h4>Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»</h4>
+    <p className="note-titre" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p></div>
     {!!rubric.subView?.length && saved.length > 0 && <ReliefTable simple><div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs" data-sub-rubric-balances>
       <thead><tr className="text-left"><th className="p-1">Sous-rubrique</th><th className="p-1">Part</th><th className="p-1">Reçu</th><th className="p-1">Dépensé</th><th className="p-1">Disponible</th></tr></thead>
       <tbody>{rubric.subView.map((row) => <tr key={row.id} className={`border-t ${row.id === "UNALLOCATED" ? "italic text-slate-500" : ""}`}>

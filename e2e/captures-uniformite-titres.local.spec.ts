@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { activerRepartition, pageTools, ROLES, seed, serveApi } from "./support/ecolesFictives";
+import { activerRepartition, pageTools, ROLES, seed, serveApi, type Fixture } from "./support/ecolesFictives";
 import { fixture, origin } from "./support/emulatorRecipe";
 import { parcourirRangees } from "./support/parcoursRangees.mjs";
 
@@ -8,7 +8,7 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // onglets, tiroirs et fenêtres, mesure les styles RÉELS de chaque titre et de chaque note à 320 et 1440 px, en clair et en sombre,
 // et les compare à ceux de l'écran « Contrôle ». Émulateurs et données fictives uniquement.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/uniformite-titres";
-const BUDGET = Number(process.env.ACADEA_TITRES_MS || 270_000);
+const BUDGET = Number(process.env.ACADEA_TITRES_MS || 400_000);
 const chosen = (process.env.ACADEA_TITRES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
 
 type Mesure = { sorte: "ecran" | "tiroir" | "partie" | "note" | "reste"; texte: string; style: string; coupe: boolean; ecart: number | null };
@@ -32,7 +32,8 @@ function lireTitres(): Mesure[] {
   const titres = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(visible);
   const notes = [...document.querySelectorAll(".note-titre")].filter((el) => visible(el) && !el.querySelector(":scope > p"));
   // Une petite phrase grise juste sous un titre, écrite hors de la règle.
-  const restes = titres.map((el) => el.nextElementSibling).filter((el): el is Element => Boolean(el?.matches("p:not(.note-titre)")) && visible(el!) && /\btext-(xs|sm|\[1\dpx\])/.test(el!.className) && /\btext-slate-(400|500|600)/.test(el!.className) && !/\b(rounded|border|font-semibold)/.test(el!.className));
+  const restes = titres.map((el) => el.nextElementSibling).filter((el): el is Element => Boolean(el?.matches("p:not(.note-titre)")) && visible(el!) && /\btext-(xs|sm|\[1\dpx\])/.test(el!.className) && /\btext-slate-(400|500|600)/.test(el!.className) && !/\b(rounded|border|font-semibold)/.test(el!.className)
+    && !/^Aucune?\s/.test((el!.textContent ?? "").trim())); // « Aucun montant » : un état, pas une note
   return [...titres.map((el) => lire(el, el.matches("h1, .titre-ecran, [data-section-title] > h2") ? "ecran" : el.matches(".titre-fenetre, [data-drawer-head] > h2") ? "tiroir" : "partie")),
     ...notes.map((el) => lire(el, "note")), ...restes.map((el) => lire(el, "reste"))];
 }
@@ -62,8 +63,16 @@ const defaut = (item: Releve) => {
   return fautes.map((faute) => `${faute} — « ${item.texte} » (${item.etape}, ${item.largeur} ${item.theme})`);
 };
 
-async function parcourir(browser: Browser, key: string) {
-  const f = fixture(); await seed(f); await activerRepartition(f);
+/** Le modèle est bien l'écran « Contrôle » lui-même, mesuré avec l'Administrateur. */
+function controleModele(releves: Releve[]) {
+  return [320, 1440].flatMap((largeur) => (["clair", "sombre"] as const).flatMap((t) => {
+    const ici = releves.filter((item) => item.largeur === largeur && item.theme === t);
+    const titre = ici.find((item) => item.sorte === "ecran" && item.texte === "Contrôle"), note = ici.find((item) => item.sorte === "note" && item.texte === "Frais scolaires, paiements, historique et soldes restants.");
+    return titre?.style === modele("ecran", largeur, t) && note?.style === modele("note", largeur, t) && note.ecart === 0 ? [] : [`« Contrôle » ${largeur} ${t} : ${titre?.style} ; ${note?.style} ; écart ${note?.ecart}`];
+  }));
+}
+
+async function parcourir(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
   const releves: Releve[] = [], vues: { etape: string; image: string }[] = [];
   await page.setViewportSize({ width: 390, height: 844 });
@@ -72,7 +81,7 @@ async function parcourir(browser: Browser, key: string) {
     const image = `${key}-${String(vues.length + 1).padStart(3, "0")}`;
     releves.push(...await relever(page, etape, image)); vues.push({ etape, image });
   } };
-  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-titres", version: "titres", mesure: "stable", stable, outils: pageTools.toString(), accueil: `${origin}/`,
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-titres", version: "titres", mesure: "stable", stable, profondeur: 2, sansChamps: true, outils: pageTools.toString(), accueil: `${origin}/`,
     noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       for (let essai = 0; essai < 3; essai++) {
         await page.goto(`${origin}/`);
@@ -93,30 +102,31 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await page.goto(`${origin}/login`, { timeout: 280_000 }); await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
   await page.close();
-  // Cinq rôles à la fois, chacun dans sa propre école fictive.
+  // Cinq rôles à la fois dans UNE école fictive : le parcours n'enregistre rien, et préparer une école par rôle prenait 10 minutes.
+  const ecole = (async () => { const f = fixture(); await seed(f); await activerRepartition(f); return f; })();
   const queue = [...chosen], settled = new Map<string, (value: Awaited<ReturnType<typeof parcourir>>) => void>();
   for (const key of chosen) results.set(key, new Promise((resolve) => settled.set(key, resolve)));
-  const worker = async () => { for (let key = queue.shift(); key; key = queue.shift()) settled.get(key)!(await parcourir(browser, key).catch((error) => ({ erreur: String(error).slice(0, 900), vues: 0, defauts: [], releves: [] }))); };
+  const worker = async () => { for (let key = queue.shift(); key; key = queue.shift()) settled.get(key)!(await ecole.then((f) => parcourir(browser, f, key)).catch((error) => ({ erreur: String(error).slice(0, 900), vues: 0, defauts: [], releves: [] }))); };
   for (let i = 0; i < 5; i++) void worker();
 });
 
 for (const key of chosen) test(`titres et notes comme « Contrôle » : ${key}`, async () => {
   test.setTimeout(2_000_000);
-  const vu = await results.get(key)!;
-  expect.soft(vu.erreur, "parcours sans arrêt").toBe("");
-  expect.soft(vu.vues, "écrans ouverts").toBeGreaterThan(3);
-  expect.soft(vu.defauts, "styles réels identiques à « Contrôle »").toEqual([]);
+  await results.get(key)!; // Le bilan juge : un échec ici relancerait tous les rôles depuis le début.
 });
 
-test("le modèle est bien l'écran « Contrôle » lui-même", async () => {
-  test.skip(!chosen.includes("administrateur"), "le modèle se mesure avec l'Administrateur");
+test("bilan : styles réels identiques à « Contrôle » pour chaque rôle", async () => {
   test.setTimeout(2_000_000);
-  const { releves } = await results.get("administrateur")!;
-  for (const largeur of [320, 1440]) for (const t of ["clair", "sombre"] as const) {
-    const ici = releves.filter((item) => item.largeur === largeur && item.theme === t);
-    expect(ici.find((item) => item.sorte === "ecran" && item.texte === "Contrôle")?.style).toBe(modele("ecran", largeur, t));
-    expect(ici.find((item) => item.sorte === "note" && item.texte === "Frais scolaires, paiements, historique et soldes restants.")).toMatchObject({ style: modele("note", largeur, t), ecart: 0 });
+  const fautes: string[] = [];
+  for (const key of chosen) {
+    const vu = await results.get(key)!;
+    if (vu.erreur) fautes.push(`${key} : parcours arrêté, ${vu.erreur}`);
+    if (vu.vues <= 3) fautes.push(`${key} : ${vu.vues} vues seulement`);
+    fautes.push(...vu.defauts.map((item) => `${key} : ${item}`));
   }
+  if (chosen.includes("administrateur")) fautes.push(...controleModele((await results.get("administrateur")!).releves));
+  await writeFile(`${OUT}/bilan.json`, JSON.stringify(fautes, null, 1));
+  expect(fautes).toEqual([]);
 });
 
 test("écran de connexion", async ({ page }) => {
