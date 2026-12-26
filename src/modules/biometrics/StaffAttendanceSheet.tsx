@@ -6,19 +6,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
 import { recordStaffManualAttendanceRequest, requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
-import { rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
+import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
 import { Notice } from "../../components/ui/Notice";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
-import { ButtonLoading } from "../../components/ui/ButtonLoading";
+import { ButtonLoading, StatusLoading } from "../../components/ui/ButtonLoading";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import { renderAcadPdfPreview } from "../../utils/pdf";
 import { staffAttendancePdfSection } from "../../utils/attendancePdf";
 import { Card, Pill } from "./PresenceDeskPage";
 import { StaffManualAttendance } from "./StaffManualAttendance";
 import { buildStaffDaySheet, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+import { useNarrowPhone } from "../../hooks/useSmallPhone";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
@@ -38,6 +39,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const [manualOpen, setManualOpen] = useState(false);
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState<unknown>(null);
+  const narrow = useNarrowPhone();
   const zoneSource = school.timeZone;
   const today = schoolToday(zoneSource);
   const day = date || today;
@@ -55,7 +57,9 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const choices = useMemo(() => functionChoices(people), [people]);
   const shownPeople = useMemo(() => people.filter((person) => (!group || functionGroup(person) === group) && matchesSearch(person, query)), [people, group, query]);
   // 24/12/2026 (Pacifique) : fiche seulement pour une école connectée à un terminal ; absences à partir du premier envoi.
-  const connection = overview?.connection;
+  // 25/12/2026 (Pacifique) : tant que la réponse n'est pas là, le dernier état lu pour cette école ; jamais lu = inconnu.
+  const remembered = useMemo(() => knownAttendanceConnection(school.id), [school.id]);
+  const connection = overview ? overview.connection : remembered;
   const connected = connection?.connected === true;
   const absencesCounted = absenceCountedOn(connection, day);
   const presence = overview?.presence;
@@ -88,12 +92,16 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     finally { setPdfBusy(false); }
   }
 
-  if (overview && !connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
-    <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
+  // L'état d'abord : ni recherche, ni boutons, ni cartes grises tant qu'on ne sait pas si la présence par terminal est active.
+  if (!connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
+    {loadError ? <ErrorNotice error={loadError} load="L'état de la présence par terminal n'a pas pu être lu" onRetry={load} />
+      : overview || remembered ? <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
+        : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
   </div>;
 
   if (manualOpen && overview) return <StaffManualAttendance rows={rows} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
 
+  const dayField = <input className="input w-full min-w-0 md:order-2" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />;
   return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
     <div className="grid min-w-0 gap-2 md:grid-cols-[minmax(0,2fr)_auto_minmax(0,1fr)_minmax(0,1fr)]">
       <label className="relative min-w-0">
@@ -102,13 +110,15 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         <input className="input w-full pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un membre du personnel…" />
       </label>
       <ButtonBar phoneOnly>
-      <button type="button" className="primary-button justify-center" disabled={!overview} onClick={() => setManualOpen(true)}>Présence manuelle</button>
-      <select className="input min-w-0" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction" data-reserve={group ? undefined : "Toutes les fonctions (000)"}>
-        <option value="">Toutes les fonctions ({people.length})</option>
+      {/* Toujours utilisable : touché pendant le chargement, il montre l'attente puis ouvre la saisie. */}
+      <button type="button" className="primary-button justify-center" onClick={() => setManualOpen(true)}><ButtonLoading busy={manualOpen && loading} label="Chargement…" shortLabel="Attente…">Présence manuelle</ButtonLoading></button>
+      {!narrow && dayField}
+      </ButtonBar>
+      {narrow && dayField}
+      <select className="input w-full min-w-0 md:order-1" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction">
+        <option value="">Toutes les fonctions{overview ? ` (${people.length})` : ""}</option>
         {choices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label} ({choice.count})</option>)}
       </select>
-      <input className="input min-w-0" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />
-      </ButtonBar>
     </div>
 
     {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
@@ -126,7 +136,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-sheet-list>
           {rows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
             <div className="min-w-0"><b className="block break-words text-sm text-ink">{row.person.name}</b>
-              <small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule"].join(" · ")}</small><OriginText row={row} /></div>
+              <small className="block break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule"].join(" · ")}</small><OriginText row={row} /></div>
             <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></div>
           </div>)}
         </div>

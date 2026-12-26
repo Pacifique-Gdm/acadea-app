@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/presence-sans-terminal";
 const AVANT = process.env.ACADEA_CAPTURES_ETAPE === "avant";
-const MESSAGE = "La présence par empreinte n'est pas encore active dans votre école.";
+const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
 const people = ["Mbuyi Jean", "Lukusa Marie", "Kalala Paul"].map((name, index) => ({ personType: "teacher", personId: `p${index}`, name, role: "teacher", gender: index === 1 ? "F" : "M", terminalNumber: `PER00000${index + 1}` }));
 const ETATS = { "non-connectee": { connected: false, since: null }, connectee: { connected: true, since: "2026-12-22" } } as const;
 
@@ -19,7 +19,9 @@ for (const etat of AVANT ? ["non-connectee"] as const : ["non-connectee", "conne
     // Jeudi 24/12/2026, 10 h : lundi, mardi et mercredi sont des jours de cours passés.
     await page.clock.setFixedTime(new Date("2026-12-24T09:00:00Z"));
     const connection = ETATS[etat];
-    const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection };
+    const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection,
+      // Règles définitives (25/12/2026) : l'état de chacun vient du serveur.
+      presence: { terminal: null, states: people.map((person) => ({ personId: person.personId, state: etat === "connectee" ? "absent" : "waiting", time: null, passageId: null, lateAfter: null, hours: null })) } };
     // Le vrai fichier est gardé (d'autres écrans en utilisent le reste) ; seules ces deux réponses du serveur sont fictives.
     await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
       const response = await route.fetch();
