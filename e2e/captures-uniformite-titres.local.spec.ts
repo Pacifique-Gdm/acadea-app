@@ -24,10 +24,15 @@ function lireTitres(): Mesure[] {
   const hors = ".acadea-pdf, .acadea-pdf *, .acadea-pdf-viewer *, .sr-only, [data-titre-libre]";
   const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden" && !el.matches(hors); };
   const lire = (el: Element, sorte: Mesure["sorte"]): Mesure => {
-    const css = getComputedStyle(el), avant = el.previousElementSibling;
+    const css = getComputedStyle(el);
+    // Le titre juste avant : voisin direct, ou titre d'écran d'un bloc voisin (sans cadre ni marge intérieure entre les deux).
+    let bloc = el, avant = el.previousElementSibling;
+    while (!avant && bloc.parentElement && !parseFloat(getComputedStyle(bloc.parentElement).paddingTop) && !parseFloat(getComputedStyle(bloc.parentElement).borderTopWidth)) { bloc = bloc.parentElement; avant = bloc.previousElementSibling; }
+    const h1 = avant?.matches("h1") ? avant : avant?.querySelector("h1");
+    const titre = el.previousElementSibling?.matches("h1,h2,h3,h4,h5,h6") ? el.previousElementSibling : h1 && h1.textContent === avant?.textContent ? h1 : null;
     return { sorte, texte: (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 90), style: `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`,
       coupe: el.scrollWidth > el.clientWidth + 1 && css.display !== "inline" && css.overflowX !== "visible",
-      ecart: sorte === "note" && avant?.matches("h1,h2,h3,h4,h5,h6") ? Math.round(el.getBoundingClientRect().top - avant.getBoundingClientRect().bottom) : null };
+      ecart: sorte === "note" && titre ? Math.round(el.getBoundingClientRect().top - titre.getBoundingClientRect().bottom) : null };
   };
   const titres = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(visible);
   const notes = [...document.querySelectorAll(".note-titre")].filter((el) => visible(el) && !el.querySelector(":scope > p"));

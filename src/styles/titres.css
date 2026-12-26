@@ -23,6 +23,8 @@
 /* La note touche son titre, comme dans « Contrôle ». */
 :is(h1, h2, h3, h4, h5, h6) + .note-titre:not(.acadea-pdf *) { margin-top: 0; }
 :is(h1, h2, h3, h4, h5, h6):has(+ .note-titre) { margin-bottom: 0; }
+/* Titre et note dans deux blocs voisins d'une grille : l'espace de la grille est repris, la note touche quand même son titre. */
+.gap-3 > :is(h1, :has(> h1:first-child)):not([data-section-title], .acadea-pdf *):has(+ .note-titre, + .grid > .note-titre:first-child) { margin-bottom: -0.75rem; }
 
 /* Sous le titre d'un écran : 16 points avant le contenu, comme dans « Contrôle », même si l'écran espace déjà ses blocs. */
 :is(.gap-4, .gap-5, .flex) > [data-section-title]:not(.acadea-pdf *) { margin-bottom: 0; }
