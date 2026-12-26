@@ -66,7 +66,7 @@ export function BillingControlsDrawer({
       <div className="grid gap-2">
         {controls.valvesUploadsEnabled ? <button
           type="button"
-          className="w-full rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded border border-red-200 bg-red-50 px-2 py-3 sm:px-4 text-sm font-bold text-red-700 transition hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={loading || saving}
           onClick={() => {
             setMode("suspend");
@@ -77,7 +77,7 @@ export function BillingControlsDrawer({
           Suspendre les pièces jointes
         </button> : <button
           type="button"
-          className="w-full rounded border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded border border-emerald-200 bg-emerald-50 px-2 py-3 sm:px-4 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={loading || saving}
           onClick={() => {
             setMode("reactivate");

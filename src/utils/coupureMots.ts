@@ -34,11 +34,12 @@ export function texteSansNom(texte: string | null | undefined): boolean {
 }
 
 /** Étiquette courte (« ESSAI-h1 · 1ère Sciences », « 1 parent / tuteur ») : pas une phrase, donc jamais étirée. */
-export function etiquetteCourte(texte: string | null | undefined): boolean {
+export function etiquetteCourte(texte: string | null | undefined, noteSousTitre = false): boolean {
   const net = (texte ?? "").replace(/\s+/g, " ").trim();
   if (!net || /[.!?…]$/.test(net)) return false;
+  // Note sous un titre : dès 60 caractères, c'est une phrase, même avec un « · » (« Résultats en lecture seule… · Vos sections : … »).
   // « Solde après paiement : 330,00 FC » : libellé et valeur ; « Motif : … · Montant : … · Date : … » : liste d'informations.
-  return net.split(" ").length <= 5 || (/ [·|] /.test(net) && net.length < 120) || net.split(" · ").length >= 4
+  return net.split(" ").length <= 5 || (/ [·|] /.test(net) && net.length < (noteSousTitre ? 60 : 120)) || net.split(" · ").length >= 4
     || (net.length <= 60 && /^[^:]+:\s*\S*\d\S*(?:\s\S{1,4})?$/.test(net));
 }
 
@@ -58,7 +59,7 @@ export function applyCoupure(root: ParentNode) {
     // Une longue liste ou un cadre entier n'est pas une phrase : seuls ses paragraphes comptent.
     const permis = (element.textContent?.length ?? 0) > 30 && (element.hasAttribute("data-sans-nom") || texteSansNom(element.textContent));
     if (permis !== element.hasAttribute("data-coupe")) element.toggleAttribute("data-coupe", permis);
-    const courte = etiquetteCourte(element.textContent);
+    const courte = etiquetteCourte(element.textContent, element.classList.contains("note-titre"));
     if (courte !== element.hasAttribute("data-etiquette")) element.toggleAttribute("data-etiquette", courte);
     // Plusieurs lignes « Ajouté par… » / « Modifié par… » dans un même paragraphe : chaque ligne compte.
     const lignes = [...element.children].filter((child) => child.classList.contains("block"));
