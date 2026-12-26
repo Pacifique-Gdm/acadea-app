@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.104.7] — 2026-12-26 — Correction
+- Petits défauts d'affichage : note de « Résultats » justifiée, titre « Message » identique partout, montants USD et FC sans chevauchement à 320, plus de « ? » ou « » » seul en fin de titre
+
 ## [1.104.6] — 2026-12-26 — Correction
 - Titres et notes : même taille, même police et même gris que « Contrôle » sur tous les écrans, tiroirs et fenêtres
 

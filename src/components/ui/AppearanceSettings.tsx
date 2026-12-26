@@ -9,6 +9,7 @@ import type { MenuToolTrigger } from "./MenuFamilies";
 import { createPortal } from "react-dom";
 import { Monitor, Moon, SunMoon, Sun, X } from "lucide-react";
 import { AdminDrawer } from "./AdminDrawer";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 import { appearanceChoices, setAppearance, useAppearance, type Appearance } from "../../utils/appearance";
 import { usePhoneBack } from "./phoneBack";
 import { ButtonBar } from "./ButtonBar";
@@ -50,7 +51,7 @@ function AppearanceConfirm({ value, onCancel, onConfirm }: { value: Appearance; 
       <div ref={dialogRef} role="alertdialog" aria-modal="true" aria-labelledby="appearance-confirm-title" data-appearance-confirm={value}
         className="w-full max-w-sm min-w-0 rounded-lg border border-slate-200 bg-white p-5 text-ink shadow-xl">
         <div className="flex min-w-0 items-start justify-between gap-3">
-          <h2 id="appearance-confirm-title" className="titre-fenetre min-w-0">{appearanceQuestion(value)}</h2>
+          <h2 id="appearance-confirm-title" className="titre-fenetre min-w-0">{espacesInsecables(appearanceQuestion(value))}</h2>
           <button type="button" onClick={onCancel} aria-label="Fermer la question" className="-m-1 shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

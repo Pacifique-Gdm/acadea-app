@@ -421,7 +421,7 @@ export function ParentPortal({
           <h1 className="sr-only">Mes enfants</h1>
         )}
 
-        <section className="grid min-w-0 gap-4">
+        <section className="grid min-w-0 gap-4" data-titre-carte>
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
             {emptyChildrenMessage && <Notice tone="info" role="status">{emptyChildrenMessage}</Notice>}
