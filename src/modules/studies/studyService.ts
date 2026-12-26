@@ -5,6 +5,7 @@ import type { AppUser, AttendanceSettings, SchoolSection, Student } from "../../
 import { createUnsectionedTeacherLookup, subscribeToScopedTeacherAccounts, type TeacherReadScope } from "../../services/teacherAccounts";
 import { activeAssignmentLockId, pedagogicalAssignmentId, validateWeeklyPeriods } from "./studyAssignments";
 import type { AssignmentSessionPattern, ClassTitular, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyDay, StudyDayVacation, StudyRoom, StudySubject, StudyTeacher, StudyVacation, TeacherAvailability, Timetable, TimetableEntry, TimetableHourPlan } from "./studyTypes";
+import { plannedPeriod } from "./periodHours";
 import { DAY_LABELS, detectAvailabilityConflicts, validTimeRange, validateAvailabilityRanges, validatePeriod } from "./studySchedule";
 import { persistGeneratedTimetable, persistGroupTimetable, type PersistGroupTimetableInput } from "./timetablePersistence";
 import { normalizeSectionIds, userSectionIds } from "../../utils/userSections";
@@ -197,7 +198,7 @@ async function mutateStudyPeriods(body: Record<string, unknown>) {
   const payload = await response.json() as { error?: string };
   if (!response.ok) throw new Error(payload.error ?? "Enregistrement pédagogique impossible.");
 }
-export async function saveSchedulePeriod(input:{user:AppUser;item:SchedulePeriod;existing:SchedulePeriod[]}){requireScope(input.user,input.item.schoolId,input.item.schoolYearId);const error=validatePeriod(input.item,input.existing,input.item.id);if(error)throw new Error(error);await mutateStudyPeriods({action:"study-period-save",schoolId:input.item.schoolId,schoolYearId:input.item.schoolYearId,item:input.item,expectedUpdatedAt:input.existing.find((entry)=>entry.id===input.item.id)?.updatedAt??null});}
+export async function saveSchedulePeriod(input:{user:AppUser;item:SchedulePeriod;existing:SchedulePeriod[]}){requireScope(input.user,input.item.schoolId,input.item.schoolYearId);const error=validatePeriod(input.item,input.existing.map(plannedPeriod),input.item.id);if(error)throw new Error(error);await mutateStudyPeriods({action:"study-period-save",schoolId:input.item.schoolId,schoolYearId:input.item.schoolYearId,item:input.item,expectedUpdatedAt:input.existing.find((entry)=>entry.id===input.item.id)?.updatedAt??null});}
 export async function setSchedulePeriodActive(user:AppUser,item:SchedulePeriod,active:boolean){requireScope(user,item.schoolId,item.schoolYearId);if(active)throw new Error("La réactivation nécessite une nouvelle période.");await mutateStudyPeriods({action:"study-period-active",schoolId:item.schoolId,schoolYearId:item.schoolYearId,item:{id:item.id,schoolId:item.schoolId,schoolYearId:item.schoolYearId,createdBy:item.createdBy,active:false},expectedUpdatedAt:item.updatedAt});}
 export async function setStudyClassVacation(input:{user:AppUser;item:StudyClass;vacation:StudyVacation;saturdayEnabled:boolean;saturdayVacation?:StudyVacation|null;persisted:boolean;sourceClasses?:StudyClass[];students?:Student[]}){
   const database=requireScope(input.user,input.item.schoolId,input.item.schoolYearId);
