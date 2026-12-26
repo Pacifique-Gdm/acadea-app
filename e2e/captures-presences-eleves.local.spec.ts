@@ -60,8 +60,12 @@ async function open(page: Page, ecran: string, width: number, height: number, th
   });
   await page.goto(`/e2e/fixtures/presences-eleves.html?ecran=${ecran}&theme=${theme}`);
 }
-/** Lot C (26/12/2026) : « Limite de retard… » est justifié, même avec une classe au nom court. */
-const justified = async (page: Page) => expect(await page.locator("[data-late-limit-alerts] .acadea-notice__text > p:first-child").evaluateAll((items) => [...new Set(items.map((item) => getComputedStyle(item).textAlign))])).toEqual(["justify"]);
+/** Lot C (26/12/2026) : « Limite de retard… » est justifié, même avec une classe au nom court ; la courte ligne « classe · jours » reste à gauche. */
+const justified = async (page: Page) => {
+  const align = (which: string) => page.locator(`[data-late-limit-alerts] .acadea-notice__text > p:${which}`).evaluateAll((items) => [...new Set(items.map((item) => getComputedStyle(item).textAlign))]);
+  expect(await align("first-child")).toEqual(["justify"]);
+  expect(await align("last-child")).toEqual(["left"]);
+};
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [390, 844, "clair"], [768, 900, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
