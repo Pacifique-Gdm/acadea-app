@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
 import { readBiometricConnection, readBiometricOverview } from "../api/_lib/biometricSync.js";
 import { sendTerminalDepartures } from "../api/_lib/departureNotices.js";
-import { cancelManualDeparture, readDepartures, recordManualDeparture } from "../api/_lib/manualDeparture.js";
+import { cancelManualDeparture, readDepartureReasons, readDepartures, recordManualDeparture } from "../api/_lib/manualDeparture.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
 // Départ anticipé (Pacifique, 26/12/2026) : écrans réels, VRAI code du serveur, base en mémoire fictive. Un rôle par essai.
@@ -47,14 +47,10 @@ function fakeDb() {
   const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
   return { rows, db: { doc, collection: (name: string) => query(name, []), batch: () => ({ set: write, commit: async () => undefined }), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) } };
 }
-const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits, "biometric-overview": readBiometricOverview, "early-departures": readDepartures, "cancel-manual-departure": cancelManualDeparture, "record-manual-departure": recordManualDeparture } as const;
+const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits, "biometric-overview": readBiometricOverview, "early-departures": readDepartures, "departure-reasons": readDepartureReasons, "cancel-manual-departure": cancelManualDeparture, "record-manual-departure": recordManualDeparture } as const;
 
-async function open(page: Page, role: "dd" | "admin" | "sec", ecran: string, width: number, height: number, theme: string) {
-  const { db, rows } = fakeDb(), caller = { uid: role, schoolId: "a", role: (rows.get(`users/${role}`) as Row).role, name: (rows.get(`users/${role}`) as Row).name };
-  await mkdir(OUT, { recursive: true });
-  await page.setViewportSize({ width, height });
-  await page.clock.setFixedTime(new Date(NOW));
-  await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { students, attendance, classes, settings });
+/** Les demandes de l'application vont au vrai code du serveur, sur la base fictive. */
+async function serve(page: Page, db: unknown, caller: unknown) {
   for (const [file, name] of [["provisioning", "provisionSchoolAccount"], ["attendanceSettingsScope", "callServer"]]) await page.route((url) => url.pathname.endsWith(`/src/services/${file}.ts`), async (route) => {
     const response = await route.fetch(), source = await response.text();
     expect(source).toContain(`async function ${name}(`);
@@ -65,6 +61,15 @@ async function open(page: Page, role: "dd" | "admin" | "sec", ecran: string, wid
     try { await route.fulfill({ json: await (ACTIONS[action] as (input: unknown) => Promise<unknown>)({ db, caller, body, nowMs: NOW }) }); }
     catch (error) { const failure = error as { statusCode?: number; message: string }; await route.fulfill({ status: failure.statusCode ?? 500, json: { error: failure.message } }); }
   });
+}
+
+async function open(page: Page, role: "dd" | "admin" | "sec", ecran: string, width: number, height: number, theme: string) {
+  const { db, rows } = fakeDb(), caller = { uid: role, schoolId: "a", role: (rows.get(`users/${role}`) as Row).role, name: (rows.get(`users/${role}`) as Row).name };
+  await mkdir(OUT, { recursive: true });
+  await page.setViewportSize({ width, height });
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { students, attendance, classes, settings });
+  await serve(page, db, caller);
   await page.goto(`/e2e/fixtures/${ecran}&theme=${theme}`);
   return rows;
 }
@@ -158,10 +163,20 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await page.setViewportSize({ width, height });
     await page.clock.setFixedTime(new Date(NOW + 120_000));
     await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { user: { id: uid, ...rows.get(`users/${uid}`) }, notifications });
+    await serve(page, db, { uid, schoolId: "a", role: (rows.get(`users/${uid}`) as Row).role, parentId: (rows.get(`users/${uid}`) as Row).parentId, name: uid });
+    if (uid === "parent") await page.addInitScript(() => { const view = window as unknown as { __horsLigne: boolean }; view.__horsLigne = true; Object.defineProperty(navigator, "onLine", { configurable: true, get: () => !view.__horsLigne }); });
     await page.goto(`/e2e/fixtures/messages-depart.html?theme=${theme}`);
     // Le Directeur n'est pas prévenu des départs qu'il vient de noter ; un seul message pour les deux enfants du parent.
     await expect(page.locator("article")).toHaveCount(uid === "parent" ? 2 : 1, { timeout: 60_000 });
-    await expect(page.getByText(/Motif/)).toHaveCount(uid === "parent" ? 1 : 0);
+    // P9 : le motif n'est pas dans le message ; le parent le lit par le serveur, avec une connexion.
+    expect(JSON.stringify(notifications)).not.toMatch(/Motif|frais/);
+    if (uid === "parent") {
+      await expect(page.locator("[data-motif-depart]")).toHaveText("Motif visible avec une connexion.");
+      await check(page, `${label}-${width}-${theme}-5-message-sans-connexion`);
+      await page.evaluate(() => { (window as unknown as { __horsLigne: boolean }).__horsLigne = false; window.dispatchEvent(new Event("online")); });
+      await expect(page.locator("[data-motif-depart] p")).toHaveText(["Motif pour Merveille : Renvoyée pour frais.", "Motif pour David : Renvoyé pour frais."]);
+      expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("frais");
+    } else await expect(page.getByText(/Motif/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Voir les départs" })).toHaveCount(uid === "parent" ? 0 : 1);
     await check(page, `${label}-${width}-${theme}-4-message`);
     if (uid !== "parent") { await page.getByRole("button", { name: "Voir les départs" }).click(); await expect(page.locator("[data-liste-ouverte]")).toHaveCount(1); }

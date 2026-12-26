@@ -20,7 +20,7 @@ beforeEach(async () => {
     for (const [uid, [role, extra]] of Object.entries(people)) await setDoc(doc(db, `users/${uid}`), { role, schoolId: "school-a", status: "active", ...extra });
     for (const [id, student] of [["p-a", "eleve-a"], ["p-b", "eleve-b"]] as const) await setDoc(doc(db, `parents/${id}`), { schoolId: "school-a", studentIds: [student] });
     await setDoc(doc(db, departure), { ...school, kind: "departure", departureDate: "2026-12-15", personType: "student", personId: "eleve-a", time: "10:40", reason: "Malade" });
-    await setDoc(doc(db, notice), { ...school, type: "attendance", event: "student_early_departure", recipientUserId: "parent-a", studentIds: ["eleve-a"], studentId: "eleve-a", title: "Départ anticipé", body: "Départ à 10 h 40. Motif : Malade.", read: false, createdAt: "2026-12-15T09:41:00Z" });
+    await setDoc(doc(db, notice), { ...school, type: "attendance", event: "student_early_departure", recipientUserId: "parent-a", studentIds: ["eleve-a"], studentId: "eleve-a", title: "Départ anticipé", body: "Départ à 10 h 40.", departuresWithReason: [{ studentId: "eleve-a", time: "10:40" }], read: false, createdAt: "2026-12-15T09:41:00Z" });
   });
 });
 afterAll(() => env.cleanup(), 30_000);
@@ -33,7 +33,7 @@ describe("motif d'un départ anticipé", () => {
       await assertFails(setDoc(doc(as(uid), departure), { reason: "Autre" }));
     }
   });
-  it("le message avec le motif : lu par le parent de l'élève, jamais par un autre parent, un enseignant, le Directeur de discipline ni celui des études", async () => {
+  it("le message, sans le motif : lu par le parent de l'élève, jamais par un autre parent, un enseignant, le Directeur de discipline ni celui des études", async () => {
     await assertSucceeds(getDoc(doc(as("parent-a"), notice)));
     for (const uid of ["parent-b", "prof", "dd", "de"] as const) await assertFails(getDoc(doc(as(uid), notice)));
   });

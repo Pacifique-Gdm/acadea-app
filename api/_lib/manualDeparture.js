@@ -5,8 +5,9 @@
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "./attendanceConnection.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor } from "./biometricSync.js";
-import { writeDepartureNotices } from "./departureNotices.js";
-import { checkManualDeparture, earlyDepartures } from "./earlyDeparture.js";
+import { STUDENT_EVENT, writeDepartureNotices } from "./departureNotices.js";
+import { checkManualDeparture, earlyDepartures, reasonText } from "./earlyDeparture.js";
+import { firstNameOf } from "./familyNotices.js";
 import { schoolToday, validDay } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, staffPresence, studentClass, studentSection, studentShift } from "./presenceDay.js";
 import { schoolFullDay, weekDayOf } from "./presenceRules.js";
@@ -110,6 +111,32 @@ export async function readDepartures({ db, caller, body, nowMs = Date.now() }) {
     return [date, Object.fromEntries([...departures].map(([id, list]) => [id, list.map(({ time, source, reason }) => ({ time, source, reason }))]))];
   });
   return { departures: Object.fromEntries(found.filter(([, byPerson]) => Object.keys(byPerson).length)) };
+}
+
+/**
+ * P9 (Pacifique, 26/12/2026, « par le serveur ») : motif lu par le parent, pour SON message de départ. Vérifié à chaque lecture : compte
+ * de parent actif, même école, message reçu par lui, et l'élève et sa fiche de parent se désignent l'un l'autre AUJOURD'HUI. Réponse :
+ * { reasons: [{ firstName, reason }] } ; reason null : départ annulé, ou noté depuis à une autre heure. Un enfant qui n'est plus le sien n'y est pas.
+ */
+export async function readDepartureReasons({ db, caller, body }) {
+  const refused = () => refuse(403, "permission-denied", "Motif réservé au parent de l'élève.");
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "", noticeId = body?.notificationId, safe = (id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(id);
+  if (caller?.role !== "parent" || !schoolId || caller.schoolId !== schoolId || !safe(caller.parentId)) throw refused();
+  if (!safe(noticeId)) throw refuse(400, "invalid-argument", "Demande invalide.");
+  const read = async (path) => { const found = await db.doc(path).get(); return found.exists ? found.data() : null; };
+  const [user, school, parent, notice] = await Promise.all([`users/${caller.uid}`, `schools/${schoolId}`, `parents/${caller.parentId}`, `notifications/${noticeId}`].map(read));
+  const open = (item) => Boolean(item) && item.schoolId === schoolId && !["inactive", "archived"].includes(item.status) && item.active !== false && !item.archivedAt;
+  if (!open(user) || user.role !== "parent" || user.parentId !== caller.parentId || !open(parent) || school?.status !== "active") throw refused();
+  if (!notice || notice.schoolId !== schoolId || notice.recipientUserId !== caller.uid || notice.event !== STUDENT_EVENT) throw refused();
+  const reasons = (await Promise.all((notice.departuresWithReason ?? []).map(async ({ studentId, time }) => {
+    if (!safe(studentId) || !parent.studentIds?.includes(studentId)) return null;
+    const [student, noted] = await Promise.all([read(`students/${studentId}`), read(`${STAFF_ATTENDANCE}/${departureId(schoolId, notice.attendanceDate, "student", studentId)}`)]);
+    if (!student || student.schoolId !== schoolId || student.parentId !== caller.parentId) return null;
+    const current = noted && noted.schoolId === schoolId && !noted.cancelledAt && noted.time === time;
+    return { firstName: firstNameOf(student), reason: current && noted.reason ? reasonText(noted.reason, student.sexe) : null };
+  }))).filter(Boolean);
+  if (!reasons.length) throw refused();
+  return { reasons };
 }
 
 /** D4.1 et D4.2 : élèves par le Directeur de discipline (ses sections), personnel par l'Administrateur et le Secrétaire. */

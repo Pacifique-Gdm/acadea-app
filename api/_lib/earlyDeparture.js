@@ -21,8 +21,8 @@ export const DEPARTURE_CHOICES = Object.freeze({
   P7_manualCompletesTerminal: true,
   /** P8. Un départ noté à la main par erreur peut être annulé (cancelManualDeparture). */
   P8_manualCanBeCancelled: true,
-  /** P9. Le motif s'affiche aussi dans l'alerte du téléphone. false = règle actuelle des alertes (écran verrouillé). */
-  P9_reasonOnPhoneAlert: false,
+  /** P9. Le motif n'est écrit dans aucun message ni aucune alerte : le parent le lit par le serveur (readDepartureReasons, 26/12/2026). */
+  P9_reasonInMessages: false,
 });
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
@@ -84,14 +84,12 @@ export const departureLabel = ({ time, reason }, gender) => `Départ anticipé �
 export const departuresText = (departures, gender) => (departures ?? []).map((departure) => departureLabel(departure, gender)).join(" ; ");
 
 /**
- * D5.1 à D5.4 : l'unique message d'un parent pour des départs arrivés en même temps. children : [{ firstName, gender, time, reason }].
- * body : dans l'application, avec le motif d'un départ noté à la main ; pushBody : alerte du téléphone, motif selon le choix P9. past : date d'un message
- * parti après une coupure, ou d'un départ noté un autre jour.
+ * D5.1 à D5.4 : l'unique message d'un parent pour des départs arrivés en même temps. children : [{ firstName, time }]. Jamais le motif :
+ * ce message est lisible par des comptes de l'école. past : date d'un message parti après une coupure, ou d'un départ noté un autre jour.
  */
-export function departureMessage(children, choices = DEPARTURE_CHOICES, past = null) {
-  const sentence = ({ firstName, gender, time, reason }, withReason) => `${firstName} a quitté l'école ${onDay(past)}à ${spoken(time)}, avant la fin des cours.${withReason && reason ? ` Motif : ${reasonText(reason, gender).replace(/[.\s]+$/, "")}.` : ""}`;
-  const text = (withReason) => children.map((child) => sentence(child, withReason)).join(" ");
-  return { title: children.length > 1 ? "Départs anticipés" : "Départ anticipé", body: text(true), pushBody: text(choices.P9_reasonOnPhoneAlert) };
+export function departureMessage(children, past = null) {
+  const text = children.map(({ firstName, time }) => `${firstName} a quitté l'école ${onDay(past)}à ${spoken(time)}, avant la fin des cours.`).join(" ");
+  return { title: children.length > 1 ? "Départs anticipés" : "Départ anticipé", body: text, pushBody: text };
 }
 
 /** Trois noms au plus ; au-delà, le nombre seulement. */

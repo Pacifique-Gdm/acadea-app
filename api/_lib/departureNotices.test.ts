@@ -147,12 +147,13 @@ describe("départ vu par le terminal : messages", () => {
 });
 
 describe("départ noté à la main : messages", () => {
-  it("D5.2, D5.3, D5.4, P9 — renvoyés pour frais : un seul message au parent, motif accordé dans l'application, jamais sur le téléphone", async () => {
+  it("D5.2, D5.3, D5.4, P9 — renvoyés pour frais : un seul message au parent, le motif n'y est jamais", async () => {
     const { send, save, bodies, to } = school();
     await send(morning("mireille", "jonathan"), "07:25");
     await save("dd", ["mireille", "jonathan"]);
-    expect(bodies("compte-p1")).toEqual(["Mireille a quitté l'école à 10 h 40, avant la fin des cours. Motif : Renvoyée pour frais. Jonathan a quitté l'école à 10 h 40, avant la fin des cours. Motif : Renvoyé pour frais."]);
-    expect(to("compte-p1")[0]!.pushBody).not.toMatch(/Motif|frais/);
+    expect(bodies("compte-p1")).toEqual(["Mireille a quitté l'école à 10 h 40, avant la fin des cours. Jonathan a quitté l'école à 10 h 40, avant la fin des cours."]);
+    expect(JSON.stringify(to("compte-p1"))).not.toMatch(/Motif|frais/);
+    expect(to("compte-p1")[0]!.departuresWithReason).toEqual([{ studentId: "mireille", time: "10:40" }, { studentId: "jonathan", time: "10:40" }]);
   });
   it("D5.5, D5.6 — celui qui vient de le noter n'est pas prévenu ; l'autre Administrateur l'est, sans le motif", async () => {
     const { send, save, notes, bodies, to } = school();
@@ -162,7 +163,7 @@ describe("départ noté à la main : messages", () => {
     await save("admin", ["caisse"], { reason: "Malade" });
     expect(to("admin")).toEqual([]);
     expect(bodies("admin2")).toEqual(["Caissier Fictif (10 h 40) a quitté l'école, avant la fin de sa journée."]);
-    expect(notes().filter((row) => /Malade|frais/.test(JSON.stringify(row))).map((row) => row.recipientUserId)).toEqual(["compte-p1"]);
+    expect(notes().filter((row) => /Malade|frais/.test(JSON.stringify(row))).map((row) => row.recipientUserId)).toEqual([]);
   });
   it("P7 — vu par le terminal puis noté à la main (ou l'inverse) : jamais un second message", async () => {
     const { send, save, to } = school();
@@ -187,7 +188,7 @@ describe("départ noté à la main : messages", () => {
     expect(notes()).toHaveLength(before);
     await cancel("dd", "mireille");
     await save("dd", ["mireille"], { time: "11:00", reason: "Malade" }, "11:05");
-    expect(bodies("compte-p1").at(-1)).toBe("Mireille a quitté l'école à 11 h 00, avant la fin des cours. Motif : Malade.");
+    expect(bodies("compte-p1").at(-1)).toBe("Mireille a quitté l'école à 11 h 00, avant la fin des cours.");
     expect(notes()).toHaveLength(before + 1);
   });
 });

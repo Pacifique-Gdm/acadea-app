@@ -4,6 +4,7 @@ import type { AppData, AppNotification, AppUser, AuditLog, Message, ParentProfil
 import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../utils/administrativeSender";
 import { MessageReplyBox } from "./MessageReplyBox";
 import { MessageAttachments } from "./MessageAttachments";
+import { DepartureReason } from "./DepartureReason";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { SenderNameAndFunction } from "./SenderNameAndFunction";
 import { LoadingSkeleton } from "../ui/Skeleton";
@@ -341,6 +342,7 @@ export function MessageDrawerContent({
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        {user.role === "parent" && item.notification.event === "student_early_departure" && Boolean(item.notification.departuresWithReason?.length) && <DepartureReason notification={item.notification} />}
         <ButtonBar phoneOnly className="mt-3">
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>

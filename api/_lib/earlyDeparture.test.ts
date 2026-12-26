@@ -1,7 +1,7 @@
 // Départ anticipé (Pacifique, 26/12/2026) : un essai par détail, son numéro dans le nom. Calcul pur, données inventées.
 import { describe, expect, it } from "vitest";
 import { classEnd } from "./presenceVerdict.js";
-import { checkManualDeparture, DEPARTURE_CHOICES, departureLabel, departureMessage, DEPARTURE_REASONS, earlyDeparture, earlyDepartures } from "./earlyDeparture.js";
+import { checkManualDeparture, DEPARTURE_CHOICES, departureLabel, departureMessage, DEPARTURE_REASONS, earlyDeparture, earlyDepartures, reasonText } from "./earlyDeparture.js";
 import { classDay, staffDay, teacherDay } from "./presenceRules.js";
 
 const DATE = "2026-12-15"; // mardi
@@ -162,16 +162,14 @@ describe("message au parent", () => {
   it("D5.1 — phrase exacte pour un départ vu par le terminal", () => {
     expect(departureMessage([child("Mireille", "F")])).toEqual({ title: "Départ anticipé", body: `Mireille a quitté l'école à 10${NB}h${NB}40, avant la fin des cours.`, pushBody: `Mireille a quitté l'école à 10${NB}h${NB}40, avant la fin des cours.` });
   });
-  it("D5.2, P9 — départ noté à la main : le motif dans l'application, pas dans l'alerte du téléphone", () => {
-    const message = departureMessage([child("Jonathan", "M", "Malade")]);
-    expect(message.body).toBe(`Jonathan a quitté l'école à 10${NB}h${NB}40, avant la fin des cours. Motif : Malade.`);
-    expect(message.pushBody).not.toContain("Malade");
-    expect(departureMessage([child("Jonathan", "M", "Malade")], { ...DEPARTURE_CHOICES, P9_reasonOnPhoneAlert: true }).pushBody).toContain("Motif : Malade.");
+  it("D5.2, P9 — départ noté à la main : le motif n'est ni dans le message ni dans l'alerte du téléphone", () => {
+    const text = `Jonathan a quitté l'école à 10${NB}h${NB}40, avant la fin des cours.`;
+    expect(departureMessage([child("Jonathan", "M", "Malade")])).toEqual({ title: "Départ anticipé", body: text, pushBody: text });
   });
   it("D5.3 — féminin et masculin", () => {
-    expect(departureMessage([child("Mireille", "F", "Renvoyé pour frais")]).body).toContain("Motif : Renvoyée pour frais.");
-    expect(departureMessage([child("Jonathan", "M", "Renvoyé pour frais")]).body).toContain("Motif : Renvoyé pour frais.");
-    expect(departureMessage([child("Mireille", "F", "Parent venu le chercher")]).body).toContain("Motif : Parent venu la chercher.");
+    expect(reasonText("Renvoyé pour frais", "F")).toBe("Renvoyée pour frais");
+    expect(reasonText("Renvoyé pour frais", "M")).toBe("Renvoyé pour frais");
+    expect(reasonText("Parent venu le chercher", "F")).toBe("Parent venu la chercher");
     expect(departureLabel({ time: "10:40", reason: "Renvoyé pour frais" }, "F")).toContain("(Renvoyée pour frais)");
   });
   it("D5.4 — deux enfants en même temps : un seul message, chacun avec son heure", () => {

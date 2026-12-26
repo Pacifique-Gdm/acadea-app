@@ -687,6 +687,11 @@ export type DeparturesByDay = Record<string, Record<string, EarlyDeparture[]>>;
 export function requestDepartures(input: { schoolId: string; schoolYearId?: string; dates: string[] }) {
   return provisionSchoolAccount<{ departures: DeparturesByDay }>({ action: "early-departures", ...input });
 }
+/** Motif d'un départ, lu par le parent pour son message (P9) : jamais gardé sur l'appareil. reason null : départ annulé ou changé. */
+export type DepartureReasons = { reasons: { firstName: string; reason: string | null }[] };
+export function requestDepartureReasons(input: { schoolId: string; notificationId: string }) {
+  return provisionSchoolAccount<DepartureReasons>({ action: "departure-reasons", ...input });
+}
 /** Départ noté à la main, avec l'heure et le motif : la présence ne change pas, un départ déjà noté est gardé. */
 export type ManualDepartureInput = { date: string; personIds: string[]; time: string; reason: string; other?: string };
 export type ManualDepartureResult = { created: number; existing: number };

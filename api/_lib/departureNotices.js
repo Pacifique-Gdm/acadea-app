@@ -40,8 +40,11 @@ export async function writeDepartureNotices({ db, schoolId, school, yearId, date
     const parents = families.flatMap(({ userIds, students: children }) => userIds.flatMap((userId) => {
       const mine = fresh(known, userId, children.map((child) => byId.get(child.id)), idOf);
       if (!mine.length) return [];
-      const text = departureMessage(mine.map(({ student, time, reason }) => ({ firstName: firstNameOf(student), gender: student.sexe, time, reason })), undefined, past);
-      return [{ userId, key: keyOf(mine, idOf), studentIds: mine.map(idOf), ...text, extra: { departureIds: mine.map(idOf) } }];
+      const text = departureMessage(mine.map(({ student, time }) => ({ firstName: firstNameOf(student), time })), past);
+      // Le motif reste au serveur : ce message dit seulement quels départs, à quelle heure, en ont un (readDepartureReasons).
+      const withReason = mine.filter((item) => item.reason);
+      return [{ userId, key: keyOf(mine, idOf), studentIds: mine.map(idOf), ...text,
+        extra: { departureIds: mine.map(idOf), ...(withReason.length ? { departuresWithReason: withReason.map((item) => ({ studentId: idOf(item), time: item.time })) } : {}) } }];
     }));
     // D5.5 : chaque Directeur de discipline, ses sections seulement.
     const watchers = directors.filter((person) => person.userId !== by).flatMap(({ userId, covers }) => {
