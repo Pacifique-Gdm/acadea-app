@@ -57,7 +57,7 @@ describe("API Sous-coordination", () => {
 
   it("crée Auth, claims minimaux, profil et relation sans persister le mot de passe", async () => {
     const res = response();
-    await handler(request({ action: "create-sub-coordination", circumscription: "Commune de Gombe", schoolIds: ["school-a"], coordinator: { lastName: "Kabeya", middleName: "Ilunga", firstName: "Alice", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
+    await handler(request({ action: "create-sub-coordination", circumscription: "Commune de Gombe", schoolIds: ["school-a"], coordinator: { lastName: "Kabeya", middleName: "Ilunga", firstName: "Alice", gender: "F", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
     expect(res.statusCode).toBe(200);
     expect(mocks.auth.setCustomUserClaims).toHaveBeenCalledWith("sub-user", { role: "sub_coordination_admin", coordinationId: "coord-a", subCoordinationId: "sub-new" });
     expect(mocks.transaction.create).toHaveBeenCalledWith(expect.objectContaining({ path: "users/sub-user" }), expect.objectContaining({ role: "sub_coordination_admin", coordinationId: "coord-a", subCoordinationId: "sub-new", phone: "0991234567" }));
@@ -74,7 +74,7 @@ describe("API Sous-coordination", () => {
       return { exists: false };
     });
     const res = response();
-    await handler(request({ action: "create-sub-coordination", circumscription: "Zone A", schoolIds: ["school-a"], coordinator: { lastName: "Kabeya", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
+    await handler(request({ action: "create-sub-coordination", circumscription: "Zone A", schoolIds: ["school-a"], coordinator: { lastName: "Kabeya", firstName: "Alice", gender: "F", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
     expect(res.statusCode).toBe(409);
     expect(res.body.code).toBe("school-already-delegated");
     expect(mocks.auth.deleteUser).toHaveBeenCalledWith("sub-user");
@@ -87,7 +87,7 @@ describe("API Sous-coordination", () => {
       return { exists: false };
     });
     const res = response();
-    await handler(request({ action: "create-sub-coordination", circumscription: "Zone A", schoolIds: ["school-external"], coordinator: { lastName: "Kabeya", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
+    await handler(request({ action: "create-sub-coordination", circumscription: "Zone A", schoolIds: ["school-external"], coordinator: { lastName: "Kabeya", firstName: "Alice", gender: "F", phone: "0991234567", email: "subcoord001@example.test", password: "0991234567" } }), res);
     expect(res.statusCode).toBe(403);
     expect(res.body.code).toBe("school-outside-coordination");
     expect(mocks.auth.deleteUser).toHaveBeenCalledWith("sub-user");

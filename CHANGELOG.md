@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.104.4] — 2026-12-26 — Correction
+- Présences : « Présente » et « Excusée » pour une fille, à l'écran et dans les PDF ; comptes : plus aucun compte créé sans sexe, parents et Coordinateurs compris
+
 ## [1.104.3] — 2026-12-26 — Correction
 - Paie du personnel : dates affichées en jj/mm/aaaa ; au téléphone, les boutons de l'historique sont sous le texte, à 50/50
 - Présences : le message « Limite de retard… » est justifié comme les autres textes

@@ -32,7 +32,7 @@ const db = {
 const coordination = { id: "coord-a", status: "active" };
 const caller = { uid: "super", role: "super_admin" };
 const execute = (input: Row, actor = caller) => manageCoordinationAdministrator({ auth, db, caller: actor, input: { coordinationId: "coord-a", ...input }, coordination, now: "2026-10-03T12:00:00Z" });
-const create = (email = "test@example.test") => execute({ action: "create-coordinator", name: "Coordinateur test", email, phone: "123", password: "Temporary-test-only" });
+const create = (email = "test@example.test") => execute({ action: "create-coordinator", name: "Coordinateur test", gender: "M", email, phone: "123", password: "Temporary-test-only" });
 
 describe("gestion sécurisée des Coordinateurs", () => {
   beforeEach(() => {
@@ -62,6 +62,9 @@ describe("gestion sécurisée des Coordinateurs", () => {
     auth.setCustomUserClaims.mockRejectedValue(new Error("claims"));
     await expect(create()).rejects.toThrow("claims");
     expect(auth.deleteUser).toHaveBeenCalledOnce();
+  });
+  it("refuse un Coordinateur sans sexe, sans rien créer (Pacifique, 26/12/2026)", async () => {
+    await expect(execute({ action: "create-coordinator", name: "Coordinateur test", email: "sans-sexe@example.test", phone: "123", password: "Temporary-test-only" })).rejects.toMatchObject({ statusCode: 400, message: "Le Sexe est obligatoire." });
   });
   it("signale un e-mail déjà utilisé sans création partielle", async () => {
     auth.createUser.mockRejectedValue({ code: "auth/email-already-exists" });
