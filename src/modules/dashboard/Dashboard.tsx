@@ -41,6 +41,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 
 type DashboardData = {
   students: Student[];
@@ -83,7 +84,7 @@ export function FinancialFeeShareChart({ amounts, formatAmount }: { amounts: Fin
     <section className="relief-camemberts" aria-label="Répartition des montants">
       {buildFinancialPies(amounts).map((pie) => (
         <div key={pie.title} className="relief-bloc flex flex-col gap-4">
-          <h3>{pie.title}</h3>
+          <h3>{espacesInsecables(pie.title)}</h3>
           {pie.message ? <p className="my-auto py-4 text-center text-sm text-slate-600">{financialPieMessage(pie.message, amounts, formatAmount)}</p> : <>
             <svg viewBox={`0 0 ${PIE_WIDTH} ${PIE_HEIGHT}`} className="mx-auto w-full max-w-[312px] text-ink" role="img" aria-label={financialPieAriaLabel(pie, formatAmount)}>
               {pie.slices.map((slice) => <path key={slice.color} d={slice.path} fill={slice.color} />)}

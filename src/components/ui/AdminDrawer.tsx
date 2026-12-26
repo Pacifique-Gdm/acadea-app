@@ -15,7 +15,7 @@ const drawerStack: symbol[] = [];
 let initialOverflow: { body: string; html: string } | undefined;
 
 export function AdminDrawer({
-  title,
+  title: titreRecu,
   shortTitle,
   children,
   toolbar,
@@ -59,6 +59,8 @@ export function AdminDrawer({
   useLoneFormFields(drawerRef);
   useFreshDrawer(drawerRef);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // « ? » ou « » » ne finit jamais un titre seul sur sa ligne.
+  const title = espacesInsecables(titreRecu);
   const titleId = useId();
   // La croix, Échap et le clic à côté passent tous par ici : retour d'un niveau, sinon fermeture.
   const [levels] = useState(() => new Set<{ current: DrawerLevel }>());
@@ -160,7 +162,7 @@ export function AdminDrawer({
       >
         {/* 1.75.0 : titre sur fond plein avec une limite nette ; le contenu défile jusqu'à cette limite (plus de bande à moitié coupée qui flotte sous le titre). */}
         <div data-drawer-head className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
-          <h2 id={titleId} className="min-w-0">{shortTitle ? <><span className="sm:hidden">{shortTitle}</span><span className="hidden sm:inline">{espacesInsecables(title)}</span></> : espacesInsecables(title)}</h2>
+          <h2 id={titleId} className="min-w-0">{shortTitle ? <><span className="sm:hidden">{shortTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</h2>
           <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}`} aria-label={closeLabel} type="button">
             <X className="h-4 w-4" />
           </button>

@@ -379,7 +379,7 @@ export function StudentDetailPage({
             {parentLinkTarget && (
               <div className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="dialog" aria-label="Confirmer la liaison du parent">
                 <p>Vous êtes sur le point de lier <strong>{parentLinkTarget.fullName}</strong> à cet élève.</p>
-                <p>Pour confirmer, saisissez exactement : <strong>{PARENT_LINK_CONFIRMATION}</strong></p>
+                <p>Pour confirmer, saisissez exactement&nbsp;: <strong>{PARENT_LINK_CONFIRMATION}</strong></p>
                 <label className="grid gap-1 font-semibold">
                   Confirmation
                   <input
@@ -418,7 +418,7 @@ export function StudentDetailPage({
             <div className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-900">
               <p>Vous êtes sur le point de délier <strong>{parent.fullName}</strong> de l’élève <strong>{student.nom} {student.postnom} {student.prenom}</strong>.</p>
               <p className="mt-2">Cette action supprimera uniquement leur relation. Le compte Parent et ses liens avec d’autres enfants seront conservés.</p>
-              <p className="mt-2">Pour confirmer, saisissez exactement : <strong>{PARENT_UNLINK_CONFIRMATION}</strong></p>
+              <p className="mt-2">Pour confirmer, saisissez exactement&nbsp;: <strong>{PARENT_UNLINK_CONFIRMATION}</strong></p>
             </div>
             <label className="grid gap-1 text-sm font-semibold">
               Confirmation

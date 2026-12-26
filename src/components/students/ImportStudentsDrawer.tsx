@@ -158,14 +158,14 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
     <>
       <p className="note-titre">Remplissez le modèle Excel Acadéa, puis choisissez-le : rien n'est enregistré avant que vous ayez vu l'aperçu.</p>
       <Step number={1} title="Télécharger le modèle">
-        <button type="button" className="secondary-button w-full justify-center sm:w-auto" onClick={onTemplate} disabled={busy}>Télécharger le modèle Excel</button>
+        <button type="button" className="secondary-button w-full justify-center sm:w-auto" onClick={onTemplate} disabled={busy}>Télécharger le modèle<span className="max-sm:sr-only"> Excel</span></button>
         <p className="note-titre">Modèle Excel Acadéa · il contient la liste des classes de votre école.</p>
       </Step>
-      <Step number={2} title="Remplir une ligne par élève" note="Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement." />
+      <Step number={2} title="Remplir une ligne par élève" note="Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement." />
       <Step number={3} title="Choisir le fichier rempli">
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-dashed border-slate-300 p-3">
           <span data-texte-non className="min-w-0 flex-1 break-words text-sm">{file ? file.name : "Aucun fichier choisi"}<span className="block text-[13px] text-slate-500">Fichier Excel (.xlsx)</span></span>
-          <label className="secondary-button cursor-pointer justify-center">
+          <label className="secondary-button cursor-pointer justify-center max-sm:px-2">
             Choisir un fichier
             <input ref={inputRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" disabled={busy}
               onChange={(event) => onFile(event.target.files?.[0] ?? null)} />

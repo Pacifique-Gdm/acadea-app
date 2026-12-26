@@ -17,6 +17,7 @@ import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { BackLevel } from "../../components/ui/drawerLevel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -220,7 +221,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Rubriques du modèle">
       <div><h3>Rubriques, sous-rubriques et sous-sous-rubriques</h3>
-      <p className="note-titre">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p></div>
+      <p className="note-titre">À chaque niveau : «&nbsp;%&nbsp;» ou «&nbsp;Fixe&nbsp;». Ordre de calcul&nbsp;: montants fixes, puis %, puis «&nbsp;Tout ce qui reste&nbsp;». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p></div>
       {form.rubrics.map((rubric, index) => {
         const mergeCount = selection?.rubricId === rubric.id ? groupOf(rubric, selection.parentId).filter((line) => selection.ids.includes(line.id) && line.mode !== "fixed").length : 0;
         const addTarget = selection?.rubricId === rubric.id && selection.parentId === null && selection.ids.length === 1 ? rubric.subRubrics.find((sub) => sub.id === selection.ids[0]) : undefined;
@@ -271,7 +272,7 @@ export function AllocationTemplateEditor() {
     </section>
 
     {notes.map((note) => <Notice tone="wait" key={note} data-template-currency-note>{note}</Notice>)}
-    {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem} data-texte>{problem}</li>)}</ul>}
+    {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem} data-texte>{espacesInsecables(problem)}</li>)}</ul>}
     {error ? <ErrorNotice error={error} fallback="Publication impossible." /> : null}
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <label className="grid min-w-0 gap-1 font-semibold">Pour publier, tapez exactement «&nbsp;{PUBLISH_CONFIRMATION}&nbsp;»

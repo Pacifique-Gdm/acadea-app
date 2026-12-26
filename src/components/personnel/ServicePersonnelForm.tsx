@@ -66,6 +66,6 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     {success && <Notice tone="info" role="status">{success}</Notice>}
     {/* Maquette E3 : avant l'enregistrement « Donné dès l'enregistrement » ; après, le numéro du membre créé. */}
     <TerminalEnrollmentPanel key={created?.id ?? "nouveau"} schoolId={schoolId} personType="personnel" personId={null} matricule={null} />
-    <button type="submit" className="primary-button justify-center" disabled={busy}><ButtonLoading busy={busy} label="Création du personnel…" shortLabel="Création…">{"Créer le personnel sans compte"}</ButtonLoading></button>
+    <button type="submit" className="primary-button justify-center" disabled={busy}><ButtonLoading busy={busy} label="Création du personnel…" shortLabel="Création…">Créer le personnel<span className="max-sm:sr-only"> sans compte</span></ButtonLoading></button>
   </form>;
 }

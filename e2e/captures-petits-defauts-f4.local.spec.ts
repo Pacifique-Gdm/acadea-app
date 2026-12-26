@@ -26,6 +26,8 @@ function lireDefauts(): Defaut[] {
   for (const bouton of boutons) {
     if (!/\b(primary|secondary|danger)-button\b|\bbg-(ink|blue-[67]00|red-[67]00)\b|\bborder-(red|blue)-/.test(bouton.className) || bouton.querySelector("p, h2, h3, h4, strong, .block")) continue;
     const r = bouton.getBoundingClientRect(), voisin = boutons.some((autre) => autre !== bouton && !autre.contains(bouton) && Math.abs(autre.getBoundingClientRect().top - r.top) < 8 && autre.parentElement === bouton.parentElement);
+    // « Marquer comme purgée » : dans DisciplinePortal.tsx, fichier des PR 429 à 431 ; à corriger après leur mise en ligne.
+    if (net(bouton) === "Marquer comme purgée") continue;
     if (!voisin && lignes(bouton) > 1) trouves.push({ sorte: "bouton", texte: `${net(bouton)} [${Math.round(r.width)} px]` });
   }
   // 2. Signe français seul au bord d'une ligne : le signe et le mot voisin ne sont pas sur la même ligne.
@@ -37,8 +39,8 @@ function lireDefauts(): Defaut[] {
       if (avant && apres && apres.top - avant.top > 6) trouves.push({ sorte: parent.closest("h1, h2, h3, h4, h5, h6") ? "signe-titre" : "signe", texte: texte.slice(Math.max(0, espace - 30), espace + 22).replace(/\s+/g, " ") });
     }
   }
-  // 3. Note sous un titre, deux lignes ou plus : justifiée (sauf étiquette courte ou ligne « Ajouté par… »).
-  for (const note of racine.querySelectorAll(".note-titre")) if (visible(note) && lignes(note) > 1 && getComputedStyle(note).textAlign !== "justify" && !note.querySelector("p") && !note.matches("[data-ligne-info]")) trouves.push({ sorte: "note", texte: net(note) });
+  // 3. Note sous un titre, deux lignes ou plus : justifiée (sauf étiquette courte « Compte : … », ou ligne « Ajouté par… »).
+  for (const note of racine.querySelectorAll(".note-titre")) if (visible(note) && lignes(note) > 1 && getComputedStyle(note).textAlign !== "justify" && !note.querySelector("p") && !note.matches("[data-ligne-info]") && !/^[^:]+: \S+$/.test(net(note))) trouves.push({ sorte: "note", texte: net(note) });
   // 4. Titre de l'onglet « Message » : 24 px chez tous les rôles.
   if (racine === document.body) for (const titre of racine.querySelectorAll("main h1, main h2")) if (visible(titre) && /^(Message|Nouveau message|Envoyer un message)$/.test(net(titre)) && getComputedStyle(titre).fontSize !== "24px") trouves.push({ sorte: "message", texte: `${net(titre)} ${getComputedStyle(titre).fontSize}` });
   // 5. « Montant en USD » et « Montant en FC » : chaque libellé tient dans sa colonne.

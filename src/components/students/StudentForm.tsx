@@ -313,7 +313,7 @@ export function StudentForm({
                 </button>
               </ButtonBar>
               {optionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="mt-3 grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
-                <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{newOption.trim()}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
+                <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{newOption.trim()}&nbsp;», saisissez exactement&nbsp;: {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                 <input aria-label="Phrase de confirmation de l'ajout de l'option" value={optionAddConfirmation} onChange={(event) => setOptionAddConfirmation(event.target.value)} className="input" autoComplete="off" disabled={optionAddSaving} />
                 <ButtonBar className="grid grid-cols-2 gap-2">
                   <button type="button" className="secondary-button justify-center" onClick={() => { setOptionAddPending(false); setOptionAddConfirmation(""); }} disabled={optionAddSaving}>Annuler</button>

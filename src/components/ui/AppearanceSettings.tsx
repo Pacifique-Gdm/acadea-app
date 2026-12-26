@@ -74,7 +74,7 @@ export function AppearanceSettings({ trigger }: { trigger?: MenuToolTrigger } = 
   const [asked, setAsked] = useState<Appearance | null>(null);
   const current = appearanceChoices.find((choice) => choice.value === appearance)?.label ?? "Automatique";
   return <>
-    {trigger ? trigger(() => { setAsked(null); setOpen(true); }, { description: `Clair, sombre ou automatique. Actuellement : ${current}.` }) : <button type="button" data-appearance-entry onClick={() => { setAsked(null); setOpen(true); }}
+    {trigger ? trigger(() => { setAsked(null); setOpen(true); }, { description: espacesInsecables(`Clair, sombre ou automatique. Actuellement : ${current}.`) }) : <button type="button" data-appearance-entry onClick={() => { setAsked(null); setOpen(true); }}
       className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
       <span className="flex min-w-0 items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><SunMoon className="h-5 w-5" /></span>

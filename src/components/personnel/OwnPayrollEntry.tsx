@@ -64,7 +64,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
         <span data-texte-non>Brut : {formatCurrencyMoney(payment.amount, payment.currency)} · Avances récupérées : {formatCurrencyMoney(payment.recoveredAmount, payment.currency)}</span>
         <span data-texte-non>Retenue : {formatCurrencyMoney(payment.deduction, payment.currency)} · CNSS : {formatCurrencyMoney(payment.cnss, payment.currency)} · Impôt : {formatCurrencyMoney(payment.tax, payment.currency)}</span>
         <strong>Net payé : {formatCurrencyMoney(payment.netPaid, payment.currency)}</strong>
-        <button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(payment, school)}>Télécharger le bulletin PDF</button>
+        <button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(payment, school)}>Télécharger le bulletin<span className="max-sm:sr-only"> PDF</span></button>
       </article>)}</div>
     </AdminDrawer>}
   </>;

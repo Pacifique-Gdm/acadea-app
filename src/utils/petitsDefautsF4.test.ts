@@ -33,4 +33,24 @@ describe("petits défauts F4", () => {
     expect(titre("Partager « Personnel »")).toContain("Partager «\u00a0Personnel\u00a0»</h2>");
     expect(source("components/ui/AppearanceSettings.tsx")).toContain("{espacesInsecables(appearanceQuestion(value))}</h2>");
   });
+
+  it("6. plus de « », « ? » ou « : » seul au bord d'une ligne dans les textes mesurés à 320", () => {
+    expect(source("components/ui/AppearanceSettings.tsx")).toContain("description: espacesInsecables(");
+    expect(source("modules/dashboard/Dashboard.tsx")).toContain("<h3>{espacesInsecables(pie.title)}</h3>");
+    expect(source("modules/menu/SocialSupportDrawer.tsx")).toContain("dans l’onglet «&nbsp;Historique&nbsp;».");
+    expect(source("modules/studies/StudyPeriodsModule.tsx")).not.toContain('join(" ; ")');
+    expect(source("modules/coordination/AllocationTemplateEditor.tsx")).toContain("{espacesInsecables(problem)}");
+  });
+
+  it("7. boutons seuls : une ligne au téléphone, texte entier à l'ordinateur et pour les lecteurs d'écran", () => {
+    const suite = (mot: string) => `<span className="max-sm:sr-only"> ${mot}</span>`;
+    for (const [path, debut, mot] of [
+      ["components/personnel/ServicePersonnelForm.tsx", "Créer le personnel", "sans compte"],
+      ["modules/studies/StudyPeriodsModule.tsx", "Enregistrer les vacations", "sélectionnées"],
+      ["modules/studies/StudyTeachersModule.tsx", "Modifier le nom du cours", "sélectionné"],
+      ["modules/menu/PersonnelDrawerContent.tsx", "Paiements du personnel", "— justificatifs"],
+      ["components/personnel/OwnPayrollEntry.tsx", "Télécharger le bulletin", "PDF"],
+      ["components/students/ImportStudentsDrawer.tsx", "Télécharger le modèle", "Excel"],
+    ]) expect(source(path), path).toContain(debut + suite(mot));
+  });
 });

@@ -635,7 +635,7 @@ export function ValvesDrawerContent({
               <div>
                 <h2 id="valve-delete-title" className="titre-fenetre">Supprimer la publication</h2>
                 <p className="mt-2 break-words text-sm text-slate-600">
-                  Cette action supprimera la publication {deleteTarget.title}. Pour confirmer, saisissez exactement : SUPPRIMER LA PUBLICATION
+                  Cette action supprimera la publication {deleteTarget.title}. Pour confirmer, saisissez exactement&nbsp;: SUPPRIMER LA PUBLICATION
                 </p>
               </div>
               <label className="grid gap-1 text-sm font-medium text-slate-700">

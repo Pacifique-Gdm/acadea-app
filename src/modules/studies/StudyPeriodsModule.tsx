@@ -117,7 +117,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     <div className="grid gap-2 sm:grid-cols-2"><input className="input" aria-label="Heure de début" type="time" value={start} onChange={(event) => setStart(event.target.value)} /><input className="input" aria-label="Heure de fin" type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></div>
     <input className="input" aria-label="Ordre" type="number" min="1" value={order} onChange={(event) => setOrder(event.target.value)} />
     <select className="input" value={type} onChange={(event) => setType(event.target.value as SchedulePeriod["type"])}><option value="course">Cours</option><option value="break">Pause</option><option value="recess">Récréation</option></select>
-    {editing && <label className="grid gap-1 text-sm font-semibold">Saisissez exactement « MODIFIER CETTE PÉRIODE »<input className="input" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>}
+    {editing && <label className="grid gap-1 text-sm font-semibold">Saisissez exactement «&nbsp;MODIFIER CETTE PÉRIODE&nbsp;»<input className="input" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>}
     <ErrorNotice error={error} onRetry={() => void save()} />
     <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement de la période…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></ButtonBar>
   </div>;
@@ -133,14 +133,14 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       {selectedClasses.map((item) => <div key={item.id} className="grid gap-2 rounded border border-slate-200 p-3"><p className="font-semibold">{operationalClassLabel(item)}</p><div className="grid gap-2 sm:grid-cols-2">{classDays(item).map((day) => <label key={day} className="grid gap-1 text-sm">{DAY_LABELS[day]}<select className="input" aria-label={`${operationalClassLabel(item)} — ${DAY_LABELS[day]}`} value={dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)} onChange={(event) => setDayDraft((current) => ({ ...current, [item.id]: { ...current[item.id], [day]: event.target.value as StudyDayVacation } }))}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option><option value="full">Journée complète</option><option value="none">Pas de cours</option></select></label>)}</div>{classHasEstablishedEntries(item.id) && <Notice tone="wait" role="alert">Horaire validé ou publié : modification de cette classe bloquée.</Notice>}</div>)}
       {selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0) && <label className="grid gap-1 text-sm">Remplacement d’une configuration particulière : saisissez « REMPLACER LES VACATIONS »<input className="input" value={vacationConfirmation} onChange={(event) => setVacationConfirmation(event.target.value)} /></label>}
       <ErrorNotice error={vacationError} onRetry={() => void saveClassVacations()} />
-      <button type="button" className="primary-button w-full justify-center" disabled={busy || !selectedClasses.length} onClick={() => void saveClassVacations()}><ButtonLoading busy={busy} label="Enregistrement des vacations…" shortLabel="Enregistrement…">{"Enregistrer les vacations sélectionnées"}</ButtonLoading></button>
+      <button type="button" className="primary-button w-full justify-center" disabled={busy || !selectedClasses.length} onClick={() => void saveClassVacations()}><ButtonLoading busy={busy} label="Enregistrement des vacations…" shortLabel="Enregistrement…">Enregistrer les vacations<span className="max-sm:sr-only"> sélectionnées</span></ButtonLoading></button>
     </div>
     {selectedClasses.length > 0 && <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
       <h3>Groupes de périodes pour les classes sélectionnées</h3>
       {(["morning", "afternoon"] as const).map((groupVacation) => <p key={groupVacation}><strong>{studyVacationLabels[groupVacation]} :</strong> {sectionTargetPairs(selectedClasses, groupVacation).map((pair) => {
         const [classId, day] = pair.split("|");
         return `${operationalClassLabel(selectedClasses.find((item) => item.id === classId)!)} · ${DAY_LABELS[day as StudyDay]}`;
-      }).join(" ; ") || "Aucun couple classe/jour"}</p>)}
+      }).join("\u00a0; ") || "Aucun couple classe/jour"}</p>)}
     </div>}
     {!editing && editor}
     <button type="button" className="primary-button w-full justify-center" disabled={!selectedClasses.length} onClick={() => edit()}>Ajouter une période</button>
@@ -150,7 +150,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       <p className="text-sm text-slate-600">{item.targetPairs ? visiblePairs(item.targetPairs).map((pair) => {
         const [classId, day] = pair.split("|");
         return `${operationalClassLabel(periodClasses.find((schoolClass) => schoolClass.id === classId) ?? { id: classId, schoolId: school.id, schoolYearId: year.id, name: classId })} · ${DAY_LABELS[day as StudyDay] ?? day}`;
-      }).join(" ; ") : (item.dayScope ?? "weekdays") === "saturday" ? "Samedi" : "Lundi–vendredi"}</p>
+      }).join("\u00a0; ") : (item.dayScope ?? "weekdays") === "saturday" ? "Samedi" : "Lundi–vendredi"}</p>
       <p className="text-sm text-slate-600">{periodTypeLabel(item.type)} — {item.startTime} → {item.endTime}</p>
       <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => edit(item)}>Modifier</button>{item.active ? <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setDeactivating(item); setDeactivationConfirmation(""); setDeactivationError(""); setEditorOpen(false); setEditing(undefined); setSuccess(""); }}>Désactiver</button> : <span className="flex items-center justify-center rounded bg-slate-100 text-sm text-slate-500">Désactivée</span>}</ButtonBar>
       {editorOpen && editing?.id === item.id && editor}
