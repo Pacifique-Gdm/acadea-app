@@ -155,8 +155,11 @@ for (const [width, height] of SIZES) {
     await shot(page, `eleves-manuelle-${width}-1-lecture`);
     if (AVANT) return;
     await expect(page.locator("[data-presence-manuelle-eleve]"), "les élèves restent affichés").toHaveCount(4);
+    const heights = () => page.evaluate(() => [...document.querySelectorAll("[data-presence-manuelle-champs] select")].map((field) => Math.round(field.getBoundingClientRect().height)));
+    const during = await heights();
     await expect(page.getByText("Chargement des présences du jour…")).toHaveCount(0, { timeout: 10_000 });
     await expect(page.locator("[data-presence-manuelle-eleve]")).toHaveCount(4);
     await shot(page, `eleves-manuelle-${width}-2-lue`);
+    expect(during, "les champs ne changent pas de taille").toEqual(await heights());
   });
 }

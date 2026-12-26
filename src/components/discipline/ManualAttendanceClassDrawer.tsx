@@ -179,7 +179,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       )}
 
       {students.length > 0 && <>
-      <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 md:grid-cols-3" data-presence-manuelle-champs>
+      <div className="grid min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-3 md:grid-cols-3" data-presence-manuelle-champs>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Date
           <input value={date} onChange={(event) => setDate(event.target.value)} className="input min-w-0" max={todayKey} type="date" disabled={saving} />
