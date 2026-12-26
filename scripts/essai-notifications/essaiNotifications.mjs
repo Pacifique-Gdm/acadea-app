@@ -35,6 +35,8 @@ const save = (value) => writeFileSync(manifestPath, JSON.stringify(value, null, 
 
 const now = Date.now(), today = schoolToday(now, timeZone), weekDay = weekDayOf(today);
 const clock = (ms) => new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+/** Passage du programme sur le site d'essai, constaté dans son journal le 26/12/2026 : minutes finissant en 4. */
+const nextPass = (ms) => Math.ceil((ms - 240_000) / 600_000) * 600_000 + 240_000;
 const minute = (ms) => Math.floor(ms / 60_000) * 60_000;
 function manifest() {
   if (!existsSync(manifestPath)) throw Error('Rien n\'est préparé : lancez d\'abord « preparer ».');
@@ -109,7 +111,7 @@ async function enseignant() {
   schoolDay();
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
   // Cours à une dizaine de minutes ronde : le programme passe à :00, :10, :20…, donc 40 puis 20 minutes avant.
-  const startMs = Math.ceil((now + 43 * 60_000) / 600_000) * 600_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
+  const startMs = nextPass(now + 60_000) + 33 * 60_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
   if (schoolToday(startMs + 45 * 60_000, timeZone) !== today) throw Error('Trop tard ce soir : le cours tomberait après minuit.');
   const period = { id: id.teacherPeriod, ...scope, startTime: start, endTime: end, type: 'course', active: true, vacation: 'afternoon', dayScope };
   const entry = { id: id.entry, ...scope, scheduleId: id.timetable, teacherId: `${m.tag}-fiche-enseignant`, classId: id.teacherClass, periodId: id.teacherPeriod, subjectId: id.subject, dayOfWeek: weekDay, active: true };
@@ -120,7 +122,7 @@ async function enseignant() {
   await s.db.doc(`schedulePeriods/${id.teacherPeriod}`).set(period); await s.db.doc(`timetableEntries/${id.entry}`).set(entry);
   await s.db.doc(`timetables/${id.timetable}`).set({ status: 'PUBLISHED', activePublished: true }, { merge: true });
   save({ ...m, documents: [...new Set([...m.documents, `schedulePeriods/${id.teacherPeriod}`, `timetableEntries/${id.entry}`])] });
-  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 40 * 60_000)} puis à ${clock(startMs - 20 * 60_000)}, dans la minute.`);
+  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 33 * 60_000)} puis à ${clock(startMs - 23 * 60_000)}, dans la minute.`);
 }
 
 async function parent() {
@@ -168,7 +170,7 @@ async function panne() {
   await studentHours(id, minute(now) - 60 * 60_000, minute(now) + 120 * 60_000);
   const { send } = await terminal(m, id, scope);
   assert.equal((await send([], { 'x-acadea-terminal-state': 'unreachable' })).statusRecorded, true);
-  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 15 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
+  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(nextPass(now + 15 * 60_000))}, dans la minute. Ensuite : « retour ».`);
 }
 
 async function retour() {
