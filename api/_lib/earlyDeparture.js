@@ -83,6 +83,9 @@ const NBSP = "\u00a0";
 /** D3.6 et D8 : « Départ anticipé à 10 h 40 », avec le motif s'il y en a un. */
 export const departureLabel = ({ time, reason }) => `Départ anticipé à ${time.replace(":", `${NBSP}h${NBSP}`)}${reason ? ` (${reason})` : ""}`;
 
+/** Tous les départs d'une personne ce jour-là, sur une ligne ; "" = aucun. */
+export const departuresText = (departures) => (departures ?? []).map(departureLabel).join(" ; ");
+
 /** D4.3 à D4.5 : contrôle d'une saisie. Renvoie { time, reason } ou { error } en français simple. */
 export function checkManualDeparture({ time, reason, other }) {
   if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "Indiquez l'heure du départ." };

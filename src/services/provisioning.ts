@@ -1,4 +1,5 @@
 import type { AttendanceConnection } from "../../api/_lib/attendanceConnection.js";
+import type { EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
 import { getCurrentFirebaseIdToken } from "./auth";
 import type { AppUser, AuditLog, ParentProfile, School, SchoolSection, SchoolYear, Student } from "../types";
 import { resolveApiUrl } from "../config/apiUrl";
@@ -640,7 +641,9 @@ export type BiometricOverview = {
   pending?: BiometricPassageRow[];
   timeZone?: string;
   /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
-  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null };
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null; alerts?: TerminalAlert[] } | null;
+    /** Départs anticipés du jour, par personne (26/12/2026) : ajoutés par la fiche, lus avec requestDepartures. */
+    departures?: Record<string, EarlyDeparture[]> };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
 /** Terminal qui ne répond pas, pour l'Administrateur (règle 6, 25/12/2026). */
@@ -676,6 +679,17 @@ export function saveStaffScheduleRequest(input: { schoolId: string; functionName
 /** Présence manuelle du personnel : dernier mot, jamais changée une fois saisie, sans heure ni retard. */
 export function recordStaffManualAttendanceRequest(input: { schoolId: string; date: string; status: "present" | "absent"; reason: string; personIds: string[] }) {
   return provisionSchoolAccount<{ created: number; existing: number }>({ action: "record-staff-manual-attendance", ...input });
+}
+/** Départs anticipés (26/12/2026) par jour puis par personne : élèves pour le Directeur de discipline, personnel pour l'Administrateur et le Secrétaire. */
+export type DeparturesByDay = Record<string, Record<string, EarlyDeparture[]>>;
+export function requestDepartures(input: { schoolId: string; schoolYearId?: string; dates: string[] }) {
+  return provisionSchoolAccount<{ departures: DeparturesByDay }>({ action: "early-departures", ...input });
+}
+/** Départ noté à la main, avec l'heure et le motif : la présence ne change pas, un départ déjà noté est gardé. */
+export type ManualDepartureInput = { date: string; personIds: string[]; time: string; reason: string; other?: string };
+export type ManualDepartureResult = { created: number; existing: number };
+export function recordManualDepartureRequest(input: ManualDepartureInput & { schoolId: string }) {
+  return provisionSchoolAccount<ManualDepartureResult>({ action: "record-manual-departure", ...input });
 }
 // « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
 export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };

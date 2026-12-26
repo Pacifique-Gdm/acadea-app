@@ -5,7 +5,7 @@
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "./attendanceConnection.js";
 import { pickLateLimit } from "./attendanceLimits.js";
 import { BiometricSyncError, deskAudit, listDeskPeople, resolveDeskActor } from "./biometricSync.js";
-import { checkManualDeparture, earlyDepartures, studentEnd } from "./earlyDeparture.js";
+import { checkManualDeparture, DEPARTURE_CHOICES, earlyDepartures, studentEnd } from "./earlyDeparture.js";
 import { schoolToday, validDay } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, staffPresence, studentClass, studentSection, studentShift } from "./presenceDay.js";
 import { schoolFullDay, weekDayOf } from "./presenceRules.js";
@@ -68,6 +68,43 @@ export function staffDepartures(context, { date, people, passages, attendance, m
     return [state.personId, earlyDepartures({ counted, day: { works: !away(state), hours: state.hours }, end: state.hours?.end ?? null, times: timesOf(passages, state.personId),
       presence: byHand, manual: manualOf.get(state.personId), courses: coursesOf(context, date, state.personId) })];
   }).filter(([, departures]) => departures.length));
+}
+
+const READ_DAYS_MAX = 7;
+/**
+ * D5.5, D5.6 et D8 : départs de la semaine montrée. Élèves de ses sections pour le Directeur de discipline ; personnel pour
+ * l'Administrateur et le Secrétaire : le motif n'est lu par personne d'autre. Réponse : { departures: { jour: { personne: [départs] } } }.
+ * Un départ demande deux passages ou une saisie : les autres personnes ne sont même pas lues.
+ */
+export async function readDepartures({ db, caller, body, nowMs = Date.now() }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "", dates = body?.dates;
+  if (!Array.isArray(dates) || !dates.length || dates.length > READ_DAYS_MAX || dates.some((date) => !validDay(date))) throw refuse(400, "invalid-argument", "Demande invalide.");
+  const actor = await resolveDeskActor(db, caller, schoolId), days = [...new Set(dates)].sort(), yearId = !actor.teachers && typeof body.schoolYearId === "string" && body.schoolYearId ? body.schoolYearId : actor.school.activeSchoolYearId;
+  if (!actor.hasScope) return { departures: {} };
+  const mine = (type) => (actor.teachers ? type !== "student" : type === "student");
+  const on = async (name, field, date) => rowsOf(await db.collection(name).where("schoolId", "==", schoolId).where(field, "==", date).get());
+  const read = await Promise.all(days.map(async (date) => {
+    const [passages, manual] = await Promise.all([on("biometricPassages", "localDate", date), readManualDepartures(db, schoolId, date)]);
+    const own = passages.filter((passage) => passage.personId && mine(passage.personType)), noted = manual.filter((item) => mine(item.personType)), seen = new Map();
+    for (const passage of own) seen.set(passage.personId, (seen.get(passage.personId) ?? 0) + 1);
+    // Choix P1 : après une présence manuelle, un seul passage suffit.
+    const enough = DEPARTURE_CHOICES.P1_firstPassageAfterManualPresence ? 1 : 2;
+    return { date, passages: own, manual: noted, ids: new Set([...[...seen].filter(([, count]) => count >= enough).map(([id]) => id), ...noted.map((item) => item.personId)]) };
+  }));
+  const wanted = [...new Set(read.flatMap((day) => [...day.ids]))], useful = read.filter((day) => day.ids.size);
+  if (!wanted.length) return { departures: {} };
+  const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: actor.teachers, nowMs, yearId });
+  const people = actor.teachers ? (await listDeskPeople(db, actor, schoolId, new Map())).filter((person) => wanted.includes(person.personId))
+    : (await Promise.all(wanted.map(async (id) => { const found = await db.doc(`students/${id}`).get(); return found.exists ? { ...found.data(), id } : null; })))
+      .filter((student) => student && student.schoolId === schoolId && student.schoolYearId === yearId && !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE" && actor.coversStudent(student));
+  const found = await Promise.all(useful.map(async ({ date, passages, manual, ids }) => {
+    const departures = actor.teachers
+      ? staffDepartures(context, { date, people: people.filter((person) => ids.has(person.personId)), passages, manual, attendance: await on(STAFF_ATTENDANCE, "date", date) })
+      : studentDepartures(context, { date, students: people.filter((student) => ids.has(student.id)), passages, manual,
+        records: rowsOf(await db.collection("attendance").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).where("attendanceDate", "==", date).get()) });
+    return [date, Object.fromEntries([...departures].map(([id, list]) => [id, list.map(({ time, source, reason }) => ({ time, source, reason }))]))];
+  }));
+  return { departures: Object.fromEntries(found.filter(([, byPerson]) => Object.keys(byPerson).length)) };
 }
 
 /** D4.1 et D4.2 : élèves par le Directeur de discipline (ses sections), personnel par l'Administrateur et le Secrétaire. */

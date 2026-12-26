@@ -5,10 +5,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
-import { recordStaffManualAttendanceRequest, requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
+import { recordManualDepartureRequest, recordStaffManualAttendanceRequest, requestBiometricOverview, requestDepartures, type BiometricOverview } from "../../services/provisioning";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
+import { DepartureText } from "../../components/discipline/DepartureFields";
 import { Notice } from "../../components/ui/Notice";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
@@ -27,11 +28,19 @@ const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.s
 
 const OriginText = ({ row }: { row: DaySheetRow }) => <small className="block break-words text-xs text-slate-600">{row.manual ? <><b className="text-blue-700">Manuelle</b> · {[row.manual.reason, row.manual.byName && `saisie par ${row.manual.byName}`].filter(Boolean).join(" · ")}</> : row.origin}</small>;
 
+/** États du jour et départs anticipés (26/12/2026), lus ensemble. Départs illisibles : la fiche reste, avec un message. */
+async function readStaffDay(schoolId: string, day: string) {
+  const [value, left] = await Promise.all([requestBiometricOverview({ schoolId, date: day, withStates: true }),
+    requestDepartures({ schoolId, dates: [day] }).then((answer) => ({ list: answer.departures?.[day], missed: null as unknown }), (missed: unknown) => ({ list: undefined, missed }))]);
+  return { value: value.presence ? { ...value, presence: { ...value.presence, departures: left.list } } : value, missed: left.missed };
+}
+
 export function StaffAttendanceSheet({ school }: { school: School }) {
   const [date, setDate] = useState("");
   const [overview, setOverview] = useState<BiometricOverview | null>(null);
   /** Jour des états reçus : ceux d'un autre jour ne sont jamais montrés sous la date choisie (Pacifique, 26/12/2026). */
   const [overviewDay, setOverviewDay] = useState("");
+  const [departuresError, setDeparturesError] = useState<unknown>(null);
   const lastRequest = useRef(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -51,7 +60,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     // Seule la dernière demande compte : une réponse lente d'un autre jour est laissée de côté.
     const request = ++lastRequest.current;
     setLoading(true); setLoadError(null);
-    try { const value = await requestBiometricOverview({ schoolId: school.id, date: day, withStates: true }); if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
+    try { const { value, missed } = await readStaffDay(school.id, day); if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day); setDeparturesError(missed); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
     catch (error) { if (request === lastRequest.current) setLoadError(error); }
     finally { if (request === lastRequest.current) setLoading(false); }
   }, [school.id, day]);
@@ -74,7 +83,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const previous = useMemo(() => !fresh && overview?.presence ? buildStaffDaySheet(shownPeople, passages, overview.presence, overview.timeZone) : null, [fresh, shownPeople, passages, overview]);
   const dayRows = previous ? previous.rows.map((row): DaySheetRow => ({ person: row.person, state: "waiting", time: null, verification: null, passage: null, origin: "" })) : rows;
   const dayTiles = previous ? previous.tiles.map((tile, index) => index === 0 ? tile : { ...tile, value: loadError ? "—" : "…" }) : tiles;
-  const shownState = (row: DaySheetRow) => fresh ? <Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill>
+  const shownState = (row: DaySheetRow) => fresh ? <><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill><DepartureText departures={row.departures} className="mt-1 max-w-[150px]" /></>
     : loadError ? <Pill tone="grey">—</Pill> : <StatusLoading inline label="Chargement…" className="text-xs text-slate-600" />;
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
@@ -85,6 +94,13 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   async function saveManual(value: { status: "present" | "absent"; reason: string; personIds: string[] }) {
     setManualBusy(true); setManualError(null);
     try { await recordStaffManualAttendanceRequest({ schoolId: school.id, date: day, ...value }); setManualOpen(false); await load(); }
+    catch (error) { setManualError(error); }
+    finally { setManualBusy(false); }
+  }
+
+  async function saveDeparture(value: { time: string; reason: string; other: string; personIds: string[] }) {
+    setManualBusy(true); setManualError(null);
+    try { await recordManualDepartureRequest({ schoolId: school.id, date: day, ...value }); setManualOpen(false); await load(); }
     catch (error) { setManualError(error); }
     finally { setManualBusy(false); }
   }
@@ -111,7 +127,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
   </div>;
 
-  if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
+  if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} onSaveDeparture={absencesCounted ? (value) => void saveDeparture(value) : undefined} />;
 
   const dayField = <input className="input w-full min-w-0 md:order-2" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />;
   return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
@@ -135,6 +151,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
 
     {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
     <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
+    <ErrorNotice error={departuresError} load="Les départs anticipés n'ont pas pu être lus" onRetry={load} />
 
     {overview && <>
       {overview.presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}

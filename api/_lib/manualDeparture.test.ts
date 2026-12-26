@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hashTerminalKey, readBiometricOverview, receiveTerminalPassages } from "./biometricSync.js";
-import { readManualDepartures, recordManualDeparture, staffDepartures, studentDepartures } from "./manualDeparture.js";
+import { readDepartures, readManualDepartures, recordManualDeparture, staffDepartures, studentDepartures } from "./manualDeparture.js";
 import { loadPresenceContext } from "./presenceDay.js";
 import { readStudentPresence } from "./studentPresence.js";
 
@@ -113,6 +113,25 @@ describe("départ vu par le terminal", () => {
     const early = without("12:29"), end = without("12:30");
     expect((await departures(early.db, early.rows)).get("mireille")).toMatchObject([{ time: "12:29" }]);
     expect((await departures(end.db, end.rows)).size).toBe(0);
+  });
+});
+
+describe("lecture pour les écrans", () => {
+  const read = (db: unknown, caller: unknown, patch: Row = {}) => readDepartures({ db, caller, body: { schoolId: "a", schoolYearId: "y", dates: [DAY, "2026-12-16"], ...patch }, nowMs: at("17:30") } as never) as Promise<{ departures: Record<string, Row> }>;
+  const out = () => seed({ ...passage("5", "student", "mireille", "10:40"), ...passage("7", "staff", "caisse", "14:00"), ...passage("s1", "student", "soir", "13:05"), ...passage("s2", "student", "soir", "15:00") });
+  it("D5.5 — le Directeur de discipline lit les départs des élèves de ses sections, rien du personnel ni des autres sections", async () => {
+    await expect(read(fakeDb(out()).db, dd)).resolves.toEqual({ departures: { [DAY]: { mireille: [{ time: "10:40", source: "terminal", reason: null }] } } });
+  });
+  it("D5.6 — l'Administrateur et le Secrétaire lisent les départs du personnel, avec le motif, jamais ceux des élèves", async () => {
+    const { db } = fakeDb(out());
+    await save(db, admin, { personIds: ["prof"], time: "08:10", reason: "Malade" });
+    for (const caller of [admin, who("sec", "secretary")]) await expect(read(db, caller)).resolves.toEqual({ departures: { [DAY]: { caisse: [{ time: "14:00", source: "terminal", reason: null }], prof: [{ time: "08:10", source: "manual", reason: "Malade" }] } } });
+  });
+  it("aucun autre rôle, aucune autre école ; jour sans départ : réponse vide ; demande trop longue refusée", async () => {
+    const { db } = fakeDb(seed());
+    for (const caller of [who("prof", "teacher"), who("caisse", "cashier"), who("x", "super_admin"), { ...dd, schoolId: "b" }]) await expect(read(db, caller)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(read(db, dd)).resolves.toEqual({ departures: {} });
+    await expect(read(db, dd, { dates: Array.from({ length: 8 }, (_, index) => `2026-12-0${index + 1}`) })).rejects.toMatchObject({ statusCode: 400 });
   });
 });
 

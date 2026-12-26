@@ -11,7 +11,10 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { attendanceStatusLabels, weekStatusLabel } from "../../utils/attendancePdf";
 import { countLabel, isPluralCount } from "../../utils/plural";
 import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
-import { MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
+import { checkManualDeparture, DEPARTURE_REASONS, departuresText, type EarlyDeparture } from "../../../api/_lib/earlyDeparture.js";
+import type { ManualDepartureInput, ManualDepartureResult } from "../../services/provisioning";
+import { DepartureFields } from "./DepartureFields";
+import { DEPARTURE_STATUS, MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedDepartureMessage, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ButtonBar } from "../ui/ButtonBar";
@@ -25,7 +28,7 @@ const FOOT_TEXT = "px-2";
 
 type Confirmation = { kind: "close" } | { kind: "existing"; existing: number; others: number };
 
-export function ManualAttendanceClassDrawer({ title, students, todayKey, existingRecords, loadDate, onSave, onClose, onSaved, absenceAllowed }: {
+export function ManualAttendanceClassDrawer({ title, students, todayKey, existingRecords, loadDate, onSave, onClose, onSaved, absenceAllowed, onSaveDeparture, departuresOn }: {
   title: string;
   /** Élèves de la classe, déjà rangés par nom. */
   students: Student[];
@@ -39,11 +42,17 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   onSaved: (message: string) => void;
   /** 24/12/2026 : une absence peut-elle être notée ce jour-là ? (école connectée à un terminal, à partir du premier envoi) */
   absenceAllowed: (date: string) => boolean;
+  /** Départ anticipé (26/12/2026) : proposé seulement quand il est fourni, les mêmes jours que l'absence. */
+  onSaveDeparture?: (input: ManualDepartureInput) => Promise<ManualDepartureResult>;
+  /** Départs déjà connus d'un élève ce jour-là. */
+  departuresOn?: (studentId: string, date: string) => readonly EarlyDeparture[] | undefined;
 }) {
   const [checked, setChecked] = useState<string[]>([]);
   const [date, setDate] = useState(todayKey);
-  const [status, setStatus] = useState<AttendanceStatus>("present");
+  const [status, setStatus] = useState<AttendanceStatus | typeof DEPARTURE_STATUS>("present");
   const [reason, setReason] = useState("");
+  const [time, setTime] = useState("");
+  const [other, setOther] = useState("");
   const [loadingDate, setLoadingDate] = useState(false);
   const [loaded, setLoaded] = useState<AttendanceRecord[]>([]);
   const [saving, setSaving] = useState(false);
@@ -75,8 +84,13 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
 
   const canMarkAbsent = absenceAllowed(date);
   useEffect(() => { if (!canMarkAbsent && ABSENCE_STATUSES.includes(status)) setStatus("present"); }, [canMarkAbsent, status]);
+  const departing = status === DEPARTURE_STATUS;
+  useEffect(() => { if (departing && !canMarkAbsent) { setStatus("present"); setReason(""); } }, [canMarkAbsent, departing]);
 
-  const allIds = useMemo(() => students.map((student) => student.id), [students]);
+  // Un départ suppose une présence ce jour-là, et n'est noté qu'une fois à la main ; sinon, toute la classe.
+  const allIds = useMemo(() => students.map((student) => student.id).filter((id) => !departing || (["present", "late"].includes(alreadyMarked.get(id) ?? "")
+    && !departuresOn?.(id, date)?.some((item) => item.source === "manual"))), [alreadyMarked, date, departing, departuresOn, students]);
+  useEffect(() => { if (departing) setChecked((current) => current.every((id) => allIds.includes(id)) ? current : current.filter((id) => allIds.includes(id))); }, [allIds, departing]);
   const checkedSet = useMemo(() => new Set(checked), [checked]);
   const busy = saving || loadingDate;
 
@@ -96,14 +110,30 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
     if (checked.length === 0) return;
     if (!reason) { setReasonMissing(true); return; }
     if (!date || date > todayKey) { setError("Choisissez une date qui n'est pas dans le futur."); return; }
+    if (departing) { void saveDeparture(); return; }
     const existing = checked.filter((id) => alreadyMarked.has(id)).length;
     if (existing > 0) { setConfirmation({ kind: "existing", existing, others: checked.length - existing }); return; }
     void save(checked);
   }
 
+  async function saveDeparture() {
+    const wanted = checkManualDeparture({ time, reason, other });
+    if (wanted.error) { setError(wanted.error); return; }
+    if (!onSaveDeparture) return;
+    setSaving(true);
+    try {
+      onSaved(savedDepartureMessage(await onSaveDeparture({ date, personIds: checked, time, reason, other })));
+      onClose();
+    } catch (saveError) {
+      setError(`${userFacingError(saveError, "Impossible d'enregistrer le départ.")} Les élèves restent cochés : réessayez.`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function save(ids: string[]) {
     setConfirmation(null);
-    if (ids.length === 0) return;
+    if (ids.length === 0 || status === DEPARTURE_STATUS) return;
     setSaving(true);
     setError("");
     try {
@@ -125,11 +155,11 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   const toolbar = (
     <div className="grid min-w-0 gap-2 sm:flex sm:items-center sm:justify-between" data-presence-manuelle-entete>
       <p className="text-sm font-bold text-mint" aria-live="polite" data-presence-manuelle-compteur>
-        {checkedCountLabel(checked.length)} <span className="font-semibold text-slate-500">sur {students.length}</span>
+        {checkedCountLabel(checked.length)} <span className="font-semibold text-slate-500">sur {allIds.length}</span>
       </p>
       {/* Côte à côte s'ils tiennent, l'un sous l'autre sinon (texte agrandi, écran étroit) : jamais de texte coupé. */}
       <ButtonBar className="flex min-w-0 flex-wrap gap-2" data-presence-manuelle-tout>
-        <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "all", ids: allIds }))} disabled={busy || students.length === 0 || checked.length === students.length}>Tout cocher</button>
+        <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "all", ids: allIds }))} disabled={busy || allIds.length === 0 || checked.length === allIds.length}>Tout cocher</button>
         <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "none" }))} disabled={busy || checked.length === 0}>Tout décocher</button>
       </ButtonBar>
     </div>
@@ -158,6 +188,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
           {students.map((student) => {
             const isChecked = checkedSet.has(student.id);
             const marked = alreadyMarked.get(student.id);
+            const free = !departing || allIds.includes(student.id);
             return (
               <li key={student.id} className="min-w-0">
                 <label className={`flex min-h-[44px] min-w-0 cursor-pointer items-center gap-3 py-1 pl-3 transition ${isChecked ? "bg-mint/10" : "bg-white"}`} data-presence-manuelle-eleve>
@@ -167,9 +198,10 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                       {student.matricule || "Matricule non renseigné"}
                       {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${weekStatusLabel(marked, student.sexe)}` : "Déjà marqué"}</span>}
                     </span>
+                    {departing && <span className="block text-xs font-semibold text-slate-600" data-depart-ligne>{departuresText(departuresOn?.(student.id, date)) || (free ? "" : "Présence pas encore notée ce jour-là")}</span>}
                   </span>
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-                    <input type="checkbox" className="h-5 w-5 accent-mint" checked={isChecked} onChange={() => toggle(student.id)} disabled={saving} aria-label={`Cocher ${fullName(student)}`} />
+                    <input type="checkbox" className="h-5 w-5 accent-mint" checked={isChecked} onChange={() => toggle(student.id)} disabled={saving || !free} aria-label={`Cocher ${fullName(student)}`} />
                   </span>
                 </label>
               </li>
@@ -188,21 +220,24 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Statut
-          <select value={status} onChange={(event) => setStatus(event.target.value as AttendanceStatus)} className="input min-w-0" disabled={saving}>
+          <select value={status} onChange={(event) => { const next = event.target.value as typeof status; if (departing || next === DEPARTURE_STATUS) setReason(""); setStatus(next); setError(""); }} className="input min-w-0" disabled={saving}>
             {/* Règle définitive (25/12/2026) : « Présent » ou « Absent » seulement, jamais d'heure ni de retard à la main. */}
             {MANUAL_STATUSES.filter((value) => canMarkAbsent || !ABSENCE_STATUSES.includes(value)).map((value) => <option key={value} value={value}>{attendanceStatusLabels[value]}</option>)}
+            {/* D4.1 (26/12/2026) : l'élève reste « Présent », son départ s'ajoute, avec l'heure et le motif. */}
+            {onSaveDeparture && canMarkAbsent && <option value={DEPARTURE_STATUS}>Départ anticipé</option>}
           </select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Motif
           <select value={reason} onChange={(event) => { setReason(event.target.value); setReasonMissing(false); }} className={`input min-w-0 ${reasonMissing ? "border-red-400" : ""}`} required disabled={saving} aria-invalid={reasonMissing || undefined}>
             <option value="" disabled>Choisir le motif</option>
-            {MANUAL_REASONS.map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}
+            {(departing ? DEPARTURE_REASONS : MANUAL_REASONS).map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}
           </select>
           {reasonMissing && <span className="text-xs font-semibold text-red-700">Choisissez le motif avant d'enregistrer.</span>}
         </label>
       </div>
-      <p className="text-xs font-semibold text-slate-500">Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
+      {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={setTime} onOther={setOther} />}
+      <p className="text-xs font-semibold text-slate-500">{departing ? "L'élève reste présent : son départ avant la fin des cours s'ajoute à sa présence. Une fois enregistré, un départ ne change plus." : "Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date."}</p>
       </>}
 
       {/* Retour d'un seul niveau (règle commune, 1.96.6) : la question posée par-dessus la liste compte comme un niveau ;
