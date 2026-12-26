@@ -128,6 +128,9 @@ export function emptyDayLabel(state: StudentDayState | undefined) {
   return state && ["absent", "to_verify", "not_arrived", "waiting", "unknown_hours", "not_counted", "paused"].includes(state) ? outcomeLabel(state) : "—";
 }
 
+/** Mot d'une présence enregistrée dans la semaine des élèves : « Absente » pour une fille ; sexe inconnu : « Absent » (26/12/2026). */
+export const weekStatusLabel = (status: AttendanceStatus, gender?: string | null) => status === "absent" ? outcomeLabel("absent", gender) : attendanceStatusLabels[status];
+
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
 
 /**
@@ -136,13 +139,13 @@ const redStatus = (status: AttendanceStatus, text: string) => status === "absent
  * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout : l'état du
  * serveur (« Absent » en rouge seulement à la fin de sa vacation), sinon « — ».
  */
-export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState) {
+export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState, gender?: string | null) {
   const record = recordInPause(saved, state);
-  if (record && record.source === "manual") return redStatus(record.status, `${attendanceStatusLabels[record.status]} (M)`);
+  if (record && record.source === "manual") return redStatus(record.status, `${weekStatusLabel(record.status, gender)} (M)`);
   const arrival = dayArrival(passages ?? []);
   if (arrival) return arrival.state === "late" && state !== "paused" ? redText(`${hourText(arrival.time)}\u00a0R`) : hourText(arrival.time);
-  if (record) return redStatus(record.status, attendanceStatusLabels[record.status]);
-  return state === "absent" ? redText("Absent") : emptyDayLabel(state);
+  if (record) return redStatus(record.status, weekStatusLabel(record.status, gender));
+  return state === "absent" ? redText(outcomeLabel("absent", gender)) : emptyDayLabel(state);
 }
 
 export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage à la fin de ses cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal injoignable ou sans passage ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
@@ -178,7 +181,7 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...(group.subclasses ? [{ header: "Sous-classe", render: (student: S) => group.subclasses?.get(student.id) ?? "—", align: "center" as const }] : []),
             ...days.map((day) => ({
               header: day.label,
-              render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key)),
+              render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe),
               align: "center" as const,
             })),
           ],

@@ -74,6 +74,9 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await expect(page.locator('[data-etat-jour="paused"]')).toHaveCount(3);
     await expect(page.locator("[data-presence-en-attente]")).toBeVisible();
     await expect(page.locator("[data-late-limit-alerts]")).toContainText("après la fin des cours");
+    // 26/12/2026 (Pacifique) : « Absente » pour une fille, « Absent » pour un garçon ; le PDF dit le même mot.
+    const words = await page.evaluate(() => [...document.querySelectorAll("[data-attendance-class] tbody tr")].flatMap((line) => [...line.querySelectorAll("td span")].map((el) => el.textContent?.trim() ?? "").filter((text) => /^Absente?$/.test(text)).map((text) => `${line.textContent?.includes("Féminin") ? "fille" : "garçon"} : ${text}`)));
+    expect([...new Set(words)].sort()).toEqual(["fille : Absente", "garçon : Absent"]);
     await fits(page);
     await page.screenshot({ path: join(OUT, `semaine-${width}-${theme}.png`), fullPage: true });
     if (width < 768) {
@@ -90,3 +93,15 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await page.screenshot({ path: join(OUT, `reglages-${width}-${theme}.png`), fullPage: true });
   });
 }
+
+test("PDF de la semaine : « Absente » pour une fille, « Absent » pour un garçon", async ({ page }) => {
+  await open(page, "semaine", 1440, 900, "clair");
+  await expect(page.locator("[data-attendance-class]").first()).toBeVisible({ timeout: 60_000 });
+  await page.evaluate(async (pupils) => {
+    const file = "/src/utils/attendancePdf.ts", { weeklyAttendancePdfSections } = await import(/* @vite-ignore */ file);
+    document.body.innerHTML = weeklyAttendancePdfSections({ groups: [{ className: "1ère année primaire", option: "—", students: pupils }], days: [{ key: "2026-12-14", label: "Lundi 14/12" }, { key: "2026-12-15", label: "Mardi 15/12" }], studentName: (pupil: { nom: string; postnom: string }) => `${pupil.nom} ${pupil.postnom}`,
+      records: new Map([[`${pupils[0].id}__2026-12-15`, { status: "absent", source: "manual" }]]), passages: new Map(), stateOf: () => "absent" }).join("");
+  }, students.slice(0, 3));
+  await expect(page.locator(".presence-pdf-rouge")).toHaveText(["Absente", "Absente (M)", "Absent", "Absent", "Absente", "Absente"]);
+  await page.screenshot({ path: join(OUT, "semaine-pdf.png"), fullPage: true });
+});

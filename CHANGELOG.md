@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.104.3] — 2026-12-26 — Correction
+- Présence des élèves : « Absente » pour une fille, à l'écran et dans le PDF de la semaine
+- Vacances et congés : au téléphone, le trait des onglets s'arrête au bord du contenu
+
 ## [1.104.1] — 2026-12-25 — Correction
 - Textes justifiés partout, avec une seule règle commune ; mots coupés en français, jamais un nom ; « Ajouté par… le… » reste à gauche
 - Message : sur une année scolaire archivée, l'écran n'est plus vide ; une phrase explique pourquoi et quoi faire

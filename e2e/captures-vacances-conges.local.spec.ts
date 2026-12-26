@@ -80,7 +80,7 @@ async function check(page: Page, name: string) {
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]] as const) for (const theme of width === 320 || width === 1440 ? ["clair", "sombre"] as const : ["clair"] as const) {
+for (const [width, height] of [[320, 720], [360, 740], [390, 844], [768, 1024], [1440, 900]] as const) for (const theme of width === 320 || width === 1440 ? ["clair", "sombre"] as const : ["clair"] as const) {
   test(`Administrateur, ${width}, ${theme}`, async ({ page }) => {
     test.setTimeout(120_000);
     await mkdir(OUT, { recursive: true });
@@ -101,6 +101,13 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await expect(page.locator('[data-leave-card="r"]').getByRole("button")).toHaveCount(0);
     await expect(page.locator('[data-leave-state="ended"]').getByRole("button", { name: "Supprimer" })).toHaveCount(0);
     await check(page, `${name}-2-conges`);
+    // 26/12/2026 (Pacifique) : au téléphone, dès 360, le trait de l'onglet s'arrête au bord du contenu et les deux textes tiennent sans défiler.
+    if (width >= 360 && width < 640) {
+      const bar = await page.evaluate(() => { const box = document.querySelector<HTMLElement>("[data-leave-tabs]")!, side = box.getBoundingClientRect(), content = document.querySelector("[data-school-leave]")!.getBoundingClientRect(); return { left: side.left - content.left, right: side.right - content.right, hidden: box.scrollWidth - box.clientWidth }; });
+      expect(Math.abs(bar.left), `${name} : bord gauche`).toBeLessThanOrEqual(1);
+      expect(Math.abs(bar.right), `${name} : bord droit`).toBeLessThanOrEqual(1);
+      expect(bar.hidden, `${name} : onglets entiers`).toBeLessThanOrEqual(0);
+    }
     await button(page, "Fixer la fin").click();
     await check(page, `${name}-3-fixer-la-fin`);
     await page.getByLabel("Au", { exact: true }).fill("28122026");

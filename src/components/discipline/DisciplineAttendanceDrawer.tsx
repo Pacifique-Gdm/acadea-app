@@ -3,7 +3,7 @@ import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
 import { requestBiometricConnection, requestBiometricOverview, requestStudentPresence, type BiometricPassageRow, type StudentPresenceWeek } from "../../services/provisioning";
-import { attendanceStatusLabels, emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
+import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
@@ -62,7 +62,6 @@ async function defaultLoadDayPassages(schoolId: string, date: string) {
   return overview.passages ?? [];
 }
 
-const statusLabels = attendanceStatusLabels;
 const sectionLabels: Record<AttendanceSectionFilter, string> = {
   all: "Toutes les sections",
   ...schoolSectionLabels,
@@ -605,10 +604,10 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                             <div className="flex min-h-10 flex-col items-center justify-center">
                               {record ? (
                                 <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${record.status === "absent" || record.status === "late" ? "bg-red-50 text-red-700" : "bg-mint/10 text-mint"}`}>
-                                  {statusLabels[record.status]}
+                                  {weekStatusLabel(record.status, student.sexe)}
                                 </span>
                               ) : state === "absent" ? (
-                                <span className="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe>Absent</span>
+                                <span className="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe>{weekStatusLabel("absent", student.sexe)}</span>
                               ) : empty !== "—" ? (
                                 <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${state === "to_verify" ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`} data-etat-jour={state}>{empty}</span>
                               ) : (

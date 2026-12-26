@@ -49,7 +49,7 @@ describe("écran Présence : « Absent » en rouge quand le serveur le dit, comm
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-23T10:00:00"));
     const html = render([monday]);
     expect(html.match(/data-absent-jour-passe/g)).toHaveLength(1);
-    expect(html).toContain('class="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe="true">Absent</span>');
+    expect(html).toContain('class="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe="true">Absente</span>');
     expect(html).toContain(">Pas encore arrivé</span>");
     expect(html.match(/text-slate-300">—</g)).toHaveLength(3);
   });
@@ -65,7 +65,7 @@ describe("écran Présence : « Absent » en rouge quand le serveur le dit, comm
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-23T10:00:00"));
     const typed = { ...monday, id: "a2", attendanceDate: "2026-12-22", status: "absent", source: "manual" } as AttendanceRecord;
     const html = render([{ ...monday, source: "manual" }, typed], undefined, { connected: false, since: null });
-    expect(html).not.toMatch(/>Absent</);
+    expect(html).not.toMatch(/>Absente?</);
     expect(html).not.toContain("data-absent-jour-passe");
     expect(html).toContain(NOT_CONNECTED_MESSAGE.replaceAll("'", "&#x27;"));
     expect(html).toContain(">Présent<");
@@ -83,8 +83,8 @@ describe("écran Présence : « Absent » en rouge quand le serveur le dit, comm
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-23T18:00:00"));
     const html = render([{ ...monday, status: "absent", source: "manual" } as AttendanceRecord], undefined, undefined, { ...week, "2026-12-21": "paused", "2026-12-22": "to_verify", "2026-12-23": "waiting" });
     for (const text of [">Vacances<", ">À vérifier<", ">En attente<", "En attente des données du terminal (dernier envoi"]) expect(html).toContain(text);
-    expect(html).not.toMatch(/>Absent</);
-    expect(render([], undefined, undefined, {})).not.toMatch(/>(Absent|En attente|À vérifier)</);
+    expect(html).not.toMatch(/>Absente?</);
+    expect(render([], undefined, undefined, {})).not.toMatch(/>(Absente?|En attente|À vérifier)</);
   });
 
   it("connexion pas encore connue (chargement ou erreur) : aucun « Absent »", () => {
@@ -92,6 +92,6 @@ describe("écran Présence : « Absent » en rouge quand le serveur le dit, comm
     const html = renderToStaticMarkup(createElement(DisciplineAttendanceDrawer, { students: [student], attendance: [], allowedSections: ["Primaire"],
       school: { id: "s", name: "Test", schoolType: "Primaire uniquement" } as School, year: { id: "y", schoolId: "s", name: "Test" } as SchoolYear,
       onSaveManualAttendance: async () => ({ created: 0, existing: 0, failed: 0 }) }));
-    expect(html).not.toMatch(/>Absent</);
+    expect(html).not.toMatch(/>Absente?</);
   });
 });

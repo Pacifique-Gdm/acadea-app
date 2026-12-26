@@ -164,6 +164,17 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect(page.getByText("Passage à 18 h 05, pour information").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText("En retard").filter({ visible: true }).first()).toBeVisible();
     await check(page, `${name}-1`);
+    // 26/12/2026 (Pacifique) : « sans matricule » qui passe à la ligne garde l'interligne de son petit texte.
+    if (width === 320) {
+      const steps = await page.locator("[data-sheet-list] small").filter({ hasText: "sans matricule" }).evaluateAll((items) => items.map((item) => {
+        const words = document.createRange(); words.selectNodeContents(item);
+        const tops = [...new Set([...words.getClientRects()].map((rect) => Math.round(rect.top)))];
+        return { height: Math.round(item.getBoundingClientRect().height), lines: tops.length, step: tops.length > 1 ? tops[1] - tops[0] : 0 };
+      }));
+      expect(steps.some((item) => item.lines > 1), JSON.stringify(steps)).toBe(true);
+      for (const item of steps) expect(item.height, JSON.stringify(item)).toBe(item.lines * 16);
+      await page.locator("[data-sheet-list]").screenshot({ path: join(OUT, `${name}-1-sans-matricule.png`) });
+    }
     await button(page, "Présence manuelle").click();
     await page.locator("label").filter({ hasText: "Mutombo Banza Pierre" }).getByRole("checkbox").check();
     await page.getByLabel("Statut").selectOption("present");
