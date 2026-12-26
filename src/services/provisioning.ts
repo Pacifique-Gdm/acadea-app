@@ -615,7 +615,7 @@ export async function requestPersonBiometricStatus(input: { schoolId: string; pe
  * Tout passe par le serveur (règle de la base inchangée : ces espaces restent fermés aux écrans).
  * Élèves : Directeur de discipline (ses sections) ; personnel : Administrateur et Secrétaire.
  */
-export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day" | "after_classes";
+export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day" | "after_classes" | "after_day";
 export type BiometricVerification = "fingerprint" | "card" | "card_and_fingerprint" | "combination";
 export type BiometricPassageRow = {
   id: string; personNumber: string; personType: "student" | "teacher" | "staff" | null; personId: string | null;
@@ -652,6 +652,8 @@ export type StaffPresenceState = {
   personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "unavailable" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "not_counted" | "absent";
   time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
   leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
+  /** P5 (26/12/2026) : heure de son seul passage, arrivé après la fin de sa journée : pour information, jamais compté. */
+  passedAfter?: string;
 };
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });

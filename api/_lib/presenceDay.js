@@ -141,6 +141,12 @@ function staffDays(context, date) {
 /** Passage un jour sans cours pour cette personne (ni pause, ni jour travaillé) : ni présence, ni retard. */
 const offDay = (day, outcome) => !day.works && !day.paused && outcome === "not_school_day";
 const LATE_RULE_MISSING = "late_rule_missing";
+/**
+ * P5 pour le personnel (Pacifique, 26/12/2026) : premier passage du jour après la fin de SA journée (sa dernière vacation) : gardé dans
+ * l'historique, il ne donne ni présence ni retard. Heures non réglées (« hours » vide) : le passage compte comme avant.
+ */
+const AFTER_DAY = "after_day";
+const afterDay = (day, time) => afterClasses(time, day.hours?.end);
 
 /**
  * Passages du personnel tels que les écrans doivent les montrer : même résultat que la Fiche de présence. Chaque heure est comparée
@@ -149,12 +155,14 @@ const LATE_RULE_MISSING = "late_rule_missing";
 export function staffPassageRows(context, { date, people, passages }) {
   const dayOf = staffDays(context, date), days = new Map(people.map((person) => [person.personId, dayOf(person)]));
   const unknown = { works: true, hours: null, lateAfter: null };
+  // Quelqu'un arrivé pendant sa journée : son passage du soir reste un « passage en plus ».
+  const cameIn = new Set(passages.filter((passage) => { const time = countedTime(passage); return time && !afterDay(days.get(passage.personId) ?? unknown, time); }).map((passage) => passage.personId));
   return passages.map((passage) => {
     if (passage.personType !== "teacher" && passage.personType !== "staff") return passage;
     const accepted = passage.resolution?.action === "accepted", stored = accepted ? passage.resolution.acceptedOutcome ?? passage.outcome : passage.outcome;
     const time = countedTime(passage), day = days.get(passage.personId) ?? unknown;
     if (!time || offDay(day, stored)) return time ? { ...passage, lateAfter: null } : passage;
-    const outcome = presenceState({ arrival: { time }, day: { ...day, manualOnly: false } });
+    const outcome = afterDay(day, time) && !cameIn.has(passage.personId) ? AFTER_DAY : presenceState({ arrival: { time }, day: { ...day, manualOnly: false } });
     const flags = passage.flags.filter((flag) => flag !== LATE_RULE_MISSING);
     return { ...passage, lateAfter: day.lateAfter ?? null, flags: day.works && !day.manualOnly && !day.lateAfter ? [...flags, LATE_RULE_MISSING] : flags,
       ...(accepted ? { resolution: { ...passage.resolution, acceptedOutcome: outcome } } : { outcome }) };
@@ -168,13 +176,15 @@ export function staffPresence(context, { date, people, passages, manual }) {
   return people.map((person) => {
     const own = passages.filter((passage) => passage.personId === person.personId && !passage.flags?.includes("clock_unreliable"));
     const day = dayOf(person);
-    const arrival = own.filter((passage) => !offDay(day, passage.resolution ? passage.acceptedOutcome : passage.outcome)).map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time).sort((left, right) => left.time.localeCompare(right.time))[0];
+    const first = own.filter((passage) => !offDay(day, passage.resolution ? passage.acceptedOutcome : passage.outcome)).map((passage) => ({ time: countedTime(passage), passageId: passage.id })).filter((item) => item.time).sort((left, right) => left.time.localeCompare(right.time))[0];
+    const after = Boolean(first) && afterDay(day, first.time), arrival = after ? undefined : first;
     const pending = own.find((passage) => !passage.resolution && ["to_check", "incomplete"].includes(passage.outcome));
     const leave = leaveOn(context.leaves, person.personId, date), entry = manualBy.get(person.personId);
     const state = presenceStateWithUnavailability({ manual: entry, arrival, day, leave, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => (pending ? "to_verify" : tools.proof(day.hours, person.personId)) });
     return { personId: person.personId, state: pending && !entry && !arrival && !["on_leave", "unavailable", "paused", "info_only"].includes(state) ? "to_verify" : state,
       // Une présence manuelle n'a ni heure ni retard ; l'heure du terminal reste montrée pour information dans les autres cas.
       time: state.startsWith("manual_") ? null : arrival?.time ?? null, passageId: arrival?.passageId ?? pending?.id ?? null, lateAfter: day.lateAfter ?? null, hours: day.hours,
+      ...(after ? { passedAfter: first.time } : {}),
       ...(state === "on_leave" ? { leave: { from: leave.from, to: leave.to } } : {}), ...(state.startsWith("manual_") ? { reason: entry.reason, recordedByName: entry.recordedByName ?? null, recordedAt: entry.recordedAt } : {}) };
   });
 }
