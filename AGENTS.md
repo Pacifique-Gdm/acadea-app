@@ -1,3 +1,20 @@
+# RÈGLES DE TRAVAIL RAPIDE (Pacifique, 26/12/2026)
+
+**PERMANENTES, pour tous les comptes, présents et futurs. Toute session qui reprend les lit EN PREMIER.**
+
+1. **Mise en ligne aussitôt :** chaque lot fini et vérifié part en ligne tout de suite, sans attendre les autres. Mon OUI est donné d'avance si tous les contrôles sont verts et les captures bonnes (320, 390, ordinateur, chaque rôle, tout en français, aucun code technique, textes justifiés).
+2. **Pas de blocage technique :** 15 minutes d'attente au maximum, puis plan B (captures prises sur le site d'essai). Sans plan B : passer à une autre tâche et revenir plus tard. Ne jamais rester à attendre.
+3. **Sous-sessions :** quand le travail le permet, le répartir en sous-sessions (3 au maximum) qui ne touchent pas aux mêmes fichiers. La session mère coordonne, vérifie et met en ligne.
+4. **Reprise automatique :** à 90 % de la limite des 5 heures, arrêt propre ET reprise programmée toute seule, pour la mère et chaque sous-session. Semaine : rien de nouveau à 96 %, arrêt total à 98 %.
+5. **PC :** gros essais sur GitHub ; une seule série lourde à la fois sur le PC ; pause sous 1 Go de mémoire libre ; ne jamais gêner la lecture du terminal par Acadéa Sync.
+6. **Compte rendu court :** après chaque mise en ligne, une ligne « version + heure + plan B utilisé ou non ». Ne jamais écrire « tout est fait » sans la liste point par point avec les preuves.
+7. **La qualité ne baisse jamais** pour aller plus vite.
+8. **Toujours mon OUI pour :** vraies données, argent, firestore.rules, nouveaux espaces de données, terminal, désinstallation, redémarrage du PC ou réglage de Windows, achats. Si un de ces points bloque, le mettre de côté et continuer le reste.
+
+(Si une règle plus ancienne dit le contraire plus bas, ce bloc l'emporte.)
+
+---
+
 # AU DÉBUT DE CHAQUE SESSION (tous les comptes, règle de Pacifique, 15/12/2026)
 
 À faire tout seul, sans attendre que Pacifique envoie un texte :
