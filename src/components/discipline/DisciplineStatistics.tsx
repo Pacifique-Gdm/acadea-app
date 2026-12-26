@@ -25,7 +25,7 @@ export function DisciplineStatistics({ stats }: DisciplineStatisticsProps) {
       </div>
       <div className="grid gap-4">
         <section className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="break-words text-lg font-bold text-ink">Répartition par type</h3>
+          <h3>Répartition par type</h3>
           <div className="mt-3 grid gap-2">
             {stats.byType.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune donnée.</p>}
             {stats.byType.map((row) => (
@@ -37,7 +37,7 @@ export function DisciplineStatistics({ stats }: DisciplineStatisticsProps) {
           </div>
         </section>
         <section className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="break-words text-lg font-bold text-ink">Répartition par classe</h3>
+          <h3>Répartition par classe</h3>
           <div className="mt-3 grid gap-2">
             {stats.byClass.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune donnée.</p>}
             {stats.byClass.map((row) => (

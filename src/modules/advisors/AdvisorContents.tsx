@@ -25,7 +25,7 @@ export function sectionsNote(sections: string[] | undefined) {
 export function AdvisorTeachersContent({ overview, loading, error, onRetry }: { overview?: AdvisorOverview; loading: boolean; error: unknown; onRetry: () => void }) {
   return <section className="grid gap-3">
     {/* 16/12/2026 (Pacifique) : plus de note sous le titre ; dans chaque carte, un petit tableau Classe | Cours | Périodes. */}
-    <h1 className="text-2xl font-bold text-ink">Enseignants</h1>
+    <h1>Enseignants</h1>
     <ErrorNotice error={error} fallback="Enseignants indisponibles." onRetry={onRetry} load="Les enseignants n'ont pas pu être chargés" />
     {!overview && loading && <LoadingSkeleton label="Chargement des enseignants…" shape="rows" />}
     {overview && overview.teachers.length === 0 && <p className={card}>Aucun enseignant dans votre périmètre.</p>}

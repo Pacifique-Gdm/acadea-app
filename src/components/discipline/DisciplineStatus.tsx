@@ -105,8 +105,8 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
       <div className="grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase text-mint">Sanctions</p>
-          <h1 className="break-words text-xl font-bold text-ink">Discipline</h1>
-          <p className="mt-1 break-words text-sm text-slate-500">Élèves sanctionnés et suivi disciplinaire.</p>
+          <h1>Discipline</h1>
+          <p className="note-titre">Élèves sanctionnés et suivi disciplinaire.</p>
         </div>
         {/* 23/12/2026 (Pacifique) : « Nouvelle sanction » seul sur sa ligne, pleine largeur ; puis la recherche, « Tous »,
             « Toutes les classes » et « PDF » sur UNE ligne.

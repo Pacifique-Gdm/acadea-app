@@ -31,6 +31,6 @@ export function PersonnelProfileReadOnly({ personnel, profile, schoolName }: { p
   ];
   return <>
     {profile?.photoUrl && <img src={profile.photoUrl} alt={`Photo de ${personnel.name}`} className="mx-auto h-32 w-28 rounded border object-contain"/>}
-    <div className="grid gap-4 text-sm">{detailSections.map(([title, rows]) => <section key={title} className="rounded bg-slate-50 p-4"><h3 className="mb-3 font-bold text-ink">{title}</h3><dl className="grid gap-3 sm:grid-cols-2">{rows.map(([label, item]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words whitespace-pre-wrap">{shown(item)}</dd></div>)}</dl></section>)}</div>
+    <div className="grid gap-4 text-sm">{detailSections.map(([title, rows]) => <section key={title} className="rounded bg-slate-50 p-4"><h3 className="mb-3">{title}</h3><dl className="grid gap-3 sm:grid-cols-2">{rows.map(([label, item]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words whitespace-pre-wrap">{shown(item)}</dd></div>)}</dl></section>)}</div>
   </>;
 }

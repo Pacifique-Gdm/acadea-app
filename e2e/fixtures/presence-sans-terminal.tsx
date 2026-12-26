@@ -9,6 +9,7 @@ import { PresenceDeskPage } from "../../src/modules/biometrics/PresenceDeskPage"
 import type { AttendanceRecord, School, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
 import "../../src/styles/textesJustifies.css";
+import "../../src/styles/titres.css";
 import { startCoupureMots } from "../../src/utils/coupureMots";
 startCoupureMots();
 

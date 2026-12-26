@@ -1,9 +1,9 @@
-/** compactSubtitle (Contrôle, 16/12/2026) : phrase un peu plus petite sur téléphone, pour tenir sur une ligne quand c'est possible. */
-export function SectionTitle({ title, subtitle, compactSubtitle = false }: { title: string; subtitle: string; compactSubtitle?: boolean }) {
+/** Titre d'écran et sa note, comme « Contrôle » partout. Tailles et couleurs : styles/titres.css, la seule règle (26/12/2026). */
+export function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="mb-4 min-w-0" data-section-title>
-      <h1 className="break-words text-2xl font-bold text-ink">{title}</h1>
-      <p className={`break-words text-slate-500 ${compactSubtitle ? "text-xs sm:text-sm" : "text-sm"}`}>{subtitle}</p>
+      <h1>{title}</h1>
+      <p className="note-titre">{subtitle}</p>
     </div>
   );
 }

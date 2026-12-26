@@ -52,12 +52,12 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
     {(loading || reading) && <LoadingSkeleton label="Chargement des cotes publiées…" shape="rows" />}
     {!loading && !selected && !reading && children.length === 0 && !error && <p className="rounded bg-slate-50 p-4 text-sm text-slate-700">Aucune fiche de cotes disponible.<br /><br />Les fiches consolidées de vos enfants apparaîtront ici dès leur publication par la direction des études.</p>}
     {!selected && <div className="grid gap-3">{children.map((child) => <article key={child.studentId} className="grid gap-2 rounded border bg-white p-4">
-      <h3 className="font-bold">{child.studentName}</h3><p className="text-sm text-slate-600">{child.className} · {year.name}</p>
+      <div><h3>{child.studentName}</h3><p className="note-titre">{child.className} · {year.name}</p></div>
       <p className="text-sm">{child.publications.map((item) => gradingSlotLabels[item.slot]).join(" · ")}</p>
       <div className="grid gap-2">{child.publications.map((item) => <button key={item.slot} type="button" className="primary-button w-full justify-center" onClick={() => { direct.current = false; void open(child.studentId, item.slot); }}>Consulter les cotes — {gradingSlotLabels[item.slot]}</button>)}</div>
     </article>)}</div>}
     {selected && <section className="grid gap-3">
-      <div><h3 className="text-lg font-bold">{selected.studentName}</h3><p className="text-sm text-slate-600">{selected.className} · {selected.yearName} · {gradingSlotLabels[selected.slot]}</p></div>
+      <div><h3>{selected.studentName}</h3><p className="note-titre">{selected.className} · {selected.yearName} · {gradingSlotLabels[selected.slot]}</p></div>
       <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Cotes publiées de l'enfant" tabIndex={0}><table className="min-w-full text-sm"><thead><tr><th className="p-2 text-left">Cours</th><th className="p-2 text-left">Cote publiée</th></tr></thead><tbody>{selected.result.courses.map((course) => <tr key={`${course.classId}:${course.subjectId}`} className="border-t"><th className="p-2 text-left">{course.name}</th><td className="p-2">{course.status === "absent" ? "Absent" : course.score === null ? "—" : `${course.score} / ${course.maximum ?? "—"}`}</td></tr>)}</tbody></table></div></ReliefTable>
       <p className="rounded bg-blue-50 p-3 font-semibold">{percent.format(selected.result.percentage)} % / {selected.result.rank}{selected.result.rank === 1 ? "er" : "ème"}</p>
     </section>}

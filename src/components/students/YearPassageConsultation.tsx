@@ -112,13 +112,13 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
     </ButtonBar>}
     {passage && <>
       <section className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" aria-label="Qui et quand">
-        <p className="font-semibold">Qui et quand</p>
+        <h3>Qui et quand</h3>
         {passage.startedBy && <p className="break-words">Commencé par {traceLabel(passage.startedBy)}</p>}
         {passage.history.filter((entry) => entry.action === "saved" && entry.uid !== passage.startedBy?.uid).slice(-3).map((entry) => <p key={`${entry.uid}-${entry.at}`} className="break-words">Repris par {traceLabel(entry)}</p>)}
         <p className="break-words">{passage.completedBy ? `Confirmé par ${traceLabel(passage.completedBy)}` : "Pas encore confirmé."}</p>
       </section>
       <section className="grid min-w-0 gap-1" aria-label="Résumé par classe de la consultation">
-        <p className="font-semibold">Résumé par classe</p>
+        <h3>Résumé par classe</h3>
         <div className="min-w-0 max-w-full rounded border border-slate-200" data-year-passage-table>
           <StickyScrollGroup><StickyScrollTable>
           <table className="w-full min-w-[520px] text-left text-xs">

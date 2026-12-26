@@ -34,8 +34,8 @@ export function PrefectStaffContent({ uid, schoolId, schoolYearId }: { uid: stri
   const absentToday = staff?.teachers.filter((teacher) => teacher.absentToday).length ?? 0;
   return <section aria-label="Mes sections : cours, charge et absences" className="mb-4 grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
     <div>
-      <h3 className="text-sm font-bold text-ink">Mes sections : cours, charge et absences</h3>
-      <p className="text-xs text-slate-500">Lecture seule · présence = absences approuvées (pas de pointage des enseignants)</p>
+      <h3>Mes sections : cours, charge et absences</h3>
+      <p className="note-titre">Lecture seule · présence = absences approuvées (pas de pointage des enseignants)</p>
     </div>
     <ErrorNotice error={error} fallback="Personnel de mes sections indisponible." onRetry={() => setRetry((value) => value + 1)} load="Le personnel n'a pas pu être chargé" />
     {!staff && loading && <LoadingSkeleton label="Chargement du personnel de mes sections…" shape="rows" />}

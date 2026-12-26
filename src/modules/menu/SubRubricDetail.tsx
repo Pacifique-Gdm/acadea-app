@@ -56,15 +56,15 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
   // Modèle ECP, version 3 : détail d'une ligne « ↳↳ » (sous-sous-rubrique), présenté de la même façon.
   const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
   return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-left" data-justified data-sub-rubric-detail>
-    {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de «&nbsp;{parent?.name ?? ""}&nbsp;», dans «&nbsp;{row.rubricName}&nbsp;»</p>
-      : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
+    {sub.level === 3 ? <p className="note-titre" data-child-rubric-detail>Sous-sous-rubrique de «&nbsp;{parent?.name ?? ""}&nbsp;», dans «&nbsp;{row.rubricName}&nbsp;»</p>
+      : <p className="note-titre">Sous-rubrique de « {row.rubricName} »</p>}
     <ErrorNotice error={error} load="Les mouvements de la sous-rubrique n'ont pas pu être chargés" />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
     {rest && redistributedAt && <Notice tone="info" role="status" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</Notice>}
     {rest && !redistributedAt && canRedistribute && restAvailableMinor > 0 && !preview
       && <button type="button" className="primary-button min-h-11 w-full justify-center" disabled={busy} onClick={() => void open()} data-redistribute-rest>Répartir le Reste</button>}
     {rest && preview && <section className="grid gap-2 rounded border border-indigo-200 p-3 text-sm" aria-label="Confirmer la répartition du Reste" data-redistribute-confirm>
-      <h4 className="font-semibold">Répartir le Reste de «&nbsp;{row.rubricName}&nbsp;»</h4>
+      <h4>Répartir le Reste de «&nbsp;{row.rubricName}&nbsp;»</h4>
       <p>Les {money(preview.restMinor)} de « Reste » seront partagés <strong>une seule fois</strong>, selon le % de chaque sous-rubrique :</p>
       <ul className="grid gap-1">{preview.lines.flatMap((line) => [<li key={line.subRubricId} className="flex justify-between gap-2"><span>{line.name}</span><span className="whitespace-nowrap font-semibold text-emerald-700">+ {money(line.amountMinor)}</span></li>,
         // Modèle ECP, version 3 : part des sous-sous-rubriques, comptée DANS la sous-rubrique.

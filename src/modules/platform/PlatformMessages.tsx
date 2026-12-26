@@ -169,7 +169,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
 
   return <section className="grid min-w-0 gap-4">
     {section === "compose" && <div className="grid min-w-0 gap-3 rounded border bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-bold">Nouveau message</h2>
+      <h2>Nouveau message</h2>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">{SEND_TO_LABEL}
         <select className="input" aria-label={SEND_TO_LABEL} value={role} onChange={(event) => { setRole(event.target.value as PlatformRecipientRole); setSearch(""); setSelected([]); }}>
           {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -203,7 +203,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
     </div>}
     {section === "inbox" && <div className="grid gap-2 rounded border bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">Messages et réponses</h2>
+        <h2>Messages et réponses</h2>
         {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non {plural(notifications.length, "lu")} · marquer comme lus</button>}
       </div>
       {inbox?.messages === null && <LoadingSkeleton label="Chargement des messages…" shape="rows" count={3} />}

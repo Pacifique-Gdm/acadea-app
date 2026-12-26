@@ -260,7 +260,7 @@ export function StudentDetailPage({
             <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
           </div>
           <div className="min-w-0 flex-1" data-fiche-eleve-infos>
-            <h1 className="break-words text-lg font-bold leading-tight text-ink sm:text-2xl">{student.nom} {student.postnom} {student.prenom}</h1>
+            <h1>{student.nom} {student.postnom} {student.prenom}</h1>
             <div className="mt-1 grid min-w-0 gap-0.5 break-words text-sm text-slate-600">
               {student.matricule && <p><Matricule value={student.matricule} /></p>}
               <p data-fiche-eleve-classe>{formatStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option })}</p>

@@ -180,8 +180,8 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
 
   return <section className="grid gap-3 min-w-0" data-secretary-menu-families>
     <div className="min-w-0">
-      <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
-      <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
+      <h1>Menu</h1>
+      <p className="note-titre">Tous vos outils, rangés par famille.</p>
     </div>
     {year.status === "archived" && <Notice tone="wait" role="status">Vous consultez une année scolaire archivée en lecture seule.</Notice>}
     {/* Bouton Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}

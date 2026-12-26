@@ -123,7 +123,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
   </form>;
 
   return <div className="grid gap-3">
-    <p className="text-left text-sm text-slate-600">{orientationNotesIntro({ canWrite, canDelete, direction })}</p>
+    <p className="note-titre">{orientationNotesIntro({ canWrite, canDelete, direction })}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {canWrite && !readOnlyYear && <VisitButton primary icon={Plus} onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</VisitButton>}
     <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} load="Les notes de suivi n'ont pas pu être chargées" />

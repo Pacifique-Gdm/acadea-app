@@ -29,7 +29,7 @@ export function PrefectDisciplineContent({ uid, schoolId, schoolYearId }: { uid:
   }, [uid, schoolId, schoolYearId, headerRefresh, retry]);
 
   return <div className="grid gap-3">
-    <p className="text-sm text-slate-500">Lecture seule · mes sections · saisi par le Directeur de discipline</p>
+    <p className="note-titre">Lecture seule · mes sections · saisi par le Directeur de discipline</p>
     <ErrorNotice error={error} fallback="Discipline indisponible." onRetry={() => setRetry((value) => value + 1)} load="La discipline n'a pas pu être chargée" />
     {!sanctions && loading && <LoadingSkeleton label="Chargement de la discipline…" shape="rows" />}
     {sanctions && sanctions.length === 0 && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Aucune sanction enregistrée pour vos sections.</p>}

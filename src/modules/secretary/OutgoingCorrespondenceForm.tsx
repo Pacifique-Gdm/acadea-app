@@ -108,7 +108,7 @@ export function OutgoingCorrespondenceForm({ user, school, year, people, current
   </form>;
 }
 
-function FormSection({ title, children }: { title: string; children: React.ReactNode }) { return <section className="grid gap-3 rounded-lg border bg-white p-4"><h3 className="font-semibold text-slate-800">{title}</h3><div className="grid gap-3 md:grid-cols-2">{children}</div></section>; }
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) { return <section className="grid gap-3 rounded-lg border bg-white p-4"><h3>{title}</h3><div className="grid gap-3 md:grid-cols-2">{children}</div></section>; }
 function Field({ label, value, onChange, type = "text", maxLength }: { label: string; value: string; onChange: (value: string) => void; type?: string; maxLength?: number }) { return <label className="grid min-w-0 gap-1 text-sm"><span>{label}</span><input className="input w-full" type={type} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} /></label>; }
 function Area({ label, value, onChange, assistant, style }: { label: string; value: string; onChange: (value: string) => void; assistant?: React.ReactNode; style?: React.CSSProperties }) { return <label className="grid min-w-0 gap-1 text-sm md:col-span-2"><span className="flex flex-wrap items-center justify-between gap-2">{label}{assistant}</span><textarea className="input min-h-24 w-full" style={style} value={value} onChange={(event) => onChange(event.target.value)} /></label>; }
 function ReadOnly({ label, value }: { label: string; value: string }) { return <label className="grid gap-1 text-sm"><span>{label}</span><input className="input bg-slate-100" value={value} readOnly /></label>; }

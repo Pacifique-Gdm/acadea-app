@@ -1231,7 +1231,7 @@ export default function App() {
       <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
         <div className="w-full max-w-lg rounded border border-orange-200 bg-white p-6 shadow-sm">
           <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <h1 className="text-lg font-bold text-ink">Votre session reste active</h1>
+          <h1>Votre session reste active</h1>
           <Notice tone="error" role="alert" className="mt-2">Les données de votre établissement n’ont pas pu être chargées. Réessayez sans vous reconnecter.</Notice>
           <ButtonBar className="mt-5 grid gap-2 sm:grid-cols-2">
             <button type="button" className="secondary-button justify-center" onClick={logout}>Déconnexion</button>

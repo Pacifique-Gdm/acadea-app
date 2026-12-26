@@ -239,7 +239,7 @@ export function LoginScreen({
         </ul>
         <div data-login-desktop-text className={`absolute inset-x-0 bottom-0 hidden p-5 pb-10 text-white lg:block lg:p-14${desktopTextBottom === null ? "" : " lg:pb-0"}`}
           style={desktopTextBottom === null ? undefined : { bottom: desktopTextBottom }}>
-          <h1 className="text-[1.65rem] font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-5xl">{LOGIN_SLOGAN}</h1>
+          <h1 data-titre-libre className="text-[1.65rem] font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-5xl">{LOGIN_SLOGAN}</h1>
           <ul className="mt-6 hidden gap-3 text-lg lg:grid">
             {LOGIN_ADVANTAGES.map((advantage, index) => (
               <li key={advantage} className="login-advantage flex items-start gap-3" style={advantageDelay(index)}>
@@ -261,12 +261,12 @@ export function LoginScreen({
         </div>
 
         {error === ARCHIVED_TEACHER_LOGIN_MARKER ? <div className="mt-5 grid gap-4 text-center sm:mt-7">
-          <h2 className="text-xl font-bold text-ink sm:text-2xl">Accès à votre compte suspendu</h2>
+          <h2 className="titre-ecran">Accès à votre compte suspendu</h2>
           <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{"Votre compte Enseignant Acadéa est actuellement désactivé à la suite de son archivage par votre établissement scolaire.\n\nPour obtenir davantage d'informations ou demander la réactivation de votre compte, veuillez contacter l'administrateur de votre école.\n\nNous vous remercions de votre compréhension.\n\nL'équipe Acadéa."}</p>
           <button type="button" className="secondary-button w-full justify-center" onClick={() => { onDismissError?.(); setError(""); setEmail(""); setPassword(""); }}>Retour à la connexion</button>
         </div> : <><div className="hidden text-center lg:mt-7 lg:block">
-          <h2 className="text-xl font-bold text-ink sm:text-2xl">Connexion</h2>
-          <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-sm">Accédez à votre espace sécurisé</p>
+          <h2 className="titre-ecran">Connexion</h2>
+          <p className="note-titre">Accédez à votre espace sécurisé</p>
         </div>
 
         <form onSubmit={submit} className="grid min-w-0 gap-2 lg:mt-6 lg:gap-4">

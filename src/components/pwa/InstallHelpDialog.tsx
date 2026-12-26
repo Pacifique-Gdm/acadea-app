@@ -30,8 +30,8 @@ export function InstallHelpDialog({ instructions, onClose }: { instructions: Ins
         aria-modal="true"
         aria-labelledby="install-help-title"
       >
-        <h2 id="install-help-title" className="text-base font-bold">Installer Acadéa</h2>
-        <p className="text-xs text-slate-500">{instructions.browserName}</p>
+        <h2 id="install-help-title" className="titre-fenetre">Installer Acadéa</h2>
+        <p className="note-titre">{instructions.browserName}</p>
         <ol className="my-4 grid gap-2">
           {instructions.steps.map((step, index) => (
             <li key={step} className="flex gap-2.5 text-sm">

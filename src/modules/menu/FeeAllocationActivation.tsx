@@ -44,19 +44,19 @@ export const DRAFT_LOCKED_TEXT = "Ce frais est déjà réparti pour cette année
 /** Texte des étapes validé par l’utilisateur le 19/11. */
 export function ActivationSteps() {
   return <>
-    <p className="mt-2 font-semibold">Avant l’activation</p>
+    <h3 className="mt-2">Avant l’activation</h3>
     <ol className="ml-5 mt-1 grid list-decimal gap-1">
       <li>Créer la répartition&nbsp;: «&nbsp;+&nbsp;Ajouter&nbsp;», choisir le frais et les classes, puis les rubriques (en pourcentage ou en montant fixe&nbsp;; le reste va dans «&nbsp;Non affecté&nbsp;»). Une rubrique créée par «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;» n’est enregistrée qu’avec la répartition.</li>
       <li>Préparer et publier&nbsp;: un seul bouton prépare puis publie toutes les classes enregistrées.</li>
     </ol>
-    <p className="mt-2 font-semibold">Ensuite, 3 étapes</p>
+    <h3 className="mt-2">Ensuite, 3 étapes</h3>
     <ol className="ml-5 mt-1 grid list-decimal gap-1">
       <li>Vérifier et justifier&nbsp;: Acadéa examine les encaissements et dépenses déjà enregistrés. Les écritures signalées s’affichent sur le même écran&nbsp;: justifiez-les par une preuve Acadéa ou par un motif écrit (avec une photo si vous en avez une).</li>
       <li>Valider le solde de départ&nbsp;: comptez la caisse, partagez les fonds entre les rubriques&nbsp;; le reste va dans «&nbsp;Non affecté&nbsp;» avec une justification. Un écart de caisse ou des dépenses supérieures aux encaissements se déclarent avec un motif. Confirmez avec «&nbsp;VALIDER LE SOLDE DE DÉPART&nbsp;». Tant que l’école n’est pas active, «&nbsp;Annuler ce solde&nbsp;» permet de le refaire.</li>
       <li>Activer&nbsp;: le même administrateur tape la phrase demandée.</li>
     </ol>
     <p className="mt-2">Une école sans aucun paiement ni dépense cette année passe directement à «&nbsp;Activer&nbsp;». Un encaissement reçu pendant ces étapes ne fait rien recommencer&nbsp;: il est réparti à l’activation.</p>
-    <p className="mt-2 font-semibold">Après l’activation</p>
+    <h3 className="mt-2">Après l’activation</h3>
     <ul className="ml-5 mt-1 grid list-disc gap-1">
       <li>Chaque paiement est réparti automatiquement. Un paiement qui ne peut pas l’être tout de suite est quand même encaissé et attend&nbsp;: il n’est jamais bloqué.</li>
       <li>Les arriérés vont dans leurs propres lignes «&nbsp;… (arriéré AAAA-AAAA)&nbsp;».</li>
@@ -288,7 +288,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   };
   const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} busyLabel={PRIMARY_BUSY[key]?.[0] ?? 'Traitement de la demande…'} busyShortLabel={PRIMARY_BUSY[key]?.[1] ?? 'Traitement…'} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
-    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? <StatusLoading inline label="Chargement…" /> : 'État à vérifier'}</h3></div>
+    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? <StatusLoading inline label="Chargement…" /> : 'État à vérifier'}</h3></div>
     {!view && actionBusy !== 'initial' && <ErrorNotice error={error} onRetry={() => void refresh()} load="L'état de la répartition n'a pas pu être chargé" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="L'état de la répartition n'a pas pu être chargé" />{view && <ErrorNotice error={error} />}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
@@ -352,7 +352,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           <p data-unallocated>Non affecté (le reste, calculé automatiquement) : <strong>{money(plan2.unallocatedMinor)}</strong></p>
           {plan2.needsUnallocatedReason && <label>Justification de « Non affecté » (obligatoire, 10 caractères au moins)<textarea className="input" maxLength={500} value={unallocatedReason} onChange={e => setUnallocatedReason(e.target.value)} data-unallocated-reason/></label>}
           {plan2.error && <Notice tone="error" role="alert">{plan2.error}</Notice>}
-          <div className="grid gap-1 rounded border p-2" data-opening-recap><p className="font-semibold">Récapitulatif</p>
+          <div className="grid gap-1 rounded border p-2" data-opening-recap><h3>Récapitulatif</h3>
             {view.rubrics.map(r => <p key={r.id}>{r.name} : {money(plan2.lines.find(l => l.rubricId === r.id)?.amountMinor ?? 0)}</p>)}
             <p>Non affecté : {money(plan2.unallocatedMinor + (plan2.cashGapMinor ?? 0))}{plan2.cashGapMinor ? ` (dont écart de caisse ${money(plan2.cashGapMinor)})` : ''}</p></div>
           <PhraseField phrase={VALIDATE_OPENING_PHRASE} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>

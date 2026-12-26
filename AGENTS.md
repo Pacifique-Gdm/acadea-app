@@ -117,6 +117,10 @@ Pour la session mère, les sous-sessions et Acadéa Sync.
 
 Après chaque mise en ligne, une ligne : version, heure, « plan B utilisé » ou non.
 
+## Titres et notes uniformes (règle permanente de Pacifique, 26/12/2026)
+- Partout, pour tous les rôles : titres d'écran et notes sous les titres comme l'écran « Contrôle » ; titres de tiroir et de fenêtre d'un même style. Une seule règle, `src/styles/titres.css` ; PDF inchangés.
+- Un écran n'écrit jamais la taille ni la couleur d'un titre ou d'une note : `<h1>`, `<h2>`, `<h3>` suffisent, `class « titre-fenetre »` pour une petite fenêtre, `<p className="note-titre">` pour une note. L'essai `src/styles/titres.test.ts` refuse le reste.
+
 ## Textes justifiés (règle permanente de Pacifique, 25/12/2026)
 
 - Tout texte de DEUX LIGNES OU PLUS est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.

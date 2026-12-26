@@ -48,7 +48,7 @@ const dateShown = (value: unknown) => {
 };
 
 function EditSection({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-3 sm:p-4"><h3 className="font-bold text-ink">{title}</h3>{children}</section>;
+  return <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-3 sm:p-4"><h3>{title}</h3>{children}</section>;
 }
 
 function NativeField({ label, type = "text", value, onChange, readOnly = false }: { label: string; type?: string; value: string; onChange?: (value: string) => void; readOnly?: boolean }) {

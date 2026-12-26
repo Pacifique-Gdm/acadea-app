@@ -124,10 +124,10 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   return <section className="grid gap-5">
     <LateLimitAlerts issues={limits?.issues} />
-    <p className="text-sm text-slate-600">Configuration Discipline : {schoolDays.map((day) => DAY_LABELS[day]).join(", ")}{hasSectionSchoolDays(data.attendanceSettings) ? " (certaines sections ont leurs propres jours de cours)" : ""}. Les périodes historiques restent partagées ; les nouvelles périodes ciblent les classes et jours sélectionnés.</p>
+    <p className="note-titre">Configuration Discipline : {schoolDays.map((day) => DAY_LABELS[day]).join(", ")}{hasSectionSchoolDays(data.attendanceSettings) ? " (certaines sections ont leurs propres jours de cours)" : ""}. Les périodes historiques restent partagées ; les nouvelles périodes ciblent les classes et jours sélectionnés.</p>
     {success && <Notice tone="info" role="status">{success}</Notice>}
     <div className="grid gap-3 rounded border bg-white p-3">
-      <h3 className="font-bold">Classes et vacations par jour</h3>
+      <h3>Classes et vacations par jour</h3>
       <ButtonBar className={`grid gap-2 ${allClassesLabel ? "grid-cols-2" : ""}`} data-period-class-choices>{allClassesLabel && <button type="button" className="secondary-button min-w-0 justify-center" onClick={() => setSelectedIds(periodClasses.map((item) => item.id))}>{allClassesLabel}</button>}<button type="button" className="secondary-button min-w-0 justify-center" onClick={() => setSelectedIds([])}>Aucune classe</button></ButtonBar>
       <div className="grid gap-2 sm:grid-cols-2">{periodClasses.map((item) => <label key={item.id} className="flex items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />{operationalClassLabel(item)}</label>)}</div>
       {selectedClasses.map((item) => <div key={item.id} className="grid gap-2 rounded border border-slate-200 p-3"><p className="font-semibold">{operationalClassLabel(item)}</p><div className="grid gap-2 sm:grid-cols-2">{classDays(item).map((day) => <label key={day} className="grid gap-1 text-sm">{DAY_LABELS[day]}<select className="input" aria-label={`${operationalClassLabel(item)} — ${DAY_LABELS[day]}`} value={dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)} onChange={(event) => setDayDraft((current) => ({ ...current, [item.id]: { ...current[item.id], [day]: event.target.value as StudyDayVacation } }))}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option><option value="full">Journée complète</option><option value="none">Pas de cours</option></select></label>)}</div>{classHasEstablishedEntries(item.id) && <Notice tone="wait" role="alert">Horaire validé ou publié : modification de cette classe bloquée.</Notice>}</div>)}
@@ -136,7 +136,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       <button type="button" className="primary-button w-full justify-center" disabled={busy || !selectedClasses.length} onClick={() => void saveClassVacations()}><ButtonLoading busy={busy} label="Enregistrement des vacations…" shortLabel="Enregistrement…">{"Enregistrer les vacations sélectionnées"}</ButtonLoading></button>
     </div>
     {selectedClasses.length > 0 && <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-      <p className="font-semibold">Groupes de périodes pour les classes sélectionnées</p>
+      <h3>Groupes de périodes pour les classes sélectionnées</h3>
       {(["morning", "afternoon"] as const).map((groupVacation) => <p key={groupVacation}><strong>{studyVacationLabels[groupVacation]} :</strong> {sectionTargetPairs(selectedClasses, groupVacation).map((pair) => {
         const [classId, day] = pair.split("|");
         return `${operationalClassLabel(selectedClasses.find((item) => item.id === classId)!)} · ${DAY_LABELS[day as StudyDay]}`;

@@ -67,12 +67,12 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
         <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton primary icon={Send} disabled={saving || !draft.trim()} onClick={() => void send()}><ButtonLoading busy={saving} label="Envoi de la fiche de visite…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></VisitButton></TwoButtons>
       </> : selected.replySentAt ? <>
         <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-left text-sm font-semibold text-mint">Réponse envoyée le {formatDateAtHour(selected.replySentAt)}{selected.replyUpdatedAt ? `, modifiée le ${formatDateAtHour(selected.replyUpdatedAt)}` : ""}. L'auteur de la fiche et la direction des études la voient.</p>
-        <div className={visitCard}><p className="text-sm font-bold text-ink">Votre réponse</p><p className="whitespace-pre-line break-words text-left text-sm text-slate-700">{selected.replyText}</p></div>
+        <div className={visitCard}><h3>Votre réponse</h3><p className="whitespace-pre-line break-words text-left text-sm text-slate-700">{selected.replyText}</p></div>
         {readOnlyYear ? <VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton>
           : <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton icon={Pencil} onClick={() => { setSaveError(null); setDraft(selected.replyText ?? ""); }}>Modifier</VisitButton></TwoButtons>}
       </> : <VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton>}
     </div> : <div className="grid min-w-0 gap-3">
-      <p className="text-left text-sm text-slate-600">Les visites que le Conseiller pédagogique ou la Direction vous ont envoyées.</p>
+      <p className="note-titre">Les visites que le Conseiller pédagogique ou la Direction vous ont envoyées.</p>
       <ErrorNotice error={data.error} fallback="Fiches de visite indisponibles." onRetry={data.retry} load="Vos fiches de visite n'ont pas pu être chargées" />
       {!data.value && data.loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
       {data.value && visits.length === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-left text-sm text-slate-600">Aucune fiche de visite reçue.</p>}

@@ -47,11 +47,11 @@ export function StaffSchedulePage({ schoolId }: { schoolId: string }) {
       <b className="block">Journée complète : <span className="whitespace-nowrap">{day?.hours ? hoursText(day.hours) : "pas encore réglée"}</span></b>
       <p data-schedule-today>{fullDayNotice(view)}</p>
     </div>
-    <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Par fonction</h2>
+    <section className="grid min-w-0 gap-2"><h2>Par fonction</h2>
       {view.functions.map((item) => row(item.key, item.name, peopleCountText(item.people.length, item.people.filter((person) => person.exception).length), item.rule, () => setTarget({ kind: "function", item })))}
       {!view.functions.length && <p className="text-sm text-slate-500">Aucun membre du personnel administratif dans l'école.</p>}
     </section>
-    <section className="grid min-w-0 gap-2"><h2 className="text-base font-bold text-ink">Horaires spéciaux par personne</h2>
+    <section className="grid min-w-0 gap-2"><h2>Horaires spéciaux par personne</h2>
       {special.map((person) => row(person.personId, person.name, person.functionName, person.rule, () => setTarget({ kind: "person", personId: person.personId })))}
       {!special.length && <p className="text-sm text-slate-500">Aucun horaire spécial : chacun suit l'horaire de sa fonction.</p>}
       <button type="button" className="primary-button w-full justify-center" disabled={!view.functions.length} onClick={() => setTarget({ kind: "person", personId: "" })}>Ajouter un horaire spécial</button>
@@ -100,7 +100,7 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
   </div>;
 
   return <div className="grid min-w-0 gap-4" data-staff-schedule-editor><BackLevel close={onClose} />
-    <h2 className="min-w-0 text-base font-bold text-ink">{target.kind === "function" ? <><small className="block text-xs font-semibold text-slate-600">Horaire de la fonction</small><span className="block" data-schedule-name>{target.item.name}</span></> : "Horaire spécial d'une personne"}</h2>
+    <h2 className="min-w-0">{target.kind === "function" ? <><small className="block text-xs font-semibold text-slate-600">Horaire de la fonction</small><span className="block" data-schedule-name>{target.item.name}</span></> : "Horaire spécial d'une personne"}</h2>
     {target.kind === "person" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Personne<select className="input min-w-0" value={personId} disabled={editing} onChange={(event) => setPersonId(event.target.value)}>
       <option value="">Choisir</option>{people.filter((item) => editing || !item.exception).map((item) => <option key={item.personId} value={item.personId}>{item.name} · {item.functionName}</option>)}</select></label>}
     <div className="grid min-w-0 gap-2">

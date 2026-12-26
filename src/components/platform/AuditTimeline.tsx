@@ -13,7 +13,7 @@ export function AuditTimeline({ logs }: { logs: Pick<AuditLog, "id" | "action" |
 
   return (
     <div className="grid min-w-0 gap-3">
-      <p className="text-sm font-semibold text-ink">Historique</p>
+      <h3>Historique</h3>
       {logs.map((log) => (
         <div key={log.id} className="flex min-w-0 gap-3 rounded border border-slate-200 p-3">
           <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded bg-slate-100 text-slate-600">

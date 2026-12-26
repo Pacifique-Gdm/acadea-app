@@ -558,7 +558,7 @@ export function SocialSupportDrawer({
             {student && !fees.length && <p>Aucun frais applicable.</p>}
           </section>
           <section className="grid gap-2">
-            <h3 className="font-bold">3. Nature de l’avantage</h3>
+            <h3>3. Nature de l’avantage</h3>
             <select
               aria-label="Nature de l’avantage"
               className="input"
@@ -616,7 +616,7 @@ export function SocialSupportDrawer({
             ))}
           </section>
           <section className="grid gap-2">
-            <h3 className="font-bold">4. Motif et décision administrative</h3>
+            <h3>4. Motif et décision administrative</h3>
             <Field label="Motif de l’avantage *">
               <select
                 className="input"
@@ -667,7 +667,7 @@ export function SocialSupportDrawer({
             </Field>
           </section>
           <section className="grid gap-2">
-            <h3 className="font-bold">5. Validité et récapitulatif</h3>
+            <h3>5. Validité et récapitulatif</h3>
             <p>Année scolaire : {year?.name ?? "Aucune année active"}</p>
             <p>Valable jusqu’au : Clôture de l'année active</p>
             {!yearValid && (

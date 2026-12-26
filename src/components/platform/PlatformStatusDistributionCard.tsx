@@ -11,8 +11,8 @@ export function PlatformStatusDistributionCard({ title, description, total, tota
 }) {
   if (!items) {
     return <div className="min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="break-words font-bold text-ink">{title}</h2>
-      <p className="break-words text-sm text-slate-500">{description}</p>
+      <h2>{title}</h2>
+      <p className="note-titre">{description}</p>
       <Notice tone="wait" role="status" className="mt-5">Chiffres en cours de chargement…</Notice>
     </div>;
   }
@@ -20,8 +20,8 @@ export function PlatformStatusDistributionCard({ title, description, total, tota
   return <div className="min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
     <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h2 className="break-words font-bold text-ink">{title}</h2>
-        <p className="break-words text-sm text-slate-500">{description}</p>
+        <h2>{title}</h2>
+        <p className="note-titre">{description}</p>
       </div>
       <span className="w-fit shrink-0 rounded bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">{total} {totalLabel}</span>
     </div>
