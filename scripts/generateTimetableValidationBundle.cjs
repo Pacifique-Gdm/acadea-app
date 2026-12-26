@@ -13,6 +13,7 @@ const source = [
   'export { getClassSection } from "./src/utils/studentClasses.ts";',
   'export { timetableSection, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, activePublishedTimetables, composePublishedEntries, sectionTimetableProblem, validateSectionTimetable } from "./src/modules/studies/sectionTimetable.ts";',
   'export { blockConcernsClass, FREE_HOUR_LABEL, parseFreeHour, timetableHourPlan, withBlocks } from "./src/modules/studies/blockedHours.ts";',
+  'export { applyNextHours, awaitsTimetable, keepPublishedHours, periodPublications, periodsForDraft, plannedPeriod } from "./src/modules/studies/periodHours.ts";',
 ].join("\n");
 
 const result = buildSync({
