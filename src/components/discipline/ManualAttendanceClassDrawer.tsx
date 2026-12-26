@@ -9,7 +9,7 @@ import { BackLevel } from "../ui/drawerLevel";
 import { ButtonLoading } from "../ui/ButtonLoading";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoadingSkeleton } from "../ui/Skeleton";
-import { attendanceStatusLabels } from "../../utils/attendancePdf";
+import { attendanceStatusLabels, weekStatusLabel } from "../../utils/attendancePdf";
 import { countLabel, isPluralCount } from "../../utils/plural";
 import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
 import { MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
@@ -168,7 +168,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                     <span className="block truncate text-sm font-semibold text-ink" title={fullName(student)}>{fullName(student) || "Élève sans nom"}</span>
                     <span className="block truncate text-xs font-semibold text-slate-500">
                       {student.matricule || "Matricule non renseigné"}
-                      {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${attendanceStatusLabels[marked]}` : "Déjà marqué"}</span>}
+                      {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${weekStatusLabel(marked, student.sexe)}` : "Déjà marqué"}</span>}
                     </span>
                   </span>
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center">

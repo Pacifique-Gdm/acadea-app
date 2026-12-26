@@ -1214,9 +1214,9 @@ export default async function handler(req, res) {
     }
     await requireActiveSchoolYear(db, schoolId, schoolYearId);
 
-    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : tout compte du personnel est créé avec son sexe (contrôlé après
+    // 23/12 puis 26/12/2026 (Pacifique, « Sexe obligatoire ») : tout compte, parent compris, est créé avec son sexe (contrôlé après
     // les droits, les sections et la fonction : un refus garde sa raison d'origine).
-    const newAccountGenderProblem = role === "parent" ? "" : personnelGenderProblem(nameFields.gender);
+    const newAccountGenderProblem = personnelGenderProblem(nameFields.gender);
     if (newAccountGenderProblem) {
       sendJson(res, 400, { error: newAccountGenderProblem, code: "invalid-argument" });
       return;

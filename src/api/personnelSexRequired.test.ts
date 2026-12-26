@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // - création d'une fiche sans compte sans sexe : refusée, rien n'est écrit (comptes : personnelSexAtCreation.test.ts) ;
 // - modification avec un sexe nouveau qui n'est ni Masculin ni Féminin : refusée, rien n'est écrit ;
 // - modification sans sexe envoyé (138 anciens comptes) : sections, téléphone… s'enregistrent sans sexe inventé ;
-// - sexe choisi : la marque « sexe à vérifier » disparaît ; parents non concernés.
+// - sexe choisi : la marque « sexe à vérifier » disparaît ; parents compris à la création (26/12/2026).
 
 const harness = vi.hoisted(() => ({
   createUser: vi.fn(async () => ({ uid: "nouveau" })),
@@ -102,9 +102,9 @@ describe("personnel : sexe obligatoire au serveur", () => {
     expect(chosen.writes.find((write) => write.path === "personnelProfiles/c1")!.data.sexToVerify).toBeUndefined();
   });
 
-  it("parents non concernés ; archivage, réactivation, photo et paie ne regardent jamais le sexe", () => {
+  it("création : parents compris ; archivage, réactivation, photo et paie ne regardent jamais le sexe", () => {
     const server = readFileSync("api/provision-school-account.js", "utf8");
-    expect(server).toContain('const newAccountGenderProblem = role === "parent" ? "" : personnelGenderProblem(nameFields.gender);');
+    expect(server).toContain('const newAccountGenderProblem = personnelGenderProblem(nameFields.gender);');
     const serviceArchive = server.slice(server.indexOf('  if (action !== "update-personnel") {'), server.indexOf("authStatus: \"not-applicable\" };"));
     const accountArchive = server.slice(server.lastIndexOf('  const archive = action === "archive-personnel";'));
     expect(serviceArchive.length).toBeGreaterThan(100);
