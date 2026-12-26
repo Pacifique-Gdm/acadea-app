@@ -134,7 +134,7 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
         onSave={(value) => void run("save", () => saveSchoolPauseRequest({ schoolId: school.id, ...value, ...(pause ? { id: pause.id, version: pause.version } : {}) }))} />
       : form ? <LeaveForm key={`${form.id}:${leave?.version}`} leave={leave} fixEnd={form.fixEnd} view={view} busy={busy === "save"} error={error} onCancel={() => open(null)}
         onSave={(value) => void run("save", () => saveStaffLeaveRequest({ schoolId: school.id, ...value, ...(leave ? { id: leave.id, version: leave.version } : {}) }))} />
-      : <div className="grid min-w-0 gap-3" data-school-leave>
+      : <div className={`grid min-w-0 gap-3 ${tabs ? "pt-2.5" : ""}`} data-school-leave>
         <ButtonBar className={`grid gap-2 ${view.canEdit ? "grid-cols-2" : ""}`}>
           {view.canEdit && <button type="button" className="primary-button justify-center" onClick={() => open({ tab })}>+ Ajouter</button>}
           <button type="button" className="secondary-button justify-center" disabled={busy === "pdf"} onClick={() => void exportPdf()}><ButtonLoading busy={busy === "pdf"} label="Préparation du PDF…" shortLabel="PDF…">PDF</ButtonLoading></button>
