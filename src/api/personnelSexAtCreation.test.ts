@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // 23/12/2026 (Pacifique, « Sexe obligatoire ») : création d'un compte du personnel sans sexe refusée, sans rien créer ;
-// les parents ne sont pas concernés (création sans sexe comme avant).
+// 26/12/2026 (Pacifique) : les parents aussi, aucun nouveau compte sans sexe.
 const store = new Map<string, Record<string, unknown>>();
 let uidCounter = 0;
 const mocks = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ const snapshotOf = (path: string) => { const data = store.get(path); return { ex
 const counterPath = "schools/school-1/counters/personnelMatricules";
 const MESSAGE = "Le Sexe est obligatoire : choisissez Masculin ou Féminin.";
 
-describe("création d'un compte : sexe obligatoire pour le personnel", () => {
+describe("création d'un compte : sexe obligatoire pour tous les rôles", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     store.clear();
@@ -79,11 +79,14 @@ describe("création d'un compte : sexe obligatoire pour le personnel", () => {
     expect(store).toEqual(before);
   });
 
-  it("parent sans sexe : jamais refusé pour le sexe (création complète vérifiée par provisioningApi.test.ts)", async () => {
+  it("parent sans sexe : refusé, rien n'est créé (création complète vérifiée par provisioningApi.test.ts)", async () => {
+    const before = new Map(store);
     const res = response();
     await provisionSchoolAccount(request(account("parent", { sectionIds: [] })), res);
-    expect(res.body?.error).not.toBe(MESSAGE);
-    expect(JSON.stringify(res.body)).not.toContain("Sexe");
+    expect(res.statusCode).toBe(400);
+    expect(res.body?.error).toBe(MESSAGE);
+    expect(mocks.auth.createUser).not.toHaveBeenCalled();
+    expect(store).toEqual(before);
   });
 
   it("avec le sexe choisi : compte créé, sexe enregistré", async () => {

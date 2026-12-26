@@ -75,6 +75,9 @@ describe("présence manuelle : tiroir de la classe", () => {
   it("élève déjà marqué ce jour-là : indiqué, et sa présence n'est jamais remplacée", () => {
     const deja = rendreTiroir(eleves, new Map([["2__2026-12-23", { id: "x", studentId: "2", attendanceDate: "2026-12-23", status: "late" } as AttendanceRecord]]));
     expect(deja).toContain("Déjà marqué : Retard");
+    // 26/12/2026 (Pacifique) : le mot suit le sexe de l'élève.
+    for (const [sexe, mots] of [["F", ["Présente", "Absente", "Excusée"]], ["M", ["Présent", "Absent", "Excusé"]]] as const)
+      (["present", "absent", "excused"] as const).forEach((status, rang) => expect(rendreTiroir(eleves.map((eleve) => ({ ...eleve, sexe })), new Map([["2__2026-12-23", { id: "x", studentId: "2", attendanceDate: "2026-12-23", status } as AttendanceRecord]]))).toContain(`Déjà marqué : ${mots[rang]}<`));
     expect(tiroirSource).toContain(`setConfirmation({ kind: "existing", existing, others: checked.length - existing })`);
     expect(tiroirSource).toContain("void save(checked.filter((id) => !alreadyMarked.has(id)))");
     expect(portailSource).toContain("if (existingAttendanceIds.has(recordId)) {");

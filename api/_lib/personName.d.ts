@@ -16,3 +16,4 @@ export declare function readPersonName(body: unknown, legacyKey?: string): { nam
 export declare const SEX_TO_VERIFY_FIELD: "sexToVerify";
 export declare const SEX_REQUIRED_MESSAGE: string;
 export declare function personnelGenderProblem(gender: unknown, keptGender?: string): string;
+export declare function requireNewAccountGender(fields: { gender?: unknown } | null | undefined): void;

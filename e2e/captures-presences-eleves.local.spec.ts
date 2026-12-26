@@ -81,9 +81,9 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await expect(page.locator("[data-presence-en-attente]")).toBeVisible();
     await expect(page.locator("[data-late-limit-alerts]")).toContainText("après la fin des cours");
     await justified(page);
-    // 26/12/2026 (Pacifique) : « Absente » pour une fille, « Absent » pour un garçon ; le PDF dit le même mot.
-    const words = await page.evaluate(() => [...document.querySelectorAll("[data-attendance-class] tbody tr")].flatMap((line) => [...line.querySelectorAll("td span")].map((el) => el.textContent?.trim() ?? "").filter((text) => /^Absente?$/.test(text)).map((text) => `${line.textContent?.includes("Féminin") ? "fille" : "garçon"} : ${text}`)));
-    expect([...new Set(words)].sort()).toEqual(["fille : Absente", "garçon : Absent"]);
+    // 26/12/2026 (Pacifique) : « Présente », « Absente » pour une fille, au masculin pour un garçon ; le PDF dit le même mot.
+    const words = await page.evaluate(() => [...document.querySelectorAll("[data-attendance-class] tbody tr")].flatMap((line) => [...line.querySelectorAll("td span")].map((el) => el.textContent?.trim() ?? "").filter((text) => /^(Absent|Présent|Excusé)e?$/.test(text)).map((text) => `${line.textContent?.includes("Féminin") ? "fille" : "garçon"} : ${text}`)));
+    expect([...new Set(words)].sort()).toEqual(["fille : Absente", "fille : Présente", "garçon : Absent"]);
     await fits(page);
     await page.screenshot({ path: join(OUT, `semaine-${width}-${theme}.png`), fullPage: true });
     if (width < 768) {
