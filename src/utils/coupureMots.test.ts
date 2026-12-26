@@ -23,7 +23,7 @@ describe("coupure des mots", () => {
   ])("interdite, un nom ou un numéro est possible : %s", (texte) => expect(texteSansNom(texte)).toBe(false));
 
   it("étiquettes courtes jamais étirées ; une phrase l'est toujours", () => {
-    for (const texte of ["ESSAI-h1 · 1ère Sciences", "1 parent / tuteur", "Entrée fictive · aucune clé", "Compte : ecole@example.invalid", "Solde après paiement : 330,00 FC", "Numéro pour le terminal : ESSAIC1", "Motif : Fournitures · Description : Fictif · Montant : 50,00 FC · Date : 25/12/2026 · Heure : 22:09 · Enregistré par : Compte fictif caissier"]) expect(etiquetteCourte(texte), texte).toBe(true);
+    for (const texte of ["ESSAI-h1 · 1ère Sciences", "1 parent / tuteur", "Minerval | 400,00 FC | 25/12/2026", "Entrée fictive · aucune clé", "Compte : ecole@example.invalid", "Solde après paiement : 330,00 FC", "Numéro pour le terminal : ESSAIC1", "Motif : Fournitures · Description : Fictif · Montant : 50,00 FC · Date : 25/12/2026 · Heure : 22:09 · Enregistré par : Compte fictif caissier"]) expect(etiquetteCourte(texte), texte).toBe(true);
     for (const texte of ["Aucun paiement sur cette période.", "Sur 100 FC encaissés, 18 FC ont été dépensés", "Horaire validé ou publié : modification de cette classe bloquée.", "", null]) expect(etiquetteCourte(texte), String(texte)).toBe(false);
   });
 
@@ -39,7 +39,7 @@ describe("coupure des mots", () => {
     expect(espacesInsecables("Les années passées sont dans l’onglet « Historique ».")).toBe("Les années passées sont dans l’onglet «\u00a0Historique\u00a0».");
     expect(espacesInsecables("Actuellement : Automatique")).toBe("Actuellement\u00a0: Automatique");
     expect(espacesInsecables("tapez « RENOMMER CETTE RUBRIQUE »").replace(/[«»\u00a0]/g, "").trim()).toBe("tapez RENOMMER CETTE RUBRIQUE");
-    for (const texte of ["RENOMMER CETTE RUBRIQUE", "08:00 – 10:00", "1 000,00 FC", "https://acadea.example/?a=1"]) expect(espacesInsecables(texte)).toBe(texte);
+    for (const texte of ["RENOMMER CETTE RUBRIQUE", "08:00 – 10:00", "1 000,00 FC", "Montant supérieur au disponible de la rubrique : 80,00 FC", "https://acadea.example/?a=1"]) expect(espacesInsecables(texte)).toBe(texte);
     const code = read("src/utils/coupureMots.ts");
     for (const exclu of ["input", "textarea", "select", "option", ".acadea-pdf", ".acadea-pdf-viewer"]) expect(code.match(/const SANS_ESPACES = "([^"]*)"/)?.[1].split(", ")).toContain(exclu);
   });

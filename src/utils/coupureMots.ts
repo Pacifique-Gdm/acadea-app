@@ -38,7 +38,7 @@ export function etiquetteCourte(texte: string | null | undefined): boolean {
   const net = (texte ?? "").replace(/\s+/g, " ").trim();
   if (!net || /[.!?…]$/.test(net)) return false;
   // « Solde après paiement : 330,00 FC » : libellé et valeur ; « Motif : … · Montant : … · Date : … » : liste d'informations.
-  return net.split(" ").length <= 5 || (net.includes(" · ") && net.length < 120) || net.split(" · ").length >= 4
+  return net.split(" ").length <= 5 || (/ [·|] /.test(net) && net.length < 120) || net.split(" · ").length >= 4
     || (net.length <= 60 && /^[^:]+:\s*\S*\d\S*(?:\s\S{1,4})?$/.test(net));
 }
 
@@ -53,9 +53,9 @@ export function ligneInfo(texte: string | null | undefined): boolean {
 }
 
 /** Guillemets et deux-points jamais seuls en début ou en fin de ligne (Pacifique, 26/12/2026) : l'espace qui les touche devient
- * insécable. Seuls ces espaces changent : une phrase à recopier à la main reste la même. */
+ * insécable. Un deux-points suivi d'un chiffre (« : 80,00 FC ») ne change jamais. Seuls ces espaces changent : une phrase à recopier à la main reste la même. */
 export function espacesInsecables(texte: string): string {
-  return texte.replace(/ (?=[:;!?»])/g, "\u00a0").replace(/« /g, "«\u00a0");
+  return texte.replace(/ (?=[;!?»]|:(?!\s?\d))/g, "\u00a0").replace(/« /g, "«\u00a0");
 }
 
 /** Jamais dans un champ, une liste, un dessin ou un PDF. */

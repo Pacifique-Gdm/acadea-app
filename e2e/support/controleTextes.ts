@@ -23,7 +23,7 @@ export function outilTextes() {
       const noter = (sorte: DefautTexte["sorte"], detail = texte) => defauts.push({ sorte, texte: detail.slice(0, 110), balise: `${bloc.tagName.toLowerCase()} .${bloc.className} < ${bloc.parentElement?.tagName.toLowerCase()} .${bloc.parentElement?.className}`.slice(0, 260), fichier: (window as unknown as { __espace?: { origin(el: Element): string } }).__espace?.origin(bloc) ?? "" });
       for (const node of nodes) { range.selectNodeContents(node); for (const r of range.getClientRects()) if (r.width > 1 && !hauts.some((haut) => Math.abs(haut - r.bottom) < 6)) hauts.push(r.bottom); }
       // Guillemet ou deux-points qui pourrait rester seul en début ou en fin de ligne.
-      if (!bloc.closest("svg, select, option, input, textarea, .acadea-pdf, .acadea-pdf-viewer") && nodes.some((node) => / [:;!?»]|« /.test(node.data))) noter("ponctuation seule");
+      if (!bloc.closest("svg, select, option, input, textarea, .acadea-pdf, .acadea-pdf-viewer") && nodes.some((node) => / (?:[;!?»]|:(?!\s?\d))|« /.test(node.data))) noter("ponctuation seule");
       // Texte coupé au bord droit de l'écran, sans rangée qui défile ni « … » : relevé.
       if (nodes.some((node) => { range.selectNodeContents(node); return range.getBoundingClientRect().right > innerWidth + 1 || (couches.length > 0 && range.getBoundingClientRect().right > racine.getBoundingClientRect().right + 1); })) {
         let parent: Element | null = bloc, libre = false;
@@ -44,7 +44,7 @@ export function outilTextes() {
         range.setStart(node, mot.index); range.setEnd(node, mot.index + mot[0].length);
         const bas = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.bottom);
         if (bas.length < 2 || Math.max(...bas) - Math.min(...bas) < 6) continue;
-        coupes++; if (/\p{N}|fictif|eleve|compte/iu.test(mot[0]) || (/^\p{Lu}/u.test(mot[0]) && !bloc.closest("[data-sans-nom]") && !/(^|[.!?…])\s*$/.test(node.data.slice(0, mot.index)) && !/^(Direction|Maternelle|Enseignant|Administrateur|Coordination|Acadéa|Secrétaire|Secondaire|Primaire|Vendredi|Samedi|Mercredi|Dimanche|Statistiques|Messagerie|Configuration|Discipline|Contrôle)s?$/.test(mot[0])) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
+        coupes++; if (/\p{N}|fictif|eleve|compte/iu.test(mot[0]) || (/^\p{Lu}/u.test(mot[0]) && !bloc.closest("[data-sans-nom]") && !/(^|[.!?…])\s*$/.test(node.data.slice(0, mot.index)) && !/^(Charger|Utilisez|Directeur|Directrice|Coordinateur|Direction|Maternelle|Enseignant|Administrateur|Coordination|Acadéa|Secrétaire|Secondaire|Primaire|Vendredi|Samedi|Mercredi|Dimanche|Statistiques|Messagerie|Configuration|Discipline|Contrôle)s?$/.test(mot[0])) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
       }
       if (bloc.scrollWidth > bloc.clientWidth + 1 && style.overflowX === "visible") noter("dépasse");
     }
