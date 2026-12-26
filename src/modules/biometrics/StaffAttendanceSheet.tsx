@@ -71,11 +71,11 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const presence = fresh ? overview?.presence : undefined;
   const { rows, tiles } = useMemo(() => presence ? buildStaffDaySheet(shownPeople, passages, presence, overview?.timeZone) : { rows: [], tiles: [] }, [shownPeople, passages, presence, overview?.timeZone]);
   // Jour en cours de lecture : les noms restent, chaque état et chaque nombre du jour attendent. Pas de PDF non plus (« rows » vide).
-  const waitingLabel = loadError ? "—" : "Chargement…";
   const previous = useMemo(() => !fresh && overview?.presence ? buildStaffDaySheet(shownPeople, passages, overview.presence, overview.timeZone) : null, [fresh, shownPeople, passages, overview]);
   const dayRows = previous ? previous.rows.map((row): DaySheetRow => ({ person: row.person, state: "waiting", time: null, verification: null, passage: null, origin: "" })) : rows;
   const dayTiles = previous ? previous.tiles.map((tile, index) => index === 0 ? tile : { ...tile, value: loadError ? "—" : "…" }) : tiles;
-  const shownState = (row: DaySheetRow) => fresh ? stateLabel(row) : waitingLabel;
+  const shownState = (row: DaySheetRow) => fresh ? <Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill>
+    : loadError ? <Pill tone="grey">—</Pill> : <StatusLoading inline label="Chargement…" className="text-xs text-slate-600" />;
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
   const lastSyncText = lastSync ? dateHourText(lastSync, overview?.timeZone ?? zoneSource) : "";
@@ -150,7 +150,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
           {dayRows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
             <div className="min-w-0"><b className="block break-words text-sm text-ink">{row.person.name}</b>
               <small className="block break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule"].join(" · ")}</small><OriginText row={row} /></div>
-            <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{shownState(row)}</Pill></div>
+            <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b>{shownState(row)}</div>
           </div>)}
         </div>
         {dayRows.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
@@ -163,7 +163,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
               <td className="px-3 py-2">{personFunction(row.person)}</td>
               <td className="whitespace-nowrap px-3 py-2 font-mono">{row.person.terminalNumber ?? "—"}</td>
               <td className="whitespace-nowrap px-3 py-2 font-semibold">{timeLabel(row)}</td>
-              <td className="px-3 py-2"><Pill tone={outcomeTone(row.state)}>{shownState(row)}</Pill></td>
+              <td className="px-3 py-2">{shownState(row)}</td>
               <td className="px-3 py-2"><OriginText row={row} /></td>
             </tr>)}</tbody>
           </table>
