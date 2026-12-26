@@ -118,7 +118,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   }
 
   const commonHour = Boolean(editing && limitedScope && !editing.targetPairs);
-  const hourEditor = editorOpen && editingUsed && editing && <div data-testid="period-hour-editor" className="grid min-w-0 gap-3 rounded border bg-white p-3 sm:p-4">
+  const hourEditor = editorOpen && editingUsed && editing && <form data-testid="period-hour-editor" className="grid min-w-0 gap-3 rounded border bg-white p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <Notice tone="wait">
       <p>{usedWithStatus(editing.id, "PUBLISHED") ? "Cette heure est utilisée dans l’horaire publié." : "Cette heure est utilisée dans un horaire déjà validé ou publié."}</p>
       {commonHour ? <p>Elle est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.</p> : <>
@@ -126,15 +126,17 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
         {usedWithStatus(editing.id, "VALID") && <p>Un horaire validé mais pas encore publié devra être généré et validé de nouveau.</p>}
       </>}
     </Notice>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Début actuel<input className="input min-w-0" disabled value={hourText(editing.startTime)} /></label>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin actuelle<input className="input min-w-0" disabled value={hourText(editing.endTime)} /></label>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouveau début<input className="input min-w-0" type="time" disabled={commonHour} value={start} onChange={(event) => setStart(event.target.value)} /></label>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouvelle fin<input className="input min-w-0" type="time" disabled={commonHour} value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+    <div className="grid grid-cols-2 gap-2">
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Début actuel<output className="input min-w-0">{hourText(editing.startTime)}</output></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin actuelle<output className="input min-w-0">{hourText(editing.endTime)}</output></label>
+    </div>
+    <div className="grid gap-2">
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouveau début<input className="input min-w-0" type="time" disabled={commonHour} value={start} onChange={(event) => { setError(""); setStart(event.target.value); }} /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouvelle fin<input className="input min-w-0" type="time" disabled={commonHour} value={end} onChange={(event) => { setError(""); setEnd(event.target.value); }} /></label>
     </div>
     <ErrorNotice error={error} />
-    <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy || commonHour} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement de l’heure…" shortLabel="Enregistrement…">{"Changer l’heure"}</ButtonLoading></button></ButtonBar>
-  </div>;
+    <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="submit" className="primary-button justify-center" disabled={busy || commonHour}><ButtonLoading busy={busy} label="Enregistrement de l’heure…" shortLabel="Enregistrement…">{"Changer l’heure"}</ButtonLoading></button></ButtonBar>
+  </form>;
 
   const editor = editorOpen && <div data-testid="period-editor" className="grid min-w-0 gap-3 rounded border bg-white p-4">
     <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>

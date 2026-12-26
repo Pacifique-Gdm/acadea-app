@@ -19,7 +19,7 @@ for (const theme of ["clair", "sombre"] as const) for (const [horaire, compte] o
       await page.getByRole("button", { name: "Modifier", exact: true }).first().click();
       const editor = page.getByTestId("period-hour-editor");
       await expect(editor, nom).toBeVisible();
-      await expect(editor.getByLabel("Début actuel"), nom).toHaveValue(/07.h.30/);
+      await expect(editor.getByLabel("Début actuel"), nom).toHaveText(/07.h.30/);
       const save = editor.getByRole("button", { name: "Changer l’heure" });
       if (compte === "section") {
         await expect(editor.getByText(/commune à toute l’école/), nom).toBeVisible();
@@ -29,8 +29,11 @@ for (const theme of ["clair", "sombre"] as const) for (const [horaire, compte] o
         await save.click();
         await expect(editor.getByText("Choisissez une nouvelle heure."), nom).toBeVisible();
         await editor.getByLabel("Nouveau début").fill("07:40");
+        await expect(editor.getByText("Choisissez une nouvelle heure."), nom).toHaveCount(0);
         await expect(save, nom).toBeEnabled();
       }
+      // Téléphone étroit : l’heure tapée se lit en entier.
+      for (const champ of ["Nouveau début", "Nouvelle fin"]) expect((await editor.getByLabel(champ).boundingBox())!.width, `${nom} ${champ}`).toBeGreaterThanOrEqual(125);
       const trop = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-testid=period-hour-editor], [data-testid=period-hour-editor] *")].filter((item) => { const box = item.getBoundingClientRect(); return box.width > 0 && !item.closest("[data-button-bar]") && (box.right > innerWidth + 1 || box.left < -1); }).length);
       expect(trop, nom).toBe(0);
       await page.waitForTimeout(300);
