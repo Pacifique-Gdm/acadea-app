@@ -120,3 +120,12 @@ export function readPersonName(body, legacyKey = "name") {
   // 23/12/2026 (« Sexe obligatoire ») : l'ancienne forme (nom en une case) garde le sexe envoyé (Masculin ou Féminin).
   return { name: clean(body?.[legacyKey]), fields: PERSON_GENDERS.includes(body?.gender) ? { gender: body.gender } : {} };
 }
+
+/**
+ * Création d'un compte, tous rôles (Pacifique, 26/12/2026) : jamais sans sexe (Masculin ou Féminin), même depuis une
+ * ancienne version de l'application. Une modification garde `readPersonName`.
+ */
+export function requireNewAccountGender(fields) {
+  if (PERSON_GENDERS.includes(fields?.gender)) return;
+  throw Object.assign(new Error("Le Sexe est obligatoire."), { statusCode: 400, status: 400, code: "invalid-argument" });
+}

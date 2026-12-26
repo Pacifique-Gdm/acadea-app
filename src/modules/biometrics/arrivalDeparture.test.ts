@@ -156,13 +156,14 @@ describe("rouge, « Absent » des jours passés, titre jamais seul (22/12/2026, 
     expect(weeklyLegend).not.toContain("départ");
   });
 
-  it("hebdomadaire : « Absente » pour une fille, « Absent » pour un garçon ou un sexe inconnu ; aucun autre mot ne change (26/12/2026)", () => {
+  it("hebdomadaire : « Présente », « Absente », « Excusée » pour une fille, au masculin pour un garçon ou un sexe inconnu ; aucun autre mot ne change (26/12/2026)", () => {
     const saved = (status: string, source: string) => ({ status, source }) as AttendanceRecord;
     for (const [gender, word] of [["F", "Absente"], ["M", "Absent"], [undefined, "Absent"], ["", "Absent"]] as const) {
       expect(applyRedText(weeklyCellText(undefined, undefined, "absent", gender))).toBe(red(word));
       expect(applyRedText(weeklyCellText(saved("absent", "manual"), undefined, undefined, gender))).toBe(red(`${word} (M)`));
       expect(applyRedText(weeklyCellText(saved("absent", "biometric"), undefined, undefined, gender))).toBe(red(word));
-      expect(weeklyCellText(saved("present", "biometric"), undefined, "absent", gender)).toBe("Présent");
+      expect(weeklyCellText(saved("present", "biometric"), undefined, "absent", gender)).toBe(gender === "F" ? "Présente" : "Présent");
+      expect(weeklyCellText(saved("excused", "manual"), undefined, undefined, gender)).toBe(gender === "F" ? "Excusée (M)" : "Excusé (M)");
       expect(applyRedText(weeklyCellText(saved("late", "biometric"), undefined, undefined, gender))).toBe(red("Retard"));
       expect(weeklyCellText(undefined, undefined, "waiting", gender)).toBe("En attente");
     }

@@ -25,7 +25,7 @@ async function invoke(handler: typeof createSchool, body: Record<string, unknown
   await handler({ method: "POST", headers: { authorization: "Bearer fictitious-emulator-token" }, body }, response);
   return response.statusCode;
 }
-const schoolBody = { schoolName: "E2E collision", adminName: "Fictitious admin", adminEmail: "fixture@example.test", adminPassword: "emulator-only-unused-password" };
+const schoolBody = { schoolName: "E2E collision", adminName: "Fictitious admin", adminGender: "M", adminEmail: "fixture@example.test", adminPassword: "emulator-only-unused-password" };
 
 beforeAll(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.match(/^(127\.0\.0\.1|localhost):\d+$/)) throw new Error("Local emulator required");
@@ -54,7 +54,7 @@ describe("collision protection in provisioning and messaging handlers", () => {
   it("allows a fresh Parent through the same handler", async () => {
     context.createUser.mockResolvedValueOnce({ uid: "new-parent-auth" });
     expect(await invoke(createAccount, { role: "parent", schoolId: "school-fixture", schoolYearId: "year-fixture",
-      name: "New fixture", email: "parent@example.test", password: "emulator-only-unused-password" })).toBe(200);
+      name: "New fixture", gender: "F", email: "parent@example.test", password: "emulator-only-unused-password" })).toBe(200);
   });
   for (const path of ["schools/school-a3f9c21b", "schoolYears/year-a3f9c21b"]) {
     it(`preserves ${path} through creation failure and cleanup`, async () => {
@@ -78,7 +78,7 @@ describe("collision protection in provisioning and messaging handlers", () => {
     const existing = { schoolId: "school-fixture", fullName: "Historical fixture", studentIds: ["retained"] };
     await db.doc("parents/parent-a3f9c21b").set(existing);
     expect(await invoke(createAccount, { role: "parent", schoolId: "school-fixture", schoolYearId: "year-fixture",
-      name: "New fixture", email: "parent@example.test", password: "emulator-only-unused-password" })).toBe(409);
+      name: "New fixture", gender: "F", email: "parent@example.test", password: "emulator-only-unused-password" })).toBe(409);
     expect((await db.doc("parents/parent-a3f9c21b").get()).data()).toEqual(existing);
     expect(context.createUser).toHaveBeenCalledTimes(1);
     expect(context.deleteUser).toHaveBeenCalledWith("new-auth-fixture");

@@ -21,6 +21,7 @@ import {
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { useNarrowPhone } from "../../hooks/useSmallPhone";
 import { Reserved } from "../../components/ui/Reserved";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
@@ -97,6 +98,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   /** Onglet choisi ; avant tout choix : « À traiter » s'il reste quelque chose, sinon « Numéros ». */
   const [chosen, setChosen] = useState<TabKey | null>(null);
   const today = schoolToday(overview?.timeZone);
+  const narrow = useNarrowPhone();
   const remembered = useMemo(() => knownAttendanceConnection(schoolId), [schoolId]);
 
   const load = useCallback(async () => {
@@ -144,6 +146,9 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const lateAfter = dayLateAfter(passages);
   const zone = schoolZoneLabel(overview?.timeZone);
   const peopleWord = students ? (people.length > 1 ? "élèves" : "élève") : (people.length > 1 ? "membres" : "membre");
+
+  /** Sous 360 px, le nombre seul, comme dans la Fiche de présence : la liste tient en entier, sans défiler (26/12/2026). */
+  const peopleUnit = narrow ? "" : ` ${peopleWord}`;
 
   const nameOf = (passage: BiometricPassageRow) => byKey.get(personKey(passage.personType, passage.personId))?.name ?? (passage.personId ? "Personne de l'école" : "Numéro inconnu");
   const detailOf = (passage: BiometricPassageRow) => {
@@ -299,8 +304,8 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
           <ButtonBar phoneOnly>
-          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000 ${peopleWord})` : `Toutes les fonctions (000 ${peopleWord})`}>
-            <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
+          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000${peopleUnit})` : `Toutes les fonctions (000${peopleUnit})`}>
+            <option value="">{students ? `Toutes mes classes (${people.length}${peopleUnit})` : `Toutes les fonctions (${people.length}${peopleUnit})`}</option>
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>
           </ButtonBar>

@@ -236,7 +236,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
     await provisionSchoolAccount(request({
       role: "parent", schoolId: "school-1", schoolYearId: "year-1", parentId: "parent-1",
-      name: "Parent test", email: "parent@example.invalid", password: "test-password",
+      name: "Parent test", gender: "F", email: "parent@example.invalid", password: "test-password",
       phone: "", address: "", studentIds: ["student-1"], status: "active",
     }), res);
 
@@ -257,11 +257,11 @@ describe("API de provisionnement Acadéa", () => {
   it("autorise le Secrétaire à créer un parent uniquement dans son école", async () => {
     mocks.auth.verifyIdToken.mockResolvedValue({ uid: "secretary-1", role: "secretary", schoolId: "school-1" });
     const allowed = response();
-    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-1", schoolYearId: "year-1", parentId: "parent-1", name: "Parent test", email: "parent@example.invalid", password: "test-password", studentIds: [] }), allowed);
+    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-1", schoolYearId: "year-1", parentId: "parent-1", name: "Parent test", gender: "F", email: "parent@example.invalid", password: "test-password", studentIds: [] }), allowed);
     expect(allowed.statusCode).toBe(200);
 
     const refused = response();
-    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-2", schoolYearId: "year-1", parentId: "parent-2", name: "Parent test", email: "parent2@example.invalid", password: "test-password", studentIds: [] }), refused);
+    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-2", schoolYearId: "year-1", parentId: "parent-2", name: "Parent test", gender: "F", email: "parent2@example.invalid", password: "test-password", studentIds: [] }), refused);
     expect(refused.statusCode).toBe(403);
   });
 
@@ -406,7 +406,7 @@ describe("API de provisionnement Acadéa", () => {
         : { exists: true, data: () => ({ id: "student-foreign", schoolId: "school-2", schoolYearId: "year-1", status: "ACTIVE" }), ref: { path } }),
     }));
     const res = response();
-    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-1", schoolYearId: "year-1", parentId: "parent-1", name: "Parent test", email: "parent@example.invalid", password: "test-password", studentIds: ["student-foreign"] }), res);
+    await provisionSchoolAccount(request({ role: "parent", schoolId: "school-1", schoolYearId: "year-1", parentId: "parent-1", name: "Parent test", gender: "F", email: "parent@example.invalid", password: "test-password", studentIds: ["student-foreign"] }), res);
     expect(res.statusCode).toBe(400);
     expect(mocks.auth.createUser).not.toHaveBeenCalled();
     expect(mocks.db.batch).not.toHaveBeenCalled();
@@ -416,7 +416,7 @@ describe("API de provisionnement Acadéa", () => {
     mocks.auth.verifyIdToken.mockResolvedValue({ uid: "super-1", role: "super_admin", email: "super@example.invalid" });
     const res = response();
     await provisionSchoolAdmin(request({
-      schoolName: "École test", adminName: "Administrateur test",
+      schoolName: "École test", adminName: "Administrateur test", adminGender: "M",
       adminEmail: "admin@example.invalid", adminPassword: "test-password",
       subscriptionPlan: "Standard", educationLevels: ["Primaire"], schoolOptions: [],
     }), res);
@@ -428,10 +428,18 @@ describe("API de provisionnement Acadéa", () => {
     expect(mocks.db.doc).toHaveBeenCalledWith("users/created-user");
   });
 
+  it("école neuve : Administrateur sans sexe refusé (Pacifique, 26/12/2026)", async () => {
+    const res = response();
+    mocks.auth.verifyIdToken.mockResolvedValue({ uid: "super-1", role: "super_admin" });
+    await provisionSchoolAdmin(request({ schoolName: "École sans sexe", adminName: "Administrateur", adminEmail: "sans-sexe@example.invalid", adminPassword: "test-password" }), res);
+    expect(res.statusCode).toBe(400);
+    expect(JSON.stringify(res.body)).toContain("Le Sexe est obligatoire.");
+    expect(mocks.auth.createUser).not.toHaveBeenCalled();
+  });
   it("ne recrée pas l'école après une réponse perdue et protège le reçu par acteur", async () => {
     mocks.auth.verifyIdToken.mockResolvedValue({ uid: "super-1", role: "super_admin", email: "super@example.invalid" });
     const clientRequestId = "b".repeat(32);
-    const body = { schoolName: "École reprise", adminName: "Administrateur", adminEmail: "admin-reprise@example.invalid", adminPassword: "test-password", clientRequestId };
+    const body = { schoolName: "École reprise", adminName: "Administrateur", adminGender: "M", adminEmail: "admin-reprise@example.invalid", adminPassword: "test-password", clientRequestId };
     const first = response();
     await provisionSchoolAdmin(request(body), first);
     expect(first.statusCode).toBe(200);
@@ -459,7 +467,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
 
     await provisionSchoolAdmin(request({
-      schoolName: "École CTEB", adminName: "Administrateur test",
+      schoolName: "École CTEB", adminName: "Administrateur test", adminGender: "M",
       adminEmail: "admin-cteb@example.invalid", adminPassword: "test-password",
       subscriptionPlan: "Standard", educationLevels: ["CETB", "cteb", "Primaire"], schoolOptions: [],
     }), res);
@@ -485,7 +493,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
     await provisionSchoolAdmin(request({
       schoolName: `École ${schoolType}`,
-      adminName: "Administrateur test",
+      adminName: "Administrateur test", adminGender: "M",
       adminEmail: `${String(schoolType).toLowerCase().replaceAll(" ", ".")}@example.invalid`,
       adminPassword: "test-password",
       schoolType,
@@ -514,7 +522,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
     await provisionSchoolAdmin(request({
       schoolName: "École invalide",
-      adminName: "Administrateur test",
+      adminName: "Administrateur test", adminGender: "M",
       adminEmail: "invalide@example.invalid",
       adminPassword: "test-password",
       schoolType,
@@ -528,7 +536,7 @@ describe("API de provisionnement Acadéa", () => {
     mocks.auth.verifyIdToken.mockResolvedValue({ uid: "super-1", role: "super_admin", email: "super@example.invalid" });
     const res = response();
     await provisionSchoolAdmin(request({
-      schoolName: "École options", adminName: "Administrateur test", adminEmail: "options@example.invalid", adminPassword: "test-password",
+      schoolName: "École options", adminName: "Administrateur test", adminGender: "M", adminEmail: "options@example.invalid", adminPassword: "test-password",
       educationLevels: ["Secondaire"], schoolOptions: ["Scientifique", " SCIENCES ", "Littéraire"], currency: "CDF",
     }), res);
     expect(res.statusCode).toBe(200);
@@ -539,7 +547,7 @@ describe("API de provisionnement Acadéa", () => {
   it("refuse une devise arbitraire lors du provisionnement", async () => {
     mocks.auth.verifyIdToken.mockResolvedValue({ uid: "super-1", role: "super_admin", email: "super@example.invalid" });
     const res = response();
-    await provisionSchoolAdmin(request({ schoolName: "École", adminName: "Admin", adminEmail: "invalid@example.invalid", adminPassword: "test-password", currency: "EUR" }), res);
+    await provisionSchoolAdmin(request({ schoolName: "École", adminName: "Admin", adminGender: "M", adminEmail: "invalid@example.invalid", adminPassword: "test-password", currency: "EUR" }), res);
     expect(res.statusCode).toBe(400);
     expect(mocks.auth.createUser).not.toHaveBeenCalled();
   });

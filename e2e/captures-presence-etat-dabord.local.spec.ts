@@ -128,9 +128,11 @@ for (const [width, height] of SIZES) {
       pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const arrow = style.appearance === "none" ? 0 : 16;
       return { room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow - pen.measureText(select.selectedOptions[0].text).width,
+        scroll: (() => { const bar = select.closest("[data-button-bar]"); return bar ? bar.scrollWidth - bar.clientWidth : 0; })(),
         right: select.getBoundingClientRect().right - document.querySelector("[data-drawer-body]")!.getBoundingClientRect().right, page: document.documentElement.scrollWidth - window.innerWidth };
     });
     expect(list.room, "« Toutes les fonctions (…) » ou « Toutes mes classes (…) » en entier").toBeGreaterThanOrEqual(-0.5);
+    expect(list.scroll, "la liste ne défile pas et ne s'efface pas au bord").toBeLessThanOrEqual(1);
     expect(list.right).toBeLessThanOrEqual(1);
     expect(list.page).toBeLessThanOrEqual(0);
     // Deuxième ouverture, serveur lent : le message tout de suite, toujours sans cartes grises.

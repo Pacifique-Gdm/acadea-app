@@ -128,8 +128,8 @@ export function emptyDayLabel(state: StudentDayState | undefined) {
   return state && ["absent", "to_verify", "not_arrived", "waiting", "unknown_hours", "not_counted", "paused"].includes(state) ? outcomeLabel(state) : "—";
 }
 
-/** Mot d'une présence enregistrée dans la semaine des élèves : « Absente » pour une fille ; sexe inconnu : « Absent » (26/12/2026). */
-export const weekStatusLabel = (status: AttendanceStatus, gender?: string | null) => status === "absent" ? outcomeLabel("absent", gender) : attendanceStatusLabels[status];
+/** Mot d'une présence enregistrée, accordé pour une fille : « Présente », « Absente », « Excusée » ; sexe inconnu : au masculin (26/12/2026). */
+export const weekStatusLabel = (status: AttendanceStatus, gender?: string | null) => `${attendanceStatusLabels[status]}${gender === "F" && status !== "late" ? "e" : ""}`;
 
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
 
