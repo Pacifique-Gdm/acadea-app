@@ -6,7 +6,7 @@ import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnecti
 import { familiesOf, firstNameOf, writePresenceNotices } from "./familyNotices.js";
 import { addDays, schoolToday } from "./leaveRules.js";
 import { attendanceSettingsPath, loadPresenceContext, studentSection } from "./presenceDay.js";
-import { CHOICES, classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalDown, terminalDownText } from "./presenceVerdict.js";
+import { CHOICES, classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText } from "./presenceVerdict.js";
 import { readClassHours } from "./schoolClosed.js";
 import { readPauses } from "./schoolLeave.js";
 import { getSchoolSections, resolveSectionAuthority } from "./sectionAuthority.js";
@@ -46,18 +46,22 @@ function linesOf({ classes, sections, date, timeZone, ...rules }) {
   return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rules }) })).filter((line) => line.works).map((line) => {
     const ms = (time) => (time ? instantOf(date, time, timeZone) : null);
     // Panne pendant les heures de cours : heures inconnues, la journée de 8 h à 16 h (comme « terminal muet »).
-    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), untilMs: ms(line.verdictAt ?? "16:00") };
+    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: line.hours ? ms(line.hours.end) : line.verdictAt ? ms(line.verdictAt) + WAIT_MS : ms("16:00") };
   });
 }
 
-const emptyDay = () => ({ down: false, lists: [], verdicts: [], reminded: [], open: false, triedAt: null });
-/** Ce qui est dû maintenant. days : ce qui est déjà fait, par jour. */
-function dueWork({ linesByDate, days, today, nowMs, isDown, force }) {
-  const work = { down: [], lists: [], verdictDates: [] };
+const emptyDay = () => ({ lists: [], verdicts: [], reminded: [], open: false, triedAt: null });
+/** Classes qui ont cours à cet instant. */
+const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms && ms < line.endMs);
+/**
+ * Ce qui est dû maintenant. days : ce qui est déjà fait, par jour. outage : panne déjà annoncée. Une panne d'école commence avec le
+ * premier terminal en panne et finit quand TOUS fonctionnent : une alerte et un retour, quel que soit le nombre de terminaux.
+ */
+function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, force }) {
+  const work = { down: isDown && !outage ? during(linesByDate.get(today), nowMs) : [], back: Boolean(outage) && allBack, lists: [], verdictDates: [] };
   for (const [date, lines] of linesByDate) {
     const done = days[date] ?? emptyDay();
     if (date === today) {
-      if (isDown && !done.down) work.down = lines.filter((line) => line.startMs <= nowMs && nowMs < line.untilMs);
       work.lists = lines.filter((line) => line.rollCallMs !== null && line.verdictMs !== null && line.rollCallMs <= nowMs && nowMs < line.verdictMs && !done.lists.includes(line.rollCallAt));
     }
     const passed = lines.filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs);
@@ -67,7 +71,7 @@ function dueWork({ linesByDate, days, today, nowMs, isDown, force }) {
   }
   return work;
 }
-const nothing = (work) => !work.down.length && !work.lists.length && !work.verdictDates.length;
+const nothing = (work) => !work.down.length && !work.back && !work.lists.length && !work.verdictDates.length;
 
 /** Réserve le tour et relit ce qui est fait ; null si un autre tour travaille déjà. */
 async function claim(db, ref, { nowMs, fresh }) {
@@ -106,7 +110,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   const inService = terminals.filter((terminal) => terminal.status !== "disabled" && !terminal.replacedByTerminalId);
   const states = await Promise.all(inService.map(async (terminal) => { const found = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(); return coverageOf(found.exists ? found.data() : null, schoolId); }));
   // Un état écrit un autre jour ne dit rien d'aujourd'hui.
-  const isDown = states.some((state) => terminalDown(state) && state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today);
+  const isDown = states.some((state) => terminalDown(state, nowMs) && state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today), allBack = states.every((state) => !state.downSince);
   const rules = { classes: hours.classes, periods: hours.periods, settings: settingsSnapshot.exists ? settingsSnapshot.data() : undefined, pauses, sections: getSchoolSections(school), blocks: storedBlocks(blocksSnapshot, schoolId, yearId), timeZone };
 
   const prior = stateSnapshot.exists ? stateSnapshot.data() : null, since = prior?.since ?? today;
@@ -115,28 +119,39 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   // Premier tour de l'école : ce qui est déjà passé aujourd'hui ne part pas, jamais de vieux messages.
   const old = (linesByDate.get(today) ?? []).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs - 2 * RETRY_MS);
   const first = { schoolId, since: today, days: { [today]: { ...emptyDay(), verdicts: unique(old.map((line) => line.verdictAt)) } } };
-  const due = (days) => dueWork({ linesByDate, days, today, nowMs, isDown, force });
-  if (nothing(due((prior ?? first).days ?? {}))) { if (!prior) await ref.set(first); return none; }
+  const due = ({ days = {}, outage }) => dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, force });
+  if (nothing(due(prior ?? first))) { if (!prior) await ref.set(first); return none; }
   const claimed = await claim(db, ref, { nowMs, fresh: first });
   if (!claimed) return none;
-  const days = Object.fromEntries(dates.map((date) => [date, { ...emptyDay(), ...claimed.days?.[date] }])), work = due(days), nowIso = new Date(nowMs).toISOString();
+  const days = Object.fromEntries(dates.map((date) => [date, { ...emptyDay(), ...claimed.days?.[date] }])), work = due({ ...claimed, days }), nowIso = new Date(nowMs).toISOString();
   const endOfDay = new Date(instantOf(addDays(today, 1), "00:00", timeZone)).toISOString();
-  let sent = 0;
+  let sent = 0, outage = claimed.outage ?? null;
   const write = async (event, date, notices, sendBefore) => { if (notices.length) sent += await writePresenceNotices({ db, schoolId, yearId, event, date, notices, sendBefore, nowIso }); };
   try {
     if (!nothing(work)) {
-      const staff = await staffOf(db, schoolId, school, work.down.length ? STAFF_ROLES : ["discipline_director"]);
+      const staff = await staffOf(db, schoolId, school, work.down.length || work.back ? STAFF_ROLES : ["discipline_director"]);
       const directors = staff.filter((person) => person.role === "discipline_director");
       if (work.down.length) {
-        // 2.1 à 2.5 : chacun, avec l'heure calculée de SES classes.
-        await write("terminal_down", today, staff.flatMap(({ userId, role, covers }) => {
+        // 2.1 à 2.7 : chacun, avec l'heure calculée de SES classes.
+        const notices = staff.flatMap(({ userId, role, covers }) => {
           const own = work.down.filter((line) => covers(line.section));
           if (!own.length) return [];
           const ahead = own.filter((line) => line.rollCallMs === null || line.rollCallMs > nowMs);
           const text = terminalDownText({ role, hours: unique(ahead.map((line) => line.rollCallAt).filter(Boolean)), late: !ahead.length });
-          return [{ userId, title: "Terminal en panne", body: text }];
-        }), new Date(Math.max(...work.down.map((line) => line.untilMs))).toISOString());
-        days[today].down = true;
+          return [{ userId, key: nowIso, title: "Terminal en panne", body: text }];
+        });
+        await write("terminal_down", today, notices, new Date(Math.max(...work.down.map((line) => line.endMs))).toISOString());
+        if (notices.length) outage = { alertedAt: nowIso, userIds: notices.map(({ userId }) => userId) };
+      }
+      if (work.back) {
+        // 2.8 et 2.9 : aux personnes prévenues de la panne, seulement si le terminal est revenu pendant les heures de cours.
+        const last = states.map((state) => state.back).filter((back) => back && back.seenAt >= outage.alertedAt).sort((left, right) => left.seenAt.localeCompare(right.seenAt)).at(-1);
+        const open = during(linesByDate.get(today), nowMs);
+        if (last && open.length && during(open, Date.parse(last.seenAt)).length) {
+          const time = last.at ? new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(last.at)) : null;
+          await write("terminal_back", today, staff.filter(({ userId }) => outage.userIds.includes(userId)).map(({ userId }) => ({ userId, key: outage.alertedAt, title: "Terminal rétabli", body: terminalBackText(time) })), new Date(Math.max(...open.map((line) => line.endMs))).toISOString());
+        }
+        outage = null;
       }
       if (work.lists.length || work.verdictDates.length) {
         const [context, students] = await Promise.all([loadPresenceContext({ db, schoolId, school, nowMs, yearId }).then((loaded) => ({ ...loaded, blocks: rules.blocks })),
@@ -209,7 +224,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
       }
     }
   } finally {
-    await ref.set({ schoolId, since: claimed.since ?? today, days, lockUntil: null, updatedAt: nowIso });
+    await ref.set({ schoolId, since: claimed.since ?? today, days, outage, lockUntil: null, updatedAt: nowIso });
   }
   return { sent };
 }

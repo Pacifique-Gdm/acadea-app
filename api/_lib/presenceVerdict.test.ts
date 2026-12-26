@@ -1,6 +1,6 @@
 // Verdict des présences (décisions définitives de Pacifique, 26/12/2026) : heures et textes. Le numéro de l'essai est celui du détail.
 import { describe, expect, it } from "vitest";
-import { classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalDown, terminalDownText } from "./presenceVerdict.js";
+import { classTimeline, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText } from "./presenceVerdict.js";
 
 type Row = Record<string, unknown>;
 const DAY = "2026-12-15", SATURDAY = "2026-12-19"; // mardi, samedi
@@ -62,8 +62,10 @@ describe("Heure du verdict (5)", () => {
     expect(studentVerdict({ state: "absent", works: true, passed: true, knownToTerminal: false } as never)).toBe("absent");
     expect(studentVerdict({ record: { status: "excused" }, state: "absent", works: true, passed: true } as never)).toBe("absent");
   });
-  it("V4 (attend le oui) — en panne = le terminal ne répond pas ; ni un silence, ni une horloge fausse", () => {
-    expect(["unreachable", "ok", "clock-wrong", null].map((state) => terminalDown({ state } as never))).toEqual([true, false, false, false]);
+  it("2.6 — en panne = le terminal ne répond pas depuis 15 minutes ; ni un silence, ni une horloge fausse", () => {
+    const from = Date.parse("2026-12-15T07:00:00Z"), down = (state: string | null, minutes: number, downSince: string | null = "2026-12-15T07:00:00Z") => terminalDown({ state, downSince } as never, from + minutes * 60_000);
+    expect(["unreachable", "ok", "clock-wrong", null].map((state) => down(state, 20))).toEqual([true, false, false, false]);
+    expect([down("unreachable", 14), down("unreachable", 15), down("unreachable", 60, null)]).toEqual([false, true, false]);
   });
 });
 
@@ -74,6 +76,9 @@ describe("Textes", () => {
     expect(terminalDownText({ role: "discipline_director", hours: ["10:00", "15:15"] })).toContain("(vers 10 h 00 et 15 h 15)");
     expect(terminalDownText({ role: "discipline_director", hours: [], late: true })).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle maintenant.");
     expect(terminalDownText({ role: "discipline_director", hours: [] })).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation.");
+  });
+  it("2.8 — retour du terminal, avec l'heure seulement si elle est sûre", () => {
+    expect([terminalBackText("10:12"), terminalBackText(null)]).toEqual(["Le terminal fonctionne de nouveau depuis 10 h 12.", "Le terminal fonctionne de nouveau."]);
   });
   it("6.3 — présence, avec l'heure d'arrivée ; à la main : sans heure", () => {
     expect(familyVerdictText([{ firstName: "Mireille", sex: "F", verdict: "present", time: "07:22" }])).toBe("Mireille est présente aujourd'hui (arrivée à 7 h 22).");

@@ -10,7 +10,7 @@ export const VERDICT_BEFORE_END = 40, VERDICT_AFTER_ARRIVAL = 4 * 60 + 20, ROLL_
 
 /**
  * Choix qui ATTENDENT LE OUI DE PACIFIQUE : chacun se change ici seulement. En attendant, sa règle écrite s'applique.
- * V4 (terminal en panne) : fonction terminalDown. V6 (ni horaire ni heure d'arrivée) : aucun verdict, voir classTimeline.
+ * V6 (ni horaire ni heure d'arrivée) : aucun verdict, voir classTimeline.
  */
 export const CHOICES = {
   /** V1 : verdict corrigé après l'envoi : nouveau message au parent ? */
@@ -22,8 +22,9 @@ export const CHOICES = {
   /** V5 : « Excusé » : « absent » (5.5) ou null (aucun message). */
   excused: "absent",
 };
-/** V4 : 2 « dès que » Acadéa Sync dit « le terminal ne répond pas » ; un simple silence n'est pas une panne. */
-export const terminalDown = (terminal) => terminal.state === "unreachable";
+/** 2.6 : panne = le terminal ne répond pas depuis 15 minutes de suite. Le silence complet (PC éteint) attend le oui : pas une panne. */
+const OUTAGE_MS = 15 * 60_000;
+export const terminalDown = (terminal, nowMs) => terminal.state === "unreachable" && Boolean(terminal.downSince) && nowMs - Date.parse(terminal.downSince) >= OUTAGE_MS;
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -88,6 +89,9 @@ export function terminalDownText({ role, hours, late = false }) {
   const when = late ? "maintenant" : `juste après la récréation${hours.length ? ` (vers ${hours.map(hourText).join(" et ")})` : ""}`;
   return `Le terminal ne fonctionne pas. ${role === "discipline_director" ? "Faites" : "Que le Directeur de discipline fasse"} la présence manuelle ${when}.`;
 }
+
+/** 2.8 : time = première lecture réussie, à l'heure de l'école ; null = heure pas sûre, donc pas dite. */
+export const terminalBackText = (time) => `Le terminal fonctionne de nouveau${time ? ` depuis ${hourText(time)}` : ""}.`;
 
 const pupils = (count) => `${count} ${count > 1 ? "élèves" : "élève"}`;
 /** Classe entière sans passage : son nom suffit. classes : [{ name, total, missing: [noms] }]. */

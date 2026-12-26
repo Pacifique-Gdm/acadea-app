@@ -6,7 +6,7 @@ import { isOperationalNotification } from "./resolveOperationalRecipients.js";
 const base = { type: "attendance", schoolId: "a", recipientUserId: "compte", title: "Présence", body: "Mireille est présente aujourd'hui (arrivée à 7 h 22)." };
 describe("alertes des présences", () => {
   it("2, 4, 5.8 et 6 — chaque message part au seul compte écrit dessus ; un ancien message d'absence n'est pas envoyé deux fois", () => {
-    for (const event of ["attendance_verdict", "terminal_down", "roll_call_list", "roll_call_reminder", "student_early_departure"]) {
+    for (const event of ["attendance_verdict", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure"]) {
       expect(personalEvent({ ...base, event })).toBe("presence");
       // Une seule des deux fonctions d'envoi s'en occupe : jamais deux alertes.
       expect(isOperationalNotification({ ...base, id: "n", module: "attendance", event, parentId: "p", studentId: "s", attendanceId: "x", schoolYearId: "y" })).toBe(false);

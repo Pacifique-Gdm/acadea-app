@@ -178,7 +178,7 @@ export function classPresence(context, { date, schoolClass, section, passages })
   const line = schoolClass ? { schoolClass, ...classTimeline({ ...rules(context, date), schoolClass }) } : null;
   const day = line ? { ...line, hours: line.verdictAt ? { start: line.hours?.start ?? line.arrival, end: line.verdictAt } : null }
     : schoolPauseOn(context.pauses, context.sections, date) || pauseOn(context.pauses, section, date) ? { works: false, hours: null, paused: true } : { works: true, hours: null };
-  const tools = dayTools(context, date, passages), down = date === context.today && context.terminals.some((terminal) => !terminal.retired && terminal.since && terminalDown(terminal));
+  const tools = dayTools(context, date, passages), down = date === context.today && context.terminals.some((terminal) => !terminal.retired && terminal.since && terminalDown(terminal, context.nowMs));
   const proof = (personId) => { const found = tools.proof(day.hours, personId); return found === "waiting" && down ? "to_verify" : found; };
   const state = (extra = {}) => presenceState({ day, counted: tools.counted(day.hours), ended: tools.ended(day.hours), proof: () => proof(extra.personId), ...extra });
   return { day, line, state };
