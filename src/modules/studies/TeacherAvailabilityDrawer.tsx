@@ -71,7 +71,7 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
   }
 
   return <AdminDrawer title={`Configurer les disponibilités — ${teacher.fullName}`} closeLabel="Fermer" onClose={() => !busy && onClose()}>
-    <p className="text-sm text-slate-600">Configurez toute la semaine, puis enregistrez une seule fois.</p>
+    <p className="note-titre">Configurez toute la semaine, puis enregistrez une seule fois.</p>
     {hasLegacyUnavailable && <Notice tone="wait">Des indisponibilités historiques existent. Elles restent lisibles et seront remplacées par les choix Disponible ou Repos lors de cet enregistrement.</Notice>}
     <div className="grid gap-4" data-testid="weekly-availability-editor">
       {schoolDays.map((day) => {

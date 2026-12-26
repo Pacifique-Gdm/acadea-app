@@ -61,7 +61,7 @@ export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?:
             </button>
           </ButtonBar>}>
       <form className="grid min-w-0 gap-3" data-own-password-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        {email && <p className="break-words text-sm text-slate-500">Compte : {email}</p>}
+        {email && <p className="note-titre">Compte : {email}</p>}
         {/* Champ caché pour les gestionnaires de mots de passe du navigateur (adresse du compte). */}
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}
         {done

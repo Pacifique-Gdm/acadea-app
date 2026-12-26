@@ -188,7 +188,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
 
   return <div className="grid min-w-0 gap-3">
     {page && <PageTitle title="Fiches de visite" />}
-    <p className="text-left text-sm text-slate-600">{classVisitsIntro({ canWrite, canDelete, direction })}</p>
+    <p className="note-titre">{classVisitsIntro({ canWrite, canDelete, direction })}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {writable && <VisitButton primary icon={Plus} onClick={() => startEdit()}>Nouvelle fiche de visite</VisitButton>}
     <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} load="Les fiches de visite n'ont pas pu être chargées" />

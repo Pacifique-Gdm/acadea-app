@@ -1,0 +1,40 @@
+/* TITRES ET NOTES SOUS LES TITRES (règle permanente de Pacifique, 26/12/2026). UNE SEULE règle pour tout Acadéa, tous les rôles.
+   Modèle : l'écran « Contrôle ». Un écran n'écrit jamais lui-même la taille, la graisse, la couleur ou l'interligne d'un titre ou d'une note.
+   1. Titre d'écran : un <h1> suffit (ou <SectionTitle>). Autre balise : class « titre-ecran ».
+   2. Titre de tiroir ou de fenêtre : posé par AdminDrawer ; pour une petite fenêtre, class « titre-fenetre ».
+   3. Titre de partie, dans un écran ou un tiroir : <h2>, <h3> ou <h4>, sans rien écrire.
+   4. Note juste sous un titre, ou première phrase d'un tiroir : <p className="note-titre">.
+   « data-titre-libre » : pas un vrai titre (slogan de connexion, message d’école suspendue).
+   Un titre long va à la ligne, jamais coupé. La justification des notes reste dans textesJustifies.css. PDF jamais touchés. */
+
+:is(h1, h2, h3, h4, h5, h6):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) {
+  font-size: 1rem; line-height: 1.5rem; font-weight: 700; color: #14213d;
+  text-transform: none; letter-spacing: normal; overflow-wrap: break-word;
+}
+:is(h1, .titre-ecran, [data-section-title] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.5rem; line-height: 2rem; }
+:is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.75rem; }
+
+.note-titre:not(.acadea-pdf *) { font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: #64748b; overflow-wrap: break-word; }
+@media (min-width: 640px) {
+  .note-titre:not(.acadea-pdf *) { font-size: 0.875rem; line-height: 1.25rem; }
+}
+/* Note écrite dans un cadre : le texte dedans suit la même règle. */
+.note-titre > p:not(.acadea-pdf *) { font-size: inherit; line-height: inherit; color: inherit; }
+/* La note touche son titre, comme dans « Contrôle ». */
+:is(h1, h2, h3, h4, h5, h6) + .note-titre:not(.acadea-pdf *) { margin-top: 0; }
+:is(h1, h2, h3, h4, h5, h6):has(+ .note-titre) { margin-bottom: 0; }
+/* Titre et note dans deux blocs voisins d'une grille : l'espace de la grille est repris, la note touche quand même son titre. */
+.gap-3 > :is(h1, :has(> h1:first-child)):not([data-section-title], .acadea-pdf *):has(+ .note-titre, + .grid > .note-titre:first-child) { margin-bottom: -0.75rem; }
+
+/* Sous le titre d'un écran : 16 points avant le contenu, comme dans « Contrôle », même si l'écran espace déjà ses blocs. */
+:is(.gap-4, .gap-5, .flex) > [data-section-title]:not(.acadea-pdf *) { margin-bottom: 0; }
+.gap-3 > [data-section-title]:not(.acadea-pdf *) { margin-bottom: 0.25rem; }
+
+/* Thème sombre. */
+html.dark :is(h1, h2, h3, h4, h5, h6):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { color: #e2e8f0; }
+html.dark .note-titre:not(.acadea-pdf *) { color: #94a3b8; }
+
+/* Téléphone ou tablette à l'horizontale (lateral.css) : mêmes tailles réduites que le titre de « Contrôle », partout. */
+html.acadea-lateral main :is(h1, .titre-ecran, [data-section-title] > h2):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.5rem; }
+html.acadea-lateral :is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *) { font-size: 1rem; line-height: 1.5rem; }
+html.acadea-lateral .note-titre:not(.acadea-pdf *, .acadea-pdf-viewer *) { font-size: 0.75rem; line-height: 1rem; }

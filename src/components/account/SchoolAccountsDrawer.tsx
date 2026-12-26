@@ -35,7 +35,7 @@ export function SchoolAccountsDrawer({ schoolId, schoolName, onClose, onAccountS
   return <>
     <AdminDrawer title="Comptes et mots de passe" closeLabel="Fermer les comptes de l'école" onClose={onClose}>
       <div className="grid min-w-0 gap-3" data-school-accounts>
-        <p className="break-words text-sm text-slate-500">{schoolName}</p>
+        <p className="note-titre">{schoolName}</p>
         <label className="relative grid min-w-0">
           <span className="sr-only">Rechercher un compte</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

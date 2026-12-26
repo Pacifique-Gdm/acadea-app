@@ -41,8 +41,8 @@ export function Card({ title, description, children, wide = false, id, flushOnPh
   // flushOnPhone (23/12/2026) : sous 640 px, ni cadre ni marge, pour laisser la place aux cartes de la liste.
   return <section id={id} className={`grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4 ${flushOnPhone ? "max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" : ""} ${wide ? "lg:col-span-2" : ""}`}>
     <div className="min-w-0">
-      <h3 className="break-words text-base font-bold text-ink">{title}</h3>
-      {description && <p className="mt-1 break-words text-sm text-slate-600">{description}</p>}
+      <h3>{title}</h3>
+      {description && <p className="note-titre">{description}</p>}
     </div>
     {children}
   </section>;

@@ -89,11 +89,11 @@ export function CategoriesSection({ form, schools, update }: { form: TemplateFor
   const categories = form.categories ?? [];
   const free = (["Maternelle", "CTEB", "Secondaire"] as const).filter((section) => sections.includes(section) && (section === "Secondaire" || !categories.some((category) => category.section === section)));
   return <section className="grid min-w-0 gap-2" aria-label="Catégories">
-    <h3 className="font-semibold">Catégories</h3>
-    <p className="text-left text-xs text-slate-600">
+    <div><h3>Catégories</h3>
+    <p className="note-titre">
       Tout vient de {schools?.schoolCount ? `vos ${schools.schoolCount} école${schools.schoolCount > 1 ? "s" : ""} réelle${schools.schoolCount > 1 ? "s" : ""}` : "vos écoles réelles"} : seules leurs sections, leurs classes et leurs options existantes sont affichées, écrites comme dans Acadéa (le chiffre = nombre d'écoles).
       {schools?.sections?.length ? ` Sections trouvées : ${schools.sections.join(", ")}.` : ""} Ce qui est décidé pour une classe s'applique automatiquement à toutes ses sous-classes. Si Acadéa n'est pas sûr, la classe reste « À choisir » à l'école : jamais de devinette.
-    </p>
+    </p></div>
     {categories.map((category, index) => sections.includes(category.section) && <div key={category.id} className={`grid min-w-0 gap-2 rounded p-2.5 ${open === category.id ? "border-2 border-mint" : "border border-slate-200"}`} data-template-category>
       <div className="flex min-w-0 items-start justify-between gap-2">
         <span className="min-w-0 break-words font-bold text-ink">{category.name.trim() || "Catégorie sans nom"} <span className={tag}>{category.section}</span></span>

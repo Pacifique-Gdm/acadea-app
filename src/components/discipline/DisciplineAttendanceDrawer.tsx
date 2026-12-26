@@ -501,7 +501,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-500">Semaine</p>
-            <h2 className="break-words text-lg font-bold text-ink">{periodLabel}</h2>
+            <h2>{periodLabel}</h2>
           </div>
           {/* Point A1 (22/12/2026) : les trois boutons sur UNE ligne, même à 320 px (flèches seules sur téléphone).
               Barre commune (24/12/2026) : même taille de texte que partout, la barre défile si la place manque. */}
@@ -570,7 +570,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       <section className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2">
           <CalendarDays className="h-5 w-5 text-mint" />
-          <h2 className="font-bold text-ink">Présence manuelle exceptionnelle</h2>
+          <h2>Présence manuelle exceptionnelle</h2>
         </div>
         {/* 23/12/2026 (Pacifique) : la carte ne garde que « Choisir une classe » ; date, statut, motif, Annuler et
             Enregistrer sont dans le tiroir de la classe. */}
@@ -620,7 +620,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         {groupedStudents.slice(0, shownGroups).map((group) => (
           <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
             <div className="border-b border-slate-200 p-4">
-              <h2 className="break-words font-bold text-ink">{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
+              <h2>{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">{countLabel(group.students.length, "élève")}</p>
             </div>
             <ReliefTable simple><div className="overflow-x-auto">

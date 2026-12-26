@@ -20,7 +20,7 @@ export function EarlyDeparturesList({ title, items, onCancel }: { title: string;
     finally { setBusy(false); }
   };
   return <section className="grid min-w-0 gap-2 rounded border border-slate-200 bg-white p-4 shadow-sm" data-departs-anticipes>
-    <h2 className="font-bold text-ink">{`${title} (${items.length})`}</h2>
+    <h2>{`${title} (${items.length})`}</h2>
     <ul className="grid min-w-0 divide-y divide-slate-200">
       {items.map((item) => { const key = `${item.date}-${item.personId}`, open = asking === key; return <li key={key} className="grid min-w-0 gap-2 py-3 text-sm">
         <div className="min-w-0">

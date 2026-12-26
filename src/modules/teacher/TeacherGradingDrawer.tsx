@@ -243,14 +243,14 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   }
 
   const confirmationPanel = (kind: "maximum" | "grade") => confirmation === kind && <section className="mt-2 grid gap-3 rounded border border-amber-300 bg-amber-50 p-3" aria-label="Confirmation de cotation">
-    <h3 className="font-bold">{kind === "maximum" ? "Confirmer la cote maximale" : "Confirmer la modification des cotes"}</h3>
+    <h3>{kind === "maximum" ? "Confirmer la cote maximale" : "Confirmer la modification des cotes"}</h3>
     <p className="text-sm">Saisissez exactement <strong>{kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA COTE"}</strong> pour confirmer.</p>
     <input className="input" aria-label="Phrase de confirmation" value={confirmationText} onChange={(event) => setConfirmationText(event.target.value)} autoComplete="off" autoFocus />
     <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setConfirmation(null); setConfirmationText(""); if (kind === "maximum") { setEditingMaxScore(false); setMaxScore(config ? String(config.maxScore) : ""); } }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={saving || confirmationText !== (kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA COTE")} onClick={() => void (kind === "maximum" ? saveMax() : saveEntries(true))}>Confirmer</button></ButtonBar>
   </section>;
 
   const renderTitularView = () => {
-    if (!data?.titulars.length) return <section className="rounded bg-slate-50 p-4"><h3 className="font-bold">Aucune classe titulaire</h3><p className="mt-2">Vous n'êtes actuellement titulaire d'aucune classe pour l'année scolaire en cours.</p><p className="mt-2">Pour toute information concernant l'attribution d'une classe titulaire, veuillez contacter l'administration de votre établissement.</p></section>;
+    if (!data?.titulars.length) return <section className="rounded bg-slate-50 p-4"><h3>Aucune classe titulaire</h3><p className="mt-2">Vous n'êtes actuellement titulaire d'aucune classe pour l'année scolaire en cours.</p><p className="mt-2">Pour toute information concernant l'attribution d'une classe titulaire, veuillez contacter l'administration de votre établissement.</p></section>;
     const className = data.classes.find((item) => item.id === titular?.classId)?.name ?? titular?.classId;
     return <section className="grid gap-3">
       <Notice tone="info">Fiche consolidée automatique en lecture seule. Les cotations restent modifiables uniquement par leur enseignant propriétaire.</Notice>

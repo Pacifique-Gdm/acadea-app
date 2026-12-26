@@ -305,7 +305,7 @@ export function StudentForm({
           </label>
           {canAddOption && showOptionForm && (
             <div className="rounded border border-slate-100 bg-slate-50 p-3">
-              <p className="mb-2 text-sm font-semibold text-ink">Nouvelle option</p>
+              <h3 className="mb-2">Nouvelle option</h3>
               <ButtonBar className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input value={newOption} onChange={(event) => { setNewOption(event.target.value); setOptionAddPending(false); setOptionAddConfirmation(""); }} className="input" placeholder="Nom de l'option" />
                 <button onClick={() => { if (newOption.trim()) { setOptionAddPending(true); setOptionAddConfirmation(""); } }} type="button" className="secondary-button justify-center" disabled={optionAddSaving}>
@@ -350,7 +350,7 @@ export function StudentForm({
       <ParentSearchPicker key={form.schoolId} schoolId={form.schoolId} parents={parents} selectedId={form.parentId} pendingParent={pendingParent}
         onChange={(parentId) => setForm({ ...form, parentId })} />
       {canCreateParent && <div className="rounded border border-slate-100 bg-slate-50 p-3">
-        <p className="mb-2 text-sm font-semibold text-ink">Créer un parent sans quitter la fiche</p>
+        <h3 className="mb-2">Créer un parent sans quitter la fiche</h3>
         <div className="grid gap-2">
           {/* 10/12/2026 : Nom, Post-nom, Prénom et Sexe du parent ; l'adresse suit le nom tant qu'elle n'est pas tapée à la main. */}
           <PersonNameFields compactFor="du parent" value={quickParent.name ?? emptyPersonName()} onChange={(name) => setQuickParent({ ...quickParent, name, fullName: personNameOf(name) })} />

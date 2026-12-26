@@ -114,7 +114,7 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
         : <GradeNotice tone="warning" title="Cotes prêtes à valider.">Vérifiez la fiche, puis validez.</GradeNotice>)}
       {!status && !loadError && <LoadingSkeleton label="Chargement de l'état des cotes…" shape="rows" />}
       {status && courses.length > 0 && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
-        <h3 className="font-bold">Cours de la classe · {courses.length - missing.length} sur {courses.length} encodés</h3>
+        <h3>Cours de la classe · {courses.length - missing.length} sur {courses.length} encodés</h3>
         <ul className="grid gap-2 sm:grid-cols-2">{courses.map((course, index) => <li key={`${course.name}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded border border-slate-200 p-2">
           <span className="min-w-0 break-words"><strong>{course.name}</strong>{course.teacherName && <span className="block text-xs text-slate-500">{course.teacherName}</span>}</span>
           <span className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-bold ${course.encoded ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>{course.encoded ? "Encodé" : "Manquant"}</span>

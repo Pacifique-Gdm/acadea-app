@@ -50,7 +50,7 @@ function AppearanceConfirm({ value, onCancel, onConfirm }: { value: Appearance; 
       <div ref={dialogRef} role="alertdialog" aria-modal="true" aria-labelledby="appearance-confirm-title" data-appearance-confirm={value}
         className="w-full max-w-sm min-w-0 rounded-lg border border-slate-200 bg-white p-5 text-ink shadow-xl">
         <div className="flex min-w-0 items-start justify-between gap-3">
-          <h2 id="appearance-confirm-title" className="min-w-0 break-words text-lg font-bold">{appearanceQuestion(value)}</h2>
+          <h2 id="appearance-confirm-title" className="titre-fenetre min-w-0">{appearanceQuestion(value)}</h2>
           <button type="button" onClick={onCancel} aria-label="Fermer la question" className="-m-1 shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -85,7 +85,7 @@ export function AppearanceSettings({ trigger }: { trigger?: MenuToolTrigger } = 
     </button>}
     {open && <AdminDrawer title="Apparence" closeLabel="Fermer l'apparence" onClose={() => setOpen(false)}>
       <div className="grid min-w-0 gap-3" data-appearance-settings>
-        <p className="text-sm text-slate-600">Le choix reste gardé sur cet appareil. Les PDF restent toujours clairs.</p>
+        <p className="note-titre">Le choix reste gardé sur cet appareil. Les PDF restent toujours clairs.</p>
         <div role="radiogroup" aria-label="Apparence d'Acadéa" className="grid min-w-0 gap-2">
           {appearanceChoices.map(({ value, label }) => {
             const Icon = icons[value];

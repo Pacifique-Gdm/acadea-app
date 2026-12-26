@@ -47,7 +47,7 @@ export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { 
   }
 
   return <AdminDrawer title="Documents pédagogiques" closeLabel="Fermer" onClose={() => !busy && action.pending.length === 0 && onClose()}>
-    <p className="text-sm text-slate-600">Préparations et ressources</p>
+    <p className="note-titre">Préparations et ressources</p>
     <ErrorNotice error={error} />
     <ErrorNotice error={action.error} />
     {learning.loading && <LoadingSkeleton label="Chargement des documents…" shape="rows" />}

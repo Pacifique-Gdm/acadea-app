@@ -36,7 +36,7 @@ export function LogoutDraftsDialog({ count, drafts = [], onStay, onLogout, onSho
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4">
       <div role="alertdialog" aria-modal="true" aria-labelledby="logout-drafts-title" aria-describedby="logout-drafts-text"
         className="max-h-full w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-xl">
-        <h2 id="logout-drafts-title" className="text-lg font-bold text-slate-900">Brouillons non envoyés</h2>
+        <h2 id="logout-drafts-title" className="titre-fenetre">Brouillons non envoyés</h2>
         <div id="logout-drafts-text" className="mt-3 grid gap-2 text-left text-sm text-slate-700">
           {lines.length ? <>
             <p>{draftsIntro(count)} :</p>

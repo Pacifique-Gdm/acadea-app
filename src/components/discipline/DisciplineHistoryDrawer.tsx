@@ -24,7 +24,7 @@ export function DisciplineHistoryDrawer({ sanctions }: DisciplineHistoryDrawerPr
   return (
     <div className="grid min-w-0 gap-4">
       <div className="rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-3 break-words text-lg font-bold text-ink">Recherche</h2>
+        <h2 className="mb-3">Recherche</h2>
         <input value={query} onChange={(event) => setQuery(event.target.value)} className="input" placeholder="Rechercher un élève" />
       </div>
       <div className="grid max-h-[70vh] min-w-0 gap-3 overflow-y-auto pr-1 scrollbar-thin">

@@ -147,7 +147,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
 
   if (!context) return <Notice tone="wait" className="mt-3">Références locales non préchargées sur cet appareil. Reconnectez-vous pour les télécharger.</Notice>;
   return <section className="mt-4 grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm" aria-label="Préparer une opération hors connexion">
-    <h3 className="font-semibold">Préparer un brouillon local</h3>
+    <h3>Préparer un brouillon local</h3>
     <Notice tone="wait">Données préchargées le {formatDateAtHour(context.savedAt)}. Le serveur revérifiera tout à la reconnexion.</Notice>
     {role === "teacher" && <>
       <select className="input" aria-label="Cours préchargé" value={courseId} onChange={(event) => { setCourseId(event.target.value); setStudentId(""); }}><option value="">Choisir un cours</option>{context.courses.map((item) => <option key={item.assignmentId} value={item.assignmentId}>{item.className} · {item.subjectName}</option>)}</select>

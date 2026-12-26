@@ -112,7 +112,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     {!selectedYearId && children}
     {selectedYearId && loading && <LoadingSkeleton label="Chargement des archives…" shape="rows" />}
     {selectedYearId && !loading && summary && <section className="grid gap-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-words font-bold">{summary.title} · {summary.year.name}</h3>{selectedRow && <YearTags row={selectedRow} shown={false} />}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2"><h3>{summary.title} · {summary.year.name}</h3>{selectedRow && <YearTags row={selectedRow} shown={false} />}</div>
       {summary.truncated && <Notice tone="wait">Les 100 premières opérations de chaque catégorie sont affichées.</Notice>}
       {summary.items.length ? summary.items.map((item, index) => <article key={`${item.label}-${index}`} className="rounded border border-slate-200 bg-white p-3"><p className="font-semibold">{item.label}</p><p className="text-sm text-slate-600">{item.detail}</p></article>) : <p className="rounded bg-slate-50 p-4 text-sm text-slate-600">Aucune donnée historique autorisée pour cette année.</p>}
     </section>}

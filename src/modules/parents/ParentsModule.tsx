@@ -72,7 +72,7 @@ export function ParentsModule({
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-bold text-ink">{parent.fullName}</h2>
+                      <h2>{parent.fullName}</h2>
                       <span className={`rounded px-2 py-1 text-xs font-semibold ${parent.status === "active" ? "bg-mint/10 text-mint" : "bg-slate-100 text-slate-500"}`}>
                         {parent.status === "active" ? "Actif" : "Inactif"}
                       </span>

@@ -447,12 +447,12 @@ export function ParentPortal({
                   <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
                     <div className="mb-4 flex min-w-0 items-center gap-3">
                       <button onClick={() => setSelectedParentChildId(null)} className={`order-last shrink-0 self-start ${closeButtonClass}`} type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><X className="h-4 w-4" /></button>
-                      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
+                      <div className="min-w-0 flex-1"><h2>Historique des paiements</h2><p className="note-titre">{student.nom} {student.postnom} {student.prenom}</p></div>
                     </div>
                     {childArrears.loading && <ArrearsSkeleton />}
                     {/* Aucun arriéré : pas de cadre du tout. */}
                     {(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
-                      <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
+                      <h3>Arriérés des années antérieures</h3>
                       <ErrorNotice error={childArrears.error} onRetry={childArrears.retry} load="Les arriérés de votre enfant n'ont pas pu être chargés" />
                       {year.status !== "active" && <p className="mt-2 text-sm">Consultation disponible depuis l'année scolaire active.</p>}
                       {childArrears.debts.length > 0 && <div className="mt-2 grid gap-2">
@@ -524,7 +524,7 @@ export function ParentPortal({
                       </div>
                       {/* Un seul type de frais : ce détail répéterait les trois cartes. */}
                       {feeSummaries.length > 1 && <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
-                        <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
+                        <h3 className="mb-3">Progression par type de frais</h3>
                         <div className="grid gap-3">
                           {feeSummaries.map((summary) => {
                             const summaryProgress = summary.expected > 0 ? Math.min(100, Math.round((summary.paid / summary.expected) * 100)) : 0;
@@ -656,7 +656,7 @@ export function ParentPortal({
             <ErrorNotice error={parentMedicalError} onRetry={parentMedicalErrorRetry.retry} load="Les fiches médicales n'ont pas pu être chargées" />
             {yearData.students.map((student) => {
               const record = parentMedicalRecords.find((item) => item.studentId === student.id && item.schoolId === school.id && item.schoolYearId === year.id);
-              return <section key={student.id} className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-4"><div><h3 className="break-words text-lg font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</h3><p className="text-sm text-slate-500">{formatStudentClassName(student)}</p></div>{record ? medicalRecordSections.map((section) => <section className="rounded border bg-white p-4" key={section.title}><h4 className="font-bold">{section.title}</h4><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(record[field.key])}</dd></div>)}</dl></section>) : <p className="rounded border border-dashed bg-white p-4 text-sm text-slate-500">Aucune fiche médicale disponible pour cet enfant.</p>}</section>;
+              return <section key={student.id} className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-4"><div><h3>{student.nom} {student.postnom} {student.prenom}</h3><p className="note-titre">{formatStudentClassName(student)}</p></div>{record ? medicalRecordSections.map((section) => <section className="rounded border bg-white p-4" key={section.title}><h4>{section.title}</h4><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(record[field.key])}</dd></div>)}</dl></section>) : <p className="rounded border border-dashed bg-white p-4 text-sm text-slate-500">Aucune fiche médicale disponible pour cet enfant.</p>}</section>;
             })}
           </div>
         </AdminDrawer>

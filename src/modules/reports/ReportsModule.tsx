@@ -138,13 +138,13 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
         <Metric label="Recouvrement période" value={recovery === null ? "Non calculable" : formatPercentFr(recovery)} />
       </div>
       {arrearsByCurrency.length > 0 && <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm">
-        <h2 className="font-bold">Arriérés encaissés pendant la période</h2>
-        <p className="text-slate-600">Ces encaissements sont distincts du recouvrement des frais de l'année actuelle.</p>
+        <h2>Arriérés encaissés pendant la période</h2>
+        <p className="note-titre">Ces encaissements sont distincts du recouvrement des frais de l'année actuelle.</p>
         {arrearsByCurrency.map((group) => <p key={group.currency} className="font-semibold">{formatCurrencyMoney(group.amount, group.currency)}</p>)}
       </div>}
       {formerByCurrency.length > 0 && <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm" data-testid="former-student-payments">
-        <h2 className="font-bold">Paiements anciens élèves</h2>
-        <p className="text-slate-600">Dettes réglées par des élèves qui ont quitté l'école, encaissées en {year.name}.{usesSectionFilterEarly(sectionFilter) ? " Rattachées à aucune section : hors de ce filtre." : " Comptées à la fois dans le prévu et dans les paiements des frais de l'année."}</p>
+        <h2>Paiements anciens élèves</h2>
+        <p className="note-titre">Dettes réglées par des élèves qui ont quitté l'école, encaissées en {year.name}.{usesSectionFilterEarly(sectionFilter) ? " Rattachées à aucune section : hors de ce filtre." : " Comptées à la fois dans le prévu et dans les paiements des frais de l'année."}</p>
         {formerByCurrency.map((group) => <p key={group.currency} className="font-semibold">{formatCurrencyMoney(group.amount, group.currency)}</p>)}
         {formerPayments.map((payment) => <p key={payment.id} className="break-words text-slate-600">{historyDay(payment.paidAt)} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId}{payment.receiptNumber ? ` · ${payment.receiptNumber}` : ""} · {formatCurrencyMoney(payment.amount, payment.currency === "CDF" ? "CDF" : "USD")}</p>)}
       </div>}

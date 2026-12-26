@@ -407,8 +407,8 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle, decisions
   const byClass = new Map<string, AnnualRosterStudent[]>();
   for (const student of shown) byClass.set(student.className, [...(byClass.get(student.className) ?? []), student]);
   return <div className="grid min-w-0 gap-3 text-sm" aria-label="Redoublants">
-    <p className="font-semibold">Tous les élèves passent en classe supérieure, sauf :</p>
-    <p className="text-xs text-slate-600">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{isPluralCount(repeaters.size) ? "s" : ""}.</p>
+    <div><h3>Tous les élèves passent en classe supérieure, sauf :</h3>
+    <p className="note-titre">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{isPluralCount(repeaters.size) ? "s" : ""}.</p></div>
     {status.decisionsLocked && <p role="status">Le passage d'année a déjà commencé : la liste des redoublants ne peut plus être modifiée.</p>}
     <input className="input" type="search" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     {roster.length === 0 && <p>Aucun élève à afficher.</p>}
@@ -448,7 +448,7 @@ export function AnnualDecisions({ status, decisions, locked, onDecide }: {
     })}
     {finalists.length > 0 && <div className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">
       <p className="font-semibold">{PENDING_LABEL} ({finalists.length})</p>
-      <p className="text-xs text-slate-600">Ils restent dans l'ancienne année, sans aucun frais, et apparaissent dans « Élèves à placer » jusqu'aux résultats.</p>
+      <p className="note-titre">Ils restent dans l'ancienne année, sans aucun frais, et apparaissent dans « Élèves à placer » jusqu'aux résultats.</p>
       <ul className="grid gap-1">{finalists.map((student) => <li key={student.id} className="min-w-0 break-words">
         {student.name} <span className="text-xs text-slate-500"><Matricule value={student.matricule} /></span>
       </li>)}</ul>
@@ -475,7 +475,7 @@ export function AnnualClassSummary({ rows }: { rows: AnnualClassSummaryRow[] }) 
   if (!rows.length) return null;
   const total = (field: "promoted" | "repeated" | "left" | "pending") => rows.reduce((sum, row) => sum + row[field], 0);
   return <div className="grid min-w-0 gap-2 text-sm" aria-label="Résumé par classe">
-    <p className="font-semibold">Résumé par classe</p>
+    <h3>Résumé par classe</h3>
     <ul className="grid gap-1">{rows.map((row) => <li key={row.label} className="min-w-0 break-words rounded border border-slate-200 p-2">{classSummarySentence(row)}</li>)}</ul>
     <div className="equal-row text-xs" aria-label="Totaux du résumé par classe">
       <p className="rounded bg-green-50 p-2"><strong>{total("promoted")}</strong><br />{plural(total("promoted"), "passe", "passent")}</p>
@@ -488,7 +488,7 @@ export function AnnualClassSummary({ rows }: { rows: AnnualClassSummaryRow[] }) 
 
 export function AnnualSummary({ review }: { review: Review }) {
   return <div className="grid min-w-0 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm" aria-label="Résumé avant confirmation">
-    <p className="font-semibold">Résumé avant confirmation</p>
+    <h3>Résumé avant confirmation</h3>
     <p><strong>{review.promoted}</strong> {isPluralCount(review.promoted) ? "élèves montent" : "élève monte"} dans la classe suivante.</p>
     <p><strong>{review.repeated}</strong> {isPluralCount(review.repeated) ? "redoublants restent dans leur classe, leur option et leur sous-classe" : "redoublant reste dans sa classe, son option et sa sous-classe"}.</p>
     {review.pending.length > 0 && <>
