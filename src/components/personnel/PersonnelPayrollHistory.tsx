@@ -116,14 +116,15 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les salaires et primes n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {!loading && !error && payments.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun salaire ou prime versé dans ce périmètre.</p>}
     {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
-    {payments.map((payment) => <article key={payment.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border border-slate-200 p-3 text-sm">
+    {/* Au téléphone, les boutons passent sous le texte, à 50/50 (26/12/2026) ; ordinateur inchangé. */}
+    {payments.map((payment) => <article key={payment.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 max-sm:grid-cols-1 max-sm:gap-3 rounded border border-slate-200 p-3 text-sm">
       <div className="grid min-w-0 gap-1 break-words">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {payment.beneficiaryName || "Bénéficiaire non renseigné"}</strong>
         <span data-texte>École : {schools.find((school) => school.id === payment.schoolId)?.name ?? payment.schoolId}</span>
         <span data-texte-non>Net payé : {typeof payment.netPaid === "number" ? formatCurrencyMoney(payment.netPaid, payment.currency) : "Non renseigné"} · Date : {historyDay(payment.paidAt) || "Non renseignée"}</span>
         <span data-texte-non>Période : {payment.periodMonth && payment.periodYear ? `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}` : "Non renseignée"} · Référence : {payment.reference || "Non renseignée"}</span>
       </div>
-      <ButtonBar className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2">
+      <ButtonBar className="flex shrink-0 flex-nowrap items-center gap-2">
         {allowEdit && <button type="button" title="Modifier le paiement du personnel" aria-label={`Modifier ${payment.kind === "salary" ? "le salaire" : "la prime"} ${payment.reference}`} className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" disabled={Boolean(busyId)} onClick={() => openEdit(payment)}><Edit3 className="h-4 w-4" /></button>}
         <button type="button" title="Télécharger le bulletin PDF" aria-label={`Télécharger le bulletin PDF ${payment.reference}`} className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" disabled={busyId === payment.id || !canPrint(payment)} onClick={() => void download(payment)}><Download className="h-4 w-4" /><span className="pdf-word">PDF</span></button>
       </ButtonBar>

@@ -123,8 +123,9 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
   const formTitle = form && (form.tab === "pauses" ? (form.id ? "Modifier la pause" : "Ajouter une pause") : form.fixEnd ? "Fixer la fin du congé" : form.id ? "Modifier le congé" : "Ajouter un congé");
   const empty = tab === "pauses" ? "Aucune pause enregistrée." : "Aucun congé enregistré.";
   const chooseTab = (next: LeaveTab) => { setTab(next); setError(null); };
-  // Sous le titre, hors de la partie qui défile, sur toute la largeur du tiroir : les deux onglets tiennent à 50/50 au téléphone.
-  const tabs = view?.leaves && !form && <div className="-mx-4 -my-3"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2 !gap-0" data-leave-tabs>
+  // Sous le titre, hors de la partie qui défile. Dès 360, les onglets s'arrêtent au bord du contenu (26/12/2026) ; plus étroit,
+  // ils prennent toute la largeur du tiroir, sinon les deux textes ne tiennent pas à 50/50.
+  const tabs = view?.leaves && !form && <div className="-mx-4 -my-3 min-[360px]:ml-0 min-[360px]:mr-1"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2 !gap-0" data-leave-tabs>
         {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} style={TAB_ROOM} onClick={() => chooseTab(item.key)}
           className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-1 py-2 text-center text-sm ${tab === item.key ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{item.label}</button>)}
       </ButtonBar></div>;

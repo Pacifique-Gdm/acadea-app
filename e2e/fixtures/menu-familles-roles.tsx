@@ -13,6 +13,8 @@ import { OrientationAdvisorPortal } from "../../src/modules/advisors/Orientation
 import { CoordinationMenu } from "../../src/modules/coordination/CoordinationMenu";
 import { PublishedTimetableDrawerEntry } from "../../src/modules/studies/PublishedTimetableReadOnly";
 import type { AppData, AppUser, Coordination, School, SchoolYear } from "../../src/types";
+import { PersonnelPaymentForm } from "../../src/components/personnel/PersonnelPaymentForm";
+import { PersonnelPaymentHistory } from "../../src/components/personnel/PersonnelPaymentHistory";
 import { PersonnelPayrollHistory } from "../../src/components/personnel/PersonnelPayrollHistory";
 import { signInAnonymously } from "firebase/auth";
 import { auth } from "../../src/firebase";
@@ -36,6 +38,8 @@ const tabButton = (onClick: () => void) => <nav className="fixed inset-x-0 botto
 
 function Fixture() {
   if (params.get("ecran") === "paie") return <main className="p-3"><PersonnelPayrollHistory schools={[school]} allowEdit /></main>;
+  if (params.get("ecran") === "paiements") return <PersonnelPaymentHistory beneficiaryId="b" school={school} onClose={noop} />;
+  if (params.get("ecran") === "payer") return <main className="p-3"><PersonnelPaymentForm school={school} year={year} /></main>;
   if (role === "teacher") return <TeacherPortal user={user} school={school} year={year} appData={data} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "pedagogical_advisor") return <PedagogicalAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
   if (role === "orientation_advisor") return <OrientationAdvisorPortal user={user} school={school} year={year} appData={data} updateData={noop} createId={() => "id"} renderHeader={header} renderEnvironmentBanner={banner} onLogout={noop} />;
