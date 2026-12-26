@@ -141,11 +141,11 @@ export function ImportStudentsDrawer({ school, year, userName, classChoices, str
   );
 }
 
-function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+function Step({ number, title, note, children }: { number: number; title: string; note?: string; children?: React.ReactNode }) {
   return (
     <section className="grid min-w-0 grid-cols-[32px_minmax(0,1fr)] gap-3 rounded border border-slate-200 bg-white p-3">
       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-sm font-bold text-white" aria-hidden="true">{number}</span>
-      <div className="grid min-w-0 gap-2"><h3>{title}</h3>{children}</div>
+      <div className="grid min-w-0 gap-2"><div className="min-w-0"><h3>{title}</h3>{note && <p className="note-titre">{note}</p>}</div>{children}</div>
     </section>
   );
 }
@@ -161,9 +161,7 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
         <button type="button" className="secondary-button w-full justify-center sm:w-auto" onClick={onTemplate} disabled={busy}>Télécharger le modèle Excel</button>
         <p className="note-titre">Modèle Excel Acadéa · il contient la liste des classes de votre école.</p>
       </Step>
-      <Step number={2} title="Remplir une ligne par élève">
-        <p className="note-titre">Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement.</p>
-      </Step>
+      <Step number={2} title="Remplir une ligne par élève" note="Classe, option et sous-classe : seulement celles de la feuille « Classes de l'école ». Le matricule est donné à l'enregistrement." />
       <Step number={3} title="Choisir le fichier rempli">
         <div className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-dashed border-slate-300 p-3">
           <span data-texte-non className="min-w-0 flex-1 break-words text-sm">{file ? file.name : "Aucun fichier choisi"}<span className="block text-[13px] text-slate-500">Fichier Excel (.xlsx)</span></span>
