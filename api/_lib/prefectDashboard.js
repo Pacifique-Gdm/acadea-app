@@ -7,7 +7,7 @@ import { authoritySections, comparableSection, teacherSections } from "./studySe
 import { getSchoolSections } from "./sectionAuthority.js";
 import { absenceCountedOn, NOT_CONNECTED } from "./attendanceConnection.js";
 import { loadPresenceContext } from "./presenceDay.js";
-import { studentDayStates } from "./studentPresence.js";
+import { studentStates } from "./studentPresence.js";
 import { NO_SECTION } from "../../src/utils/sectionRoles.js";
 
 // Lot P1 (Préfet d'études) : tableau de pilotage de SES sections.
@@ -87,7 +87,7 @@ export function computePrefectDashboard({ connection = NOT_CONNECTED, states = n
 
   const todayRecords = new Map();
   for (const record of attendance) if (record.attendanceDate === today && studentIds.has(record.studentId)) todayRecords.set(record.studentId, record.status);
-  // Règles définitives (25/12/2026), comme l'écran Présence : une absence compte à la fin de la vacation, quand tout est arrivé ;
+  // Règles définitives (25/12/2026), comme l'écran Présence : une absence compte à l'heure du verdict, quand tout est arrivé ;
   // une pause l'efface. « Pas encore arrivé », « En attente » et « À vérifier » ne comptent ni présents ni absents.
   for (const student of scopedStudents) {
     const state = states.get(student.id)?.state, status = todayRecords.get(student.id);
@@ -169,6 +169,6 @@ export async function loadPrefectDashboard({ db, caller, body }) {
     .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sectionInScope(scope, sectionOfClass(schoolClass)))).map((item) => item.classId)))];
   const byClass = async (name) => (await Promise.all(chunks(classIds).map((part) => scoped(name).where("classId", "in", part).get()))).flatMap(serialize);
   const [configs, entries] = classIds.length ? await Promise.all([byClass("courseGradingConfigs"), byClass("gradeEntries")]) : [[], []];
-  const states = studentDayStates(context, { date: today, students, passages });
+  const [states] = await studentStates({ db, context, students, days: [{ date: today, passages }] });
   return computePrefectDashboard({ connection: context.connection, states, sections, wholeSchool, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });
 }
