@@ -11,7 +11,7 @@ const TARGETS: Record<string, string> = {
   "acadea-staging": "https://acadea-staging.vercel.app",
 };
 
-export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders" | "presence-rounds", options: { extra?: true } = {}) {
+export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders" | "presence-rounds", options: { extra?: boolean } = {}) {
   const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? "";
   const target = TARGETS[project];
   if (!target) { logger.warn("Projet sans serveur Acadéa connu : maintenance ignorée.", { project }); return null; }
@@ -26,10 +26,10 @@ export async function callMaintenance(action: "fee-allocation-maintenance" | "fe
  * n'est appelé que si une école a un horaire publié. Son échec ne gêne jamais la répartition, et l'inverse non plus.
  * 26/12/2026 (« 31 et 16, rattrapage ») : aux minutes finissant en 4 et 9, SEULEMENT ce rappel, jamais le reste. */
 export const withFirstCourseReminder = (work: () => Promise<void>) => async (event?: { scheduleTime?: string }) => {
-  const extra = [4, 9].includes(new Date(event?.scheduleTime ?? NaN).getUTCMinutes() % 10);
+  const minute = new Date(event?.scheduleTime ?? NaN).getUTCMinutes(), extra = [4, 9].includes(minute % 10);
   const remind = async () => {
     const published = await getFirestore().collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).limit(1).get();
-    if (!published.empty) await callMaintenance("first-course-reminders", extra ? { extra } : {});
+    if (!published.empty) await callMaintenance("first-course-reminders", Number.isNaN(minute) ? {} : { extra });
   };
   // 26/12/2026 : panne du terminal, liste après la récréation, verdict des présences. Seulement si une école a un terminal.
   const presence = async () => {

@@ -1,7 +1,7 @@
 // Tour des présences (décisions définitives de Pacifique, 26/12/2026) : un essai par détail, avec son numéro.
 import { describe, expect, it } from "vitest";
 import { enrollmentId } from "./biometricSync.js";
-import { reminderDue } from "./firstCourseReminder.js";
+import { nextPassMs, reminderDue } from "./firstCourseReminder.js";
 import { requestPresenceRound, runPresenceRound, runPresenceRounds } from "./presenceRound.js";
 import { recordTerminalCoverage } from "./terminalCoverage.js";
 import { readStudentPresence } from "./studentPresence.js";
@@ -433,7 +433,7 @@ describe("Sûreté du tour", () => {
 });
 
 describe("Enseignants : avant le premier cours (8)", () => {
-  const course = at("07:30"), due = (minutes: number) => (reminderDue(course, course - minutes * 60_000) as { minutes: number } | undefined)?.minutes;
-  it("8.1 — à 30 minutes, jamais moins", () => { expect([40, 35, 31, 30, 29].map(due)).toEqual([30, 30, 30, undefined, undefined]); });
-  it("8.2 — à 15 minutes, jamais moins", () => { expect([25, 20, 16, 15, 14].map(due)).toEqual([15, 15, 15, undefined, undefined]); });
+  const course = at("07:30"), due = (minutes: number) => (reminderDue(course, course - minutes * 60_000, nextPassMs(course - minutes * 60_000, "Africa/Kinshasa", true)) as { minutes: number } | undefined)?.minutes;
+  it("8.1 — à 31 minutes ; passage manqué : 26 au plus tard (choix « 31 et 16, rattrapage »)", () => { expect([40, 36, 31, 30, 26, 24, 21].map(due)).toEqual([undefined, undefined, 30, 30, 30, undefined, undefined]); });
+  it("8.2 — à 16 minutes ; passage manqué : 11 au plus tard", () => { expect([20, 16, 15, 11, 10, 9, 6, 0].map(due)).toEqual([undefined, 15, 15, 15, 15, undefined, undefined, undefined]); });
 });

@@ -27,15 +27,19 @@ export const REMINDERS = [
 const TRAVEL_MS = 30_000;
 /** Limite d'envoi : 24 ou 9 minutes avant le cours, donc jamais après son début. */
 const lastSendMs = (courseMs, minutes) => courseMs - (minutes - 6) * MINUTE_MS;
-/** Passage suivant du programme aux minutes 4 et 9 (4, 9, 14, 19…). */
-const nextPassMs = (nowMs) => { const minute = Math.floor(nowMs / MINUTE_MS); return (minute + 5 - ((minute + 1) % 5)) * MINUTE_MS; };
-/** Le rappel à envoyer maintenant pour un cours à cette heure-là, ou undefined (trop tôt : un passage suivant suffira ; ou trop tard). */
-export const reminderDue = (courseMs, nowMs) => REMINDERS.find(({ minutes }) => courseMs - nextPassMs(nowMs) < minutes * MINUTE_MS + TRAVEL_MS && lastSendMs(courseMs, minutes) - nowMs >= TRAVEL_MS);
-/**
- * Passages ajoutés : de 4 h à 22 h, à l'heure de CHAQUE école, pour lire moins. En dehors, les passages de 10 minutes envoient quand
- * même le rappel (30 à 25 puis 15 à 10 minutes avant) : un cours très tôt ou très tard ne perd rien.
- */
+/** Le rappel à envoyer maintenant, ou undefined : trop tard, ou trop tôt (le passage suivant, à `nextMs`, laissera encore assez de temps). */
+export const reminderDue = (courseMs, nowMs, nextMs = nowMs + 10 * MINUTE_MS) => REMINDERS.find(({ minutes }) => courseMs - nextMs < minutes * MINUTE_MS + TRAVEL_MS && lastSendMs(courseMs, minutes) - nowMs >= TRAVEL_MS);
+/** Passages ajoutés : de 4 h à 22 h, à l'heure de CHAQUE école, pour lire moins. */
 const usefulHour = (nowMs, timeZone) => { const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(nowMs))); return hour >= 4 && hour < 22; };
+/**
+ * Passage suivant : minutes en 4 et 9 (4, 9, 14, 19…). Hors des heures utiles, ou si le programme en place ne connaît pas les passages
+ * ajoutés, il ne vient que 10 minutes plus tard : le rappel part alors plus tôt (40 à 31 puis 25 à 16 minutes avant), jamais perdu.
+ */
+export const nextPassMs = (nowMs, timeZone, added) => {
+  const minute = Math.floor(nowMs / MINUTE_MS), next = (minute + 5 - ((minute + 1) % 5)) * MINUTE_MS;
+  // Vers 22 h : 10 minutes de marge, car un passage ajouté en retard tomberait hors des heures utiles.
+  return added && usefulHour(next, timeZone) && usefulHour(next + 10 * MINUTE_MS, timeZone) ? next : nowMs + 10 * MINUTE_MS;
+};
 const part = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 /** Rappels déjà traités aujourd'hui pour cette école : le passage de rattrapage s'arrête là, sans relire les horaires. */
 const donePath = (schoolId) => `${TERMINAL_COVERAGE}/first-course__${part(schoolId)}`;
@@ -67,11 +71,11 @@ async function remindSchool({ db, schoolId, timetables, nowMs, extra }) {
   if (!published.length) return 0;
   const yearId = school.activeSchoolYearId, timeZone = resolveSchoolTimeZone(school.timeZone);
   if (extra && !usefulHour(nowMs, timeZone)) return 0;
-  const date = schoolToday(nowMs, timeZone), sections = getSchoolSections(school);
+  const date = schoolToday(nowMs, timeZone), sections = getSchoolSections(school), nextMs = nextPassMs(nowMs, timeZone, extra !== undefined);
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
   // Peu de lectures : presque toujours, aucune heure de cours ne commence bientôt et l'on s'arrête ici.
   const periods = (await scoped("schedulePeriods").get().then(rowsOf)).filter((period) => period.active !== false && validTime(period.startTime));
-  const due = [...new Set(periods.map(({ startTime }) => { const reminder = reminderDue(instantOf(date, startTime, timeZone), nowMs); return reminder ? `${reminder.minutes}|${startTime}` : null; }).filter(Boolean))];
+  const due = [...new Set(periods.map(({ startTime }) => { const reminder = reminderDue(instantOf(date, startTime, timeZone), nowMs, nextMs); return reminder ? `${reminder.minutes}|${startTime}` : null; }).filter(Boolean))];
   if (!due.length) return 0;
   const doneRef = db.doc(donePath(schoolId)), doneSnapshot = await doneRef.get(), known = doneSnapshot.exists ? doneSnapshot.data() : null;
   const done = known?.schoolId === schoolId && known.date === date ? known.done ?? [] : [];
@@ -96,7 +100,7 @@ async function remindSchool({ db, schoolId, timetables, nowMs, extra }) {
     const course = firstCourse({ ...context, entries: entriesStillTaught({ entries: own, periods, unavailabilities: unavailabilitiesOn(unavailabilities, userId, date) }) });
     if (!course) return 0;
     const courseMs = instantOf(date, course.start, timeZone);
-    const reminder = reminderDue(courseMs, nowMs);
+    const reminder = reminderDue(courseMs, nowMs, nextMs);
     if (!reminder) return 0;
     const names = [...new Set(course.items.map((item) => className(classById.get(item.classId))))].join(" + ");
     const lessons = [...new Set(course.items.map((item) => subjectById.get(item.subjectId)?.name).filter(Boolean))].join(" + ");
@@ -117,8 +121,9 @@ async function remindSchool({ db, schoolId, timetables, nowMs, extra }) {
   return sent.reduce((total, count) => total + count, 0);
 }
 
-/** Toutes les écoles qui ont un horaire publié. Une école en erreur n'empêche pas les autres. extra : passage ajouté (minutes 4 et 9). */
-export async function runFirstCourseReminders({ db, nowMs = Date.now(), extra = false }) {
+/** Toutes les écoles qui ont un horaire publié. Une école en erreur n'empêche pas les autres. extra : passage ajouté (minutes 4 et 9) ou non ;
+ * absent : ancien programme, toutes les 10 minutes seulement. */
+export async function runFirstCourseReminders({ db, nowMs = Date.now(), extra = undefined }) {
   const timetables = await db.collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf);
   const schools = [...new Set(timetables.map((item) => item.schoolId).filter(Boolean))];
   const results = await Promise.allSettled(schools.map((schoolId) => remindSchool({ db, schoolId, timetables: timetables.filter((item) => item.schoolId === schoolId), nowMs, extra })));

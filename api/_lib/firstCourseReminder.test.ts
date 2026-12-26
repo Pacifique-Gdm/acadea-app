@@ -1,6 +1,6 @@
 // Rappels du premier cours : 31 puis 16 minutes avant (rattrapage : 26 et 11 au plus tard), une fois chacun par jour, jamais pendant une pause, un congé ou un jour sans cours.
 import { describe, expect, it } from "vitest";
-import { runFirstCourseReminders } from "./firstCourseReminder.js";
+import { nextPassMs, reminderDue, runFirstCourseReminders } from "./firstCourseReminder.js";
 
 type Row = Record<string, unknown>;
 
@@ -34,7 +34,9 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
 /** Heure de Kinshasa (UTC+1) le mardi 15/12/2026, sauf autre jour. */
 const at = (time: string, day = "2026-12-15") => Date.parse(`${day}T${time}+01:00`);
 const notes = (rows: Map<string, Row>) => [...rows.entries()].filter(([key]) => key.startsWith("notifications/")).map(([, value]) => value);
-const run = async (extra: Record<string, Row>, ...moments: number[]) => { const { db, rows } = fakeDb(seed(extra)); for (const nowMs of moments) await runFirstCourseReminders({ db, nowMs } as never); return notes(rows); };
+const run = async (extra: Record<string, Row>, ...moments: number[]) => { const { db, rows } = fakeDb(seed(extra)); for (const nowMs of moments) await runFirstCourseReminders({ db, nowMs, extra: isAdded(nowMs) } as never); return notes(rows); };
+/** Passage ajouté : minutes en 4 et 9. */
+const isAdded = (nowMs: number) => [4, 9].includes(Math.floor(nowMs / 60_000) % 10);
 const closed = (section: string | null) => ({ "schoolPauses/n": { schoolId: "a", name: "Vacances", ranges: [{ section, from: "2026-12-15", to: "2026-12-15" }] } });
 
 /** Passages du programme entre deux heures : toutes les 10 minutes, plus les minutes en 4 et 9. */
@@ -82,8 +84,18 @@ describe("Rappel avant le premier cours", () => {
     expect((await run(closed("Primaire"), at("12:29:00"), at("12:44:00"))).filter((note) => note.recipientUserId === "mixte").map((note) => note.body))
       .toEqual(["Votre premier cours commence à 13:00 : 1ère Humanité, Français.", "Votre premier cours commence dans moins de 16 minutes : 1ère Humanité, Français, 13:00."]);
   });
+  it("toute la journée, toutes les 10 minutes, quel que soit le décalage du programme : chaque rappel une seule fois", async () => {
+    // Passages de 10 minutes seuls (ancien programme encore en place), décalés de 0 à 9,5 minutes.
+    for (const offset of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5]) {
+      const { db, rows } = fakeDb(seed()), moments = Array.from({ length: 144 }, (_, index) => at("00:00:00") + (index * 10 + offset) * 60_000);
+      for (const nowMs of [...moments, ...moments]) await runFirstCourseReminders({ db, nowMs } as never);
+      const sent = notes(rows);
+      expect(sent.map((note) => note.recipientUserId).sort(), String(offset)).toEqual(["mixte", "mixte", "soir", "soir"]);
+      for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
+    }
+  });
   it("toute la journée, à chaque passage, quel que soit le retard du programme : chaque rappel une seule fois", async () => {
-    for (const late of [0, 0.3, 1.5, 4]) {
+    for (const late of [0, 0.3, 1.5, 4, 5, 6, 7, 8, 9, 9.5]) {
       const moments = DAY.map((ms) => ms + late * 60_000);
       const sent = await run({}, ...moments, ...moments);
       expect(sent.map((note) => note.recipientUserId).sort()).toEqual(["mixte", "mixte", "soir", "soir"]);
@@ -160,7 +172,7 @@ describe("« 31 et 16, rattrapage » (choix de Pacifique, 26/12/2026)", () => {
   });
   it("deux passages en même temps, ou note perdue : jamais de doublon", async () => {
     const { db, rows } = fakeDb(seed());
-    const pass = (time: string) => runFirstCourseReminders({ db, nowMs: at(time) } as never);
+    const pass = (time: string) => runFirstCourseReminders({ db, nowMs: at(time), extra: isAdded(at(time)) } as never);
     await Promise.all([pass("06:59:00"), pass("06:59:00")]);
     rows.delete("biometricTerminalCoverage/first-course__a");
     await pass("07:00:00"); await pass("07:04:00");
@@ -184,17 +196,32 @@ describe("« 31 et 16, rattrapage » (choix de Pacifique, 26/12/2026)", () => {
   it("heures utiles à l'heure de chaque école ; un cours très tôt ou du soir garde ses deux rappels", async () => {
     const all = async (extra: Record<string, Row>) => {
       const { db, rows } = fakeDb(seed(extra));
-      for (const nowMs of DAY) await runFirstCourseReminders({ db, nowMs, extra: (nowMs / 60_000) % 10 !== 0 } as never);
+      for (const nowMs of DAY) await runFirstCourseReminders({ db, nowMs, extra: isAdded(nowMs) } as never);
       return notes(rows).filter((note) => note.recipientUserId === "mixte").map((note) => hour(Date.parse(String(note.createdAt)))).sort();
     };
     expect(await all({})).toEqual(["06:59", "07:14"]);
     expect(await all(course("04:35"))).toEqual(["04:04", "04:19"]);
-    expect(await all(course("04:10"))).toEqual(["03:40", "04:00"]);
+    expect(await all(course("04:10"))).toEqual(["03:30", "03:50"]);
     // À Lubumbashi, une heure plus tôt : 4 h 35 là-bas = 3 h 35 à Kinshasa.
     expect(await all({ ...course("04:35"), "schools/a": { ...seed()["schools/a"], timeZone: "Africa/Lubumbashi" } })).toEqual(["03:04", "03:19"]);
     const evening = (start: string) => ({ "timetableEntries/1": {}, "timetableEntries/2": {}, "schedulePeriods/a1": period(start, "23:00", "afternoon") });
     expect(await all(evening("21:30"))).toEqual(["20:59", "21:14"]);
-    expect(await all(evening("22:45"))).toEqual(["22:20", "22:30"]);
+    expect(await all(evening("22:45"))).toEqual(["22:10", "22:20"]);
+  });
+  it("cours à toute minute de la journée, retard de 0 à 9,5 minutes : deux rappels, jamais après le début ni sous 24 et 9 minutes", () => {
+    const lost: string[] = [];
+    for (const mode of ["avec passages ajoutés", "10 minutes seulement"]) for (let late = 0; late < 10; late += 0.5) for (let start = 60; start < 1440; start += 1) {
+      const courseMs = at("00:00:00") + start * 60_000, left: Record<number, number> = {};
+      for (let minute = start - 60; minute <= start + 10; minute += 1) {
+        const added = [4, 9].includes(minute % 10); if (minute % 10 && !(added && mode[0] === "a")) continue;
+        const nowMs = at("00:00:00") + (minute + late) * 60_000, hour = new Date(nowMs + 3_600_000).getUTCHours();
+        if (added && (hour < 4 || hour >= 22)) continue;
+        const due = (reminderDue as (course: number, now: number, next: number) => { minutes: number } | undefined)(courseMs, nowMs, nextPassMs(nowMs, "Africa/Kinshasa", mode[0] === "a"));
+        if (due) left[due.minutes] ??= (courseMs - nowMs) / 60_000;
+      }
+      if (!(left[30]! >= 24 && left[30]! < 41 && left[15]! >= 9 && left[15]! < 26)) lost.push(`${mode}, retard ${late}, cours ${start} : ${JSON.stringify(left)}`);
+    }
+    expect(lost).toEqual([]);
   });
   it("lectures : un rattrapage inutile ne relit pas les horaires ; après une erreur, il recommence", async () => {
     const { db, reads, rows } = fakeDb(seed());

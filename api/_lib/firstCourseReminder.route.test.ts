@@ -20,9 +20,9 @@ describe("programme de 10 minutes, côté serveur", () => {
     expect([res.statusCode, JSON.parse(res.body)]).toEqual([200, { schools: 1, sent: 2, failed: 0 }]);
     expect(mocks.money).not.toHaveBeenCalled();
   });
-  it("passage ajouté : dit au rappel, et seulement par « extra: true »", async () => {
-    await call("first-course-reminders", true); await call("first-course-reminders"); await call("first-course-reminders", "oui");
-    expect(mocks.remind.mock.calls.map(([input]) => input.extra)).toEqual([true, false, false]);
+  it("passage ajouté ou non : dit au rappel ; ancien programme, ou autre valeur : rien n'est dit", async () => {
+    await call("first-course-reminders", true); await call("first-course-reminders", false); await call("first-course-reminders"); await call("first-course-reminders", "oui");
+    expect(mocks.remind.mock.calls.map(([input]) => input.extra)).toEqual([true, false, undefined, undefined]);
   });
   it("refuse tout autre appelant et toute autre action", async () => {
     expect((await call("autre")).statusCode).toBe(400);

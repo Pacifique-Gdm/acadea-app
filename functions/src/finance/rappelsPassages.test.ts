@@ -25,7 +25,7 @@ describe("programme de 10 minutes, avec les minutes ajoutées", () => {
   it("une journée : la répartition et les présences 144 fois, comme avant ; le rappel 432 fois", async () => {
     for (let hour = 0; hour < 24; hour += 1) for (const minute of minutes()) await run(at(hour, minute));
     expect([count("fee-allocation-maintenance"), count("presence-rounds"), count("first-course-reminders")]).toEqual([144, 144, 432]);
-    expect(state.calls.filter((call) => call.extra)).toHaveLength(288);
+    expect([true, false].map((extra) => state.calls.filter((call) => call.extra === extra).length)).toEqual([288, 144]);
   });
   it("minute ajoutée : une seule lecture, un seul appel ; en panne, le reste n'est pas lancé", async () => {
     state.fails = true;
