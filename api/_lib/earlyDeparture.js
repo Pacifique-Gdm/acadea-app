@@ -1,6 +1,30 @@
 // « Départ anticipé » (Pacifique, 26/12/2026, détails D1 à D8) : calcul pur, commun au serveur, aux écrans et aux PDF.
 // Aucun accès à la base ici, et rien n'est écrit : le départ est lu dans les passages déjà enregistrés. L'arrivée, le retard et
 // l'absence ne changent jamais. Les heures de fin viennent de presenceRules.js (classDay, teacherDay, staffDay).
+/**
+ * LES NEUF CHOIX P1 à P9 (questions à Pacifique, 26/12/2026) : ce seul endroit change quand il répond. En attendant : sa règle écrite.
+ */
+export const DEPARTURE_CHOICES = Object.freeze({
+  /** P1. Présence manuelle « Présent », puis un premier passage plus tard : c'est un départ (doigt oublié le matin). */
+  P1_firstPassageAfterManualPresence: false,
+  /** P2. Un seul départ par jour, le premier, même si la personne revient puis repasse. */
+  P2_onePerDay: false,
+  /** P3. Jamais de départ avant le début de la journée (doigt reposé avant le premier cours). */
+  P3_notBeforeStart: false,
+  /** P4. Enseignant : un passage entre deux de ses cours n'est pas un départ. */
+  P4_notBetweenCourses: false,
+  /** P5. Seul passage du jour après la fin : ignoré. false = arrivée en retard, comme aujourd'hui (rien n'est changé). */
+  P5_ignoreOnlyPassageAfterEnd: false,
+  /** P6. Aucune heure réglée, ou gardien : départ à la main seulement (aucune autre règle n'est écrite). */
+  P6_manualOnlyWithoutHours: true,
+  /** P7. Vu par le terminal puis noté à la main : un seul départ, aucun second message. */
+  P7_manualCompletesTerminal: true,
+  /** P8. Un départ noté à la main peut être annulé. false = jamais changé, comme une présence manuelle. */
+  P8_manualCanBeCancelled: false,
+  /** P9. Le motif s'affiche aussi dans l'alerte du téléphone. false = règle actuelle des alertes (écran verrouillé). */
+  P9_reasonOnPhoneAlert: false,
+});
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d/;
 /** D3.1 : un passage plus proche de l'arrivée est un doigt posé deux fois. */
 export const MIN_MINUTES_AFTER_ARRIVAL = 25;
@@ -23,21 +47,37 @@ export function studentEnd(day, arrivalLimit) {
 }
 
 /**
- * Départ d'une personne pour un jour, ou null.
- * day : sa journée ({ works, paused, unavailable }) ; end : fin de SA journée ; times : [{ time, passageId }], ses passages comptés, dans
- * n'importe quel ordre ; presence : sa présence manuelle ; manual : départ noté à la main ({ time, reason }).
+ * Départs d'une personne pour un jour, dans l'ordre ; [] = aucun.
+ * day : sa journée ({ works, paused, hours }) ; end : fin de SA journée ; times : [{ time, passageId }], ses passages comptés, dans
+ * n'importe quel ordre ; presence : sa présence manuelle ({ status, at : heure de saisie si c'est le même jour }) ; manual : départ
+ * noté à la main ({ time, reason }) ; courses : heures de cours d'un enseignant ce jour-là.
  * counted : école dont le terminal est activé, à partir de son premier passage.
  */
-export function earlyDeparture({ counted, day, leave, end, times, presence, manual }) {
+export function earlyDepartures({ counted, day, leave, end, times, presence, manual, courses }, choices = DEPARTURE_CHOICES) {
   // D7 : pause, congé, jour sans cours, école fermée. « Absent » noté à la main garde le dernier mot.
-  if (!counted || leave || !day?.works || day.paused || presence?.status === "absent") return null;
+  if (!counted || leave || !day?.works || day.paused || presence?.status === "absent") return [];
   const passages = (times ?? []).map((item) => ({ ...item, minutes: minutesOf(item.time) })).filter((item) => item.minutes !== null).sort((left, right) => left.minutes - right.minutes);
-  const last = minutesOf(end), arrival = passages[0]?.minutes;
-  const seen = last === null ? undefined : passages.find((item) => item.minutes - arrival >= MIN_MINUTES_AFTER_ARRIVAL && item.minutes < last);
-  // Noté à la main : son heure et son motif l'emportent, sans faire un second départ.
-  if (manual && minutesOf(manual.time) !== null) return { time: manual.time.slice(0, 5), source: "manual", reason: manual.reason ?? null, passageId: seen?.passageId ?? null };
-  return seen ? { time: seen.time.slice(0, 5), source: "terminal", reason: null, passageId: seen.passageId ?? null } : null;
+  const last = minutesOf(end), start = minutesOf(day.hours?.start), noted = presence?.status === "present" ? minutesOf(presence.at) : null;
+  const slots = (courses ?? []).map((item) => ({ start: minutesOf(item.start), end: minutesOf(item.end) }));
+  const betweenCourses = (minutes) => slots.some((item) => item.end <= minutes) && slots.some((item) => item.start > minutes) && !slots.some((item) => item.start <= minutes && minutes < item.end);
+  const seen = [];
+  let from = passages[0]?.minutes;
+  if (choices.P1_firstPassageAfterManualPresence && noted !== null && from > noted) from = noted - MIN_MINUTES_AFTER_ARRIVAL;
+  for (const item of last === null ? [] : passages) {
+    if (item.minutes - from < MIN_MINUTES_AFTER_ARRIVAL || item.minutes >= last) continue;
+    if (choices.P3_notBeforeStart && start !== null && item.minutes < start) continue;
+    if (choices.P4_notBetweenCourses && betweenCourses(item.minutes)) continue;
+    seen.push({ time: item.time.slice(0, 5), source: "terminal", reason: null, passageId: item.passageId ?? null });
+    from = item.minutes;
+    if (choices.P2_onePerDay) break;
+  }
+  if (!manual || minutesOf(manual.time) === null) return seen;
+  // Noté à la main : son heure et son motif l'emportent, sans faire un second départ (P7).
+  const own = { time: manual.time.slice(0, 5), source: "manual", reason: manual.reason ?? null, passageId: seen[0]?.passageId ?? null };
+  return choices.P7_manualCompletesTerminal ? [own] : [...seen, { ...own, passageId: null }].sort((left, right) => left.time.localeCompare(right.time));
 }
+/** Départ montré sur les fiches et les PDF : le premier du jour, ou null. */
+export const earlyDeparture = (input, choices) => earlyDepartures(input, choices)[0] ?? null;
 
 const NBSP = "\u00a0";
 /** D3.6 et D8 : « Départ anticipé à 10 h 40 », avec le motif s'il y en a un. */
