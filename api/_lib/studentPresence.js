@@ -85,20 +85,21 @@ const part = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 const recordIdOf = (schoolId, yearId, studentId, date) => `attendance__${[schoolId, yearId, studentId, date].map(part).join("__")}`;
 
 /**
- * Écrit les messages dus, un seul par élève et par jour, au parent lié seulement. manual : l'absence notée à la main (avec sa
- * fiche) ; late : l'arrivée en retard au terminal (avec sa fiche) ; sinon l'absence constatée (sans fiche : rien n'est enregistré).
+ * Écrit les messages dus, au parent lié seulement : une absence au plus par élève et par jour, et un retard au plus. Le retard est
+ * à part (Pacifique, 26/12/2026) : il n'empêche jamais d'annoncer une absence notée ensuite. manual : l'absence notée à la main
+ * (avec sa fiche) ; late : l'arrivée en retard au terminal (avec sa fiche).
  */
 async function writeNotices({ db, schoolId, yearId, date, rows, nowIso }) {
   const ready = [];
   for (const group of chunks(rows, 50)) ready.push(...(await Promise.all(group.map(async ({ student, manual, late, time, end }) => {
     if (typeof student.parentId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(student.parentId)) return null;
-    const recordId = recordIdOf(schoolId, yearId, student.id, date), ids = [`notif-${recordId}`, `notif-absence-${recordId}`, `notif-late-${recordId}`];
+    const recordId = recordIdOf(schoolId, yearId, student.id, date), ids = late ? [`notif-late-${recordId}`] : [`notif-${recordId}`, `notif-absence-${recordId}`];
     const [parent, ...known] = await Promise.all([db.doc(`parents/${student.parentId}`).get(), ...ids.map((id) => db.doc(`notifications/${id}`).get())]);
     if (known.some((item) => item.exists) || !parent.exists || parent.data().schoolId !== schoolId || !parent.data().studentIds?.includes(student.id)) return null;
-    const studentName = fullName(student), agreed = student.sexe === "F" ? "e" : "", id = ids[manual ? 0 : late ? 2 : 1];
+    const studentName = fullName(student), agreed = student.sexe === "F" ? "e" : "", id = ids[manual || late ? 0 : 1];
     return { id, schoolId, schoolYearId: yearId, recipientRole: "parent", parentId: student.parentId, studentId: student.id, studentName, type: "attendance",
-      // L'alerte du téléphone relit la fiche de présence ; absence constatée (« terminal ») : elle vérifie qu'aucune fiche n'existe.
-      module: "attendance", event: late ? "student_late" : "student_absent", attendanceId: recordId, attendanceDate: date, ...(late ? { arrivalTime: time } : {}), ...(manual || late ? {} : { source: "terminal" }),
+      // L'alerte du téléphone relit la fiche de présence : elle n'existe que pour un retard ou une absence notée à la main.
+      ...(manual || late ? { module: "attendance", event: late ? "student_late" : "student_absent", attendanceId: recordId } : {}), ...(late ? { attendanceDate: date, arrivalTime: time } : {}),
       title: manual ? "Présence enregistrée" : late ? "Retard" : "Absence", createdAt: nowIso, read: false,
       body: late ? `Votre enfant ${studentName} est arrivé${agreed} en retard à l'école le ${dayText(date)} à ${time.replace(":", " h ")}.` : manual ? `Votre enfant ${studentName} a été noté${agreed} absent${agreed} le ${dayText(date)}.`
         : `Votre enfant ${studentName} n'est pas arrivé${agreed} à l'école le ${dayText(date)} (cours terminés à ${end.replace(":", " h ")}).` };

@@ -1368,7 +1368,7 @@ describe("avis de retard au parent, dès le passage au terminal (26/12/2026)", (
   const lateAt = (no: string, time = "07:52") => event(no, `2026-12-14T${time}:00+01:00`);
   const at = (time: string) => Date.parse(`2026-12-14T${time}:00+01:00`);
 
-  it("tout de suite, bien avant la fin de la vacation, avec l'heure d'arrivée et la fiche pour l'alerte du téléphone", async () => {
+  it("1.1 et 1.2 — tout de suite, bien avant la fin de la vacation, avec l'heure d'arrivée et la fiche pour l'alerte du téléphone", async () => {
     const { db, rows } = fakeDb(family());
     await expect(receive(db, KEY_A, body([lateAt("1")]), at("07:53"))).resolves.toMatchObject({ saved: 1, attendanceWritten: 1 });
     expect(notices(rows)).toEqual([expect.objectContaining({ id: "notif-late-attendance__school-a__year-a__stu-1__2026-12-14", recipientRole: "parent", parentId: "par-1", type: "attendance", module: "attendance", event: "student_late",
@@ -1384,7 +1384,7 @@ describe("avis de retard au parent, dès le passage au terminal (26/12/2026)", (
     await receive(db, KEY_A, body([lateAt("2"), lateAt("1", "07:10")]));
     expect(notices(rows)).toEqual([]);
   });
-  it("à l'heure, présence déjà notée à la main, pause, jour sans cours, parent d'un autre élève : aucun message", async () => {
+  it("1.1 et 1.3 — à l'heure, présence déjà notée à la main, pause, jour sans cours, parent d'un autre élève : aucun message", async () => {
     const manual = { "attendance/attendance__school-a__year-a__stu-1__2026-12-14": { schoolId: "school-a", schoolYearId: "year-a", studentId: "stu-1", attendanceDate: "2026-12-14", status: "present", source: "manual" } };
     const pause = { "schoolPauses/n": { schoolId: "school-a", name: "Vacances", ranges: [{ section: null, from: "2026-12-14", to: "2026-12-14" }] } };
     const closed = { "attendanceSettings/attendance-settings__school-a__year-a": { schoolDays: ["tuesday"], defaultSchedule: { monday: { lateAfter: "07:30" } } } };

@@ -108,8 +108,7 @@ describe("Messages d'absence aux parents", () => {
     expect(await send(at("17:05"))).toEqual(["mat", "soir"]);
     const notice = rows.get(`notifications/notif-absence-attendance__a__y__mat__${DAY}`);
     expect(notice).toMatchObject({ recipientRole: "parent", parentId: "par-mat", type: "attendance", body: "Votre enfant MAT Fictif n'est pas arrivée à l'école le 15/12/2026 (cours terminés à 12 h 30)." });
-    // Alerte du téléphone : « terminal » dit à la fonction d'envoi qu'aucune fiche de présence n'existe.
-    expect(notice).toMatchObject({ module: "attendance", event: "student_absent", source: "terminal", attendanceId: `attendance__a__y__mat__${DAY}`, attendanceDate: DAY });
+    expect(notice).not.toHaveProperty("event");
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toHaveLength(1);
   });
   it("données en retard : le message attend, puis part à la reprise, même le lendemain ; jamais de vieux messages au départ", async () => {
@@ -128,6 +127,12 @@ describe("Messages d'absence aux parents", () => {
     const { send } = store({ ...record("mat", "late", "biometric"), "biometricPassages/2": passage("mat", "08:10", { outcome: "late" }) });
     expect(await send(at("12:40"))).toEqual([]);
     expect(await send(at("00:20", "2026-12-16"))).toEqual(["soir"]);
+  });
+  it("1.4 — le retard est à part : il n'empêche pas d'annoncer une absence notée ensuite à la main", async () => {
+    const late = { [`notifications/notif-late-attendance__a__y__mat__${DAY}`]: { schoolId: "a", studentId: "mat", type: "attendance", event: "student_late" } };
+    const { rows, send } = store({ ...late, ...record("mat", "absent") });
+    expect(await send(at("12:40"))).toEqual(["mat", "mat"]);
+    expect(rows.get(`notifications/notif-attendance__a__y__mat__${DAY}`)).toMatchObject({ event: "student_absent" });
   });
   it("absence : école sans terminal activé, ou terminal sans vrai passage : aucun message", async () => {
     expect(await store({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }).send(at("17:10"))).toEqual([]);

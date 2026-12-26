@@ -81,9 +81,7 @@ export async function resolveOperationalRecipients(notification: OperationalNoti
   if (notification.module === "attendance") {
     const attendance = notification.attendanceId ? await repository.getAttendance(notification.attendanceId) : null;
     const expectedStatus = notification.event === "student_absent" ? "absent" : "late";
-    // Absence constatée par le terminal (26/12/2026) : aucune fiche n'est enregistrée. S'il y en a une, l'élève est venu : pas d'alerte.
-    const observed = notification.event === "student_absent" && notification.source === "terminal";
-    if (observed ? attendance !== null : !attendance || attendance.id !== notification.attendanceId || attendance.studentId !== notification.studentId || attendance.schoolId !== notification.schoolId || attendance.schoolYearId !== notification.schoolYearId || attendance.status !== expectedStatus) return null;
+    if (!attendance || attendance.id !== notification.attendanceId || attendance.studentId !== notification.studentId || attendance.schoolId !== notification.schoolId || attendance.schoolYearId !== notification.schoolYearId || attendance.status !== expectedStatus) return null;
     const parents = await resolveParent(notification, repository);
     if (!parents) return null;
     return { module: "attendance", event: notification.event, recipients: await withTokens(parents, repository) };
