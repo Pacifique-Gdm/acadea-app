@@ -3,7 +3,7 @@ import { createClassSectionResolver, sectionInScope } from "../../src/utils/clas
 import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
-import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem } from "./timetableValidationBundle.js";
+import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, applyNextHours, awaitsTimetable, periodPublications, periodsForDraft } from "./timetableValidationBundle.js";
 import { blocksDocumentPath, storedBlocks } from "./timetableBlocks.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
@@ -109,7 +109,9 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       return { ...teacher, status: teacher.status !== "active" || teacher.userId && (!account || account.status === "inactive" || account.active === false) ? "inactive" : "active" };
     });
     // Heures réservées : lues ici, jamais reçues du navigateur. Sans blocage, le problème est le même qu'avant.
-    const problem = withBlocks({ schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities, periods, rooms,
+    const problem = withBlocks({ schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities,
+      // F3 : la nouvelle heure en attente vaut pour cet horaire ; les autres sections gardent l'heure en vigueur.
+      periods: periodsForDraft(periods, classes, groupSections), rooms,
       days: resolveAllAttendanceSchoolDays(settings[0]), maxSameAssignmentPeriodsPerDay: 2 }, storedBlocks(blocksSnapshot, schoolId, schoolYearId));
     // Section : ses classes seulement, en respectant l'horaire publié des autres sections.
     const sectionContext = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, sections: groupSections, schedules, classes: problem.classes, problem }) : undefined;
@@ -138,6 +140,14 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       : [{ section, snapshot: sectionContext.stateSnapshot }];
     // Groupe : publications précédentes de CTEB et de Secondaire remplacées ensemble.
     const replaced = !section ? allActive : group ? groupSections.flatMap(previousOf) : previous;
+    // F3 : cet horaire publié met ses nouvelles heures en vigueur. Les horaires publiés avant gardent les leurs, jamais réécrits.
+    const newHours = publishing ? periods.filter((item) => awaitsTimetable(item, classes, groupSections)) : [];
+    const after = schedules.map((item) => memberIds.includes(item.id) ? { ...item, status: "PUBLISHED", activePublished: true }
+      : replaced.some((old) => old.id === item.id) ? { ...item, activePublished: false } : item);
+    for (const period of newHours) if (periodPublications(period, classes, after).length > 1) {
+      fail(409, "shared-hour", `La nouvelle heure de « ${period.label} » changerait aussi l’horaire publié d’une autre section. Remettez son ancienne heure dans « Périodes & tranches horaires », ou publiez un même horaire pour toute l’école.`);
+    }
+    for (const period of newHours) transaction.set(db.doc(`schedulePeriods/${period.id}`), { ...applyNextHours(period, schedules), updatedAt: now });
     if (publishing) for (const item of replaced) transaction.update(db.doc(`timetables/${item.id}`), { activePublished: false, updatedAt: now });
     // Groupe : chaque document reçoit ses heures (celles de sa section) ; même empreinte pour les deux.
     const targets = group ? members.map((item) => ({ id: item.id, section: timetableSection(item) })) : [{ id: scheduleId, section }];

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.105.0] — 2026-12-26 — Fonctionnalité
+- Périodes : l'heure d'une période déjà utilisée peut changer ; l'horaire publié, les présences et les rappels gardent l'ancienne heure jusqu'à la prochaine publication
+
 ## [1.104.6] — 2026-12-26 — Correction
 - Titres et notes : même taille, même police et même gris que « Contrôle » sur tous les écrans, tiroirs et fenêtres
 
