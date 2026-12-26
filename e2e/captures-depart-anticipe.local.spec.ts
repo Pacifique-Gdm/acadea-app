@@ -71,7 +71,9 @@ async function open(page: Page, role: "dd" | "admin" | "sec", ecran: string, wid
 async function check(page: Page, name: string) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
-  const seen = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, text: document.body.innerText }));
+  const seen = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, text: document.body.innerText,
+    pales: [...document.querySelectorAll("h1, h2, h3, h4")].filter((title) => getComputedStyle(title).fontWeight !== "700").map((title) => title.textContent) }));
+  expect(seen.pales, `${name} : titres sur la règle commune`).toEqual([]);
   expect(seen.over, `${name} : rien ne dépasse`).toBeLessThanOrEqual(0);
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|departure|terminal"|\d{4}-\d{2}-\d{2}/);
 }

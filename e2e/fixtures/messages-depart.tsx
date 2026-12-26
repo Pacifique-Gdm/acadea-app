@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { MessageDrawerContent } from "../../src/components/messages/MessageDrawerContent";
 import type { AppNotification, AppUser, School } from "../../src/types";
 import "../../src/styles.css";
+import "../../src/styles/textesJustifies.css";
+import "../../src/styles/titres.css";
 
 if (new URLSearchParams(location.search).get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
 const { user, notifications } = (window as unknown as { __donnees: { user: AppUser; notifications: AppNotification[] } }).__donnees;
