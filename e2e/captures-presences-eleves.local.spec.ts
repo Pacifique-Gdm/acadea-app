@@ -152,6 +152,8 @@ for (const [width, height, theme] of [[320, 780, "clair"], [390, 844, "clair"], 
     await expect(page.locator("article")).toHaveCount(MESSAGES[role].length, { timeout: 60_000 });
     for (const name of ["Régler l'heure d'arrivée", "Voir les élèves à enregistrer"]) await expect(page.getByRole("button", { name })).toHaveCount(role === "parent" ? 0 : 1);
     await fits(page);
+    // Une heure n'est jamais coupée en fin de ligne (« 7 / h 22 ») : espaces insécables.
+    expect(await page.locator("article").allTextContents()).not.toContainEqual(expect.stringMatching(/\d h \d{2}[).]/));
     await page.screenshot({ path: join(OUT, `messages-${role}-${width}-${theme}.png`), fullPage: true });
   });
   test(`Élèves pas encore enregistrés, ${width}, ${theme}`, async ({ page }) => {

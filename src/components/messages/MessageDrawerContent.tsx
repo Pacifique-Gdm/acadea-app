@@ -338,7 +338,7 @@ export function MessageDrawerContent({
           </span>
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{wholeHours(item.preview)}</p>
         <ButtonBar phoneOnly className="mt-3">
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
