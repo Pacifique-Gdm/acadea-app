@@ -364,7 +364,7 @@ export function MessageDrawerContent({
     <div className="flex h-full min-h-0 min-w-0 flex-col">
       <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded border border-slate-200 bg-white shadow-sm">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 p-3">
-          <h3 className="text-sm font-bold text-ink">Messages et notifications</h3>
+          <h3>Messages et notifications</h3>
           <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">{feedItems.length}</span>
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pr-2 scrollbar-thin">

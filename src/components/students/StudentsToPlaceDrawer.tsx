@@ -155,7 +155,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
           if (group.code === "no-class") return <NoClassGroup key={group.key} group={group} />;
           return (
             <section key={group.key} aria-label={`À placer : ${group.label}`} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white">
-              <h3 className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-[15px] font-bold text-ink">
+              <h3 className="border-b border-slate-200 bg-slate-50 px-3 py-2">
                 {group.label} <span className="font-semibold text-orange-800">— {group.students.length} {group.code === "missing-option"
                   ? plural(group.students.length, "élève sans option", "élèves sans option")
                   : plural(group.students.length, "élève sans sous-classe", "élèves sans sous-classe")}</span>
@@ -210,10 +210,10 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
 function NoClassGroup({ group }: { group: Group }) {
   return (
     <section aria-label="À placer : sans classe" className="min-w-0 overflow-hidden rounded border border-blue-200 bg-white" data-no-class>
-      <h3 className="border-b border-blue-200 bg-blue-50 px-3 py-2 text-[15px] font-bold text-ink">
+      <h3 className="border-b border-blue-200 bg-blue-50 px-3 py-2">
         Sans classe (import Excel) <span className="font-semibold text-blue-900">— {group.students.length} {plural(group.students.length, "élève", "élèves")}</span>
       </h3>
-      <p className="border-b border-slate-100 px-3 py-2 text-[13px] text-slate-600">Aucun frais tant qu'ils ne sont pas placés. Pour placer un élève : Élèves, ouvrez sa fiche (stylo), choisissez sa classe, puis Enregistrer.</p>
+      <p className="note-titre border-b border-slate-100 px-3 py-2">Aucun frais tant qu'ils ne sont pas placés. Pour placer un élève : Élèves, ouvrez sa fiche (stylo), choisissez sa classe, puis Enregistrer.</p>
       <ul className="min-w-0">
         {group.students.map((student) => (
           <li key={student.id} className="min-w-0 border-b border-slate-100 px-3 py-2 text-sm last:border-b-0">
@@ -238,7 +238,7 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-3">
       <div role="alertdialog" aria-label="Confirmer le placement" className="grid max-h-full w-full max-w-lg min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-lg bg-white shadow-2xl">
-        <h3 className="border-b border-slate-200 px-4 py-3 text-[17px] font-bold text-ink">{title}</h3>
+        <h3 className="titre-fenetre border-b border-slate-200 px-4 py-3">{title}</h3>
         <div className="grid min-w-0 content-start gap-3 overflow-y-auto px-4 py-3 text-sm">
           {target.kind === "subclass" ? <>
             <ul className="list-disc pl-5">{accepted.map((row) => <li key={row.id}>{row.name}</li>)}</ul>
@@ -278,10 +278,10 @@ function examPendingClass(student: Pick<ExamPendingStudent, "className" | "optio
 function ExamPendingGroup({ students, busy, onChoose }: { students: ExamPendingStudent[]; busy: boolean; onChoose: (student: ExamPendingStudent, decision: ExamPendingDecision) => void }) {
   return (
     <section aria-label="En attente de l'Examen d'État" className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white" data-exam-pending>
-      <h3 className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-[15px] font-bold text-ink">
+      <h3 className="border-b border-slate-200 bg-slate-50 px-3 py-2">
         En attente de l'Examen d'État <span className="font-semibold text-orange-800">— {students.length} {plural(students.length, "élève", "élèves")}</span>
       </h3>
-      <p className="border-b border-slate-100 px-3 py-2 text-[13px] text-slate-600">Aucun frais cette année tant que le résultat n'est pas connu. Les arriérés se paient par « Paiement anciens élèves ».</p>
+      <p className="note-titre border-b border-slate-100 px-3 py-2">Aucun frais cette année tant que le résultat n'est pas connu. Les arriérés se paient par « Paiement anciens élèves ».</p>
       <ul className="min-w-0">
         {students.map((student) => (
           <li key={student.id} className="grid min-w-0 gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0">
@@ -306,7 +306,7 @@ function ConfirmExamDecision({ choice, busy, onCancel, onConfirm }: { choice: { 
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-3">
       <div role="alertdialog" aria-label="Confirmer la décision de l'Examen d'État" className="grid max-h-full w-full max-w-lg min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-lg bg-white shadow-2xl">
-        <h3 className="border-b border-slate-200 px-4 py-3 text-[17px] font-bold text-ink">{decision === "passed" ? `${name} : réussi, fin de scolarité ?` : `${name} reprend l'année en ${examPendingClass(student)} ?`}</h3>
+        <h3 className="titre-fenetre border-b border-slate-200 px-4 py-3">{decision === "passed" ? `${name} : réussi, fin de scolarité ?` : `${name} reprend l'année en ${examPendingClass(student)} ?`}</h3>
         <div className="grid min-w-0 content-start gap-2 overflow-y-auto px-4 py-3 text-sm">
           {decision === "passed" ? <>
             <p>Sa fiche de l'ancienne année reste archivée avec le motif « Fin de scolarité ».</p>

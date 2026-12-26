@@ -98,7 +98,7 @@ export function PushNotificationSettings({ user }: { user: AppUser }) {
   if (!pushSettingsVisible(status)) return null;
   const label = status === "enabled" ? "Activées sur cet appareil" : status === "blocked" ? (isComputerDevice(device) ? "Bloquées dans les réglages du navigateur" : "Bloquées dans les réglages du téléphone") : status === "not_configured" ? "Non disponibles pour le moment" : status === "unsupported" ? (needsIosInstall(device) ? "Installez d'abord Acadéa sur l'écran d'accueil" : "Non prises en charge par ce navigateur") : status === "loading" ? "Vérification des notifications…" : "Désactivées sur cet appareil";
   return <><section aria-label="Notifications" className="grid gap-2 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm">
-    <h3 className="font-bold text-ink">Notifications</h3>
+    <h3>Notifications</h3>
     <p>État : <strong>{status === "loading" ? <StatusLoading inline label={label} /> : label}</strong></p>
     <PushNotificationHelp status={status} device={device} />
     <ErrorNotice error={error} />

@@ -168,11 +168,11 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
         </select></label>
       {modified.length > 0 && <Notice tone="info" role="status" data-modified-fees className="mb-2">Frais modifiés, pas encore publiés : {modified.map(feeLabel).join(", ")}.</Notice>}
       <p className="mb-3 text-sm text-slate-700">Répartition propre aux élèves qui ont une réduction ou une prise en charge sur ce frais. Les pourcentages s'appliquent à ce que l'élève paie vraiment (tarif moins sa réduction). Le total peut être inférieur à 100 % : le reste va automatiquement dans « Non affecté ». Sans partie 2, la partie 1 s'applique.</p>
-      <section className="mb-3 rounded border p-3 text-sm"><h3 className="mb-1 font-semibold">Partie 1 — élèves normalement inscrits (publiée)</h3>
+      <section className="mb-3 rounded border p-3 text-sm"><h3 className="mb-1">Partie 1 — élèves normalement inscrits (publiée)</h3>
         <ul>{item.partOne.rubrics.map((rubric) => <li key={rubric.id}>{rubric.name} : {rubric.mode === "fixed" ? formatCurrencyMoney((rubric.fixedMinor ?? 0) / 100, currency) : `${(rubric.basisPoints ?? 0) / 100} %`}</li>)}</ul></section>
       <Notice tone="info" role="status" className="mb-2">{item.social ? `Partie 2 en service : version ${item.social.version}, publiée le ${item.social.effectiveFrom.slice(0, 10)}${item.social.copyOfPartOne ? " (identique à la partie 1)" : ""}.` : "Aucune partie 2 publiée pour ce frais : les cas sociaux suivent la partie 1."}</Notice>
       {item.social && item.paidWithCurrent > 0 && <Notice tone="wait" role="note" className="mb-2">Attention : {item.paidWithCurrent} cas social{item.paidWithCurrent > 1 ? "aux ont" : " a"} déjà payé ce frais avec la partie 2 en service. Leurs paiements déjà répartis ne changent pas ; leurs prochains paiements suivront la nouvelle partie 2 pour le reste de ce qu'ils doivent.</Notice>}
-      <h3 className="mb-1 text-sm font-semibold">Partie 2 — cas sociaux · {feeLabel(item)}</h3>
+      <h3 className="mb-1">Partie 2 — cas sociaux · {feeLabel(item)}</h3>
       <SocialLinesEditor lines={lines} currency={currency} disabled={locked} onChange={(next) => setLines(item.feeTypeId, next)}
         onCopyPartOne={() => setLines(item.feeTypeId, socialPartLines(item.partOne.rubrics))}
         secondAction={items.length > 1 && <button type="button" className="secondary-button w-full whitespace-normal px-2 text-center" disabled={locked || !!entered.error} onClick={applyToAll}>Appliquer à tous les frais</button>}
@@ -182,7 +182,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       {missing.length > 0 && <Notice tone="wait" role="note" className="mt-2" data-missing-rubrics>
         <p className="font-semibold">Rubriques absentes de certains frais : leur part ira dans « Non affecté ».</p>
         <ul className="mt-1 list-disc pl-5">{missing.map((row) => <li key={row.feeLabel}>« {row.feeLabel} » n'a pas {row.names.length > 1 ? "les rubriques" : "la rubrique"} {row.names.map((name) => `« ${name} »`).join(", ")}.</li>)}</ul></Notice>}
-      <h3 className="mt-4 font-bold">Aperçu en {currency}</h3>
+      <h3 className="mt-4">Aperçu en {currency}</h3>
       <label className="my-2 grid max-w-xs gap-1 text-sm">Montant net d'un cas social ({currency}, tarif {formatCurrencyMoney(item.partOne.feeAmountMinor / 100, currency)})<input className="input" inputMode="decimal" aria-label="Montant net du cas social" value={net} onChange={(event) => setNets((all) => ({ ...all, [item.feeTypeId]: event.target.value }))}/></label>
       {preview.error ? <Notice tone="wait" role="status">{preview.error}</Notice>
         : <ReliefTable simple><div className="max-w-full overflow-x-auto"><table className="w-full min-w-[420px] text-sm" aria-label="Aperçu partie 1 et partie 2"><thead><tr><th scope="col" className="border-b p-2 text-left">Rubrique</th><th scope="col" className="border-b p-2 text-left">Élève normal (paie {formatCurrencyMoney(item.partOne.feeAmountMinor / 100, currency)})</th><th scope="col" className="border-b p-2 text-left">Cas social (paie {formatCurrencyMoney(Number(net.replace(",", ".")), currency)})</th></tr></thead>

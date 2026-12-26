@@ -102,8 +102,8 @@ export function AttachmentViewer({
       <div role="dialog" aria-modal="true" aria-label={attachment.name} className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded bg-white shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
           <div className="min-w-0">
-            <p className="break-words text-base font-bold text-ink">{attachment.name}</p>
-            <p className="text-xs font-semibold text-slate-500">Consultation uniquement</p>
+            <h2 className="titre-fenetre">{attachment.name}</h2>
+            <p className="note-titre">Consultation uniquement</p>
           </div>
           <button onClick={onClose} type="button" className="inline-flex items-center gap-2 rounded bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200" title="Fermer">
             <X className="h-4 w-4" />
@@ -117,7 +117,7 @@ export function AttachmentViewer({
 
           {referenceKind === "blocked" && <Notice tone="error" role="alert">Ce lien de pièce jointe est invalide ou non sécurisé.</Notice>}
 
-          {referenceKind === "external_legacy" && <Notice tone="wait"><p className="font-semibold">Lien externe historique</p><p className="mt-1">Ce document ancien est hébergé hors du stockage Acadéa. Vérifiez sa destination avant de l’ouvrir.</p><a href={attachment.url} target="_blank" rel="noopener noreferrer" className="secondary-button mt-3 inline-flex justify-center">Ouvrir le lien externe</a></Notice>}
+          {referenceKind === "external_legacy" && <Notice tone="wait"><h3>Lien externe historique</h3><p className="mt-1">Ce document ancien est hébergé hors du stockage Acadéa. Vérifiez sa destination avant de l’ouvrir.</p><a href={attachment.url} target="_blank" rel="noopener noreferrer" className="secondary-button mt-3 inline-flex justify-center">Ouvrir le lien externe</a></Notice>}
 
           {shouldUseNativeMobileDocumentViewer && (
             <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3 rounded border border-dashed border-slate-300 bg-white p-6 text-center">

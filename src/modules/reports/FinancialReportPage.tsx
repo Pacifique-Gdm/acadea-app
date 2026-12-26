@@ -30,9 +30,9 @@ export function FinancialReportPage({ yearData, school, year, onBack, refreshing
           <button onClick={onBack} className={`order-last shrink-0 ${closeButtonClass}`} aria-label="Retour au menu" title="Retour au menu" type="button">
             <X className="h-4 w-4" />
           </button>
-          <h1 className="min-w-0 flex-1 break-words text-2xl font-bold text-ink">Rapport financier</h1>
+          <h1 className="min-w-0 flex-1">Rapport financier</h1>
         </div>
-        <p className="mt-1 break-words text-sm text-slate-500">Rapports financiers dédiés à l'année scolaire sélectionnée.</p>
+        <p className="note-titre">Rapports financiers dédiés à l'année scolaire sélectionnée.</p>
       </div>
       <ReportsModule yearData={yearData} school={school} year={year} refreshing={refreshing} refreshError={refreshError} />
     </section>

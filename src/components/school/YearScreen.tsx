@@ -41,7 +41,7 @@ export function YearScreen({
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase text-mint">Acadéa</p>
-            <h1 className="text-3xl font-bold text-ink">Sélection de l'année scolaire</h1>
+            <h1>Sélection de l'année scolaire</h1>
           </div>
           <button onClick={onLogout} className="inline-flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 text-sm">
             <LogOut className="h-4 w-4" /> Déconnexion
@@ -51,7 +51,7 @@ export function YearScreen({
           {years.map((year) => (
             <button key={year.id} onClick={() => onSelect(year.id)} className="rounded border border-slate-200 bg-white p-5 text-left shadow-sm hover:border-mint">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-ink">{year.name}</h2>
+                <h2>{year.name}</h2>
                 {year.id === activeYearId && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
               </div>
               <p className="mt-2 text-sm text-slate-500">{historyDay(year.startsAt)} au {historyDay(year.endsAt)}</p>

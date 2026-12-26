@@ -30,7 +30,7 @@ export function VisitButton({ primary = false, danger = false, icon: Icon, child
 
 /** Titre de page avec, à droite, la croix (écran du Conseiller). */
 export const PageTitle = ({ title, children }: { title: string; children?: ReactNode }) =>
-  <div className="flex min-w-0 items-center justify-between gap-3"><h1 className="min-w-0 break-words text-2xl font-bold text-ink">{title}</h1>{children}</div>;
+  <div className="flex min-w-0 items-center justify-between gap-3"><h1 className="min-w-0">{title}</h1>{children}</div>;
 
 /** Question avant de supprimer (images A4 et D2 de la maquette). */
 export function DeleteQuestion({ title, summary, warning, busy, error, onCancel, onConfirm }: {
@@ -40,7 +40,7 @@ export function DeleteQuestion({ title, summary, warning, busy, error, onCancel,
   const cancel = useBackLevel(true, () => { if (!busy) onCancel(); });
   const dialog = <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 p-4" data-delete-question>
     <div role="alertdialog" aria-modal="true" aria-label={title} className="grid w-full min-w-0 max-w-md gap-3 rounded bg-white p-4 text-left shadow-2xl">
-      <p className="break-words text-lg font-bold text-ink">{title}</p>
+      <h2 className="titre-fenetre">{title}</h2>
       <p className="break-words text-sm text-slate-700">{summary}</p>
       <div className="flex min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800"><TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" /><p className="min-w-0 break-words">{warning}</p></div>
       <ErrorNotice error={error} />

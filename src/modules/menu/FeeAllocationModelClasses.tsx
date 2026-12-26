@@ -20,7 +20,7 @@ export function ModelClassesTable({ classes, template, currency, value, disabled
   const nameOf = (id: string | null) => categories.find((category) => category.id === id)?.name ?? "";
   const money = (minor: number) => formatCurrencyMoney(minor / 100, currency);
   return <div className="min-w-0" data-model-classes>
-    <h4 className="mb-1 text-[13px] font-bold">Vos classes et leur catégorie</h4>
+    <h4 className="mb-1">Vos classes et leur catégorie</h4>
     <table className="acadea-model-table w-full table-fixed border-collapse text-xs sm:text-[13px]">
       <thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Classe (option)</th><th className={`${cell} w-[42%] text-left`}>Catégorie</th><th className={`${cell} w-[26%] text-right`}>{rubric?.name ?? "Montant"}</th></tr></thead>
       <tbody>{classes.map((item) => {
@@ -67,7 +67,7 @@ export function ModelExample({ groups, template, currency, label }: { groups: Mo
   const total = rows.reduce((sum, row) => sum + (row.fixedMinor ?? 0), 0);
   const line = "grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-slate-100 py-1";
   return <div className="min-w-0 rounded border border-slate-200 p-2.5 text-xs sm:text-[13px]" data-model-example>
-    <h4 className="mb-1 break-words font-bold">Exemple : {label(group)}, {money(group.amountMinor)}</h4>
+    <h4 className="mb-1">Exemple : {label(group)}, {money(group.amountMinor)}</h4>
     {rows.map((row) => {
       const subs = (template.rubrics ?? []).find((rubric) => rubric.name.trim().toLocaleLowerCase("fr") === row.name.trim().toLocaleLowerCase("fr"))?.subRubrics ?? [];
       return <div key={row.key}>

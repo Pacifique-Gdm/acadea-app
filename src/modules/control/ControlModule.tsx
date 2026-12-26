@@ -1393,8 +1393,8 @@ export function ControlModule({
             taille de la croix (32 px) ; nom lu et info-bulle « Télécharger le PDF », comme dans la liste des élèves. */}
         <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0 flex-1">
-            <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
-            <p className="break-words text-sm text-slate-500">
+            <h1>{studentFullName(selectedHistoryStudent)}</h1>
+            <p className="note-titre">
               <Matricule value={selectedHistoryStudent.matricule} /> | {formatStudentClassName(selectedHistoryStudent)}
             </p>
           </div>
@@ -1433,7 +1433,7 @@ export function ControlModule({
         {selectedHistoryFeeTotals.overpaid > 0 && <Notice tone="wait">Trop-perçu : {formatMoney(selectedHistoryFeeTotals.overpaid)} (payé au-delà des frais de sa classe actuelle)</Notice>}
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
-          <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
+          <h2>Dettes des années antérieures</h2>
           {historyArrearsLoading && <LoadingSkeleton label="Chargement des dettes des années antérieures…" shape="rows" count={2} className="mt-2" />}
           {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} load="Les dettes des années antérieures n'ont pas pu être chargées" />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
@@ -1444,7 +1444,7 @@ export function ControlModule({
             </div>)}
           </div>
           {selectedHistoryArrearPayments.length > 0 && <div className="mt-3 grid gap-2">
-            <h3 className="font-semibold">Règlements des arriérés encaissés cette année</h3>
+            <h3>Règlements des arriérés encaissés cette année</h3>
             {selectedHistoryArrearPayments.map((payment) => <p key={payment.id} className="break-words rounded bg-white p-2 text-sm">
               {historyDay(payment.paidAt)} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.currency === "CDF" || payment.currency === "USD" ? formatCurrencyMoney(payment.amount, payment.currency) : "Monnaie inconnue"}
             </p>)}
@@ -1453,8 +1453,8 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 min-w-0">
-            <h2 className="break-words text-lg font-bold text-ink">Résumé par type de frais</h2>
-            <p className="text-sm text-slate-500">Montants attendus, payés et restants pour les frais applicables à cet élève.</p>
+            <h2>Résumé par type de frais</h2>
+            <p className="note-titre">Montants attendus, payés et restants pour les frais applicables à cet élève.</p>
           </div>
           <ReliefTable simple><div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -1499,8 +1499,8 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 min-w-0">
-            <h2 className="break-words text-lg font-bold text-ink">Paiements de l'élève</h2>
-            <p className="text-sm text-slate-500">Liste chronologique limitée à cet élève.</p>
+            <h2>Paiements de l'élève</h2>
+            <p className="note-titre">Liste chronologique limitée à cet élève.</p>
           </div>
           <ReliefTable simple><div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -1553,7 +1553,7 @@ export function ControlModule({
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
-        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." compactSubtitle />
+        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
         <div className="mb-3 w-full min-w-0 max-w-full">
           <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />

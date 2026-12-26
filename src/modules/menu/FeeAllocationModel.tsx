@@ -39,8 +39,8 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
   }
   if (kind !== "update") return <section className={card} data-allocation-model="card">
     <span className={tag}>{model.coordinationName}</span>
-    <h3 className="text-sm font-bold text-ink">Modèle de votre coordination — version {version}</h3>
-    <p className="mt-1 text-sm text-slate-600">{kind === "subRubrics" ? "Les sous-rubriques du modèle peuvent maintenant être ajoutées." : modelSummary(model.template)}</p>
+    <h3>Modèle de votre coordination — version {version}</h3>
+    <p className="note-titre">{kind === "subRubrics" ? "Les sous-rubriques du modèle peuvent maintenant être ajoutées." : modelSummary(model.template)}</p>
     <button type="button" className="primary-button mt-2 w-full justify-center" onClick={onUse}>Utiliser le modèle</button>
   </section>;
   const previous = model.copy!.snapshot ?? model.template;
@@ -48,8 +48,8 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
   return <div className="grid min-w-0 gap-3" data-allocation-model="update">
     <section className={card}>
       <span className={tag}>Nouvelle version disponible</span>
-      <h3 className="text-sm font-bold text-ink">Modèle — version {version}</h3>
-      <p className="mt-1 text-sm text-slate-600">Votre copie reste telle quelle tant que vous ne choisissez rien.</p>
+      <h3>Modèle — version {version}</h3>
+      <p className="note-titre">Votre copie reste telle quelle tant que vous ne choisissez rien.</p>
       <button type="button" className="secondary-button mt-2 w-full justify-center" aria-expanded={differences} onClick={() => setDifferences((open) => !open)}>Voir les différences</button>
       <ButtonBar className={twoButtons}>
         <Action busy={busy} busyLabel="Enregistrement de votre version…" busyShortLabel="Enregistrement…" className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2" onClick={() => void keep()}>Garder ma version</Action>
@@ -58,7 +58,7 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
       <ErrorNotice error={error} />
     </section>
     {differences && <section className={card} data-allocation-model-differences>
-      <h3 className="text-sm font-bold text-ink">Différences (version {model.copy!.version} → {version})</h3>
+      <h3>Différences (version {model.copy!.version} → {version})</h3>
       {lines.length ? <ul className="my-1 list-disc pl-5 text-sm">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : <p className="my-1 text-sm">Aucun changement de rubrique ni de pourcentage.</p>}
       <p className="text-sm text-slate-600">« Appliquer à ma copie » vaut pour les paiements suivants seulement.</p>
     </section>}
@@ -135,7 +135,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     if (group.skipped) return <Notice tone="error" key={group.key} role="status" data-model-skipped>{group.skippedText}</Notice>;
     const withAmount = group.rows.some((row) => row.modelFixedMinor !== null);
     return <div key={group.key} className="min-w-0" data-model-group>
-      {(plan.groups.length > 1 || withAmount) && <h4 className="mb-1 break-words text-[13px] font-bold">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}{withAmount ? ` · frais de ${money(group.amountMinor)} par élève` : ""}</h4>}
+      {(plan.groups.length > 1 || withAmount) && <h4 className="mb-1">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}{withAmount ? ` · frais de ${money(group.amountMinor)} par élève` : ""}</h4>}
       <table className="acadea-model-table w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>
         {group.rows.flatMap((row) => {
           const sub = plan.subRubrics.find((item) => item.key === row.key);
@@ -166,8 +166,8 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   </div>;
 
   return <div className="grid min-w-0 gap-3 text-left" data-allocation-model="screen">
-    <div><h3 className="text-[15px] font-bold text-ink">Utiliser le modèle (version {model.template.version})</h3>
-      <p className="text-xs text-slate-500">{`Rien n'est enregistré avant « ${saveLabel} ».`}</p></div>
+    <div><h3>Utiliser le modèle (version {model.template.version})</h3>
+      <p className="note-titre">{`Rien n'est enregistré avant « ${saveLabel} ».`}</p></div>
     {ecp && plan.classes && <ModelClassesTable classes={plan.classes} template={model.template} currency={model.currency} value={choices.classCategories ?? {}} disabled={busy || uncertain}
       onChoose={(key, categoryId) => { const next = { ...choices.classCategories }; if (categoryId) next[key] = categoryId; else delete next[key]; change({ classCategories: next }); }} />}
     {plan.groups.map(groupTable)}
@@ -180,7 +180,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {!ecp && plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
     {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelValues.join(" ou "), diff.take))}
     {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), schoolSub(diff.model), diff.take))}
-    {model.fees.length > 0 && <div className="min-w-0"><h4 className="mb-1 text-[13px] font-bold">Vos frais et leur type</h4>
+    {model.fees.length > 0 && <div className="min-w-0"><h4 className="mb-1">Vos frais et leur type</h4>
       <table className="acadea-model-table w-full table-fixed border-collapse text-xs sm:text-[13px]"><thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Frais de l'école</th><th className={`${cell} w-[48%] text-left`}>Type proposé</th></tr></thead>
         <tbody>{model.fees.map((fee) => {
           const label = feeLabel(fee);

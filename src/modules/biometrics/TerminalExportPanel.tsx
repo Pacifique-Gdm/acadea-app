@@ -53,8 +53,8 @@ export function TerminalExportPanel({ schoolId, schoolYearId, schoolName, studen
   const studentsReady = classesLoaded || choice.kind === "personnel";
   return <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4" data-terminal-export>
     <div className="min-w-0">
-      <h3 className="break-words text-base font-bold text-ink">Préparer le terminal</h3>
-      <p className="mt-1 break-words text-sm text-slate-600">Un fichier Excel à importer dans le logiciel du terminal (HikVision iVMS-4200), pour ne pas taper les personnes une par une. Le fichier est fabriqué sur cet appareil ; rien n'est gardé sur le serveur.</p>
+      <h3>Préparer le terminal</h3>
+      <p className="note-titre">Un fichier Excel à importer dans le logiciel du terminal (HikVision iVMS-4200), pour ne pas taper les personnes une par une. Le fichier est fabriqué sur cet appareil ; rien n'est gardé sur le serveur.</p>
     </div>
     <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-2">
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">

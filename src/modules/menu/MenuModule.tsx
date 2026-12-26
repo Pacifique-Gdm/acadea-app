@@ -1017,7 +1017,7 @@ export function MenuModule({
                   {schoolOptionDeleteTarget === option && (
                     <div role="dialog" aria-modal="true" aria-labelledby={`school-option-delete-title-${option}`} className="basis-full grid min-w-0 gap-3 rounded border border-red-200 bg-red-50 p-4">
                       <div className="min-w-0">
-                        <h3 id={`school-option-delete-title-${option}`} className="break-words font-bold text-red-900">Supprimer l’option {schoolOptionDeleteTarget}</h3>
+                        <h3 id={`school-option-delete-title-${option}`}>Supprimer l’option {schoolOptionDeleteTarget}</h3>
                         <p className="mt-1 break-words text-sm text-red-800">Cette action supprimera cette option de l’école. Pour confirmer, saisissez exactement&nbsp;: {SCHOOL_OPTION_DELETE_CONFIRMATION}</p>
                       </div>
                       <input aria-label="Confirmation de suppression de l’option" value={schoolOptionDeleteConfirmation} onChange={(event) => setSchoolOptionDeleteConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" />
@@ -1085,7 +1085,7 @@ export function MenuModule({
           {newYearOpen && canManageYears && (
             <div className="grid min-w-0 gap-3 rounded border border-amber-200 bg-amber-50 p-4">
               <div className="min-w-0">
-                <p className="font-bold text-ink">Créer une nouvelle année scolaire</p>
+                <h3>Créer une nouvelle année scolaire</h3>
                 <p className="mt-1 text-sm text-amber-800">
                   Cette opération crée une nouvelle année scolaire active et archive automatiquement l'année active précédente. Les données historiques restent consultables dans leur dossier d'archives.
                 </p>
@@ -1130,8 +1130,8 @@ export function MenuModule({
           {yearAction && (
             <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
               <div className="min-w-0">
-                <p className="font-bold text-ink">{yearAction.type === "archive" ? "Confirmer l'archivage" : "Confirmer l'activation"}</p>
-                <p className="mt-1 text-sm text-slate-600">
+                <h3>{yearAction.type === "archive" ? "Confirmer l'archivage" : "Confirmer l'activation"}</h3>
+                <p className="note-titre">
                   {yearAction.type === "archive"
                     ? "Cette action archive l'année scolaire sélectionnée. Les données restent conservées et consultables."
                     : "Cette action définit l'année scolaire sélectionnée comme année active de l'école."}
@@ -1297,7 +1297,7 @@ export function MenuModule({
           </div>
           {showNewFeeForm && (
             <div ref={newFeeFormRef} className="rounded border border-slate-100 bg-slate-50 p-3">
-              <p className="mb-2 text-sm font-semibold text-ink">Nouveau frais</p>
+              <h3 className="mb-2">Nouveau frais</h3>
               <ErrorNotice error={newFeeError} onRetry={() => void addFeeKind()} />
               <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input
@@ -1322,19 +1322,19 @@ export function MenuModule({
               <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Aucun type de frais n'a encore été ajouté pour cet établissement.</p>
             )}
             {feeGroups.groups.map((group) => <section key={group.section} className="min-w-0 space-y-3">
-              <h3 className="font-bold text-ink">{schoolSectionLabels[group.section]}</h3>
+              <h3>{schoolSectionLabels[group.section]}</h3>
               {group.classes.map((parent) => <section key={parent.name} className="min-w-0 space-y-2">
-                <h4 className="text-sm font-semibold text-slate-600">{parent.name}</h4>
+                <h4>{parent.name}</h4>
                 {parent.fees.map(feeRow)}
               </section>)}
             </section>)}
-            {feeGroups.legacy.length > 0 && <section className="min-w-0 space-y-2"><h3 className="font-bold text-ink">Toutes les classes / références historiques</h3>{feeGroups.legacy.map(feeRow)}</section>}
+            {feeGroups.legacy.length > 0 && <section className="min-w-0 space-y-2"><h3>Toutes les classes / références historiques</h3>{feeGroups.legacy.map(feeRow)}</section>}
           </div>
           {feeEditPending && (
             <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="fee-edit-title">
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                  <h2 id="fee-edit-title" className="break-words text-lg font-bold text-ink">Modifier le type de frais</h2>
+                  <h2 id="fee-edit-title" className="titre-fenetre">Modifier le type de frais</h2>
                   <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
@@ -1354,8 +1354,8 @@ export function MenuModule({
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <div className="min-w-0">
-                    <h2 id="fee-delete-title" className="break-words text-lg font-bold text-ink">Supprimer le frais</h2>
-                    <p className="mt-1 break-words text-sm text-slate-500">
+                    <h2 id="fee-delete-title" className="titre-fenetre">Supprimer le frais</h2>
+                    <p className="note-titre">
                       {feeDeleteTarget.name} - {formatFeeTargetLabel(feeDeleteTarget)}
                     </p>
                   </div>
@@ -1402,7 +1402,7 @@ export function MenuModule({
             <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="fee-add-title">
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                  <h2 id="fee-add-title" className="break-words text-lg font-bold text-ink">Ajouter le type de frais</h2>
+                  <h2 id="fee-add-title" className="titre-fenetre">Ajouter le type de frais</h2>
                   <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
@@ -1632,8 +1632,8 @@ export function MenuModule({
       <section className="grid min-w-0 gap-3" data-admin-menu-families>
         {/* Petit lot 10/12/2026 : titre de la maquette verticale (« Menu » + phrase) remis en haut. */}
         <div className="min-w-0" data-admin-menu-title>
-          <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
-          <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
+          <h1>Menu</h1>
+          <p className="note-titre">Tous vos outils, rangés par famille.</p>
         </div>
         {schoolSaveNotice}
         {/* 11/12/2026 (Pacifique) : Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}

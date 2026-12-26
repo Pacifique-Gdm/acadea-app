@@ -83,7 +83,7 @@ export function FinancialFeeShareChart({ amounts, formatAmount }: { amounts: Fin
     <section className="relief-camemberts" aria-label="Répartition des montants">
       {buildFinancialPies(amounts).map((pie) => (
         <div key={pie.title} className="relief-bloc flex flex-col gap-4">
-          <h3 className="font-bold text-ink">{pie.title}</h3>
+          <h3>{pie.title}</h3>
           {pie.message ? <p className="my-auto py-4 text-center text-sm text-slate-600">{financialPieMessage(pie.message, amounts, formatAmount)}</p> : <>
             <svg viewBox={`0 0 ${PIE_WIDTH} ${PIE_HEIGHT}`} className="mx-auto w-full max-w-[312px] text-ink" role="img" aria-label={financialPieAriaLabel(pie, formatAmount)}>
               {pie.slices.map((slice) => <path key={slice.color} d={slice.path} fill={slice.color} />)}
@@ -149,7 +149,7 @@ export function TransactionComboChart({
   return (
     <section className="relief-bloc max-w-full" data-testid="cash-flow-chart">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <h3 className="min-w-0 break-words font-bold text-ink">{title}</h3>
+        <h3 className="min-w-0">{title}</h3>
         <ButtonBar className="relief-periodes grid min-w-0 grid-cols-3 text-xs font-semibold text-slate-600">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
@@ -213,8 +213,8 @@ export function TransactionComboChart({
           <div className="grid max-h-[min(520px,calc(100vh-3rem))] w-full max-w-xl min-w-0 animate-[fadeIn_0.18s_ease-out] grid-rows-[auto_auto_minmax(0,1fr)] rounded border border-slate-200 bg-white p-4 text-sm shadow-2xl">
             <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="min-w-0">
-                <p className="break-words font-bold text-ink">{formatChartTooltipDate(selectedRow.date)}</p>
-                <p className="text-xs text-slate-500">{countLabel(selectedTransactions.length, "transaction")}</p>
+                <h2 className="titre-fenetre">{formatChartTooltipDate(selectedRow.date)}</h2>
+                <p className="note-titre">{countLabel(selectedTransactions.length, "transaction")}</p>
               </div>
               <button onClick={() => setSelectedDate(null)} type="button" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-ink" aria-label="Fermer le détail des transactions">
                 <X className="h-4 w-4" />
@@ -560,8 +560,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           à 1280 px et plus, sur une ligne à droite du titre. */}
       <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink">Accueil</h1>
-          <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
+          <h1>Accueil</h1>
+          <p className="note-titre">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
         <div data-testid="dashboard-date-controls" data-accueil-filtres data-accueil-une-ligne className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
           {/* Téléphone (24/12/2026) : tous ces filtres et « PDF » dans la barre commune, sur une ligne. */}
@@ -612,8 +612,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       <div className="relief-bloc">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-bold text-ink">Indicateurs financiers</h2>
-            <p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p>
+            <h2>Indicateurs financiers</h2>
+            <p className="note-titre">Recouvrement selon les filtres sélectionnés.</p>
           </div>
           <span className={"relief-etiquette text-sm font-bold " + recoveryTone}>{formatPercentFr(recoveryRate)}{" recouvr\u00e9"}</span>
         </div>
@@ -662,12 +662,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Chargement des arriérés encaissés…" height={collectedArrearsBandHeight(arrearsCollections.length)} />
         : refreshError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
         : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-3 text-sm">
-        <p className="font-semibold">Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</p>
+        <h3>Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</h3>
         {arrearsCollections.map((group) => <p key={group.currency}>{formatCurrencyMoney(group.amount, group.currency)}</p>)}
       </div>}
 
       <div className="relief-bloc">
-        <h2 className="mb-3 font-bold text-ink">Transactions du jour</h2>
+        <h2 className="mb-3">Transactions du jour</h2>
         <div className="max-h-80 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
           {transactions.map((transaction) => (
             <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 relief-ligne p-3 text-sm">
@@ -689,7 +689,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
         <TransactionComboChart rows={transactionChartRows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={currentCurrency} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />}
 
       <div className="relief-bloc">
-        <h2 className="font-bold text-ink">{"\u00c9l\u00e8ves par classe"}</h2>
+        <h2>{"\u00c9l\u00e8ves par classe"}</h2>
         <ReliefTable><div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead className="text-xs uppercase text-slate-500">

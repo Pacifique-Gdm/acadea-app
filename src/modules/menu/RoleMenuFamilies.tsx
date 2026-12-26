@@ -55,8 +55,8 @@ export function RoleMenuFamilies({ role, families, onLogout, ready, top, notices
   return <section className="grid min-w-0 content-start gap-3" data-role-menu-families={role}>
     {top}
     <div className="min-w-0" data-role-menu-title>
-      <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
-      <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
+      <h1>Menu</h1>
+      <p className="note-titre">Tous vos outils, rangés par famille.</p>
     </div>
     {notices}
     <MenuFamilies families={families.filter((family) => family.tools.length > 0)} ready={ready} footer={

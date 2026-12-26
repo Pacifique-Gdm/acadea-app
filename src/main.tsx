@@ -15,6 +15,7 @@ import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
 import "./styles/barreUneLigne.css";
 import "./styles/textesJustifies.css";
+import "./styles/titres.css";
 import "./styles/espaceGauche.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 

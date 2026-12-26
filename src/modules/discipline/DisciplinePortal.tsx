@@ -821,7 +821,7 @@ export function DisciplinePortal({
                 <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="break-words font-bold text-ink">{sanction.sanctionType}</h2>
+                      <h2>{sanction.sanctionType}</h2>
                       <span className={`rounded px-2 py-1 text-xs font-bold ${sanction.status === "completed" ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>
                         {sanction.status === "completed" ? "Purgée" : "Sanction en cours"}
                       </span>

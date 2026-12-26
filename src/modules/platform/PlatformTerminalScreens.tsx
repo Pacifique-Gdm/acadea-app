@@ -79,7 +79,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
   const schoolCount = shown ? new Set(shown.passages.map((row) => row.schoolId)).size : 0;
 
   return <div className="grid min-w-0 gap-3" data-platform-passages>
-    <p className="break-words text-sm text-slate-600">Lecture seule. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
+    <p className="note-titre">Lecture seule. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
     <ButtonBar className="grid min-w-0 gap-3">
     <BarGroup className="grid min-w-0 grid-cols-1 gap-2" data-platform-passages-filters>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
@@ -185,7 +185,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
   const counts = useMemo(() => ({ red: rows?.filter((row) => row.status === "red").length ?? 0, green: rows?.filter((row) => row.status === "green").length ?? 0 }), [rows]);
 
   return <div className="grid min-w-0 gap-3" data-platform-terminals>
-    <p className="break-words text-sm text-slate-600">Lecture seule. Vert : tout va bien. Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé, ou écart d'horloge. Une école fermée (nuit, week-end, vacances) ne passe pas en rouge.</p>
+    <p className="note-titre">Lecture seule. Vert : tout va bien. Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé, ou écart d'horloge. Une école fermée (nuit, week-end, vacances) ne passe pas en rouge.</p>
     {error ? <ErrorNotice error={error} load="Les terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
     {!rows && loading && !error ? <LoadingSkeleton label="Chargement des terminaux…" shape="cards" count={3} /> : null}
     {rows && <>

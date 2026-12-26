@@ -192,7 +192,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
 
   return (
     <aside className="min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 break-words text-lg font-bold text-ink">Informations de sanction</h2>
+      <h2 className="mb-3">Informations de sanction</h2>
       <div className="grid min-w-0 gap-3">
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
           Rechercher un élève

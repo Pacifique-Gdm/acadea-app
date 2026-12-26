@@ -39,7 +39,7 @@ function LeaveCard({ title, detail, status, item, busy, timeZone, onEdit, onFixE
   const traces = ["validatedBy" in item ? traceText("Validée", item.validatedBy, item.validatedAt, timeZone) : "", traceText("Ajouté", item.createdBy, item.createdAt, timeZone), traceText("Modifié", item.updatedBy, item.updatedAt, timeZone)].filter(Boolean);
   return <article className={`grid min-w-0 content-start gap-2 rounded border border-slate-300 p-3 text-sm sm:p-4 ${ended ? "bg-slate-100 text-slate-600" : "bg-white text-ink"}`} data-leave-card={item.id} data-leave-state={status.state}>
     <div className="flex min-w-0 items-start justify-between gap-2">
-      <div className="min-w-0"><h3 className="break-words text-base font-bold">{title}</h3>{detail && <p className="break-words text-slate-600">{detail}</p>}</div>
+      <div className="min-w-0"><h3>{title}</h3>{detail && <p className="note-titre">{detail}</p>}</div>
       <LeavePill state={status.state} />
     </div>
     {children}

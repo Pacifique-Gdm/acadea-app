@@ -38,7 +38,7 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
   // Le serveur dit s'il couvre toute l'école ; avant sa réponse, même calcul fait par l'écran (le titre ne change pas en route).
   const title = dashboard?.wholeSchool ?? wholeSchool ? "Pilotage de l'école" : "Pilotage de mes sections";
   return <section aria-label={title} className="grid min-w-0 gap-3">
-    <h2 className="text-base font-bold text-ink">{title}</h2>
+    <h2>{title}</h2>
     <ErrorNotice error={error} fallback="Tableau de pilotage indisponible." onRetry={() => setRetry((value) => value + 1)} load="Le pilotage n'a pas pu être chargé" />
     {/* 16/12/2026 (Pacifique) : petites icônes, 3 par rangée ; plus aucun petit texte sous les cartes (avant « Situation des paiements »). */}
     {(dashboard || loading) && <SphereGrid items={[

@@ -215,11 +215,11 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     </Notice>}
     {open && <section className={initialOpen ? "w-full rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl" : "fixed bottom-32 left-3 right-3 z-[80] max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[min(90vw,26rem)]"}
       aria-label="État des opérations hors connexion">
-      <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Opérations locales</h2>{!initialOpen && <button type="button" className="text-sm underline" onClick={closeOperations}>Fermer</button>}</div>
+      <div className="flex items-center justify-between gap-3"><h2>Opérations locales</h2>{!initialOpen && <button type="button" className="text-sm underline" onClick={closeOperations}>Fermer</button>}</div>
       {waitingPaymentCount > 0 && <p role="status" className="mt-2 rounded bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-900">{waitingPaymentsLabel(waitingPaymentCount)}</p>}
       {refusedPaymentCount > 0 && <p role="status" className="mt-2 rounded bg-red-50 px-2 py-1 text-sm font-semibold text-red-800">{refusedPaymentsLabel(refusedPaymentCount)}</p>}
       {staleMessage && <p role="alert" className="mt-2 rounded border border-red-300 bg-red-50 px-2 py-1 text-sm font-semibold text-red-800">{staleMessage}</p>}
-      <p className="mt-1 text-xs text-slate-600">Seul un accusé serveur confirme une opération. Un paiement provisoire ne produit jamais de reçu local.</p>
+      <p className="note-titre">Seul un accusé serveur confirme une opération. Un paiement provisoire ne produit jamais de reçu local.</p>
       <ErrorNotice error={error} />
       <ErrorNotice error={action.error} />
       {authRequired && <Notice tone="wait" role="status" className="mt-2">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</Notice>}

@@ -39,7 +39,7 @@ function terminalDevices(terminal: Pick<BiometricTerminal, "keyStatus" | "keyIss
 
 function Block({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return <div className="grid min-w-0 content-start gap-2 rounded border border-slate-200 bg-white p-3">
-    <div className="min-w-0"><h4 className="break-words font-bold text-ink">{title}</h4><p className="break-words text-sm text-slate-600">{description}</p></div>
+    <div className="min-w-0"><h4>{title}</h4><p className="note-titre">{description}</p></div>
     {children}
   </div>;
 }

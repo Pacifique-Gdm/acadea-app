@@ -8,6 +8,7 @@ import { PresenceDeskPage } from "../../src/modules/biometrics/PresenceDeskPage"
 import type { AppNotification, AppUser, AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
 import "../../src/styles/textesJustifies.css";
+import "../../src/styles/titres.css";
 import { startCoupureMots } from "../../src/utils/coupureMots";
 
 startCoupureMots(); // Comme le vrai site : textes justifiés.

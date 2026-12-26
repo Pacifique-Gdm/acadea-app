@@ -34,7 +34,7 @@ function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: stri
     return rows.filter((row) => ids.has(row.studentId));
   }, [value, search]);
   return <div className="grid gap-3">
-    <p className="text-sm text-slate-600">Résultats en lecture seule (dernière période complète de la classe) · {sectionsNote(value?.sections)}</p>
+    <p className="note-titre">Résultats en lecture seule (dernière période complète de la classe) · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Rechercher un élève ou une classe" aria-label="Rechercher un résultat" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Résultats indisponibles." onRetry={retry} load="Les résultats n'ont pas pu être chargés" />
     {!value && loading && <LoadingSkeleton label="Chargement des résultats…" shape="rows" />}
@@ -75,9 +75,9 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
         { label: "Élèves en difficulté", value: priorities.struggling, missing: results.error ? "—" : undefined, tone: "ambre", icon: TrendingDown, detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
         { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote, missing: results.error ? "—" : notesMissing, tone: "corail", icon: AlertTriangle, detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
       ]} memory={`orientation|${scope.uid}|${scope.schoolId}|${scope.schoolYearId}`} /></section>}
-    {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} pdf={{ school, year }} /></section>}
-    {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
-    {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
+    {activeTab === "students" && <section className="grid gap-3"><h1>Élèves</h1><AdvisorStudentsContent scope={scope} pdf={{ school, year }} /></section>}
+    {activeTab === "notes" && <section className="grid gap-3"><h1>Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
+    {activeTab === "results" && <section className="grid gap-3"><h1>Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} ready={menuReady} top={<PushNotificationSettings user={user} />} families={[
       roleFamily("ecole", "Vacances, congés et années scolaires.", [
