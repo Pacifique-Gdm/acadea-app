@@ -32,6 +32,17 @@ describe("Fiche de présence du personnel", () => {
   });
 });
 
+describe("changement de jour dans la Fiche du personnel (26/12/2026)", () => {
+  it("les états d'un autre jour ne sont jamais montrés sous la date choisie ; une réponse tardive est laissée de côté", () => {
+    const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
+    expect(sheet).toContain("const fresh = overviewDay === day;");
+    expect(sheet).toContain("const presence = fresh ? overview?.presence : undefined;");
+    expect(sheet).toContain("if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day);");
+    expect(sheet.match(/\{shownState\(row\)\}/g)).toHaveLength(2);
+    expect(read("modules/biometrics/StaffManualAttendance.tsx")).toContain("disabled={busy || waiting || !chosen.length");
+  });
+});
+
 describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
   const school = { id: "ecole", name: "École", timeZone: "Africa/Kinshasa" } as unknown as School;
   const first = () => renderToStaticMarkup(createElement(StaffAttendanceSheet, { school }));

@@ -28,7 +28,10 @@ async function open(page: Page, ecran: Ecran, reponse: Reponse, width: number, h
     const body = (await response.text())
       .replace(/export (async )?function requestBiometricOverview\b/, "$1function requestBiometricOverviewServeur")
       .replace(/export (async )?function requestBiometricConnection\b/, "$1function requestBiometricConnectionServeur");
-    const answer = (value: unknown) => `async () => { await new Promise((done) => setTimeout(done, ${delai})); ${reponse === "panne" ? 'throw new TypeError("Failed to fetch");' : `return ${JSON.stringify(value)};`} }`;
+    // Un autre jour que le 24/12 répond en 3 secondes : tous absents le 23, panne le 22.
+    const answer = (value: unknown) => `async (demande) => { const jour = demande?.withStates ? demande.date : "2026-12-24"; await new Promise((done) => setTimeout(done, jour === "2026-12-24" ? ${delai} : 3000));
+      if (jour === "2026-12-22") throw new TypeError("Failed to fetch");
+      if (jour === "2026-12-23") { const autre = ${JSON.stringify(value)}; autre.presence.states.forEach((etat) => { etat.state = "absent"; }); return autre; } ${reponse === "panne" ? 'throw new TypeError("Failed to fetch");' : `return ${JSON.stringify(value)};`} }`;
     await route.fulfill({ response, body: `${body}\nexport const requestBiometricConnection = ${answer(connection)}; export const requestBiometricOverview = ${answer(overview)};` });
   });
   // Tout ce qui paraît, même un instant, est noté.
@@ -161,5 +164,42 @@ for (const [width, height] of SIZES) {
     await expect(page.locator("[data-presence-manuelle-eleve]")).toHaveCount(4);
     await shot(page, `eleves-manuelle-${width}-2-lue`);
     expect(during, "les champs ne changent pas de taille").toEqual(await heights());
+  });
+  // 26/12/2026 (Pacifique) : jamais les états d'un jour sous la date d'un autre ; les noms restent.
+  test(`personnel, changement de jour, ${width}`, async ({ page }) => {
+    await open(page, "personnel", "connectee", width, height, 200);
+    const sheet = page.locator("[data-staff-attendance-sheet]"), day = page.getByLabel("Jour", { exact: true });
+    const states = (text: string) => sheet.getByText(text, { exact: true }).filter({ visible: true });
+    await expect(states("Pas encore arrivé")).toHaveCount(128, { timeout: 60_000 });
+    await day.fill("2026-12-23");
+    await expect(states("Chargement…")).toHaveCount(128);
+    await expect(states("Pas encore arrivé")).toHaveCount(0);
+    await expect(states("Enseignant Fictif 1")).toHaveCount(1);
+    await expect(page.locator("[data-pdf-du-jour]")).toBeDisabled();
+    await expect(page.locator("[data-sheet-totals]")).toContainText("…");
+    await shot(page, `personnel-jour-${width}-1-lecture`);
+    await expect(states("Absent")).toHaveCount(128, { timeout: 10_000 });
+    await expect(states("Chargement…")).toHaveCount(0);
+    await shot(page, `personnel-jour-${width}-2-lu`);
+    // Panne : ni les états de l'autre jour, ni une attente sans fin.
+    await day.fill("2026-12-22");
+    await expect(page.getByText(/La fiche de présence n'a pas pu être chargée/)).toBeVisible({ timeout: 10_000 });
+    for (const text of ["Absent", "Pas encore arrivé", "Chargement…"]) await expect(states(text)).toHaveCount(0);
+    await expect(states("Enseignant Fictif 1")).toHaveCount(1);
+    await shot(page, `personnel-jour-${width}-3-panne`);
+    // Retour rapide au 24 : la réponse tardive du 23 est laissée de côté.
+    await day.fill("2026-12-23");
+    await day.fill("2026-12-24");
+    await expect(states("Pas encore arrivé")).toHaveCount(128, { timeout: 2500 });
+    await page.waitForTimeout(3500);
+    await expect(states("Pas encore arrivé")).toHaveCount(128);
+    await expect(states("Absent")).toHaveCount(0);
+    // Présence manuelle : même attente, « Enregistrer » bloqué tant que le jour n'est pas lu.
+    await page.getByRole("button", { name: "Présence manuelle" }).click();
+    await page.getByLabel("Jour concerné").fill("2026-12-23");
+    await expect(page.locator("[data-staff-manual]").getByText("Chargement…")).toBeVisible();
+    await expect(page.locator("[data-staff-manual]").getByText(/Déjà marqué/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+    await expect(page.locator("[data-staff-manual]").getByText(/Déjà marqué : Absent/)).toHaveCount(128, { timeout: 10_000 });
   });
 }
