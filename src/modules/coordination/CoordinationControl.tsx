@@ -231,7 +231,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       <label className={SCOPE_FILTER_LABEL}><span className="font-bold">Année scolaire</span><select className={SCOPE_FILTER_SELECT} aria-label="Année scolaire" data-reserve="0000-0000 (année active)" value={page.selectedYearId} onChange={(event) => page.setSelectedYearId(event.target.value)}><option value={COORDINATION_ACTIVE_YEAR}>{coordinationActiveYearLabel(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId))}</option>{coordinationYearChoices(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select></label>
       </ButtonBar>
     </div>
-    <SectionTitle title="Contrôle" subtitle="Frais, paiements, historique et soldes (lecture seule)." compactSubtitle />
+    <SectionTitle title="Contrôle" subtitle="Frais, paiements, historique et soldes (lecture seule)." />
     {/* Téléphone (décision de Pacifique, 24/12/2026) : les 5 filtres et les boutons sont dans la barre commune, sur une ligne. Rien ne change à partir de 640 px. */}
     <div data-barre-haut className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(9.75rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
       <ButtonBar phoneOnly className="col-span-full" data-control-buttons>

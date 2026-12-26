@@ -53,7 +53,7 @@ export function SidePopover({ title, onClose, children }: { title: string; onClo
     <div className="fixed inset-0 z-40 bg-black/20 sm:hidden" aria-hidden onClick={onClose} />
     <div ref={box} tabIndex={-1} role="dialog" aria-label={title}
       className="fixed inset-x-0 bottom-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-2xl border border-slate-300 bg-white p-4 text-sm shadow-lg outline-none sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-1 sm:w-80 sm:max-h-none sm:rounded-xl">
-      <p className="mb-2 font-semibold">{title}</p>
+      <h2 className="titre-fenetre mb-2">{title}</h2>
       {children}
     </div>
   </>;

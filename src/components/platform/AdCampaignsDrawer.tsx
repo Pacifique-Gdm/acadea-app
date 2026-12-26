@@ -349,7 +349,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "list" && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-h-16 min-w-0 items-center sm:min-h-10">{loading ? <LoadingSkeleton label="Chargement des campagnes…" shape="line" /> : <p className="text-sm text-slate-500">{`${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>}</div>
+            <div className="flex min-h-16 min-w-0 items-center sm:min-h-10">{loading ? <LoadingSkeleton label="Chargement des campagnes…" shape="line" /> : <p className="note-titre">{`${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>}</div>
             <button type="button" className="primary-button" onClick={openNew} disabled={busy}>Nouvelle campagne</button>
           </div>
 
@@ -370,7 +370,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             return (
               <article key={campaign.id} className="grid gap-2 rounded border border-slate-200 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="min-w-0 break-words font-bold text-ink">{campaign.brand || "Sans nom"}</h3>
+                  <h3 className="min-w-0">{campaign.brand || "Sans nom"}</h3>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${phaseTone[phase]}`}>{AD_PHASE_LABELS[phase]}</span>
                 </div>
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -510,8 +510,8 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "stats" && statsCampaign && (
         <div className="grid gap-3">
           <div>
-            <h3 className="font-bold text-ink">{statsCampaign.brand}</h3>
-            <p className="text-xs text-slate-500">Du {formatAdDay(statsCampaign.startDate)} au {formatAdDay(statsCampaign.endDate)} · chiffres arrêtés à la veille (envoi groupé une fois par jour)</p>
+            <h3>{statsCampaign.brand}</h3>
+            <p className="note-titre">Du {formatAdDay(statsCampaign.startDate)} au {formatAdDay(statsCampaign.endDate)} · chiffres arrêtés à la veille (envoi groupé une fois par jour)</p>
           </div>
           {!stats ? <LoadingSkeleton label="Chargement des statistiques…" shape="cards" count={3} /> : (
             <>
@@ -529,7 +529,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                 ))}
               </div>
               <div className="rounded border border-slate-200 p-3">
-                <p className="mb-2 text-sm font-bold text-ink">Par jour</p>
+                <h3 className="mb-2">Par jour</h3>
                 {stats.byDay.length === 0 ? <p className="text-sm text-slate-500">Aucun chiffre reçu pour le moment.</p> : (
                   <div className="grid gap-1">
                     {stats.byDay.map((entry) => {
@@ -547,19 +547,19 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
               </div>
               <div className="grid gap-3">
                 <div className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
-                  <p className="font-bold text-ink">Par appareil</p>
+                  <h3>Par appareil</h3>
                   <p className="flex justify-between"><span>Ordinateur</span><b>{percent(stats.byDevice.desktop.views, stats.views)}</b></p>
                   <p className="flex justify-between"><span>Téléphone</span><b>{percent(stats.byDevice.phone.views, stats.views)}</b></p>
                 </div>
                 <div className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
-                  <p className="font-bold text-ink">Par rôle (toutes écoles réunies)</p>
+                  <h3>Par rôle (toutes écoles réunies)</h3>
                   {stats.byRole.map((entry) => (
                     <p key={entry.role} className="flex justify-between"><span>{AD_AUDIENCE_ROLE_LABELS[entry.role]}</span><b>{percent(entry.views, stats.views)}</b></p>
                   ))}
                 </div>
               </div>
               <div className="rounded border border-slate-200 p-3">
-                <p className="mb-2 text-sm font-bold text-ink">Écoles où la bannière est la plus vue</p>
+                <h3 className="mb-2">Écoles où la bannière est la plus vue</h3>
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-xs uppercase text-slate-500"><th className="py-1">École</th><th className="py-1 text-right">Affichages</th><th className="py-1 text-right">Clics</th></tr></thead>
                   <tbody>

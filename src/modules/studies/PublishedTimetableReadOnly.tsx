@@ -97,7 +97,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   }, [value, view?.rows.length, showGrid, footerNode, link]);
 
   return <section className="grid gap-4" aria-label="Horaire publié">
-    <div><h2 className="text-xl font-bold text-ink">Horaire publié</h2><p className="text-sm text-slate-600">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
+    <div><h2>Horaire publié</h2><p className="note-titre">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
     <ErrorNotice error={error} onRetry={errorRetry.retry} load="L'horaire publié n'a pas pu être chargé" />
     {loading ? <LoadingSkeleton label="Chargement de l’horaire publié…" shape="rows" /> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm"><strong>Version {value.version}</strong> · publiée</div>

@@ -53,7 +53,7 @@ export function BillingControlsDrawer({
   return (
     <div className="grid gap-4">
       <div className="rounded border border-slate-200 bg-slate-50 p-4">
-        <p className="text-sm font-semibold text-slate-600">État actuel</p>
+        <h3>État actuel</h3>
         <p className={`mt-1 text-lg font-bold ${controls.valvesUploadsEnabled ? "text-emerald-700" : "text-red-700"}`}>
           {controls.valvesUploadsEnabled ? "Autorisé" : "Suspendu"}
         </p>

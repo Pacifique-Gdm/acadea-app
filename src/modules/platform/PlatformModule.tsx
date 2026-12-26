@@ -1463,8 +1463,8 @@ export function PlatformModule({
                 <BackLevel open={!replacingTerminal} close={askCloseTerminalForm} />
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
-                    <p className="text-sm text-slate-500">Le terminal sera rattaché uniquement à cette école.</p>
+                    <h3>{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
+                    <p className="note-titre">Le terminal sera rattaché uniquement à cette école.</p>
                   </div>
                   {!replacingTerminal && <button onClick={askCloseTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
                     <X className="h-4 w-4" />
@@ -1722,7 +1722,7 @@ export function PlatformModule({
             <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-slate-50 p-4">
               <SchoolLogo school={drawerSchool} />
               <div className="min-w-0 flex-1">
-                <h2 className="break-words text-lg font-bold text-ink">{drawerSchool.name}</h2>
+                <h2>{drawerSchool.name}</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <StatusBadge status={drawerSchool.status} />
                 </div>
@@ -1787,12 +1787,12 @@ export function PlatformModule({
                       <span className="rounded bg-violet-50 p-2 text-violet-700"><Sparkles className="h-5 w-5" /></span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 id="school-ai-assistant-title" className="font-bold text-ink">Assistant IA</h3>
+                          <h3 id="school-ai-assistant-title">Assistant IA</h3>
                           <span className={`rounded-full px-3 py-1 text-xs font-bold ${isSchoolAiAssistantEnabled(drawerSchool) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                             {isSchoolAiAssistantEnabled(drawerSchool) ? "Activé" : "Désactivé"}
                           </span>
                         </div>
-                        <p className="mt-1 text-sm text-slate-600">Lorsque cette option est désactivée, les utilisateurs du module Secrétaire ne peuvent pas utiliser l’Assistant IA et aucun crédit OpenAI n’est consommé.</p>
+                        <p className="note-titre">Lorsque cette option est désactivée, les utilisateurs du module Secrétaire ne peuvent pas utiliser l’Assistant IA et aucun crédit OpenAI n’est consommé.</p>
                       </div>
                   </div>
                   <button type="button" className={`${isSchoolAiAssistantEnabled(drawerSchool) ? "secondary-button" : "primary-button"} w-full justify-center disabled:cursor-wait disabled:opacity-50`} disabled={aiAssistantSaving} onClick={() => openSchoolAiAssistantConfirmation(drawerSchool, !isSchoolAiAssistantEnabled(drawerSchool))}>
@@ -1839,8 +1839,8 @@ export function PlatformModule({
                   <ErrorNotice error={aiAssistantError} />
                 </section>
                 <div className="rounded bg-slate-50 p-4">
-                  <p className="text-sm font-semibold text-ink">Effectif des élèves par classe</p>
-                  <p className="mt-1 text-xs text-slate-500">Répartition des élèves inscrits dans les différentes classes de l'établissement.</p>
+                  <h3>Effectif des élèves par classe</h3>
+                  <p className="note-titre">Répartition des élèves inscrits dans les différentes classes de l'établissement.</p>
                   <div className="mt-4 grid gap-3">
                     {drawerClassEnrollment.length === 0 && (
                       <p className="rounded border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
@@ -1994,15 +1994,15 @@ export function PlatformModule({
           <div className="grid min-w-0 gap-4">
             <div className="rounded border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-500">École</p>
-              <h2 className="mt-1 break-words text-lg font-bold text-ink">{biometricSchool.name}</h2>
-              <p className="mt-2 text-sm text-slate-500">Acadéa enregistre et rattache les terminaux compatibles. Aucun secret matériel n'est stocké dans cette interface.</p>
+              <h2 className="mt-1">{biometricSchool.name}</h2>
+              <p className="note-titre">Acadéa enregistre et rattache les terminaux compatibles. Aucun secret matériel n'est stocké dans cette interface.</p>
             </div>
             {terminalMessage && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{terminalMessage}</p>}
             <ErrorNotice error={terminalError} onRetry={() => void saveTerminal()} />
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-bold text-ink">Terminaux liés</p>
-                <p className="text-sm text-slate-500">{countLabel(biometricSchoolTerminals.length, "terminal enregistré", "terminaux enregistrés")}</p>
+                <h3>Terminaux liés</h3>
+                <p className="note-titre">{countLabel(biometricSchoolTerminals.length, "terminal enregistré", "terminaux enregistrés")}</p>
               </div>
               <button onClick={openCreateTerminalForm} className="primary-button justify-center" type="button">
                 <Plus className="h-4 w-4" /> Ajouter un terminal
@@ -2022,7 +2022,7 @@ export function PlatformModule({
                     <div className="grid min-w-0 gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="break-words font-bold text-ink">{terminal.name}</h3>
+                          <h3>{terminal.name}</h3>
                           <BiometricTerminalStatusBadge status={terminal.status} />
                         </div>
                         <p className="mt-1 break-words text-sm font-semibold text-slate-500">{terminal.brand} · {terminal.model}</p>
@@ -2263,8 +2263,8 @@ export function PlatformModule({
           <section ref={adminModalRef} className="max-h-[calc(100vh-2rem)] w-full max-w-lg min-w-0 overflow-y-auto rounded border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-ink">{editingAdminId ? "Modifier administrateur" : "Ajouter administrateur"}</h2>
-                <p className="text-sm text-slate-500">{selectedSchool?.name}</p>
+                <h2 className="titre-fenetre">{editingAdminId ? "Modifier administrateur" : "Ajouter administrateur"}</h2>
+                <p className="note-titre">{selectedSchool?.name}</p>
               </div>
               <button onClick={askCloseAdminModal} className="rounded bg-slate-100 p-2">
                 <X className="h-4 w-4" />

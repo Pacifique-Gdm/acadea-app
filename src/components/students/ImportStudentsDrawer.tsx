@@ -145,7 +145,7 @@ function Step({ number, title, children }: { number: number; title: string; chil
   return (
     <section className="grid min-w-0 grid-cols-[32px_minmax(0,1fr)] gap-3 rounded border border-slate-200 bg-white p-3">
       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-sm font-bold text-white" aria-hidden="true">{number}</span>
-      <div className="grid min-w-0 gap-2"><h3 className="font-bold text-ink">{title}</h3>{children}</div>
+      <div className="grid min-w-0 gap-2"><h3>{title}</h3>{children}</div>
     </section>
   );
 }
@@ -156,7 +156,7 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
 }) {
   return (
     <>
-      <p className="text-sm text-slate-600">Remplissez le modèle Excel Acadéa, puis choisissez-le : rien n'est enregistré avant que vous ayez vu l'aperçu.</p>
+      <p className="note-titre">Remplissez le modèle Excel Acadéa, puis choisissez-le : rien n'est enregistré avant que vous ayez vu l'aperçu.</p>
       <Step number={1} title="Télécharger le modèle">
         <button type="button" className="secondary-button w-full justify-center sm:w-auto" onClick={onTemplate} disabled={busy}>Télécharger le modèle Excel</button>
         <p className="text-[13px] text-slate-600">Modèle Excel Acadéa · il contient la liste des classes de votre école.</p>
@@ -190,7 +190,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
   const total = analysis.ready + analysis.toPlace;
   return (
     <>
-      <p className="text-[13px] text-slate-600">{fileName} · {analysis.rows.length} {plural(analysis.rows.length, "ligne", "lignes")} · rien n'est encore enregistré</p>
+      <p className="note-titre">{fileName} · {analysis.rows.length} {plural(analysis.rows.length, "ligne", "lignes")} · rien n'est encore enregistré</p>
       {analysis.phoneColumnIgnored && <p className="rounded border border-amber-200 bg-amber-50 p-2 text-[13px] font-semibold text-amber-900" data-phone-ignored>{PHONE_IGNORED_MESSAGE}</p>}
       {analysis.exampleRowIgnored && <p className="rounded border border-slate-200 bg-slate-50 p-2 text-[13px] font-semibold text-slate-700" data-example-ignored>{EXAMPLE_IGNORED_MESSAGE}</p>}
       <div className="grid grid-cols-3 gap-2" data-import-counters>
@@ -199,8 +199,8 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
         <Counter value={analysis.refused} label="à corriger" tone="border-red-200 bg-red-50 text-red-800" />
       </div>
       <section className="min-w-0 rounded border border-slate-200 bg-white p-3">
-        <h3 className="font-bold text-ink">Ligne par ligne</h3>
-        <p className="mb-2 text-[13px] text-slate-600">Lignes à corriger : corrigez-les dans le fichier puis réimportez-les. Une ligne « à placer » est créée sans classe. Matricule : donné à l'enregistrement.</p>
+        <h3>Ligne par ligne</h3>
+        <p className="note-titre mb-2">Lignes à corriger : corrigez-les dans le fichier puis réimportez-les. Une ligne « à placer » est créée sans classe. Matricule : donné à l'enregistrement.</p>
         {/* Téléphone : une carte par ligne ; ordinateur : tableau. */}
         <ul className="grid min-w-0 gap-2 md:hidden" data-import-cards>
           {analysis.rows.map((row) => (
@@ -253,15 +253,15 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
   const when = `le ${at.toLocaleDateString("fr-FR")} à\u00a0${at.getHours()}\u00a0h\u00a0${String(at.getMinutes()).padStart(2, "0")}`;
   return (
     <>
-      <p className="text-[13px] text-slate-600">{report.fileName} · {when} · par {userName}</p>
+      <p className="note-titre">{report.fileName} · {when} · par {userName}</p>
       <div className="grid grid-cols-2 gap-2">
         <Counter value={report.created.length} label={plural(report.created.length, "élève créé", "élèves créés")} tone="border-green-200 bg-green-50 text-green-800" />
         <Counter value={report.refused.length} label={plural(report.refused.length, "ligne refusée", "lignes refusées")} tone="border-red-200 bg-red-50 text-red-800" />
       </div>
       {report.created.length > 0 && <section className="min-w-0 rounded border border-slate-200 bg-white p-3" data-import-created>
-        <h3 className="font-bold text-ink">Créés</h3>
+        <h3>Créés</h3>
         {/* Petit lot n° 2 (22/12/2026) : espaces insécables entre les guillemets et les mots, et avant « : » (jamais un guillemet seul à 320 px). */}
-        <p className="mb-2 text-[13px] text-slate-600">Matricules donnés automatiquement.{toPlace > 0 && <>{" Les élèves «\u00a0à placer\u00a0» attendent leur classe dans «\u00a0Élèves à\u00a0placer\u00a0»\u00a0: ils ne doivent aucun frais tant qu'ils ne sont pas placés."}</>}</p>
+        <p className="note-titre mb-2">Matricules donnés automatiquement.{toPlace > 0 && <>{" Les élèves «\u00a0à placer\u00a0» attendent leur classe dans «\u00a0Élèves à\u00a0placer\u00a0»\u00a0: ils ne doivent aucun frais tant qu'ils ne sont pas placés."}</>}</p>
         <ul className="grid min-w-0 gap-1">
           {report.created.map(({ student }) => (
             <li key={student.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-100 pt-1 text-sm">
@@ -275,8 +275,8 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
         {toPlace > 0 && onOpenToPlace && <button type="button" className="primary-button mt-3 w-full justify-center whitespace-normal text-center" onClick={onOpenToPlace}>{`Ouvrir «\u00a0Élèves\u00a0à\u00a0placer\u00a0»\u00a0(${toPlace})`}</button>}
       </section>}
       {report.refused.length > 0 && <section className="min-w-0 rounded border border-red-200 bg-white p-3" data-import-refused>
-        <h3 className="font-bold text-red-800">Refusées</h3>
-        <p className="mb-2 text-[13px] text-slate-600">Rien n'a été créé pour ces lignes.</p>
+        <h3>Refusées</h3>
+        <p className="note-titre mb-2">Rien n'a été créé pour ces lignes.</p>
         <ul className="grid min-w-0 gap-1">
           {report.refused.map((row) => <li key={row.line} className="min-w-0 break-words border-t border-slate-100 pt-1 text-sm"><span className="font-semibold">Ligne {row.line} · {importRowFullName(row) || "sans nom"}</span> <span className="text-red-800">{frenchNbsp(row.message)}</span></li>)}
         </ul>

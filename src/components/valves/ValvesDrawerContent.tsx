@@ -594,7 +594,7 @@ export function ValvesDrawerContent({
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="break-words font-bold text-ink">{publication.title}</h3>
+                  <h3>{publication.title}</h3>
                   <span className="rounded bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase text-blue-700">{valveKindLabels[publication.kind]}</span>
                   {canManage && (
                     <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase text-slate-500">
@@ -633,7 +633,7 @@ export function ValvesDrawerContent({
           <div className="w-full max-w-md rounded bg-white p-5 shadow-xl">
             <div className="grid gap-4">
               <div>
-                <h2 id="valve-delete-title" className="break-words text-lg font-bold text-ink">Supprimer la publication</h2>
+                <h2 id="valve-delete-title" className="titre-fenetre">Supprimer la publication</h2>
                 <p className="mt-2 break-words text-sm text-slate-600">
                   Cette action supprimera la publication {deleteTarget.title}. Pour confirmer, saisissez exactement : SUPPRIMER LA PUBLICATION
                 </p>

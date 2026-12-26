@@ -8,7 +8,7 @@ export function AccessDenied({ onLogout, title = "Accès refusé", message = "Vo
       <EnvironmentBanner />
       <section className="w-full max-w-md rounded border border-slate-200 bg-white p-6 text-center shadow-sm">
         <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-red-600" />
-        <h1 className="text-2xl font-bold text-ink">{title}</h1>
+        <h1>{title}</h1>
         <Notice tone="error" role="alert" className="mt-2">{message}</Notice>
         <button onClick={onLogout} className="primary-button mt-5">
           <LogOut className="h-4 w-4" /> Retour à la connexion

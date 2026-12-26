@@ -50,7 +50,7 @@ function ResourceCard({ resource, audience }: { resource: LibraryResource; audie
     <div className="flex min-w-0 items-start gap-3">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-700"><BookOpen className="h-5 w-5" aria-hidden="true" /></div>
       <div className="min-w-0 flex-1">
-        <h4 className="break-words font-bold text-ink dark:text-slate-100">{resource.name}</h4>
+        <h4>{resource.name}</h4>
         <p className="mt-1 break-words text-xs font-semibold text-slate-600 dark:text-slate-300">{resource.provider ?? resource.name}</p>
         <p data-sans-nom className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{libraryDescription(resource, audience)}</p>
       </div>
@@ -79,7 +79,7 @@ function CategorySections({ resources, audience }: { resources: LibraryResource[
   return categories.map((category) => {
     const Icon = category === "Apprendre l'anglais" ? Languages : category === "Apprendre l'informatique" ? Laptop : BookOpen;
     return <section key={category} className="grid min-w-0 gap-3 border-t border-slate-200 pt-5 dark:border-slate-700" aria-label={category}>
-      <h4 className="flex min-w-0 items-center gap-2 break-words text-base font-bold text-ink dark:text-slate-100">
+      <h4 className="flex min-w-0 items-center gap-2">
         <Icon className="h-5 w-5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />{category}
       </h4>
       <div className="grid min-w-0 grid-cols-1 gap-3">{resources.filter((resource) => resource.category === category).map((resource) => <ResourceCard key={resource.id} resource={resource} audience={audience} />)}</div>
@@ -102,7 +102,7 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
   const reset = () => { setQuery(""); setLanguage(""); setOrigin(""); setAccessType(""); setCategory(""); setResourceType(""); };
 
   return <AdminDrawer title="Bibliothèque" closeLabel="Fermer la bibliothèque" onClose={onClose} adaptiveTheme>
-    <p className="break-words text-sm text-slate-600 dark:text-slate-300">Ressources éducatives externes sélectionnées par Acadéa. Ces contenus sont consultés sur leurs sites respectifs ; Acadéa ne les héberge pas.</p>
+    <p className="note-titre">Ressources éducatives externes sélectionnées par Acadéa. Ces contenus sont consultés sur leurs sites respectifs ; Acadéa ne les héberge pas.</p>
     <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink dark:text-slate-100">Rechercher une ressource
       <input className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, catégorie, langue…" />
     </label>
@@ -140,11 +140,11 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
     <p className="text-xs text-slate-500 dark:text-slate-300" role="status">{resources.length} ressource{resources.length > 1 ? "s" : ""}</p>
     {resources.length === 0 && <p className="rounded border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">Aucune ressource ne correspond à vos critères.</p>}
     {official.length > 0 && <section className="grid min-w-0 gap-3" aria-label="Ressources officielles de la RDC">
-      <h3 className="break-words text-base font-bold text-ink dark:text-slate-100">Ressources officielles de la RDC</h3>
+      <h3>Ressources officielles de la RDC</h3>
       <CategorySections resources={official} audience={audience} />
     </section>}
     {complementary.length > 0 && <section className="grid min-w-0 gap-3" aria-label="Ressources éducatives complémentaires">
-      <h3 className="break-words text-base font-bold text-ink dark:text-slate-100">Ressources éducatives complémentaires</h3>
+      <h3>Ressources éducatives complémentaires</h3>
       <CategorySections resources={complementary} audience={audience} />
     </section>}
   </AdminDrawer>;

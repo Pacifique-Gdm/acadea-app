@@ -98,7 +98,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
             <Metric label="Solde" value={money(totals.remaining)} />
           </div>
           {summaries.length > 1 && <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
-            <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
+            <h3 className="mb-3">Progression par type de frais</h3>
             <div className="grid gap-3">
               {summaries.map((summary) => {
                 // Frais entièrement pris en charge : rien à payer, donc barre pleine, comme la grande bande.
@@ -122,7 +122,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
           </div>}
         </>}
         <div className="mt-4 grid gap-2">
-          <p className="text-sm font-semibold text-ink">Historique des paiements</p>
+          <h3>Historique des paiements</h3>
           {sorted.length === 0 && (loading ? <PaymentListSkeleton /> : <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>)}
           {sorted.map((payment) => {
             const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);

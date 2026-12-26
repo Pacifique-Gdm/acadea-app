@@ -30,8 +30,8 @@ export function PrefectPaymentsSection({ uid, schoolId, schoolYearId }: { uid: s
 
   return <section aria-label="Situation des paiements" className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
     <div>
-      <h2 className="text-base font-bold text-ink">Situation des paiements</h2>
-      {payments && payments.overall.settledRate !== null && <p className="text-sm text-slate-600">{payments.overall.settledRate} % des élèves soldés dans mes sections</p>}
+      <h2>Situation des paiements</h2>
+      {payments && payments.overall.settledRate !== null && <p className="note-titre">{payments.overall.settledRate} % des élèves soldés dans mes sections</p>}
     </div>
     <ErrorNotice error={error} fallback="Situation des paiements indisponible." onRetry={() => setRetry((value) => value + 1)} load="La situation des paiements n'a pas pu être chargée" />
     {!payments && loading && <LoadingSkeleton label="Chargement de la situation des paiements…" shape="rows" />}

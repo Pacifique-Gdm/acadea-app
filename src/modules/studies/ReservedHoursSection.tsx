@@ -19,8 +19,8 @@ export function ReservedHoursSection({ user, school, year, data, refreshToken, o
   // 17/12/2026 : « Modifié par [nom, fonction], le [date] » : dernière heure réservée changée parmi celles que ce compte voit.
   const lastChange = hourBlocks.blocks.filter((item) => item.updatedBy && item.updatedAt).sort((left, right) => (right.updatedAt ?? "").localeCompare(left.updatedAt ?? ""))[0];
   return <div className="mb-4 grid min-w-0 gap-2 rounded border border-slate-200 bg-white p-3 text-left">
-    <h2 className="font-bold">Heures réservées</h2>
-    <p className="text-sm text-slate-600">Heures fixes de chaque semaine, sans cours : la récréation.</p>
+    <h2>Heures réservées</h2>
+    <p className="note-titre">Heures fixes de chaque semaine, sans cours : la récréation.</p>
     {hourBlocks.error && <p role="alert" className="text-sm text-red-700">{hourBlocks.error}</p>}
     <button type="button" className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!hourBlocks.ready} onClick={() => setOpen(true)}><ButtonLoading busy={!(hourBlocks.ready || hourBlocks.error)} label="Chargement des heures réservées…" shortLabel="Chargement…">{`Heures réservées${hourBlocks.blocks.length ? ` (${hourBlocks.blocks.length})` : ""}`}</ButtonLoading></button>
     {lastChange?.updatedBy && <ModifiedBy userId={lastChange.updatedBy} schoolId={school.id} at={lastChange.updatedAt} />}

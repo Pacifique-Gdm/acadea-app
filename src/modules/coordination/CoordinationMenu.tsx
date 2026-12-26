@@ -247,26 +247,26 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
       ? <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>
       : <LoadingSkeleton label="Vérification des données et devises historiques en cours…" shape="rows" count={3} />;
     if ((drawer === "fees" || drawer === "finance") && hasUnknownFinancialCurrency) return <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>;
-    if (drawer === "fees") return <>{feeGroups.map((group) => <section key={group.currency} className="grid gap-2 rounded border border-slate-200 p-3"><h3 className="font-bold text-ink">Types de frais — {group.currency}</h3><ReadTable headers={["Type", "Officiel", "Réductions", "Net exigible", "Payé", "Solde", "%"]} rows={group.feeProgressRows.map((item) => [item.name, formatCurrencyMoney(item.official ?? item.expected, group.currency), formatCurrencyMoney(item.reduction ?? 0, group.currency), formatCurrencyMoney(item.expected, group.currency), formatCurrencyMoney(item.paid, group.currency), formatCurrencyMoney(item.remaining, group.currency), formatPercentFr(item.rate)])} /></section>)}</>;
+    if (drawer === "fees") return <>{feeGroups.map((group) => <section key={group.currency} className="grid gap-2 rounded border border-slate-200 p-3"><h3>Types de frais — {group.currency}</h3><ReadTable headers={["Type", "Officiel", "Réductions", "Net exigible", "Payé", "Solde", "%"]} rows={group.feeProgressRows.map((item) => [item.name, formatCurrencyMoney(item.official ?? item.expected, group.currency), formatCurrencyMoney(item.reduction ?? 0, group.currency), formatCurrencyMoney(item.expected, group.currency), formatCurrencyMoney(item.paid, group.currency), formatCurrencyMoney(item.remaining, group.currency), formatPercentFr(item.rate)])} /></section>)}</>;
     if (drawer === "finance") return <>
       <ErrorNotice error={financialDateError} />
       {financialGroups.map((group) => <section key={group.currency} className="grid gap-3 rounded border border-slate-200 p-3">
-        <h3 className="font-bold text-ink">Synthèse financière — {group.currency}</h3>
+        <h3>Synthèse financière — {group.currency}</h3>
         <ReadTable headers={["Indicateur", "Montant"]} rows={[["Officiel", formatCurrencyMoney(group.official, group.currency)], ["Réductions", formatCurrencyMoney(group.reduction, group.currency)], ["Net exigible", withFormer(group.expected, group)], ["Frais encaissés", withFormer(group.paid, group)], ["Dépenses", formatCurrencyMoney(group.expenses, group.currency)], ["Reste à payer", formatCurrencyMoney(group.remaining, group.currency)], ...(group.overpaid > 0 ? [["Trop-perçu des élèves", formatCurrencyMoney(group.overpaid, group.currency)]] : []), ["Recouvrement", formatPercentFr(group.recoveryRate)]]} />
         <p className="text-sm font-semibold">Autres entrées de caisse : {formatCurrencyMoney(group.cashInflows, group.currency)}</p>
-        <h4 className="font-semibold text-ink">Autres entrées de caisse — {group.currency}</h4>
+        <h4>Autres entrées de caisse — {group.currency}</h4>
         <ReadTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant"]} rows={group.cashInflowRows.map((item) => [schoolName(item.schoolId), historyDay(item.entryDate), cashInflowNatureLabel(item), item.source, item.description, formatCurrencyMoney(item.amount, group.currency)])} />
-        <h4 className="font-semibold text-ink">Paiements — {group.currency}</h4>
+        <h4>Paiements — {group.currency}</h4>
         <ReadTable headers={["École", "Date", "Montant"]} rows={group.payments.map((item) => [schoolName(item.schoolId), historyDay(item.paidAt), formatCurrencyMoney(item.amount, group.currency)])} />
-        <h4 className="font-semibold text-ink">Dépenses — {group.currency}</h4>
+        <h4>Dépenses — {group.currency}</h4>
         <ReadTable headers={["École", "Date", "Montant"]} rows={group.expenseRows.map((item) => [schoolName(item.schoolId), historyDay(item.spentAt), formatCurrencyMoney(item.amount, group.currency)])} />
       </section>)}
       {(["USD", "CDF"] as const).filter((currency) => arrearsPayments.some((payment) => payment.currency === currency)).map((currency) => <section key={`arrears-${currency}`} className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
-        <h3 className="font-bold text-ink">Arriérés encaissés — {currency} (hors recouvrement courant)</h3>
+        <h3>Arriérés encaissés — {currency} (hors recouvrement courant)</h3>
         <ReadTable headers={["École", "Date", "Année d'origine", "Frais", "Montant"]} rows={arrearsPayments.filter((payment) => payment.currency === currency).map((payment) => [schoolName(payment.schoolId), historyDay(payment.paidAt), payment.debtSchoolYearName ?? payment.schoolYearId, payment.feeName ?? payment.feeTypeId, formatCurrencyMoney(payment.amount, currency)])} />
       </section>)}
       {(["USD", "CDF"] as const).filter((currency) => formerStudentPayments.some((payment) => payment.currency === currency)).map((currency) => <section key={`former-${currency}`} data-testid="coordination-former-student-payments" className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
-        <h3 className="font-bold text-ink">Paiements anciens élèves — {currency}</h3>
+        <h3>Paiements anciens élèves — {currency}</h3>
         <ReadTable headers={["École", "Date", "Année d'origine", "Frais", "Montant"]} rows={formerStudentPayments.filter((payment) => payment.currency === currency).map((payment) => [schoolName(payment.schoolId), historyDay(payment.paidAt), payment.debtSchoolYearName ?? payment.schoolYearId, payment.feeName ?? payment.feeTypeId, formatCurrencyMoney(payment.amount, currency)])} />
       </section>)}
     </>;
@@ -277,7 +277,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
       <ReadTable headers={["Date", "École", "Action", "Acteur"]} rows={logs.map((item) => [formatActivityDateTime(item.createdAt), schoolName(item.schoolId), auditActionLabel(item), auditActorName(item, historyPeople, "—")])} />
       {/* Lot « 3 étapes » : justifications de la répartition, seulement pour une école supervisée (le serveur le vérifie). */}
       <section aria-label="Justifications de la répartition des frais" className="mt-3 grid gap-1 rounded border p-3" data-coordination-justifications>
-        <h3 className="text-sm font-semibold">Répartition des frais : justifications des écritures</h3>
+        <h3>Répartition des frais : justifications des écritures</h3>
         {drawerSchoolId ? <AllocationJustifications key={drawerSchoolId} refreshToken={refreshToken} load={async () => parseJustifications(await allocationRequest<unknown>("get-justifications", { schoolId: drawerSchoolId }))} />
           : <p className="text-left text-sm">Choisissez une école pour voir les justifications de sa répartition des frais.</p>}
       </section>
@@ -331,7 +331,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   ]}>
     {drawer && <AdminDrawer width={drawer === "settings" ? "default" : "wide"} title={items.find(([id]) => id === drawer)?.[1] ?? "Coordination"} closeLabel="Fermer" toolbar={drawerToolbar()} footer={drawerFooter()} onClose={() => { if (yearLock.current) return; setDrawer(null); setYearConfirmation(null); setSelectedPersonnel(undefined); setTransferOpen(false); }}>{drawer !== "templates" && <><ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les données de cette rubrique n'ont pas pu être chargées" /><ErrorNotice error={error} />{loading && <LoadingSkeleton label="Chargement de la rubrique…" shape="rows" count={3} />}</>}{drawerContent()}</AdminDrawer>}
     {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[yearConfirmation.action])} onClick={() => void mutateYears(yearConfirmation.action)}><ButtonLoading busy={yearBusy} label="Mise à jour des années scolaires…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>}>
-      <p className="text-sm text-slate-600">Cette opération concerne toutes les écoles du périmètre de la Coordination, indépendamment du filtre d’affichage. Les données historiques sont conservées.</p>
+      <p className="note-titre">Cette opération concerne toutes les écoles du périmètre de la Coordination, indépendamment du filtre d’affichage. Les données historiques sont conservées.</p>
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les données de cette rubrique n'ont pas pu être chargées" /><ErrorNotice error={error} />
       <label className="grid gap-2 text-sm font-semibold">Saisissez exactement «&nbsp;{YEAR_CONFIRMATIONS[yearConfirmation.action]}&nbsp;»<input className="input w-full min-w-0" autoComplete="off" spellCheck={false} disabled={yearBusy} value={yearConfirmation.value} onChange={(event) => setYearConfirmation({ ...yearConfirmation, value: event.target.value })} /></label>
     </AdminDrawer>}

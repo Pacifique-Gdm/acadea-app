@@ -143,7 +143,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
         <section className="grid min-w-0 gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <UsersRound className="h-5 w-5 text-slate-500" />
-            <h3 className="font-bold text-ink">Enfants liés</h3>
+            <h3>Enfants liés</h3>
           </div>
           {selectedEntry.children.length === 0 && (
             <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-500">

@@ -54,8 +54,8 @@ export function TerminalEnrollmentPanel({ schoolId, personType, personId, matric
 
   return <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4" data-terminal-enrollment>
     <div className="min-w-0">
-      <h3 className="break-words text-base font-bold text-ink">Empreinte et carte</h3>
-      <p className="break-words text-sm text-slate-600">
+      <h3>Empreinte et carte</h3>
+      <p className="note-titre">
         Elles s’enregistrent sur le terminal, jamais dans Acadéa. {administrator ? "Numéro de l’administrateur : son matricule sans tirets." : "Le numéro est le matricule sans tirets."}
       </p>
     </div>

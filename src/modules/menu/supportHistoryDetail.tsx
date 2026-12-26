@@ -38,7 +38,7 @@ export function SupportHistoryDetail({ snapshot, ctx }: { snapshot: unknown; ctx
     <section className={detailClassName} data-testid="support-history-detail">
       {view.readable ? (
         <>
-          <h3 className="font-bold">{view.title}</h3>
+          <h3>{view.title}</h3>
           <p>{view.place}</p>
           <p>{view.reasonNature}</p>
           <p>Responsable : {view.responsible}</p>

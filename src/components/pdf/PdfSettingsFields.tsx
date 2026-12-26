@@ -13,7 +13,7 @@ export function PdfSettingsFields({ value, onChange, disabled = false }: {
     onChange(settings);
   };
   return <section className="grid gap-3 rounded-lg border bg-white p-4">
-    <h3 className="font-semibold uppercase text-slate-800">Mise en forme du PDF</h3>
+    <h3>Mise en forme du PDF</h3>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <PdfSelect label="Police" value={value.fontFamily} disabled={disabled} onChange={(next) => update("fontFamily", next as PdfGenerationSettings["fontFamily"])} options={PDF_FONT_FAMILIES.map((item) => [item, item])} />
       <PdfSelect label="Taille du texte" value={String(value.fontSize)} disabled={disabled} onChange={(next) => update("fontSize", Number(next) as PdfGenerationSettings["fontSize"])} options={PDF_FONT_SIZES.map((item) => [String(item), `${item} pt`])} />

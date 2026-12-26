@@ -275,7 +275,7 @@ export function SocialSupportCreateForm({
       )}
       {selected.length > 0 && (
         <section className="grid min-w-0 gap-2">
-          <h3 className="font-bold">3. Nature de l’avantage, pour chaque élève</h3>
+          <h3>3. Nature de l’avantage, pour chaque élève</h3>
           {plans.map((plan) => {
             const name = pupilName(plan.pupil);
             return (
@@ -312,7 +312,7 @@ export function SocialSupportCreateForm({
         </section>
       )}
       <section className="grid min-w-0 gap-2">
-        <h3 className="font-bold">4. Motif de l’avantage, pour chaque élève</h3>
+        <h3>4. Motif de l’avantage, pour chaque élève</h3>
         {selected.length > 1 && (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={sameMotif} disabled={busy}
@@ -345,7 +345,7 @@ export function SocialSupportCreateForm({
         </label>
       </section>
       <section className="grid min-w-0 gap-2">
-        <h3 className="font-bold">5. Validité et récapitulatif</h3>
+        <h3>5. Validité et récapitulatif</h3>
         <p>Année scolaire : {yearName ?? "Aucune année active"}</p>
         <p>Valable jusqu’au : Clôture de l'année active</p>
         {plans.length > 0 && checked.length > 0 && (

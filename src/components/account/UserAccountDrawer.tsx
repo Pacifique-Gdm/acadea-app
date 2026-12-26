@@ -118,7 +118,7 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
       </ButtonBar>
     </div>}>
     <form className="grid min-w-0 gap-3" data-user-account-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      {subtitle && <p className="break-words text-sm text-slate-500">{subtitle}</p>}
+      {subtitle && <p className="note-titre">{subtitle}</p>}
       {!detail && !loadError && <LoadingSkeleton label="Chargement du compte…" shape="rows" count={3} />}
       <ErrorNotice error={loadError} />
       {detail && <>
@@ -142,7 +142,7 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
         {success && <Notice tone="info" role="status">{success}</Notice>}
         {personnel && schoolId && <TerminalEnrollmentPanel schoolId={schoolId} personType="personnel" personId={userId} administrator={administrator} />}
         {detail.history.length > 0 && <div className="grid min-w-0 gap-2" data-user-account-history>
-          <p className="text-xs font-bold text-slate-600">Dernières modifications</p>
+          <h3>Dernières modifications</h3>
           {detail.history.map((line, index) => <p key={`${line.at}-${index}`} className="break-words border-l-4 border-mint pl-3 text-xs text-slate-600">
             {shownDate(line.at)} · {line.byOwner ? "la personne elle-même" : line.actorName || "Super admin"} · {line.changes || "modification"}
           </p>)}

@@ -70,8 +70,8 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
       const published = status?.publication;
       return <article key={item.id} className="grid min-w-0 content-between gap-3 rounded border border-slate-200 bg-white p-4">
         <div className="grid min-w-0 gap-1">
-          <h3 className="break-words font-bold">{item.name}</h3>
-          {item.option && <p className="text-sm text-slate-600">Option : {schoolOptionDisplayName(school, item.option)}</p>}
+          <h3>{item.name}</h3>
+          {item.option && <p className="note-titre">Option : {schoolOptionDisplayName(school, item.option)}</p>}
           <div className="grid min-h-14 content-start gap-1">{state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="line" />}</div>
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
@@ -111,7 +111,7 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
     <ErrorNotice error={loadError} onRetry={retry.retry} load="Les enseignants de la classe n'ont pas pu être chargés" /><ErrorNotice error={error} />
     <GradeNotice tone="warning" title="Cette classe n'a pas de titulaire.">Dès qu'un titulaire est désigné, lui seul valide les cotes.</GradeNotice>
     <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
-      <h3 className="break-words font-bold">{schoolClass.name}</h3>
+      <h3>{schoolClass.name}</h3>
       {!candidates ? !loadError && <LoadingSkeleton label="Chargement des enseignants de la classe…" shape="rows" count={1} />
         : candidates.length ? <><ChoiceList label="Titulaire" placeholder="Choisir parmi les enseignants de la classe" value={teacherId} options={candidates.map((item) => ({ value: item.id, label: item.name }))} onChange={setTeacherId} /><p className="text-xs text-slate-500">Seuls les enseignants qui ont un cours dans cette classe sont proposés.</p></>
         : <p className="text-slate-600">Aucun enseignant n'a encore de cours dans cette classe. Faites d'abord les affectations.</p>}

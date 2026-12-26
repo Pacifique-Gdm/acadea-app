@@ -24,7 +24,7 @@ export function StaffManualAttendance({ rows, day, today, since, busy, error, on
   const text = reason === "Autre" ? other.trim() : reason;
   const toggle = (id: string) => setChecked(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]);
   return <div className="grid min-w-0 gap-4" data-staff-manual><BackLevel close={onCancel} />
-    <h2 className="text-lg font-bold text-ink">Présence manuelle</h2>
+    <h2>Présence manuelle</h2>
     <p className="text-sm font-semibold text-slate-600"><b className="text-emerald-700">{countLabel(chosen.length, "personne cochée", "personnes cochées")}</b> sur {open.length}</p>
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" onClick={() => setChecked(open.map((row) => row.person.personId))}>Tout cocher</button>

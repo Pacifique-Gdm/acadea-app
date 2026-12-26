@@ -305,8 +305,8 @@ export function AttendanceSettingsDrawer({
       <LateLimitAlerts issues={limits?.issues} />
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-bold text-ink">Jours scolaires</h2>
-          <p className="mt-1 text-sm text-slate-500">Cette configuration pilote la fiche hebdomadaire et l'export PDF. Elle vaut pour les sections qui n'ont pas leurs propres jours de cours.</p>
+          <h2>Jours scolaires</h2>
+          <p className="note-titre">Cette configuration pilote la fiche hebdomadaire et l'export PDF. Elle vaut pour les sections qui n'ont pas leurs propres jours de cours.</p>
           {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : les jours de l'école se règlent par un Directeur de discipline sans section. Vous réglez les jours de vos sections plus bas.</p>}
           {settings?.updatedBy && <ModifiedBy userId={settings.updatedBy} schoolId={school.id} at={settings.updatedAt} />}
         </div>
@@ -359,8 +359,8 @@ export function AttendanceSettingsDrawer({
 
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-bold text-ink">Règle générale</h2>
-          <p className="mt-1 text-sm text-slate-500">Utilisée quand aucune règle de classe, de section ou de vacation ne s'applique.</p>
+          <h2>Règle générale</h2>
+          <p className="note-titre">Utilisée quand aucune règle de classe, de section ou de vacation ne s'applique.</p>
           {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : réglée par un Directeur de discipline sans section.</p>}
         </div>
         <ScheduleGrid
@@ -384,8 +384,8 @@ export function AttendanceSettingsDrawer({
 
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-bold text-ink">Par vacation</h2>
-          <p className="mt-1 text-sm text-slate-500">Utilisée si aucune règle de classe ou de section n'existe. Une classe de l'après-midi n'est jamais en retard à cause de la limite du matin.</p>
+          <h2>Par vacation</h2>
+          <p className="note-titre">Utilisée si aucune règle de classe ou de section n'existe. Une classe de l'après-midi n'est jamais en retard à cause de la limite du matin.</p>
           {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : réglée par un Directeur de discipline sans section.</p>}
         </div>
         {VACATIONS.map(([vacation, label]) => (
@@ -414,8 +414,8 @@ export function AttendanceSettingsDrawer({
 
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-bold text-ink">Par section</h2>
-          <p className="mt-1 text-sm text-slate-500">La règle de section est utilisée si aucune règle précise de classe n'existe.</p>
+          <h2>Par section</h2>
+          <p className="note-titre">La règle de section est utilisée si aucune règle précise de classe n'existe.</p>
         </div>
         <div className="grid gap-3">
           {sections.map((section) => (
@@ -462,8 +462,8 @@ export function AttendanceSettingsDrawer({
 
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
-          <h2 className="font-bold text-ink">Par classe</h2>
-          <p className="mt-1 text-sm text-slate-500">Une règle de classe est prioritaire sur la règle de sa section.</p>
+          <h2>Par classe</h2>
+          <p className="note-titre">Une règle de classe est prioritaire sur la règle de sa section.</p>
         </div>
         {classRules.length === 0 ? (
           <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-500">Aucune classe avec élève n'est disponible pour cette année.</p>
