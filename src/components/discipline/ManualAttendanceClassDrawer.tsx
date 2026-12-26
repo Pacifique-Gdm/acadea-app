@@ -6,9 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { AttendanceRecord, AttendanceStatus, Student } from "../../types";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { BackLevel } from "../ui/drawerLevel";
-import { ButtonLoading } from "../ui/ButtonLoading";
+import { ButtonLoading, StatusLoading } from "../ui/ButtonLoading";
 import { ErrorNotice } from "../ui/ErrorNotice";
-import { LoadingSkeleton } from "../ui/Skeleton";
 import { attendanceStatusLabels } from "../../utils/attendancePdf";
 import { countLabel, isPluralCount } from "../../utils/plural";
 import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
@@ -150,9 +149,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
 
   return (
     <AdminDrawer title={title} width="full" closeLabel="Fermer la classe" toolbar={toolbar} footer={footer} onClose={requestClose} locked={saving} asksBeforeClose>
-      {loadingDate ? (
-        <LoadingSkeleton label="Chargement des présences du jour…" shape="rows" count={4} />
-      ) : students.length === 0 ? (
+      {students.length === 0 ? (
         <p className="rounded border border-slate-200 bg-slate-50 p-4 text-sm font-semibold text-slate-600" data-presence-manuelle-vide>
           Aucun élève dans cette classe pour l'année en cours. Choisissez une autre classe.
         </p>
@@ -186,6 +183,8 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Date
           <input value={date} onChange={(event) => setDate(event.target.value)} className="input min-w-0" max={todayKey} type="date" disabled={saving} />
+          {/* 26/12/2026 (Pacifique) : les élèves déjà connus restent affichés pendant la lecture du jour, jamais de lignes grises. */}
+          {loadingDate && <StatusLoading label="Chargement des présences du jour…" className="text-sm text-slate-600" />}
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Statut

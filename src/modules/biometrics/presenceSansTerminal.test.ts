@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDaySheet } from "./presenceDesk";
 import { StaffAttendanceSheet } from "./StaffAttendanceSheet";
+import { PresenceDeskPage } from "./PresenceDeskPage";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { staffAttendancePdfSection, weeklyAttendancePdfSections, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
@@ -51,6 +52,20 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
     expect(first()).toContain("Présence manuelle");
     expect(first()).not.toMatch(/<button[^>]*disabled[^>]*>Présence manuelle/);
     expect(knownAttendanceConnection("autre")).toBeUndefined();
+  });
+  it("Empreintes et Cartes (élèves et personnel) : l'état d'abord, puis le message ou l'écran", () => {
+    for (const scope of ["students", "personnel"] as const) {
+      const desk = () => renderToStaticMarkup(createElement(PresenceDeskPage, { schoolId: "ecole", scope }));
+      store.clear();
+      expect(desk()).toContain("Vérification de la présence par terminal…");
+      expect(desk()).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
+      rememberAttendanceConnection("ecole", { connected: false, since: null });
+      expect(desk()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
+      expect(desk()).not.toMatch(/<button|skeleton|Vérification/);
+      rememberAttendanceConnection("ecole", { connected: true, since: "2026-12-22" });
+      expect(desk()).toContain("Chargement des passages et des numéros…");
+      expect(desk()).not.toContain("pas encore active");
+    }
   });
   it("panne : l'état n'a pas pu être lu, jamais « pas encore active »", () => {
     const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");

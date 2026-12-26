@@ -11,15 +11,17 @@ const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "presence-etat-d
 const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
 const people = Array.from({ length: 128 }, (_, index) => ({ personType: "teacher", personId: `p${index}`, name: `Enseignant Fictif ${index + 1}`, role: "teacher", gender: "M", terminalNumber: `PER${String(index + 1).padStart(6, "0")}` }));
 const states = people.map((person) => ({ personId: person.personId, state: "not_arrived", time: null, passageId: null, lateAfter: null, hours: { start: "07:30", end: "17:00" } }));
+type Ecran = "personnel" | "eleves" | "empreintes-personnel" | "empreintes-eleves";
 type Reponse = "non-connectee" | "connectee" | "panne";
 const SIZES = [[320, 720], [390, 844], [1440, 900]] as const;
 
-async function open(page: Page, ecran: "personnel" | "eleves", reponse: Reponse, width: number, height: number, delai: number) {
+async function open(page: Page, ecran: Ecran, reponse: Reponse, width: number, height: number, delai: number, suite = "") {
   await mkdir(OUT, { recursive: true });
   await page.setViewportSize({ width, height });
   await page.clock.setFixedTime(new Date("2026-12-24T09:00:00Z"));
   const connection = reponse === "connectee" ? { connected: true, since: "2026-12-22" } : { connected: false, since: null };
-  const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection, presence: reponse === "connectee" ? { states, terminal: null } : undefined };
+  const shownPeople = ecran === "empreintes-eleves" ? people.map((person) => ({ ...person, personType: "student", role: "student", name: person.name.replace("Enseignant", "Élève"), className: "1ère année primaire", terminalNumber: person.terminalNumber.replace("PER", "ACD27") })) : people;
+  const overview = { scope: ecran === "empreintes-eleves" ? "students" : "teachers", numbers: [], teachers: [], people: shownPeople, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection, presence: reponse === "connectee" ? { states, terminal: null } : undefined };
   await page.unrouteAll();
   await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
     const response = await route.fetch();
@@ -42,7 +44,7 @@ async function open(page: Page, ecran: "personnel" | "eleves", reponse: Reponse,
     };
     new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  await page.goto(`/e2e/fixtures/presence-sans-terminal.html?ecran=${ecran}&theme=clair${ecran === "personnel" ? "&tiroir=1" : ""}`);
+  await page.goto(`/e2e/fixtures/presence-sans-terminal.html?ecran=${ecran}&theme=clair${ecran === "personnel" ? "&tiroir=1" : ""}${suite}`);
 }
 const seen = (page: Page) => page.evaluate(() => [...(window as unknown as { vus: Set<string> }).vus]);
 // Le serveur GitHub n'a qu'une police très large ; celle-ci a la largeur des polices de téléphone (Roboto, Arial).
@@ -107,5 +109,52 @@ for (const [width, height] of SIZES) {
     await open(page, "eleves", "panne", width, height, 300);
     await expect(page.getByText(/n'a pas pu être vérifiée/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/pas encore active/)).toHaveCount(0);
+  });
+  // 26/12/2026 (Pacifique) : même vérification dans « Empreintes et Cartes » (Administrateur et Secrétaire ; Directeur de discipline).
+  for (const ecran of ["empreintes-personnel", "empreintes-eleves"] as const) test(`${ecran}, l'état d'abord, ${width}`, async ({ page }) => {
+    const waiting = page.getByText("Vérification de la présence par terminal…");
+    await open(page, ecran, "non-connectee", width, height, 2500);
+    if (AVANT) await page.getByRole("dialog").waitFor({ timeout: 60_000 });
+    else { await expect(waiting).toBeVisible({ timeout: 60_000 }); expect(await seen(page), "rien avant de savoir").toEqual([]); }
+    await shot(page, `${ecran}-non-active-${width}-1-ouverture`);
+    await expect(page.locator("[data-presence-tabs]")).toBeVisible({ timeout: 10_000 });
+    await shot(page, `${ecran}-non-active-${width}-2-reponse`);
+    if (AVANT) return;
+    await expect(page.getByText(MESSAGE)).toBeVisible();
+    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
+    expect(await seen(page), "jamais de cartes grises").not.toContain("cartes grises");
+    const list = await page.evaluate(() => {
+      const select = document.querySelector<HTMLSelectElement>('[data-tab-panel="numbers"] select')!, style = getComputedStyle(select), pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const arrow = style.appearance === "none" ? 0 : 16;
+      return { room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow - pen.measureText(select.selectedOptions[0].text).width,
+        right: select.getBoundingClientRect().right - document.querySelector("[data-drawer-body]")!.getBoundingClientRect().right, page: document.documentElement.scrollWidth - window.innerWidth };
+    });
+    expect(list.room, "« Toutes les fonctions (…) » ou « Toutes mes classes (…) » en entier").toBeGreaterThanOrEqual(-0.5);
+    expect(list.right).toBeLessThanOrEqual(1);
+    expect(list.page).toBeLessThanOrEqual(0);
+    // Deuxième ouverture, serveur lent : le message tout de suite, toujours sans cartes grises.
+    await open(page, ecran, "non-connectee", width, height, 5000);
+    await expect(page.getByText(MESSAGE)).toBeVisible({ timeout: 4000 });
+    await shot(page, `${ecran}-non-active-${width}-3-deuxieme-ouverture`);
+    expect(await seen(page)).not.toContain("cartes grises");
+    await open(page, ecran, "panne", width, height, 300);
+    await expect(page.getByText(/n'ont pas pu être chargés/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/pas encore active/)).toHaveCount(0);
+    await open(page, ecran, "connectee", width, height, 300);
+    await expect(page.locator("[data-presence-tabs]")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/pas encore active/)).toHaveCount(0);
+    await shot(page, `${ecran}-active-${width}`);
+  });
+  test(`élèves, présence manuelle, connexion lente, ${width}`, async ({ page }) => {
+    await open(page, "eleves", "non-connectee", width, height, 200, "&semaine=lente");
+    await page.getByLabel("Choisir une classe").selectOption({ index: 1 });
+    await expect(page.getByText("Chargement des présences du jour…")).toBeVisible();
+    await shot(page, `eleves-manuelle-${width}-1-lecture`);
+    if (AVANT) return;
+    await expect(page.locator("[data-presence-manuelle-eleve]"), "les élèves restent affichés").toHaveCount(4);
+    await expect(page.getByText("Chargement des présences du jour…")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator("[data-presence-manuelle-eleve]")).toHaveCount(4);
+    await shot(page, `eleves-manuelle-${width}-2-lue`);
   });
 }
