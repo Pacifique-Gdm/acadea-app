@@ -50,7 +50,6 @@ const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: 
 const dayScope = weekDay === 'saturday' ? 'saturday' : 'weekdays';
 
 const s = services();
-try { await { preparer, enseignant, parent, panne, retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
 
 async function preparer() {
   if (existsSync(manifestPath) && !manifest().retired) throw Error('Un essai est déjà préparé : lancez « effacer » avant d\'en créer un autre.');
@@ -236,3 +235,6 @@ async function effacer() {
   writeFileSync(accountsPath, 'Comptes d\'essai effacés.\r\n');
   console.log(`Effacé : ${report.accounts} compte(s), aucun document restant.`);
 }
+
+// En dernier : toutes les fonctions et constantes du fichier sont prêtes.
+try { await { preparer, enseignant, parent, panne, retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
