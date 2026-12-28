@@ -76,7 +76,7 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
     {warning ? <div className="grid min-w-0 gap-3" data-meeting-warning>
       <Notice tone="wait" role="alert">{busyText(warning.teachers)}</Notice>
       <section className="min-w-0 rounded border border-slate-300 p-3"><h3>Cours à la même heure</h3>
-        <ul className="mt-2 grid min-w-0 gap-x-6 sm:grid-cols-2">{warning.courses.map((course) => <li key={course.id} className="min-w-0 break-words border-t border-slate-100 py-2 text-sm text-slate-600"><b className="block text-ink">{course.teacherName}</b>{[course.subject, course.className].filter(Boolean).join(", ")} · <span className="whitespace-nowrap">{hoursText(course)}</span></li>)}</ul>
+        <ul className="mt-2 grid min-w-0 gap-x-6 sm:grid-cols-2">{warning.courses.map((course) => <li key={course.id} className="min-w-0 break-words border-t border-slate-100 py-2 text-sm text-slate-600"><b className="block text-ink">{course.teacherName}</b>{[course.subject, course.className].filter(Boolean).join(", ")}<span className="block whitespace-nowrap" data-meeting-hour>{hoursText(course)}</span></li>)}</ul>
       </section>
     </div> : <Notice tone="info">L'horaire des cours ne change pas.</Notice>}
     {problem ? <Notice tone="error" role="alert">{problem}</Notice> : <ErrorNotice error={error} />}
