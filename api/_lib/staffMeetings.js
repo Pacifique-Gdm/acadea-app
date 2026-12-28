@@ -83,7 +83,7 @@ const cleanStep = (value) => {
 };
 
 /** Les convoqués et les sections touchées. Seul un compte qui a TOUTES ces sections pourra modifier ou annuler (Pacifique, 28/12/2026). */
-function audienceOf(actor, body, audience, people) {
+function audienceOf(actor, body, audience, people, known) {
   const mine = actor.authority.sections;
   if (audience === "section") {
     if (!mine.includes(body.section)) throw refuse(403, "permission-denied", "Cette section n'est pas dans votre compte.");
@@ -92,8 +92,11 @@ function audienceOf(actor, body, audience, people) {
     return { sections: [body.section], teacherUserIds };
   }
   if (audience === "all") {
-    if (!people.length) throw refuse(400, "invalid-argument", "Aucun enseignant actif dans vos sections.");
-    return { sections: [...mine], teacherUserIds: people.map((person) => person.userId) };
+    // « Tous » d'une réunion existante garde ses sections : changer l'heure ne convoque jamais une section de plus.
+    const sections = known?.audience === "all" ? known.sections : mine;
+    const all = people.filter((person) => person.noSection || person.sections.some((section) => sections.includes(section)));
+    if (!all.length) throw refuse(400, "invalid-argument", "Aucun enseignant actif dans vos sections.");
+    return { sections: [...sections], teacherUserIds: all.map((person) => person.userId) };
   }
   const wanted = unique(Array.isArray(body.teacherUserIds) ? body.teacherUserIds : []);
   if (!wanted.length) throw refuse(400, "invalid-argument", "Choisissez au moins un enseignant.");
@@ -198,7 +201,7 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
   const [before, people] = await Promise.all([id ? db.doc(`${STAFF_MEETINGS}/${id}`).get() : null, invitable(actor)]);
   const known = before?.exists ? before.data() : null;
   if (id) checkPrior(actor, known, body, now);
-  const value = { ...step, ...audienceOf(actor, body, step.audience, people) };
+  const value = { ...step, ...audienceOf(actor, body, step.audience, people, known) };
   const sameTime = (left, right) => left.date === right.date && left.startTime === right.startTime && left.endTime === right.endTime;
   const samePeople = (left, right) => left.length === right.length && left.every((userId) => right.includes(userId));
   // Mêmes enseignants choisis : les sections touchées restent celles du départ, même si un compte plus large change l'heure.

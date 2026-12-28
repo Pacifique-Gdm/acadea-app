@@ -126,6 +126,13 @@ describe("sections", () => {
   });
 });
 
+it("« Tous » du Directeur primaire, changée par le Directeur des études, ne convoque pas les autres sections", async () => {
+  const { db, rows } = fakeDb(seed());
+  const { id } = await call(saveStaffMeeting, db, primaire, { ...council, audience: "all" });
+  await call(saveStaffMeeting, db, dir, { ...council, audience: "all", startTime: "13:30", id, version: 1 });
+  expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ startTime: "13:30", sections: ["Primaire"], teacherUserIds: ["daniel", "deux", "ruth"] });
+});
+
 describe("modifier et annuler", () => {
   it("le Préfet modifie la réunion du Directeur : « Créée par… / Modifiée par… », « Heure changée » et l'heure d'avant", async () => {
     const { db } = fakeDb(seed());

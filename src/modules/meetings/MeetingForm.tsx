@@ -31,6 +31,9 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
 
   const change = <T,>(set: (value: T) => void) => (value: T) => { set(value); setTouched(true); setProblem(""); onChange(); };
   const inSection = view.people.filter((person) => !person.sections.length || person.sections.includes(section));
+  // « Tous » d'une réunion existante garde ses sections (même règle que le serveur).
+  const allSections = meeting?.audience === "all" ? meeting.sections : view.sections, wholeSchool = meeting?.audience === "all" ? meeting.wholeSchool : view.wholeSchool;
+  const everyone = view.people.filter((person) => !person.sections.length || person.sections.some((item) => allSections.includes(item)));
   const words = plain(search).split(/\s+/).filter(Boolean);
   const found = view.people.filter((person) => words.every((word) => plain(`${person.name} ${person.sections.join(" ")}`).includes(word)));
   const options: { key: MeetingAudience; label: string }[] = [{ key: "all", label: "Tous" }, ...(view.sections.length > 1 ? [{ key: "section" as const, label: "Une section" }] : []), { key: "chosen", label: "Choisis" }];
@@ -54,7 +57,7 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
     <label className="grid min-w-0 gap-1 text-sm font-semibold"><span>Lieu <span className="font-normal text-slate-600">(facultatif)</span></span><input className="input min-w-0" maxLength={80} value={place} onChange={(event) => change(setPlace)(event.target.value)} /></label>
     <fieldset className="grid min-w-0 gap-2"><legend className="mb-1 text-sm font-semibold">Enseignants concernés</legend>
       <ButtonBar className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} data-meeting-audience>{options.map((option) => <button key={option.key} type="button" aria-pressed={audience === option.key} className={`${audience === option.key ? "primary-button" : "secondary-button"} justify-center`} onClick={() => change(setAudience)(option.key)}>{option.label}</button>)}</ButtonBar>
-      {audience === "all" && <p className="text-sm text-slate-600">{view.wholeSchool ? "Tous les enseignants de l'école" : "Tous les enseignants de vos sections"} : {teacherCountText(view.people.length)}.</p>}
+      {audience === "all" && <p className="text-sm text-slate-600">{wholeSchool ? "Tous les enseignants de l'école" : `Tous les enseignants (${allSections.join(", ")})`} : {teacherCountText(everyone.length)}.</p>}
       {audience === "section" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Section<select className="input min-w-0" value={section} onChange={(event) => change(setSection)(event.target.value)}>{view.sections.map((item) => <option key={item}>{item}</option>)}</select><span className="font-normal text-slate-600">{teacherCountText(inSection.length)}</span></label>}
       {audience === "chosen" && <div className="grid min-w-0 gap-2 rounded border border-slate-300 p-3" data-meeting-people>
         <input className="input min-w-0" type="search" aria-label="Chercher un enseignant" placeholder="Chercher un enseignant" value={search} onChange={(event) => setSearch(event.target.value)} />
