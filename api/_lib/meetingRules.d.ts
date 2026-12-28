@@ -2,7 +2,6 @@ export type MeetingWhen = { date: string; startTime: string; endTime: string };
 type Hours = Pick<MeetingWhen, "startTime" | "endTime">;
 type Marked = MeetingWhen & { status: string; previous?: MeetingWhen | null };
 export function validTime(value: unknown): value is string;
-export function hourText(time: string): string;
 export function hoursText(hours: Hours): string;
 export function dayText(date: string): string;
 export function whenText(meeting: MeetingWhen): string;
