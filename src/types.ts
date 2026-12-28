@@ -610,9 +610,12 @@ export interface AppNotification {
   audienceParentIds?: string[];
   audienceSchoolWide?: boolean;
   schoolRecipient?: "admin" | "cashier" | "discipline" | "both";
-  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course";
+  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course" | "timetable_change";
   module?: "payments" | "attendance" | "discipline" | "announcements" | "grades";
-  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "discipline_incident_created" | "announcement_published" | "grades_published";
+  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "discipline_incident_created" | "announcement_published" | "grades_published" | "timetable_changed" | "timetable_change_cancelled";
+  /** F1 : cours qui changent, écrits par le serveur (jamais le nom d'un enseignant pour un parent). */
+  timetableChange?: { blocks: { intro: string; items: { label: string; before: string; after: string }[] }[]; closing?: string; signature?: string };
+  effectiveFrom?: string;
   destination?: "/dashboard";
   title: string;
   body: string;

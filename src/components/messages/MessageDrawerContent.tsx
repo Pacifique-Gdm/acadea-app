@@ -40,6 +40,14 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
+/** Changement d'horaire (F1) : chaque cours avec sa place d'avant et sa nouvelle place. */
+function TimetableChangeNotice({ change }: { change: NonNullable<AppNotification["timetableChange"]> }) {
+  return <div className="mt-1 grid min-w-0 gap-2 text-sm text-slate-600">{change.blocks.map((block) => <div key={block.intro} className="grid min-w-0 gap-2"><p>{block.intro}</p>
+    {block.items.map((item, index) => <div key={`${item.label}|${index}`} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-white p-2"><div className="break-words font-semibold text-ink">{item.label}</div>
+      <div className="break-words">Avant&nbsp;: {item.before}</div><div className="break-words font-semibold text-ink">Après&nbsp;: {item.after}</div></div>)}</div>)}
+    {change.closing && <p>{change.closing}</p>}{change.signature && <div>{change.signature}</div>}</div>;
+}
+
 export function MessageDrawerContent({
   user,
   data,
@@ -50,6 +58,7 @@ export function MessageDrawerContent({
   loading = false,
   focusedMessageId,
   onOpenAvailabilityRequests,
+  onOpenSchedule,
   onOpenPublishedGrades,
 }: {
   user: AppUser;
@@ -64,6 +73,8 @@ export function MessageDrawerContent({
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  /** F1 : « Ouvrir mon horaire » de l'enseignant. */
+  onOpenSchedule?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
 }) {
   const focusedMessageRef = useRef<HTMLDivElement | null>(null);
@@ -331,8 +342,12 @@ export function MessageDrawerContent({
           </span>
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        {item.notification.timetableChange ? <TimetableChangeNotice change={item.notification.timetableChange} />
+          : <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>}
         <ButtonBar phoneOnly className="mt-3">
+        {item.notification.type === "timetable_change" && user.role === "teacher" && onOpenSchedule && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenSchedule}>Ouvrir mon horaire</button>
+        )}
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité

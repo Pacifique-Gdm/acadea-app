@@ -125,16 +125,41 @@ export function composePublishedEntries<T extends Pick<TimetableEntry, "schedule
   });
 }
 
-/** Créneaux publiés des AUTRES sections (ce qu'une section doit respecter). */
+type PublishedView = Pick<Timetable, "id" | "sectionId" | "status" | "activePublished"> & Partial<Pick<Timetable, "changeState" | "effectiveFrom" | "replaces" | "plannedHours">>;
+
+/** Changements prévus qui prendront la place d'un horaire publié actif, du plus proche au plus lointain. */
+export function scheduledTimetables<T extends PublishedView>(timetables: readonly T[]): T[] {
+  const active = new Set(activePublishedTimetables(timetables).map((item) => item.id));
+  return timetables.filter((item) => item.changeState === "scheduled" && item.status === "VALID" && item.effectiveFrom && item.replaces?.some((id) => active.has(id)))
+    .sort((left, right) => left.effectiveFrom!.localeCompare(right.effectiveFrom!) || left.id.localeCompare(right.id));
+}
+
+/**
+ * Créneaux publiés des AUTRES sections (ce qu'une section doit respecter).
+ * F1 : `from` = date de départ de l'horaire contrôlé (absente = tout de suite). Un changement prévu d'une autre section compte
+ * aussi : seul, s'il commence avant ou le même jour ; avec l'horaire actuel, s'il commence après. Sans changement prévu, rien ne change.
+ */
 export function otherSectionsPublishedEntries<T extends Pick<TimetableEntry, "scheduleId" | "classId">>(input: {
   section: SectionList;
-  timetables: readonly Pick<Timetable, "id" | "sectionId" | "status" | "activePublished">[];
+  timetables: readonly PublishedView[];
   entries: readonly T[];
   classes: readonly StudyClass[];
+  from?: string;
 }): T[] {
   const sections = classSections(input.classes);
-  return composePublishedEntries({ published: activePublishedTimetables(input.timetables), entries: input.entries, classes: input.classes })
+  const foreign = (published: readonly PublishedView[]) => composePublishedEntries({ published, entries: input.entries, classes: input.classes })
     .filter((entry) => { const value = sections.get(entry.classId); return !value || !sectionList(input.section).includes(value); });
+  let published: PublishedView[] = activePublishedTimetables(input.timetables);
+  const planned = scheduledTimetables(input.timetables);
+  if (!planned.length) return foreign(published);
+  const found = new Set<T>();
+  const dates = [...new Set(planned.map((item) => item.effectiveFrom!))];
+  const already = dates.filter((date) => input.from && date <= input.from);
+  const apply = (date: string) => { const next = planned.filter((item) => item.effectiveFrom === date); published = [...published.filter((item) => !next.some((change) => change.replaces!.includes(item.id))), ...next]; };
+  already.forEach(apply);
+  foreign(published).forEach((entry) => found.add(entry));
+  for (const date of dates.filter((item) => !already.includes(item))) { apply(date); foreign(published).forEach((entry) => found.add(entry)); }
+  return [...found];
 }
 
 /**
@@ -142,12 +167,15 @@ export function otherSectionsPublishedEntries<T extends Pick<TimetableEntry, "sc
  * créneau : la génération et la vérification de la section en tiennent compte.
  */
 export function otherSectionsOccupancy(input: {
-  entries: readonly Pick<TimetableEntry, "id" | "teacherId" | "dayOfWeek" | "periodId" | "schoolId" | "schoolYearId">[];
+  entries: readonly (Pick<TimetableEntry, "id" | "teacherId" | "dayOfWeek" | "periodId" | "schoolId" | "schoolYearId"> & { scheduleId?: string })[];
   periods: readonly SchedulePeriod[];
+  /** F1 : changements prévus des autres sections, avec leurs nouvelles heures. */
+  planned?: readonly Pick<Timetable, "id" | "plannedHours">[];
 }): TeacherAvailability[] {
   const periods = new Map(input.periods.map((item) => [item.id, item]));
+  const hours = new Map((input.planned ?? []).map((item) => [item.id, item.plannedHours]));
   return input.entries.flatMap((entry) => {
-    const period = periods.get(entry.periodId);
+    const period = hours.get(entry.scheduleId ?? "")?.[entry.periodId] ?? periods.get(entry.periodId);
     if (!period?.startTime || !period.endTime) return [];
     return [{ id: `autre-section__${entry.id}`, schoolId: entry.schoolId, schoolYearId: entry.schoolYearId, teacherId: entry.teacherId,
       dayOfWeek: entry.dayOfWeek, status: "unavailable" as const, startTime: period.startTime, endTime: period.endTime, active: true,
@@ -159,13 +187,14 @@ export function otherSectionsOccupancy(input: {
 export function sectionTimetableProblem<T extends ScheduleProblem>(input: {
   problem: T;
   section: SectionList;
-  timetables: readonly Pick<Timetable, "id" | "sectionId" | "status" | "activePublished">[];
+  timetables: readonly PublishedView[];
   entries: readonly TimetableEntry[];
   classes: readonly StudyClass[];
+  from?: string;
 }) {
-  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes });
+  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from });
   const scoped = sectionScheduleProblem(input.problem, input.section);
-  const problem: T = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods })] };
+  const problem: T = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods, planned: scheduledTimetables(input.timetables) })] };
   return { problem, foreignEntries };
 }
 

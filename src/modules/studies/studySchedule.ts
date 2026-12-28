@@ -31,7 +31,8 @@ export function completedStudyTimetables(items: Timetable[]) {
   return items.filter((item) => item.persistenceState !== "PENDING");
 }
 export function currentStudyTimetable(items: Timetable[]) {
-  const visible = completedStudyTimetables(items);
+  // F1 : un changement prévu ou annulé ne prend jamais la place de l'horaire publié à l'écran.
+  const visible = completedStudyTimetables(items).filter((item) => item.changeState !== "scheduled" && item.changeState !== "cancelled");
   const published = visible.find((item) => item.activePublished);
   return visible.find((item) => item.activeDraft)
     ?? visible.find((item) => item.status === "VALID" && (!published || item.version > published.version))

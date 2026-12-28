@@ -16,7 +16,7 @@ import { deactivateInvalidToken, isInvalidTokenError } from "./cleanupInvalidTok
 // Quatre semaines : le téléphone reçoit la notification dès qu'il retrouve la connexion.
 const TTL_SECONDS = 28 * 24 * 60 * 60;
 
-export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course";
+export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled";
 type NotificationValue = Record<string, unknown>;
 type UserRecord = { id: string; role?: string; status?: string; active?: boolean; archivedAt?: unknown; schoolId?: string; coordinationId?: string };
 type TokenRecord = { id: string; token?: string; userId?: string; active?: boolean };
@@ -32,6 +32,8 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "allocation_alert") return "allocation_alert";
   // 25/12/2026 : rappel du premier cours d'un enseignant (heure, classe, matière).
   if (value.type === "first_course") return "first_course";
+  // F1 : nouvel horaire prévu ou annulé, pour l'enseignant ou le parent touché.
+  if (value.type === "timetable_change" && (value.event === "timetable_changed" || value.event === "timetable_change_cancelled")) return value.event;
   // Personnel dont l'enfant est pris en charge : paiement enregistré (le parent a sa propre fonction,
   // destinataire « parent », jamais celle-ci) et nouvelle prise en charge.
   if (value.type === "payment" && value.event === "payment_recorded" && value.recipientRole === undefined) return "payment_recorded";
@@ -53,6 +55,10 @@ export function recipientAllowed(user: UserRecord | null, value: NotificationVal
 /** Lot 25 : textes communs (pushTexts.ts) — école et prénom, ni montant ni motif. */
 export function personalText(event: PersonalEvent, message?: { senderName?: unknown; senderRole?: unknown; subject?: unknown } | null, context: PushContext = {}, value: NotificationValue = {}) {
   if (event === "first_course") return { title: "Votre premier cours", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre premier cours." };
+  if (event === "timetable_changed" || event === "timetable_change_cancelled") return {
+    title: typeof value.pushTitle === "string" ? value.pushTitle : "Changement d’horaire",
+    body: typeof value.pushBody === "string" ? value.pushBody : "Ouvrez Acadéa pour voir le changement d’horaire.",
+  };
   if (event === "message_received") return messagePushText(message);
   // Sans montant sur l'écran verrouillé : le détail est dans la notification ouverte dans Acadéa.
   if (event === "allocation_alert") return { title: "Acadéa — Répartition des frais", body: "Une alerte de répartition demande votre attention. Ouvrez Acadéa pour le détail." };

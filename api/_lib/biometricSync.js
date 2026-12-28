@@ -979,7 +979,7 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
     const dayPassages = passages.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
     // Un jour d'une année passée se lit avec les classes, l'horaire et les réglages de cette année-là.
     const yearId = dayPassages.find((passage) => passage.schoolYearId)?.schoolYearId;
-    const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: true, nowMs, yearId });
+    const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: true, nowMs, yearId, date });
     // H5 : le personnel n'est jamais jugé avec l'heure limite des élèves. Calcul à la lecture, rien n'est réécrit dans la base.
     shownPassages = staffPassageRows(context, { date, people, passages: passageRows });
     if (body?.withStates === true) presence = { states: staffPresence(context, { date, people, passages: dayPassages, manual }), terminal: terminalNotice(context) };

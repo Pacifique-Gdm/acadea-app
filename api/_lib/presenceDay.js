@@ -15,7 +15,7 @@ import { STAFF_SCHEDULES } from "./staffSchedule.js";
 import { schoolOpenBetween } from "./schoolClosed.js";
 import { studentMatchesAssignment } from "./teacherGrading.js";
 import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
-import { composePublishedEntries, getClassSection } from "./timetableValidationBundle.js";
+import { composePublishedEntries, getClassSection, periodsOnDay } from "./timetableValidationBundle.js";
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 export const attendanceSettingsPath = (schoolId, yearId) => `attendanceSettings/attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
@@ -29,7 +29,7 @@ const instantOf = (date, time, timeZone) => {
 };
 
 /** Tout ce qui sert aux règles, pour l'année active. `staff` : lit aussi l'horaire publié, les attributions et les congés. */
-export async function loadPresenceContext({ db, schoolId, school, staff = false, nowMs = Date.now(), yearId = school.activeSchoolYearId ?? "" }) {
+export async function loadPresenceContext({ db, schoolId, school, staff = false, nowMs = Date.now(), yearId = school.activeSchoolYearId ?? "", date }) {
   const timeZone = resolveSchoolTimeZone(school.timeZone);
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
   const [classes, periods, settings, pauses, connection, terminals, doubtful] = await Promise.all([
@@ -50,13 +50,34 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
     unreliable: doubtful.filter((passage) => passage.flags?.includes("clock_unreliable") && !passage.resolution && passage.personId),
   };
   if (!staff) return context;
-  const [leaves, unavailabilities, schedule, teachers, assignments, published] = await Promise.all([
+  const [leaves, unavailabilities, schedule, teachers, assignments, activeTimetables] = await Promise.all([
     readLeaves(db, schoolId), readUnavailabilities(db, schoolId), db.doc(`${STAFF_SCHEDULES}/${schoolId}`).get(), scoped("teachers").get().then(rowsOf), scoped("pedagogicalAssignments").get().then(rowsOf),
     scoped("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf),
   ]);
+  const { published, replaced } = await timetablesOnDay(db, activeTimetables, date);
   const entries = published.length ? composePublishedEntries({ published, classes,
     entries: (await Promise.all(published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf)))).flat() }) : [];
-  return { ...context, leaves, unavailabilities, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries };
+  return { ...context, leaves, unavailabilities, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries,
+    ...(replaced.size ? { periods: periodsOnDay(periods, classes, published, replaced) } : {}) };
+}
+
+/**
+ * F1 (Pacifique, 26/12/2026) : un jour passé se juge avec l'horaire de CE jour-là. Avant la date de départ d'un changement, l'horaire
+ * remplacé est relu, seulement dans ce cas : aucune lecture de plus pour aujourd'hui ni pour un horaire jamais modifié.
+ */
+async function timetablesOnDay(db, active, date) {
+  const replaced = new Set();
+  let published = active;
+  const later = (item) => date && item.changeState === "applied" && item.effectiveFrom > date && item.replaces?.length;
+  for (let tries = 0; tries < 60 && published.some(later); tries += 1) {
+    published = (await Promise.all(published.map(async (item) => {
+      if (!later(item)) return [item];
+      const older = (await Promise.all(item.replaces.map((id) => db.doc(`timetables/${id}`).get()))).filter((snapshot) => snapshot.exists).map((snapshot) => ({ ...snapshot.data(), id: snapshot.id }));
+      older.forEach((row) => replaced.add(row.id));
+      return older;
+    }))).flat();
+  }
+  return { published, replaced };
 }
 
 /** Le terminal a-t-il tout envoyé pour ces heures ? Une seule réponse par horaire et par jour. */

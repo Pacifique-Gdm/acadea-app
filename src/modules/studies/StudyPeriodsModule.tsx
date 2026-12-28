@@ -118,7 +118,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   }
 
   const commonHour = Boolean(editing && limitedScope && !editing.targetPairs);
-  const hourEditor = editorOpen && editingUsed && editing && <form data-testid="period-hour-editor" className="grid min-w-0 gap-3 rounded border bg-white p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+  const hourEditor = editorOpen && editingUsed && editing && <form data-testid="period-hour-editor" className="grid min-w-0 gap-3 rounded border bg-white p-2 sm:p-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <Notice tone="wait">
       <p>{usedWithStatus(editing.id, "PUBLISHED") ? "Cette heure est utilisée dans l’horaire publié." : "Cette heure est utilisée dans un horaire déjà validé ou publié."}</p>
       {commonHour ? <p>Elle est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.</p> : <>
@@ -127,8 +127,8 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       </>}
     </Notice>
     <div className="grid grid-cols-2 gap-2">
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Début actuel<output className="input min-w-0">{hourText(editing.startTime)}</output></label>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin actuelle<output className="input min-w-0">{hourText(editing.endTime)}</output></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold"><span className="whitespace-nowrap">Début actuel</span><output className="input min-w-0">{hourText(editing.startTime)}</output></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold"><span className="whitespace-nowrap">Fin actuelle</span><output className="input min-w-0">{hourText(editing.endTime)}</output></label>
     </div>
     <div className="grid gap-2">
       <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouveau début<input className="input min-w-0" type="time" disabled={commonHour} value={start} onChange={(event) => { setError(""); setStart(event.target.value); }} /></label>
