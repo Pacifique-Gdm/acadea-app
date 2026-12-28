@@ -474,7 +474,7 @@ export function MessagesModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4">
+    <section className="grid min-w-0 gap-4" data-titre-carte>
       {/* 25/12/2026 : sur une année archivée, le formulaire est retiré ; sans cette phrase, l'écran restait vide. */}
       {!canSend && user.role !== "parent" && <Notice tone="wait" role="status" data-message-annee-archivee>{ARCHIVED_YEAR_MESSAGE_NOTICE}</Notice>}
       {canSend && (

@@ -8,13 +8,14 @@ import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
 import { useLoneFormFields } from "./formGridLoneFields";
 import { ButtonBar } from "./ButtonBar";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
 let initialOverflow: { body: string; html: string } | undefined;
 
 export function AdminDrawer({
-  title,
+  title: titreRecu,
   shortTitle,
   children,
   toolbar,
@@ -58,6 +59,8 @@ export function AdminDrawer({
   useLoneFormFields(drawerRef);
   useFreshDrawer(drawerRef);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // « ? » ou « » » ne finit jamais un titre seul sur sa ligne.
+  const title = espacesInsecables(titreRecu);
   const titleId = useId();
   // La croix, Échap et le clic à côté passent tous par ici : retour d'un niveau, sinon fermeture.
   const [levels] = useState(() => new Set<{ current: DrawerLevel }>());

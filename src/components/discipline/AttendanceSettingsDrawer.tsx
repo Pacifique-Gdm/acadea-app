@@ -326,7 +326,7 @@ export function AttendanceSettingsDrawer({
               Les jours affichés deviendront : {formatSchoolDayList(schoolDaysChangeTarget)}. Les présences historiques ne seront pas supprimées et les horaires des jours retirés resteront conservés.
             </p>
             <label className="grid gap-1 font-semibold">
-              Pour confirmer, saisissez : {schoolDaysConfirmationPhrase}
+              Pour confirmer, saisissez&nbsp;: {schoolDaysConfirmationPhrase}
               <input value={schoolDaysConfirmation} onChange={(event) => setSchoolDaysConfirmation(event.target.value)} className="input bg-white" />
             </label>
             <ButtonBar className="flex flex-col gap-2 sm:flex-row">
@@ -555,7 +555,7 @@ function ScheduleGrid({
               <p className="font-bold">Réinitialiser les horaires du {attendanceSchoolDayLabels[day]} dans {resetTarget.label}</p>
               <p>Cette action ne modifie pas les autres jours, les autres niveaux de règle ni les présences existantes.</p>
               <label className="grid gap-1 font-semibold">
-                Pour confirmer, saisissez : {resetConfirmationPhrase}
+                Pour confirmer, saisissez&nbsp;: {resetConfirmationPhrase}
                 <input value={resetConfirmation} onChange={(event) => onResetConfirmationChange(event.target.value)} className="input bg-white" />
               </label>
               <ButtonBar className="flex flex-col gap-2 sm:flex-row">

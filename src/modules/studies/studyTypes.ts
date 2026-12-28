@@ -100,7 +100,9 @@ export type StudyDay = "monday" | "tuesday" | "wednesday" | "thursday" | "friday
 export type AvailabilityStatus = "available" | "unavailable" | "rest";
 export interface TeacherAvailability { id:string; schoolId:string; schoolYearId:string; teacherId:string; dayOfWeek:StudyDay; status:AvailabilityStatus; startTime?:string; endTime?:string; active:boolean; createdBy:string; createdAt:string; updatedAt:string; }
 export type SchedulePeriodType = "course" | "break" | "recess";
-export interface SchedulePeriod { id:string; schoolId:string; schoolYearId:string; label:string; startTime:string; endTime:string; order:number; type:SchedulePeriodType; active:boolean; createdBy:string; createdAt:string; updatedAt:string; vacation?:StudyVacation; dayScope?:"weekdays"|"saturday"; /** Explicit operational-class/day pairs; absent on legacy shared periods. */ targetPairs?:string[]; }
+/** Heure d'une période : « 07:30 », « 08:20 ». */
+export interface PeriodHours { startTime: string; endTime: string }
+export interface SchedulePeriod { id:string; schoolId:string; schoolYearId:string; label:string; startTime:string; endTime:string; order:number; type:SchedulePeriodType; active:boolean; createdBy:string; createdAt:string; updatedAt:string; vacation?:StudyVacation; dayScope?:"weekdays"|"saturday"; /** Explicit operational-class/day pairs; absent on legacy shared periods. */ targetPairs?:string[]; /** Nouvelle heure en attente du prochain horaire (voir periodHours.ts) ; écrite par le serveur. */ nextHours?:PeriodHours; /** Heure d'avant, gardée pour chaque horaire déjà publié ; écrite par le serveur. */ publishedHours?:Record<string,PeriodHours>; }
 
 /** Heures réservées sans cours ; sans `section`, pour toute l'école. Écrites par le serveur seulement. */
 export interface BlockedHours { id: string; label: string; section?: SchoolSection; vacation?: StudyVacation; days: StudyDay[]; ranges: Array<{ startTime: string; endTime: string }>; updatedAt?: string; updatedBy?: string; }

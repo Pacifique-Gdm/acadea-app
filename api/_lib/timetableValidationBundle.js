@@ -571,10 +571,51 @@ function validateSectionTimetable(problem, entries, foreignEntries) {
   if (!roomIssues.length) return report;
   return { ...report, valid: false, errors: [...report.errors, ...roomIssues] };
 }
+
+// src/modules/studies/periodHours.ts
+var withHours = (period, hours) => hours ? { ...period, startTime: hours.startTime, endTime: hours.endTime } : period;
+function plannedPeriod(period) {
+  if (!period.nextHours) return period;
+  const planned = withHours(period, period.nextHours);
+  delete planned.nextHours;
+  return planned;
+}
+function periodSections(period, classes) {
+  return new Set(classes.filter((item) => item.active !== false && STUDY_DAYS.some((day) => periodAppliesToClass(period, item, day))).map((item) => studyClassSection(item)));
+}
+function awaitsTimetable(period, classes, sections) {
+  if (!period.nextHours) return false;
+  return !sections.length || [...periodSections(period, classes)].some((section) => Boolean(section && sections.includes(section)));
+}
+function periodsForDraft(periods, classes, sections) {
+  return periods.some((item) => item.nextHours) ? periods.map((item) => awaitsTimetable(item, classes, sections) ? plannedPeriod(item) : item) : periods;
+}
+function periodPublications(period, classes, timetables) {
+  const active = activePublishedTimetables(timetables);
+  const found = /* @__PURE__ */ new Map();
+  for (const section of periodSections(period, classes)) {
+    const own = active.find((item) => timetableSection(item) === section) ?? active.find((item) => !timetableSection(item));
+    if (!own) continue;
+    const key = groupMembers(active, own)[0]?.id ?? own.id;
+    if (!(found.get(key) ?? []).includes(own)) found.set(key, [...found.get(key) ?? [], own]);
+  }
+  return [...found.values()];
+}
+function keepPublishedHours(period, timetables) {
+  const kept = { ...period.publishedHours };
+  for (const item of timetables) if (item.status === "PUBLISHED") kept[item.id] ??= { startTime: period.startTime, endTime: period.endTime };
+  return Object.keys(kept).length ? kept : void 0;
+}
+function applyNextHours(period, timetables) {
+  const publishedHours = keepPublishedHours(period, timetables);
+  return { ...plannedPeriod(period), ...publishedHours ? { publishedHours } : {} };
+}
 export {
   FREE_HOUR_LABEL,
   activePublishedTimetables,
+  applyNextHours,
   attendanceSettingsId,
+  awaitsTimetable,
   baseStudyClassId,
   blockConcernsClass,
   classOptionId,
@@ -583,10 +624,14 @@ export {
   getClassSection,
   getSchoolSections,
   groupMembers,
+  keepPublishedHours,
   logicalStudyClasses,
   normalizedAssignmentScope,
   parseFreeHour,
   periodAppliesToClass,
+  periodPublications,
+  periodsForDraft,
+  plannedPeriod,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
   schoolSectionOrder,

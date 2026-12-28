@@ -866,7 +866,7 @@ export function SocialSupportDrawer({
           </div>
           {tab !== "Historique" && (
             <p className="min-w-0 break-words rounded bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="support-active-year">
-              Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet « Historique ».
+              Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet «&nbsp;Historique&nbsp;».
             </p>
           )}
           <ButtonBar className="flex flex-wrap gap-2 text-xs" aria-label="Filtres actifs">
