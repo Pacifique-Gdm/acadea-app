@@ -1813,10 +1813,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Réunions à une date et une heure (F2) : espace à part, lu et écrit par le serveur seulement. Le serveur vérifie
-    // l'école, le rôle (Directeur des études, Préfet d'études, enseignant convoqué) et les sections, puis note qui et quand.
-    match /staffMeetings/{meetingId} { allow read, write: if false; }
-
     match /schedulePeriods/{periodId} {
       // Targeted periods are written only by the authenticated server API,
       // which verifies every class/day and established timetable atomically.
