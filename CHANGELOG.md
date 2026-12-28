@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.106.0] — 2026-12-28 — Fonctionnalité
+- Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
+
 ## [1.105.1] — 2026-12-26 — Correction
 - Petits défauts d'affichage : note de « Résultats » justifiée, titre « Message » identique partout, montants USD et FC sans chevauchement à 320, boutons sur une seule ligne, plus de « ? » ou « » » seul au bord d'une ligne
 

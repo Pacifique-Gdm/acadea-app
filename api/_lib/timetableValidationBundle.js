@@ -3,8 +3,17 @@
 var STUDY_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 var DAY_LABELS = { monday: "Lundi", tuesday: "Mardi", wednesday: "Mercredi", thursday: "Jeudi", friday: "Vendredi", saturday: "Samedi" };
 var ALL_DAY_LABELS = { ...DAY_LABELS, sunday: "Dimanche" };
+var STUDY_DAY_ORDER = { monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7 };
 function studyDayLabel(day) {
   return ALL_DAY_LABELS[day] ?? day;
+}
+function sortTimetableEntriesForDisplay(entries, periods) {
+  const periodById = new Map(periods.map((period) => [period.id, period]));
+  return [...entries].sort((left, right) => {
+    const leftPeriod = periodById.get(left.periodId);
+    const rightPeriod = periodById.get(right.periodId);
+    return (STUDY_DAY_ORDER[left.dayOfWeek] ?? Number.MAX_SAFE_INTEGER) - (STUDY_DAY_ORDER[right.dayOfWeek] ?? Number.MAX_SAFE_INTEGER) || (leftPeriod?.startTime ?? "99:99").localeCompare(rightPeriod?.startTime ?? "99:99") || (leftPeriod?.order ?? Number.MAX_SAFE_INTEGER) - (rightPeriod?.order ?? Number.MAX_SAFE_INTEGER) || left.classId.localeCompare(right.classId) || left.teacherId.localeCompare(right.teacherId) || left.subjectId.localeCompare(right.subjectId) || left.id.localeCompare(right.id);
+  });
 }
 var minutes = (value) => {
   const [h, m] = value.split(":").map(Number);
@@ -100,8 +109,8 @@ function operationalBaseClassId(item) {
   if (parent) return parent;
   return operationalClassOptionKey(item)?.split("::")[0]?.trim() || item?.id;
 }
-function getClassSection(className) {
-  const canonical = canonicalAnnualClassName(className) ?? className;
+function getClassSection(className2) {
+  const canonical = canonicalAnnualClassName(className2) ?? className2;
   if (canonical.includes("Maternelle")) return "Maternelle";
   if (canonical.includes("CTEB")) return "CTEB";
   if (/\b(scientifique|sciences)\b/i.test(canonical) || canonical.includes("Humanit\xE9")) return "Secondaire";
@@ -213,6 +222,19 @@ function resolveAllAttendanceSchoolDays(settings) {
 // src/modules/studies/studyScope.ts
 function studyClassSection(item) {
   return normalizeSchoolSection(item.section) ?? getClassSection(item.name);
+}
+function normalizedClassLabel(value) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("fr");
+}
+function operationalClassLabel(item) {
+  const option = item.option?.trim();
+  const subclass = item.subClassLabel?.trim();
+  const normalizedName = normalizedClassLabel(item.name);
+  return [
+    item.name,
+    option && !normalizedName.includes(normalizedClassLabel(option)) ? option : "",
+    subclass && !normalizedName.endsWith(normalizedClassLabel(subclass)) ? subclass : ""
+  ].filter(Boolean).join(" ");
 }
 function periodAppliesToClass(period, schoolClass, day) {
   if (period.targetPairs && !period.targetPairs.includes(`${schoolClass.id}|${day}`)) return false;
@@ -504,6 +526,10 @@ function sectionScheduleProblem(problem, section) {
   const classIds = new Set(classes.map((item) => item.id));
   return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, sections));
 }
+function classSectionResolver(classes) {
+  const sections = classSections(classes);
+  return (classId) => sections.get(classId);
+}
 function composePublishedEntries(input) {
   const wholeSchoolIds = new Set(input.published.filter((item) => !timetableSection(item)).map((item) => item.id));
   const sectionScheduleIds = new Set(input.published.filter((item) => timetableSection(item)).map((item) => item.id));
@@ -517,17 +543,39 @@ function composePublishedEntries(input) {
     return !section || !ownSections.has(section);
   });
 }
+function scheduledTimetables(timetables) {
+  const active = new Set(activePublishedTimetables(timetables).map((item) => item.id));
+  return timetables.filter((item) => item.changeState === "scheduled" && item.status === "VALID" && item.effectiveFrom && item.replaces?.some((id) => active.has(id))).sort((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom) || left.id.localeCompare(right.id));
+}
 function otherSectionsPublishedEntries(input) {
   const sections = classSections(input.classes);
-  return composePublishedEntries({ published: activePublishedTimetables(input.timetables), entries: input.entries, classes: input.classes }).filter((entry) => {
+  const foreign = (published2) => composePublishedEntries({ published: published2, entries: input.entries, classes: input.classes }).filter((entry) => {
     const value = sections.get(entry.classId);
     return !value || !sectionList(input.section).includes(value);
   });
+  let published = activePublishedTimetables(input.timetables);
+  const planned = scheduledTimetables(input.timetables);
+  if (!planned.length) return foreign(published);
+  const found = /* @__PURE__ */ new Set();
+  const dates = [...new Set(planned.map((item) => item.effectiveFrom))];
+  const already = dates.filter((date) => input.from && date <= input.from);
+  const apply = (date) => {
+    const next = planned.filter((item) => item.effectiveFrom === date);
+    published = [...published.filter((item) => !next.some((change) => change.replaces.includes(item.id))), ...next];
+  };
+  already.forEach(apply);
+  foreign(published).forEach((entry) => found.add(entry));
+  for (const date of dates.filter((item) => !already.includes(item))) {
+    apply(date);
+    foreign(published).forEach((entry) => found.add(entry));
+  }
+  return [...found];
 }
 function otherSectionsOccupancy(input) {
   const periods = new Map(input.periods.map((item) => [item.id, item]));
+  const hours = new Map((input.planned ?? []).map((item) => [item.id, item.plannedHours]));
   return input.entries.flatMap((entry) => {
-    const period = periods.get(entry.periodId);
+    const period = hours.get(entry.scheduleId ?? "")?.[entry.periodId] ?? periods.get(entry.periodId);
     if (!period?.startTime || !period.endTime) return [];
     return [{
       id: `autre-section__${entry.id}`,
@@ -546,9 +594,9 @@ function otherSectionsOccupancy(input) {
   }).sort((left, right) => left.id.localeCompare(right.id));
 }
 function sectionTimetableProblem(input) {
-  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes });
+  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from });
   const scoped = sectionScheduleProblem(input.problem, input.section);
-  const problem = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods })] };
+  const problem = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods, planned: scheduledTimetables(input.timetables) })] };
   return { problem, foreignEntries };
 }
 function validateSectionTimetable(problem, entries, foreignEntries) {
@@ -590,6 +638,12 @@ function awaitsTimetable(period, classes, sections) {
 function periodsForDraft(periods, classes, sections) {
   return periods.some((item) => item.nextHours) ? periods.map((item) => awaitsTimetable(item, classes, sections) ? plannedPeriod(item) : item) : periods;
 }
+function periodsForTimetable(periods, timetable) {
+  if (!timetable || !periods.some((item) => item.nextHours || item.publishedHours)) return periods;
+  if (timetable.status !== "PUBLISHED") return periods.map(plannedPeriod);
+  const ids = timetable.memberIds ?? [timetable.id];
+  return periods.map((item) => withHours(item, ids.map((id) => item.publishedHours?.[id]).find(Boolean)));
+}
 function periodPublications(period, classes, timetables) {
   const active = activePublishedTimetables(timetables);
   const found = /* @__PURE__ */ new Map();
@@ -610,15 +664,161 @@ function applyNextHours(period, timetables) {
   const publishedHours = keepPublishedHours(period, timetables);
   return { ...plannedPeriod(period), ...publishedHours ? { publishedHours } : {} };
 }
+function periodsOnDay(periods, classes, onDay, replacedIds) {
+  const active = onDay.map((item) => ({ ...item, status: "PUBLISHED", activePublished: true }));
+  return periods.map((period) => withHours(period, periodPublications(period, classes, active).flat().filter((item) => replacedIds.has(item.id)).map((item) => period.publishedHours?.[item.id]).find(Boolean)));
+}
+
+// src/modules/studies/publishedChange.ts
+var sameSlot = (left, right) => left?.day === right?.day && (left?.periodIds ?? []).join("|") === (right?.periodIds ?? []).join("|");
+var nameOf = (items, id, read, missing) => {
+  const found = items?.find((item) => item.id === id);
+  return found ? read(found) : missing;
+};
+var subjectName = (problem, id) => nameOf(problem.subjects, id, (item) => item.name, "Mati\xE8re");
+var className = (problem, id) => nameOf(problem.classes, id, operationalClassLabel, "Classe");
+var teacherName = (problem, id) => nameOf(problem.teachers, id, (item) => item.fullName, "Enseignant");
+var hour = (value) => value.replace(":", "\xA0h\xA0");
+var hoursText = (startTime, endTime) => `${hour(startTime)}\xA0\u2013\u2060\xA0${hour(endTime)}`;
+var momentText = (moment) => `${studyDayLabel(moment.day)}, ${hoursText(moment.startTime, moment.endTime)}`;
+function slotMoment(slot, periods) {
+  const own = slot.periodIds.map((id) => periods.find((item) => item.id === id));
+  return { day: slot.day, startTime: own[0]?.startTime ?? "", endTime: own.at(-1)?.endTime ?? "" };
+}
+var scopeKey = (item) => JSON.stringify([item.classId, item.subjectId, [...item.targetOptionIds ?? []].sort()]);
+function publishedSlots(entries, periods, blocks) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const entry of sortTimetableEntriesForDisplay([...entries], periods)) {
+    const key = entry.blockId ? `bloc|${entry.blockId}` : blocks ? `jour|${entry.dayOfWeek}` : entry.id;
+    groups.set(key, [...groups.get(key) ?? [], entry]);
+  }
+  return [...groups.values()].map((group) => ({ day: group[0].dayOfWeek, periodIds: group.map((entry) => entry.periodId) }));
+}
+function buildSessions(problem, published) {
+  const assignments = problem.assignments.filter((item) => item.active).sort((left, right) => left.id.localeCompare(right.id));
+  const known = new Set(assignments.map((item) => item.id));
+  const taken = /* @__PURE__ */ new Set();
+  const notices = [];
+  const sessions = assignments.flatMap((assignment) => {
+    const own = published.filter((entry) => entry.assignmentId === assignment.id);
+    const base = own.length ? own : published.filter((entry) => !known.has(entry.assignmentId) && !taken.has(entry.id) && scopeKey(entry) === scopeKey(assignment));
+    base.forEach((entry) => taken.add(entry.id));
+    const blocks = assignmentUsesDistinctBlockDays(assignment);
+    const slots = blocks ? publishedSlots(base, problem.periods, true) : sortTimetableEntriesForDisplay([...base], problem.periods).map((entry) => ({ day: entry.dayOfWeek, periodIds: [entry.periodId] }));
+    const used = /* @__PURE__ */ new Set();
+    const label = `${subjectName(problem, assignment.subjectId)} en ${className(problem, assignment.classId)}`;
+    const before = base.length, after = assignment.weeklyPeriods, hours = (value) => `${value} heure${value > 1 ? "s" : ""}`;
+    if (before !== after) notices.push({ key: assignment.id, text: before === 0 ? `Nouvelle attribution : ${label}, ${hours(after)} \xE0 placer.` : after > before ? `L\u2019attribution de ${label} est pass\xE9e de ${before} \xE0 ${hours(after)} : ${after - before > 1 ? `${hours(after - before)} sont` : "1 heure est"} \xE0 placer.` : `L\u2019attribution de ${label} est pass\xE9e de ${before} \xE0 ${hours(after)} : ${before - after > 1 ? `${hours(before - after)} sont retir\xE9es` : "1 heure est retir\xE9e"}.` });
+    const previousTeacher = base.find((entry) => entry.teacherId !== assignment.teacherId)?.teacherId;
+    if (previousTeacher) notices.push({ key: `${assignment.id}|enseignant`, text: `${label} : ${teacherName(problem, assignment.teacherId)} remplace ${nameOf(problem.teachers, previousTeacher, (item) => item.fullName, "l\u2019enseignant d\u2019avant")}.` });
+    return canonicalAssignmentBlockSizes(assignment).map((size, index) => {
+      const place = slots.findIndex((slot, position) => !used.has(position) && slot.periodIds.length === size);
+      if (place >= 0) used.add(place);
+      const origin = place >= 0 ? slots[place] : void 0;
+      return { id: `${assignment.id}__${index}`, assignmentId: assignment.id, size, ...origin ? { origin, slot: origin } : {} };
+    });
+  });
+  const removed = /* @__PURE__ */ new Map();
+  for (const entry of published) if (!known.has(entry.assignmentId) && !taken.has(entry.id)) removed.set(scopeKey(entry), [...removed.get(scopeKey(entry)) ?? [], entry]);
+  for (const [key, entries] of removed) notices.push({ key, text: `${subjectName(problem, entries[0].subjectId)} en ${className(problem, entries[0].classId)} n\u2019a plus d\u2019attribution : ce cours est retir\xE9.` });
+  return { sessions, notices };
+}
+var entryId = (session, index) => `${session.id}__h${index}`;
+function sessionEntries(problem, sessions, finalIds = false) {
+  const assignments = new Map(problem.assignments.map((item) => [item.id, item]));
+  const blockIndex = /* @__PURE__ */ new Map();
+  return sessions.flatMap((session) => {
+    const assignment = assignments.get(session.assignmentId);
+    if (!assignment || !session.slot) return [];
+    const index = blockIndex.get(assignment.id) ?? 0;
+    blockIndex.set(assignment.id, index + 1);
+    return session.slot.periodIds.map((periodId, position) => ({
+      id: finalIds ? `${assignment.id}__${session.slot.day}__${periodId}` : entryId(session, position),
+      scheduleId: "pending",
+      schoolId: problem.schoolId,
+      schoolYearId: problem.schoolYearId,
+      classId: assignment.classId,
+      teacherId: assignment.teacherId,
+      subjectId: assignment.subjectId,
+      assignmentId: assignment.id,
+      ...assignment.courseScope ? { courseScope: assignment.courseScope, targetOptionIds: assignment.targetOptionIds ?? [], ...assignment.studentGroupKey ? { studentGroupKey: assignment.studentGroupKey } : {} } : {},
+      dayOfWeek: session.slot.day,
+      periodId,
+      roomId: assignment.preferredRoomId ?? null,
+      ...assignmentUsesDistinctBlockDays(assignment) ? { blockId: `${assignment.id}__block_${index}` } : {},
+      createdAt: "",
+      updatedAt: ""
+    }));
+  });
+}
+var checkChange = (context, sessions) => validateSectionTimetable(context.problem, sessionEntries(context.problem, sessions), context.foreignEntries);
+var sessionsToPlace = (sessions) => sessions.filter((item) => !item.slot);
+var placeSession = (sessions, id, slot) => sessions.map((item) => {
+  if (item.id !== id) return item;
+  const { slot: _old, ...rest } = item;
+  void _old;
+  return slot ? { ...rest, slot } : rest;
+});
+var readyToPublish = (sessions, report) => !sessionsToPlace(sessions).length && report.valid;
+var sameMoment = (left, right) => left.day === right.day && left.startTime === right.startTime && left.endTime === right.endTime;
+function timetableChanges(input) {
+  const lessons = (entries, periods) => {
+    const found = /* @__PURE__ */ new Map();
+    for (const [key, group] of groupEntries(entries)) found.set(key, { sample: group[0], items: publishedSlots(group, periods, false).map((slot) => ({ slot, moment: slotMoment(slot, periods), teacherId: group.find((entry) => entry.dayOfWeek === slot.day && entry.periodId === slot.periodIds[0]).teacherId })) });
+    return found;
+  };
+  const before = lessons(input.before, input.beforePeriods), after = lessons(input.after, input.afterPeriods);
+  const changes = [];
+  for (const key of [.../* @__PURE__ */ new Set([...before.keys(), ...after.keys()])].sort()) {
+    const sample = (after.get(key) ?? before.get(key)).sample;
+    const course = { classId: sample.classId, subjectId: sample.subjectId, ...sample.targetOptionIds?.length ? { targetOptionIds: [...sample.targetOptionIds].sort() } : {} };
+    const old = [...before.get(key)?.items ?? []], next = [...after.get(key)?.items ?? []];
+    for (const item of [...old]) {
+      const kept = next.find((other) => sameSlot(other.slot, item.slot));
+      if (!kept) continue;
+      old.splice(old.indexOf(item), 1);
+      next.splice(next.indexOf(kept), 1);
+      if (kept.teacherId !== item.teacherId || !sameMoment(kept.moment, item.moment)) changes.push({ ...course, teacherBefore: item.teacherId, teacherAfter: kept.teacherId, before: item.moment, after: kept.moment });
+    }
+    for (let index = 0; index < Math.max(old.length, next.length); index += 1) changes.push({ ...course, ...old[index] ? { teacherBefore: old[index].teacherId, before: old[index].moment } : {}, ...next[index] ? { teacherAfter: next[index].teacherId, after: next[index].moment } : {} });
+  }
+  return changes;
+}
+function groupEntries(entries) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const entry of entries) groups.set(scopeKey(entry), [...groups.get(scopeKey(entry)) ?? [], entry]);
+  return groups;
+}
+var changesForStudents = (changes) => changes.filter((item) => !item.before || !item.after || !sameMoment(item.before, item.after));
+var teachersTouched = (changes) => [...new Set(changes.flatMap((item) => [item.teacherBefore, item.teacherAfter]).filter((id) => Boolean(id)))].sort();
+var classesTouched = (changes) => [...new Set(changesForStudents(changes).map((item) => item.classId))].sort();
+var placementsOf = (sessions) => sessions.flatMap((item) => item.slot ? [{ sessionId: item.id, day: item.slot.day, periodIds: item.slot.periodIds }] : []);
+function applyPlacements(sessions, placements) {
+  const wanted = new Map(placements.map((item) => [item.sessionId, item]));
+  if (wanted.size !== placements.length || placements.some((item) => {
+    const session = sessions.find((other) => other.id === item.sessionId);
+    return !session || item.periodIds.length !== session.size || !STUDY_DAYS.includes(item.day);
+  })) return void 0;
+  return sessions.map((session) => {
+    const place = wanted.get(session.id);
+    return placeSession([session], session.id, place ? { day: place.day, periodIds: [...place.periodIds] } : void 0)[0];
+  });
+}
 export {
   FREE_HOUR_LABEL,
   activePublishedTimetables,
   applyNextHours,
+  applyPlacements,
   attendanceSettingsId,
   awaitsTimetable,
   baseStudyClassId,
   blockConcernsClass,
+  buildSessions,
+  changesForStudents,
+  checkChange,
   classOptionId,
+  classSectionResolver,
+  classesTouched,
   classesWithSectionSchoolDays,
   composePublishedEntries,
   getClassSection,
@@ -626,20 +826,31 @@ export {
   groupMembers,
   keepPublishedHours,
   logicalStudyClasses,
+  momentText,
   normalizedAssignmentScope,
+  operationalClassLabel,
   parseFreeHour,
   periodAppliesToClass,
   periodPublications,
   periodsForDraft,
+  periodsForTimetable,
+  periodsOnDay,
+  placementsOf,
   plannedPeriod,
+  readyToPublish,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
+  scheduledTimetables,
   schoolSectionOrder,
   scopeSections,
   sectionScheduleProblem,
   sectionTimetableProblem,
+  sessionEntries,
+  sessionsToPlace,
   studyClassSchoolDays,
   studyClassSection,
+  teachersTouched,
+  timetableChanges,
   timetableGroup,
   timetableHourPlan,
   timetableSection,

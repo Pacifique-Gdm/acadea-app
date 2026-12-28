@@ -124,3 +124,13 @@ describe("lot 25 : Équipe ACADÉA", () => {
     expect(personalText("message_received", { senderName: "Équipe ACADÉA", senderRole: "super_admin" }).title).toBe("Nouveau message — Équipe ACADÉA");
   });
 });
+
+describe("F1 : changement d'horaire, réponse 5 de Pacifique", () => {
+  const value = { recipientUserId: "u", type: "timetable_change", schoolId: "school-a", pushTitle: "Votre horaire change", pushBody: "Le nouvel horaire commence le lundi 11/01/2027.", body: "Mathématiques · 7ème EB" };
+  it("le téléphone sonne pour un changement et pour une annulation, avec le texte court seulement", () => {
+    expect(personalEvent({ ...value, event: "timetable_changed" })).toBe("timetable_changed");
+    expect(personalEvent({ ...value, event: "timetable_change_cancelled" })).toBe("timetable_change_cancelled");
+    expect(personalEvent({ ...value, event: "autre" })).toBeNull();
+    expect(personalText("timetable_changed", null, {}, value)).toEqual({ title: value.pushTitle, body: value.pushBody });
+  });
+});
