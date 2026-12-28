@@ -11,7 +11,7 @@ import { loadPresenceContext } from "../../api/_lib/presenceDay.js";
 const projectId = `demo-timetable-change-${randomUUID().slice(0, 8)}`;
 const app = initializeApp({ projectId }, projectId), db = getFirestore(app);
 const scope = { schoolId: "school", schoolYearId: "year" };
-const director = { uid: "dir", role: "study_director", schoolId: "school" }, primary = { ...director, uid: "prim" };
+const director = { uid: "dir", role: "study_director", schoolId: "school" }, primary = { ...director, uid: "prim" }, whole = { ...director, uid: "whole" };
 const names = ["schools", "schoolYears", "users", "teachers", "classes", "subjects", "pedagogicalAssignments", "schedulePeriods", "teacherAvailabilities", "rooms", "attendanceSettings", "timetables", "timetableEntries", "timetablePublicationStates", "timetableBlocks", "sectionSettingsManagers", "notifications", "students", "parents", "schoolPauses", "staffLeaves"];
 function guard() { if (!process.env.FIRESTORE_EMULATOR_HOST?.match(/^(localhost|127\.0\.0\.1):\d+$/)) throw Error("Émulateur local requis"); }
 async function cleanup() { guard(); await Promise.all(names.map(async (name) => { const snapshot = await db.collection(name).get(), batch = db.batch(); snapshot.docs.forEach((doc) => batch.delete(doc.ref)); await batch.commit(); })); }
@@ -25,7 +25,7 @@ beforeEach(async () => {
   for (const [path, value] of Object.entries({
     "schools/school": { status: "active", activeSchoolYearId: "year", timeZone: "Africa/Kinshasa", educationLevels: ["Primaire", "CTEB"] },
     "schoolYears/year": { schoolId: "school", status: "active", endsAt: "2027-07-02" },
-    "users/dir": { ...director, active: true, sectionIds: ["CTEB"] }, "users/prim": { ...primary, active: true, sectionIds: ["Primaire"] },
+    "users/dir": { ...director, active: true, sectionIds: ["CTEB"] }, "users/whole": { ...whole, active: true, sectionIds: ["Primaire", "CTEB"] }, "users/prim": { ...primary, active: true, sectionIds: ["Primaire"] },
     "users/u1": account("teacher"), "users/u2": account("teacher"), "users/u3": account("teacher"),
     "users/pa7": account("parent", { parentId: "par7" }), "users/pa8": account("parent", { parentId: "par8" }),
     // Même identifiant de parent, autre école : ne reçoit jamais rien.
@@ -113,12 +113,12 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
 
   it("une nouvelle heure de période s'applique le jour du départ, pas à la publication", async () => {
     const p1 = await read("schedulePeriods/p1");
-    await executeStudyPeriodMutation({ db, caller: director, body: { ...scope, action: "study-period-save", item: { ...p1, startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
+    await executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...p1, startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
     await publish();
     expect(await read("schedulePeriods/p1")).toMatchObject({ startTime: "08:00", nextHours: { startTime: "08:10" } });
     // Pendant l'attente, l'heure ne change plus : les familles sont prévenues.
     const waiting = await read("schedulePeriods/p1");
-    await expect(executeStudyPeriodMutation({ db, caller: director, body: { ...scope, action: "study-period-save", item: { ...waiting, startTime: "08:20" }, expectedUpdatedAt: waiting.updatedAt } })).rejects.toMatchObject({ code: "change-planned" });
+    await expect(executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...waiting, startTime: "08:20" }, expectedUpdatedAt: waiting.updatedAt } })).rejects.toMatchObject({ code: "change-planned" });
     await tick(MIDNIGHT);
     expect(await read("schedulePeriods/p1")).toMatchObject({ startTime: "08:10", publishedHours: { pub: { startTime: "08:00", endTime: "09:00" } } });
     expect((await read("schedulePeriods/p1")).nextHours).toBeUndefined();
@@ -126,7 +126,7 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
 
   it("réponse 6 : une présence passée relit l'ancien horaire et ses heures ; aujourd'hui, le nouveau", async () => {
     const p1 = await read("schedulePeriods/p1");
-    await executeStudyPeriodMutation({ db, caller: director, body: { ...scope, action: "study-period-save", item: { ...p1, startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
+    await executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...p1, startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
     await publish(); await tick(MIDNIGHT);
     const school = { id: "school", ...await read("schools/school") };
     const on = async (date: string) => { const context = await loadPresenceContext({ db, schoolId: "school", school, staff: true, nowMs: Date.parse("2027-01-12T09:00:00Z"), date }) as unknown as { entries: { assignmentId: string; periodId: string }[]; periods: { id: string; startTime: string }[] };

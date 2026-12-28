@@ -54,7 +54,7 @@ describe("F1 : calcul d'un changement d'horaire", () => {
 
   it("aucune place libre : propose un échange qui règle tout", () => {
     // t1 est indisponible à la 1re heure ; la 3e est prise par le Français, que l'on peut avancer.
-    const context = make({ availabilities: [{ ...scope, id: "x", teacherId: "t1", dayOfWeek: "monday", startTime: "08:00", endTime: "09:00", available: false }] as unknown as ScheduleProblem["availabilities"] });
+    const context = make({ availabilities: [{ ...scope, id: "x", teacherId: "t1", dayOfWeek: "monday", startTime: "08:00", endTime: "09:00", status: "unavailable", active: true }] as unknown as ScheduleProblem["availabilities"] });
     const now = [entry("e1", "a1", "t1", "c7", "math", "p1"), entry("e2", "a2", "t2", "c7", "fr", "p3"), entry("e3", "a3", "t1", "c8", "math", "p2")];
     const sessions = placeSession(buildSessions(context.problem, now).sessions, "a1__0"), own = sessions.find((item) => item.id === "a1__0")!;
     expect(placesFor(context, sessions, own).free).toEqual([]);
@@ -102,7 +102,7 @@ describe("réponse 1 : date de départ", () => {
 });
 
 describe("réponse 3 : congé d'un seul jour", () => {
-  const { problem } = make(), base = { teachers: problem.teachers, entries: published, periods: problem.periods, from: "2027-01-11" };
+  const { problem } = make(), base = { teachers: problem.teachers!, entries: published, periods: problem.periods, from: "2027-01-11" };
   const card = (extra: Record<string, string>) => ({ id: "l", personId: "u-t1", kind: "leave", from: "2027-01-11", to: "2027-01-11", ...extra }) as never;
   it("prévient, sans le motif, et ne bloque pas", () => {
     const [note] = leaveNotes({ ...base, leaves: [card({ reason: "maladie" })] });
