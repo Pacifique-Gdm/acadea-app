@@ -5,6 +5,8 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from "firebase/firestore";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+const RULES = readFileSync("firestore.rules", "utf8");
+const CLOSED_LINE = "match /staffMeetings/{meetingId} { allow read, write: if false; }";
 let environment: RulesTestEnvironment;
 const seed = (path: string, data: Record<string, unknown>) =>
   environment.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), path), data));
@@ -53,7 +55,7 @@ async function expectClosed(db: ReturnType<typeof database>) {
 
 describe("staffMeetings : fermé à tous les comptes, serveur seulement", () => {
   beforeAll(async () => {
-    environment = await initializeTestEnvironment({ projectId: "demo-staff-meetings", firestore: { rules: readFileSync("firestore.rules", "utf8") } });
+    environment = await initializeTestEnvironment({ projectId: "demo-staff-meetings", firestore: { rules: RULES } });
     await environment.clearFirestore();
     for (const schoolId of ["school-a", "school-b"]) {
       await seed(`schools/${schoolId}`, { id: schoolId, status: "active", schoolType: "CTEB et Secondaire", activeSchoolYearId: `year-${schoolId}`, coordinationId: "coordination-a" });
@@ -93,5 +95,36 @@ describe("staffMeetings : fermé à tous les comptes, serveur seulement", () => 
     const readBy = (uid: string) => getDoc(doc(database(ACCOUNTS.find((account) => account.uid === uid)!), "notifications", "reunion"));
     for (const uid of ["convoque", "administrateur", "caissier", "secretaire"]) await assertSucceeds(readBy(uid));
     for (const uid of ["non-convoque", "directeur-b", "parent", "super"]) await assertFails(readBy(uid));
+  }, 30_000);
+
+  // Contre-épreuves, chacune dans une base locale à part.
+  async function withRules<T>(projectId: string, line: string, check: (db: ReturnType<typeof database>) => Promise<T>) {
+    expect(RULES.split(CLOSED_LINE)).toHaveLength(2);
+    const other = await initializeTestEnvironment({ projectId, firestore: { rules: RULES.replace(CLOSED_LINE, line) } });
+    try {
+      await other.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        await setDoc(doc(db, "schools/school-a"), { id: "school-a", status: "active" });
+        await setDoc(doc(db, "users/directeur"), { id: "directeur", role: "study_director", schoolId: "school-a", status: "active", active: true, sectionIds: ["Secondaire"] });
+        await setDoc(doc(db, "staffMeetings/meeting-school-a"), meeting("school-a"));
+      });
+      return await check(other.authenticatedContext("directeur", { role: "study_director", schoolId: "school-a" }).firestore());
+    } finally {
+      await other.cleanup();
+    }
+  }
+
+  it("contre-épreuve : sans cette ligne, la règle générale « tout refuser » ferme déjà l'espace", async () => {
+    await withRules("demo-staff-meetings-sans-ligne", "", async (db) => {
+      await assertSucceeds(getDoc(doc(db, "users", "directeur")));
+      await expectClosed(db);
+    });
+  }, 30_000);
+
+  it("contre-épreuve : une règle trop ouverte serait bien vue par cet essai", async () => {
+    await withRules("demo-staff-meetings-ouverte", "match /staffMeetings/{meetingId} { allow read: if signedIn() && resource.data.schoolId == tenantSchoolId(); }", async (db) => {
+      await assertSucceeds(getDoc(doc(db, "staffMeetings", "meeting-school-a")));
+      await expect(expectClosed(db)).rejects.toThrow();
+    });
   }, 30_000);
 });
