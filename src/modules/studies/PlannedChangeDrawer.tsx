@@ -25,7 +25,7 @@ export function PlannedChangeDrawer({ base, planned, scope, baseEntries, entries
     try { await cancelTimetableChange(base, change!.changeId); onCancelled(); }
     catch (cause) { setError(userFacingError(cause, "Le changement n’a pas pu être annulé. Réessayez.")); setConfirm(false); setBusy(false); }
   }
-  const card = "grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3", text = "text-sm text-slate-600";
+  const card = "grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3", text = "note-titre";
   return <AdminDrawer title="Changement prévu" closeLabel="Fermer le changement prévu" onClose={onClose} locked={busy}
     footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!canCancel || busy} onClick={() => setConfirm(true)}>Annuler le changement</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={onClose}>Garder</button></ButtonBar>}>
     <div><h3>À partir du {longDay(change.effectiveFrom)}</h3><p className="note-titre">Version {change.version} · {scope} · {countLabel(count, "cours change", "cours changent")}</p>

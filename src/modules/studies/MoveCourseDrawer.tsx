@@ -20,12 +20,12 @@ export function MoveCourseDrawer({ context, sessions, session, onPlace, onClose 
       <p className="note-titre">{session.slot ? <>Place actuelle&nbsp;: {slotText(session.slot, problem.periods)}</> : "Ce cours n’a pas de place pour le moment."}</p>
       {session.size > 1 && <p className="note-titre">Cours de {session.size} heures qui se suivent&nbsp;: il se déplace en entier.</p>}</div>
     <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3"><h3>Places libres</h3>
-      <p className="text-sm text-slate-600">{places.free.length ? "La classe et l’enseignant sont libres tous les deux à ces heures." : "Aucune heure où la classe et l’enseignant sont libres tous les deux."}</p>
-      {places.free.length > 0 && <div className="grid gap-2 sm:grid-cols-2">{places.free.map((item) => choice(item.slot, []))}</div>}</div>
+      <p className="note-titre">{places.free.length ? "La classe et l’enseignant sont libres tous les deux à ces heures." : "Aucune heure où la classe et l’enseignant sont libres tous les deux."}</p>
+      {places.free.length > 0 && <div className="grid gap-2">{places.free.map((item) => choice(item.slot, []))}</div>}</div>
     {places.conflicted.length > 0 && <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3"><h3>Places avec un conflit</h3>
-      <p className="text-sm text-slate-600">Vous pouvez les choisir, mais il faudra régler le conflit avant de publier.</p>
+      <p className="note-titre">Vous pouvez les choisir, mais il faudra régler le conflit avant de publier.</p>
       <div className="grid gap-2">{places.conflicted.map((item) => choice(item.slot, item.reasons))}</div></div>}
     <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3"><h3>Places impossibles</h3>
-      <p className="text-sm text-slate-600">La récréation, les heures réservées, les jours sans cours et les heures hors de la vacation de la classe ne sont jamais proposés.</p></div>
+      <p className="note-titre">La récréation, les heures réservées, les jours sans cours et les heures hors de la vacation de la classe ne sont jamais proposés.</p></div>
   </AdminDrawer>;
 }

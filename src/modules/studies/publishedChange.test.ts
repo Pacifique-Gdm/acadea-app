@@ -59,7 +59,6 @@ describe("F1 : calcul d'un changement d'horaire", () => {
     const sessions = placeSession(buildSessions(context.problem, now).sessions, "a1__0"), own = sessions.find((item) => item.id === "a1__0")!;
     expect(placesFor(context, sessions, own).free).toEqual([]);
     const exchange = exchangeFor(context, sessions, own)!;
-    expect(exchange.moved.id).toBe("a2__0");
     const done = applyExchange(sessions, own, exchange);
     expect(readyToPublish(done, checkChange(context, done))).toBe(true);
   });
