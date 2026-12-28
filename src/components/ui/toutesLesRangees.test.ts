@@ -20,6 +20,11 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
       ],
+      "modules/meetings/MeetingForm": [
+        "champ jj/mm/aaaa · date {startTime} · date {endTime}",
+        "date {startTime} · date {endTime}",
+        "case {chosen.includes(person.userId)}",
+      ],
       "modules/leave/SchoolLeaveForms": [
         "champ jj/mm/aaaa",
         "case {checked}",
