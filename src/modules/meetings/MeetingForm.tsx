@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hoursText } from "../../../api/_lib/meetingRules.js";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
@@ -28,6 +28,10 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
   const [problem, setProblem] = useState("");
   const [touched, setTouched] = useState(false);
   useDrawerLevel({ back: onCancel, dirty: touched, locked: busy });
+
+  // Au téléphone, l'avertissement ou l'erreur arrive sous la liste : il est amené à l'écran.
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (problem || error || warning) feedback.current?.scrollIntoView({ block: "nearest" }); }, [problem, error, warning]);
 
   const change = <T,>(set: (value: T) => void) => (value: T) => { set(value); setTouched(true); setProblem(""); onChange(); };
   const inSection = view.people.filter((person) => !person.sections.length || person.sections.includes(section));
@@ -62,12 +66,13 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
       {audience === "chosen" && <div className="grid min-w-0 gap-2 rounded border border-slate-300 p-3" data-meeting-people>
         <input className="input min-w-0" type="search" aria-label="Chercher un enseignant" placeholder="Chercher un enseignant" value={search} onChange={(event) => setSearch(event.target.value)} />
         <p data-texte-non className="text-sm font-semibold text-ink">{teacherCountText(chosen.length)} choisi{chosen.length > 1 ? "s" : ""} sur {view.people.length}</p>
-        <div className="grid max-h-80 min-w-0 gap-x-6 overflow-y-auto sm:grid-cols-2">{found.map((person) => <label key={person.userId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 border-t border-slate-100 py-2 text-sm">
+        <div className="grid max-h-80 min-w-0 auto-rows-max gap-x-6 overflow-y-auto sm:grid-cols-2">{found.map((person) => <label key={person.userId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 border-t border-slate-100 py-2 text-sm">
           <input type="checkbox" className="h-5 w-5 shrink-0 accent-mint" checked={chosen.includes(person.userId)} onChange={(event) => change(setChosen)(event.target.checked ? [...chosen, person.userId] : chosen.filter((id) => id !== person.userId))} />
           <span className="min-w-0 break-words font-semibold text-ink">{person.name}{person.sections.length > 0 && <span className="block text-xs font-normal text-slate-600">{person.sections.join(", ")}</span>}</span>
         </label>)}{!found.length && <p className="py-2 text-sm text-slate-600">Aucun enseignant trouvé.</p>}</div>
       </div>}
     </fieldset>
+    <div ref={feedback} className="grid min-w-0 gap-4">
     {warning ? <div className="grid min-w-0 gap-3" data-meeting-warning>
       <Notice tone="wait" role="alert">{busyText(warning.teachers)}</Notice>
       <section className="min-w-0 rounded border border-slate-300 p-3"><h3>Cours à la même heure</h3>
@@ -79,5 +84,6 @@ export function MeetingForm({ meeting, view, busy, error, warning, onCancel, onC
       {warning ? <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onChange}>Changer l'heure</button> : <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onCancel}>Annuler</button>}
       <button type={warning ? "button" : "submit"} className="primary-button justify-center" disabled={busy} onClick={warning ? () => submit(true) : undefined}><ButtonLoading busy={busy} label="Enregistrement…" shortLabel="Enregistrement…">Enregistrer</ButtonLoading></button>
     </ButtonBar>
+    </div>
   </form>;
 }

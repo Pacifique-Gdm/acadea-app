@@ -5,7 +5,8 @@ import { cancelStaffMeeting, readStaffMeetings, saveStaffMeeting } from "../api/
 
 // 28/12/2026 (Pacifique) : « Réunions » à une date et une heure. L'écran réel parle au VRAI code du serveur, sur une base en mémoire fictive.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
-test.use({ locale: "fr-FR" });
+// Navigateur en français : ses champs d'heure s'écrivent alors « 13:00 », pas « 01:00 PM ».
+test.use({ locale: "fr-FR", launchOptions: { args: ["--lang=fr-FR"], env: { ...process.env, LANG: "fr_FR.UTF-8", LANGUAGE: "fr_FR" } as Record<string, string> } });
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/reunions";
 /** Lundi 14/12/2026, 10 h à Kinshasa. */
 const NOW = Date.parse("2026-12-14T09:00:00Z");
@@ -124,7 +125,7 @@ for (const [width, height] of sizes) for (const theme of width === 390 ? ["clair
     await check(page, `${name}-4-choisis`);
     const timetable = JSON.stringify(rows.get("timetableEntries/1"));
     await button(page, "Enregistrer").click();
-    await expect(page.locator("[data-meeting-warning]")).toContainText(/2 enseignants ont cours à cette heure/);
+    await expect(page.locator("[data-meeting-warning]")).toContainText("2 enseignants ont cours à cette heure");
     await check(page, `${name}-5-cours-meme-heure`);
     await button(page, "Enregistrer").click();
     await expect(cards(page)).toHaveCount(5);
@@ -187,6 +188,7 @@ test("Directeur et Préfet en même temps : rien n'est effacé en silence", asyn
   await button(page, "Enregistrer").click();
   await expect(page.getByText(/Mukendi Alain \(Préfet d'études\) vient de changer cette réunion/)).toBeVisible();
   await expect(page.getByLabel("Titre")).toHaveValue("Titre du Préfet");
+  await expect(page.getByText(/vient de changer cette réunion/)).toBeInViewport({ ratio: 1 });
   await check(page, "directeur-320-conflit");
   expect(rows.get(`staffMeetings/${moved}`)).toMatchObject({ title: "Titre du Préfet", version: 3 });
 });
