@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search), compte = params.get("compte
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
 const scope = { schoolId: "s", schoolYearId: "y", createdAt: "n", updatedAt: "n" };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
-const school = { id: "s", name: "Complexe Scolaire Essai", educationLevels: ["CTEB", "Secondaire"], timeZone: "Africa/Kinshasa" } as unknown as School;
+const school = { id: "s", name: "Complexe Scolaire Essai", educationLevels: ["Primaire", "CTEB", "Secondaire"], timeZone: "Africa/Kinshasa" } as unknown as School;
 const year = { id: "y", name: "2026-2027", schoolId: "s", startsAt: "2026-09-07", endsAt: "2027-07-02" } as unknown as SchoolYear;
 const user = { id: compte, role: compte === "parent" ? "parent" : compte === "enseignant" ? "teacher" : "study_director", schoolId: "s", name: "Essai", sectionIds: ["CTEB", "Secondaire"], ...(compte === "prefet" ? { functionName: "Préfet d'études" } : {}) } as unknown as AppUser;
 
