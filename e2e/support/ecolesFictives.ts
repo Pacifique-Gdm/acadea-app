@@ -145,6 +145,7 @@ export function pageTools() {
   }
   const screenRoot = () => document.querySelector("[data-testid=coordination-content]") ?? document.querySelector("main") ?? document.body;
   function origin(el: Element | null) {
+    // Le bouton « PDF » commun compte pour l'écran qui l'utilise, comme avant (accord de Pacifique, 29/12/2026).
     // React garde la pile de création de chaque élément en mode essai : elle donne le fichier source.
     for (let node = el; node; node = node.parentElement) {
       const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"));
@@ -153,7 +154,7 @@ export function pageTools() {
       let fiber = (node as unknown as Record<string, Fiber>)[key];
       const drawer = Boolean(el?.hasAttribute("data-drawer-panel"));
       for (let up: Fiber | undefined = fiber; drawer && up; up = up.return) if (up.type?.name === "AdminDrawer") { fiber = up; break; }
-      const files = [...(fiber._debugStack?.stack ?? "").matchAll(/\/src\/([^?:\s)]+\.tsx)/g)].map((m) => m[1]).filter((f) => !f.startsWith("components/ui/AdminDrawer") && f !== "main.tsx");
+      const files = [...(fiber._debugStack?.stack ?? "").matchAll(/\/src\/([^?:\s)]+\.tsx)/g)].map((m) => m[1]).filter((f) => !f.startsWith("components/ui/AdminDrawer") && !f.startsWith("components/ui/PdfButton") && f !== "main.tsx");
       if (files.length) return files[0];
     }
     return "";

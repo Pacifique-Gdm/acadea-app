@@ -23,7 +23,7 @@ describe("un seul bouton « PDF »", () => {
   it("icône seule : « PDF » lu par les lecteurs d'écran et dans l'info-bulle", () => {
     const html = renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }));
     expect(html).toContain('title="PDF" aria-label="PDF"');
-    expect(html).toContain('<span class="pdf-word">PDF</span>');
+    expect(html).toMatch(/<\/svg> <\/button>$/); // aucun mot dans le bouton, même caché (Pacifique, 29/12/2026)
   });
   it("reste à droite d'une barre qui défile s'il la termine, sauf en icône seule", () => {
     const bouton = (pdf: boolean) => ({ hasAttribute: (name: string) => pdf && name === "data-pdf-a-droite" }) as unknown as Element;
@@ -34,6 +34,11 @@ describe("un seul bouton « PDF »", () => {
     expect(renderToStaticMarkup(createElement(PdfButton))).toContain('data-pdf-a-droite=""');
     expect(renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }))).not.toContain("data-pdf-a-droite");
     expect(readFileSync("src/styles/pdfADroite.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
+  });
+  it("icône seule partout, téléphone compris : plus aucun mot caché ni réaffiché (Pacifique, 29/12/2026)", () => {
+    const styles = (readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".css")).map((path) => readFileSync(`src/${path}`, "utf8")).join("\n");
+    expect(styles).not.toContain("pdf-word");
+    expect(ecrans.filter(([, code]) => code.includes("pdf-word")).map(([path]) => path)).toEqual([]);
   });
   it("icône seule à deux endroits seulement : filtres d'Élèves et fiche d'élève de Contrôle", () => {
     expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx", "modules/students/StudentsModule.tsx"]);

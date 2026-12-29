@@ -13,3 +13,5 @@
   }
   :root [data-button-bar][data-pdf-fixe][data-more="left right"] { --fondu-gauche: var(--fade-left, 2rem); }
 }
+/* « PDF » en icône seule (Élèves, fiche d'élève) : bouton carré au téléphone aussi (Pacifique, 29/12/2026). */
+@media screen and (max-width: 639.98px) { :root [data-button-bar] > [data-pdf-icone] { --button-min: 2.5rem; } }
