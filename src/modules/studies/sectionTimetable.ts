@@ -4,7 +4,7 @@ import { overlaps, studyDayLabel } from "./studySchedule";
 import { logicalStudyClasses } from "./studyCourseGroups";
 import { studyClassSection } from "./studyScope";
 import { blocksForSection, withBlocks } from "./blockedHours";
-import type { SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyClass, StudyDay, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
+import type { SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyClass, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
 
 /**
  * Lot R5 — horaire par section.
@@ -191,37 +191,47 @@ export function otherSectionsOccupancy(input: {
 /** Cours d'une autre section ; `hours` = son heure, quand son changement prévu la modifie. */
 export type ForeignEntry = TimetableEntry & { hours?: { startTime: string; endTime: string } };
 
-export interface WaitingClash { kind: "teacher" | "room"; /** Enseignant ou salle. */ id: string; day: StudyDay; startTime: string; section?: SchoolSection }
+export interface WaitingClash { kind: "teacher" | "room"; /** Cours de l'ancien horaire qui gênerait. */ entry: TimetableEntry; startTime: string; /** Autre section. */ section?: SchoolSection }
 /**
  * Annuler ou reporter un changement prévu (question de Pacifique, 29/12/2026) : l'ancien horaire reste en place plus longtemps, alors qu'une
- * autre section a pu prendre l'heure qu'il devait libérer. Rend les enseignants et les salles qui seraient pris deux fois ; vide = permis.
+ * autre section a pu prendre l'heure qu'il devait libérer. L'ancien horaire passe donc par le contrôle de la publication
+ * (`validateSectionTimetable`), face aux seuls cours qu'il n'aurait jamais dû rencontrer. Vide = permis.
  * `until` = nouvelle date de départ (absente = annulation). Un conflit déjà là avant n'empêche rien.
  */
 export function clashesWithoutChange(input: { changeId: string; timetables: readonly (PublishedView & Pick<Timetable, "changeId">)[]; entries: readonly TimetableEntry[]; classes: readonly StudyClass[]; periods: readonly SchedulePeriod[]; until?: string }): WaitingClash[] {
-  const kept = new Set(input.timetables.filter((item) => item.changeId === input.changeId).flatMap((item) => item.replaces ?? []));
-  const periods = new Map(input.periods.map((item) => [item.id, item])), planned = new Map(input.timetables.map((item) => [item.id, item.plannedHours])), sections = classSections(input.classes);
-  const clashesOf = (timetables: readonly PublishedView[]) => {
-    const found = new Map<string, WaitingClash>();
-    for (const stage of publishedStages(timetables).filter((item) => !item.from || !input.until || item.from < input.until)) {
-      const lessons = composePublishedEntries({ published: stage.published, entries: input.entries, classes: input.classes })
-        .flatMap((entry) => { const hours = planned.get(entry.scheduleId)?.[entry.periodId] ?? periods.get(entry.periodId); return hours?.startTime && hours.endTime ? [{ entry, hours }] : []; });
-      const others = lessons.filter((item) => !kept.has(item.entry.scheduleId));
-      for (const own of lessons) if (kept.has(own.entry.scheduleId)) for (const other of others) {
-        if (own.entry.dayOfWeek !== other.entry.dayOfWeek || !overlaps(own.hours, other.hours)) continue;
-        for (const [kind, id, same] of [["teacher", own.entry.teacherId, own.entry.teacherId === other.entry.teacherId], ["room", own.entry.roomId ?? "", Boolean(own.entry.roomId) && own.entry.roomId === other.entry.roomId]] as const)
-          if (same) found.set(`${kind}|${own.entry.id}|${other.entry.id}`, { kind, id, day: own.entry.dayOfWeek, startTime: own.hours.startTime, section: sections.get(other.entry.classId) });
-      }
-    }
-    return found;
-  };
-  const before = clashesOf(input.timetables);
-  return [...clashesOf(input.timetables.filter((item) => item.changeId !== input.changeId))].filter(([key]) => !before.has(key)).map(([, clash]) => clash);
+  const change = input.timetables.filter((item) => item.changeId === input.changeId), kept = new Set(change.flatMap((item) => item.replaces ?? [])), leaves = change[0]?.effectiveFrom;
+  const others = input.timetables.filter((item) => item.changeId !== input.changeId), planned = scheduledTimetables(others);
+  if (!leaves || !planned.length) return [];
+  /** Cours des autres horaires en place en même temps que l'ancien, s'il part à cette date. */
+  const metUntil = (date?: string) => new Set(publishedStages(others).filter((stage) => !stage.from || !date || stage.from < date)
+    .flatMap((stage) => composePublishedEntries({ published: stage.published, entries: input.entries, classes: input.classes })));
+  const before = metUntil(leaves), after = [...metUntil(input.until)], own = after.filter((entry) => kept.has(entry.scheduleId));
+  const met = withPlannedHours(after.filter((entry) => !before.has(entry) && !kept.has(entry.scheduleId)), planned);
+  if (!own.length || !met.length) return [];
+  // L'ancien horaire tel qu'il est écrit : une attribution changée depuis ne doit pas cacher un enseignant pris deux fois.
+  const problem: ScheduleProblem = { schoolId: own[0].schoolId, schoolYearId: own[0].schoolYearId, periods: input.periods.map((item) => ({ ...item, type: "course", active: true })),
+    assignments: [...new Map(own.map((entry) => [entry.assignmentId, { ...entry, id: entry.assignmentId, weeklyPeriods: 1, active: true, createdBy: "", updatedBy: "" }])).values()],
+    availabilities: otherSectionsOccupancy({ entries: met, periods: input.periods, planned }) };
+  const sectionOf = classSectionResolver(input.classes), ownById = new Map(own.map((entry) => [entry.id, entry])), periodOf = new Map(input.periods.map((item) => [item.id, item]));
+  return validateSectionTimetable(problem, own, met).errors.flatMap((issue): WaitingClash[] => {
+    const entry = ownById.get(issue.entityId ?? ""), period = periodOf.get(issue.periodId ?? "");
+    if (!entry || !period) return [];
+    const other = issue.code === "ROOM_OVERLAP" ? met.find((item) => item.id === issue.metadata?.conflictingEntryId)
+      : issue.code === "TEACHER_UNAVAILABLE" ? met.find((item) => problem.availabilities.some((busy) => busy.id === `autre-section__${item.id}` && busy.teacherId === entry.teacherId && busy.dayOfWeek === entry.dayOfWeek && overlaps(busy, period))) : undefined;
+    return other ? [{ kind: issue.code === "ROOM_OVERLAP" ? "room" : "teacher", entry, startTime: period.startTime, section: sectionOf(other.classId) }] : [];
+  });
 }
 
 /** Pourquoi le changement prévu ne peut pas être annulé ou reporté. L'autre section est nommée, jamais sa classe ni sa matière. */
-export function waitingClashText(clash: WaitingClash, name: string, postponed: boolean) {
+export function waitingClashText(clash: WaitingClash, names: { subject?: string; className?: string; teacher?: string; room?: string }, postponed: boolean) {
   const section = clash.section ? `la section ${clash.section}` : "une autre section";
-  return `${postponed ? "Date impossible" : "Annulation impossible"}\u00a0: ${name} ${clash.kind === "teacher" ? "aurait deux cours" : "serait prise deux fois"} le ${studyDayLabel(clash.day).toLocaleLowerCase("fr")} à ${clash.startTime.replace(":", "\u00a0h\u00a0")}, à cause du changement prévu dans ${section}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d’abord cet autre changement"}.`;
+  return `${postponed ? "Date impossible" : "Annulation impossible"}\u00a0: ${names.subject ?? "un cours"}${names.className ? ` en ${names.className}` : ""}, le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} à ${clash.startTime.replace(":", "\u00a0h\u00a0")}, gêne ${section}. ${clash.kind === "teacher" ? `${names.teacher ?? "L’enseignant"} aurait deux cours` : `La salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d’abord le changement de cette section"}.`;
+}
+
+/** Donne aux cours d'un changement prévu leur nouvelle heure. */
+function withPlannedHours(entries: readonly TimetableEntry[], planned: readonly Pick<Timetable, "id" | "plannedHours">[]): ForeignEntry[] {
+  const plannedHours = new Map(planned.map((item) => [item.id, item.plannedHours]));
+  return entries.map((entry) => { const hours = plannedHours.get(entry.scheduleId)?.[entry.periodId]; return hours ? { ...entry, hours: { startTime: hours.startTime, endTime: hours.endTime } } : entry; });
 }
 
 /** Problème complet d'un horaire de section : ses classes + occupation des autres sections. */
@@ -233,9 +243,8 @@ export function sectionTimetableProblem<T extends ScheduleProblem>(input: {
   classes: readonly StudyClass[];
   from?: string;
 }) {
-  const planned = scheduledTimetables(input.timetables), plannedHours = new Map(planned.map((item) => [item.id, item.plannedHours]));
-  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from })
-    .map((entry): ForeignEntry => { const hours = plannedHours.get(entry.scheduleId)?.[entry.periodId]; return hours ? { ...entry, hours: { startTime: hours.startTime, endTime: hours.endTime } } : entry; });
+  const planned = scheduledTimetables(input.timetables);
+  const foreignEntries = withPlannedHours(otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from }), planned);
   const scoped = sectionScheduleProblem(input.problem, input.section);
   const problem: T = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods, planned })] };
   return { problem, foreignEntries };

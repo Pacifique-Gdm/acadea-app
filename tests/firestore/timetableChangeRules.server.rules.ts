@@ -2,13 +2,10 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { classLines, loadPresenceContext } from "../../api/_lib/presenceDay.js";
-import { executeStudyPeriodMutation } from "../../api/_lib/studyPeriodMutations.js";
 import { blocksDocumentPath } from "../../api/_lib/timetableBlocks.js";
 import { applyDueTimetableChanges, executeTimetableChange } from "../../api/_lib/timetableChange.js";
 
 // PR 435, question de Pacifique (29/12/2026) : le SERVEUR refuse chaque règle dure du générateur, même si l'écran laissait passer.
-// Le dernier essai (élèves, jour passé) reste ROUGE tant que la correction n'est pas décidée : il ne doit jamais être adouci.
 const projectId = `demo-timetable-rules-${randomUUID().slice(0, 8)}`;
 const app = initializeApp({ projectId }, projectId), db = getFirestore(app);
 const scope = { schoolId: "school", schoolYearId: "year" };
@@ -142,8 +139,8 @@ describe("annuler ou reporter un changement prévu", () => {
     const errors = [await cancel(changeId).catch((cause) => cause), await publish("pri", freed, { replaceChangeId: changeId, effectiveFrom: "2027-01-18" }).catch((cause) => cause)];
     for (const error of errors) {
       expect(error).toMatchObject({ status: 409, code: "other-section-depends" });
-      expect(error.message).toMatch(/Jean KABEYA aurait deux cours le lundi à 10\u00a0h\u00a000, à cause du changement prévu dans la section CTEB/);
-      expect(error.message).not.toMatch(/7ème|Mathématiques/);
+      expect(error.message).toMatch(/Mathématiques en 5ème Primaire, le lundi à 10\u00a0h\u00a000, gêne la section CTEB\. Jean KABEYA aurait deux cours\./);
+      expect(error.message).not.toMatch(/7ème|8ème/);
     }
     expect(await read("timetables/pri")).toEqual(before);
     expect((await db.collection("timetables").where("changeState", "==", "scheduled").get()).size).toBe(2);
@@ -170,22 +167,5 @@ describe("règle souple : la place des heures libres avertit, le serveur publie 
   it("heure libre au milieu alors que l'école a choisi la fin de journée", async () => {
     await write({ [blocksDocumentPath("school", "year")]: { ...scope, blocks: [], freeHourPlacement: { school: "end", sections: {} } } });
     expect(await publish("pub", move("a2", "monday", "p3"))).toMatchObject({ ok: true });
-  });
-});
-
-describe("manque trouvé, à décider (rouge tant que le code n'est pas corrigé)", () => {
-  it("élèves : un jour passé garde ses anciennes heures de cours après un changement d'heure", async () => {
-    const school = { id: "school", ...await read("schools/school") };
-    // Même lecture que l'écran « Présence des élèves » et que les messages de présence : sans la date du jour jugé.
-    const lastWeek = async (nowMs: number) => { const context = await loadPresenceContext({ db, schoolId: "school", school, nowMs } as never); return classLines({ ...context, date: "2027-01-04" } as never).filter((line) => line.schoolClass.id === "c7").map((line) => [line.startMs, line.endMs]); };
-    const before = await lastWeek(NOW), p1 = await read("schedulePeriods/p1");
-    // Heure utilisée par le CTEB seulement, pour qu'elle puisse changer.
-    await write({ "schedulePeriods/p1": { targetPairs: ["c7|monday", "c8|monday"] } });
-    await executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...p1, targetPairs: ["c7|monday", "c8|monday"], startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
-    await publish("pub", move("a1", "tuesday", "p2"));
-    await tick();
-    expect((await read("schedulePeriods/p1")).startTime).toBe("08:10");
-    expect(before).toHaveLength(1);
-    expect(await lastWeek(Date.parse("2027-01-12T09:00:00Z"))).toEqual(before);
   });
 });

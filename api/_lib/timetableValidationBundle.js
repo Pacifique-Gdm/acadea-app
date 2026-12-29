@@ -591,37 +591,42 @@ function otherSectionsOccupancy(input) {
   }).sort((left, right) => left.id.localeCompare(right.id));
 }
 function clashesWithoutChange(input) {
-  const kept = new Set(input.timetables.filter((item) => item.changeId === input.changeId).flatMap((item) => item.replaces ?? []));
-  const periods = new Map(input.periods.map((item) => [item.id, item])), planned = new Map(input.timetables.map((item) => [item.id, item.plannedHours])), sections = classSections(input.classes);
-  const clashesOf = (timetables) => {
-    const found = /* @__PURE__ */ new Map();
-    for (const stage of publishedStages(timetables).filter((item) => !item.from || !input.until || item.from < input.until)) {
-      const lessons = composePublishedEntries({ published: stage.published, entries: input.entries, classes: input.classes }).flatMap((entry) => {
-        const hours = planned.get(entry.scheduleId)?.[entry.periodId] ?? periods.get(entry.periodId);
-        return hours?.startTime && hours.endTime ? [{ entry, hours }] : [];
-      });
-      const others = lessons.filter((item) => !kept.has(item.entry.scheduleId));
-      for (const own of lessons) if (kept.has(own.entry.scheduleId)) for (const other of others) {
-        if (own.entry.dayOfWeek !== other.entry.dayOfWeek || !overlaps(own.hours, other.hours)) continue;
-        for (const [kind, id, same] of [["teacher", own.entry.teacherId, own.entry.teacherId === other.entry.teacherId], ["room", own.entry.roomId ?? "", Boolean(own.entry.roomId) && own.entry.roomId === other.entry.roomId]])
-          if (same) found.set(`${kind}|${own.entry.id}|${other.entry.id}`, { kind, id, day: own.entry.dayOfWeek, startTime: own.hours.startTime, section: sections.get(other.entry.classId) });
-      }
-    }
-    return found;
+  const change = input.timetables.filter((item) => item.changeId === input.changeId), kept = new Set(change.flatMap((item) => item.replaces ?? [])), leaves = change[0]?.effectiveFrom;
+  const others = input.timetables.filter((item) => item.changeId !== input.changeId), planned = scheduledTimetables(others);
+  if (!leaves || !planned.length) return [];
+  const metUntil = (date) => new Set(publishedStages(others).filter((stage) => !stage.from || !date || stage.from < date).flatMap((stage) => composePublishedEntries({ published: stage.published, entries: input.entries, classes: input.classes })));
+  const before = metUntil(leaves), after = [...metUntil(input.until)], own = after.filter((entry) => kept.has(entry.scheduleId));
+  const met = withPlannedHours(after.filter((entry) => !before.has(entry) && !kept.has(entry.scheduleId)), planned);
+  if (!own.length || !met.length) return [];
+  const problem = {
+    schoolId: own[0].schoolId,
+    schoolYearId: own[0].schoolYearId,
+    periods: input.periods.map((item) => ({ ...item, type: "course", active: true })),
+    assignments: [...new Map(own.map((entry) => [entry.assignmentId, { ...entry, id: entry.assignmentId, weeklyPeriods: 1, active: true, createdBy: "", updatedBy: "" }])).values()],
+    availabilities: otherSectionsOccupancy({ entries: met, periods: input.periods, planned })
   };
-  const before = clashesOf(input.timetables);
-  return [...clashesOf(input.timetables.filter((item) => item.changeId !== input.changeId))].filter(([key]) => !before.has(key)).map(([, clash]) => clash);
+  const sectionOf = classSectionResolver(input.classes), ownById = new Map(own.map((entry) => [entry.id, entry])), periodOf = new Map(input.periods.map((item) => [item.id, item]));
+  return validateSectionTimetable(problem, own, met).errors.flatMap((issue) => {
+    const entry = ownById.get(issue.entityId ?? ""), period = periodOf.get(issue.periodId ?? "");
+    if (!entry || !period) return [];
+    const other = issue.code === "ROOM_OVERLAP" ? met.find((item) => item.id === issue.metadata?.conflictingEntryId) : issue.code === "TEACHER_UNAVAILABLE" ? met.find((item) => problem.availabilities.some((busy) => busy.id === `autre-section__${item.id}` && busy.teacherId === entry.teacherId && busy.dayOfWeek === entry.dayOfWeek && overlaps(busy, period))) : void 0;
+    return other ? [{ kind: issue.code === "ROOM_OVERLAP" ? "room" : "teacher", entry, startTime: period.startTime, section: sectionOf(other.classId) }] : [];
+  });
 }
-function waitingClashText(clash, name, postponed) {
+function waitingClashText(clash, names, postponed) {
   const section = clash.section ? `la section ${clash.section}` : "une autre section";
-  return `${postponed ? "Date impossible" : "Annulation impossible"}\xA0: ${name} ${clash.kind === "teacher" ? "aurait deux cours" : "serait prise deux fois"} le ${studyDayLabel(clash.day).toLocaleLowerCase("fr")} \xE0 ${clash.startTime.replace(":", "\xA0h\xA0")}, \xE0 cause du changement pr\xE9vu dans ${section}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d\u2019abord cet autre changement"}.`;
+  return `${postponed ? "Date impossible" : "Annulation impossible"}\xA0: ${names.subject ?? "un cours"}${names.className ? ` en ${names.className}` : ""}, le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} \xE0 ${clash.startTime.replace(":", "\xA0h\xA0")}, g\xEAne ${section}. ${clash.kind === "teacher" ? `${names.teacher ?? "L\u2019enseignant"} aurait deux cours` : `La salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d\u2019abord le changement de cette section"}.`;
 }
-function sectionTimetableProblem(input) {
-  const planned = scheduledTimetables(input.timetables), plannedHours = new Map(planned.map((item) => [item.id, item.plannedHours]));
-  const foreignEntries = otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from }).map((entry) => {
+function withPlannedHours(entries, planned) {
+  const plannedHours = new Map(planned.map((item) => [item.id, item.plannedHours]));
+  return entries.map((entry) => {
     const hours = plannedHours.get(entry.scheduleId)?.[entry.periodId];
     return hours ? { ...entry, hours: { startTime: hours.startTime, endTime: hours.endTime } } : entry;
   });
+}
+function sectionTimetableProblem(input) {
+  const planned = scheduledTimetables(input.timetables);
+  const foreignEntries = withPlannedHours(otherSectionsPublishedEntries({ section: input.section, timetables: input.timetables, entries: input.entries, classes: input.classes, from: input.from }), planned);
   const scoped = sectionScheduleProblem(input.problem, input.section);
   const problem = { ...scoped, availabilities: [...scoped.availabilities, ...otherSectionsOccupancy({ entries: foreignEntries, periods: input.problem.periods, planned })] };
   return { problem, foreignEntries };

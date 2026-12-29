@@ -9,7 +9,7 @@ import { blocksDocumentPath } from "./timetableBlocks.js";
 import { departureError, shortDay } from "./timetableChangeDates.js";
 import { sendCancelNotices, sendChangeNotices } from "./timetableChangeNotices.js";
 import { digest, newHoursOf, readTimetableSources, requireStudyScope, requireTimetableAuthority, rows, sectionValidationContext, timetableAuthority, timetableProblem } from "./timetableWorkflow.js";
-import { activePublishedTimetables, applyNextHours, applyPlacements, buildSessions, checkChange, classSectionResolver, clashesWithoutChange, groupMembers, readyToPublish, scheduledTimetables, scopeSections, sectionScheduleProblem, sessionEntries, sessionsToPlace, timetableGroup, timetableHourPlan, timetableSection, waitingClashText } from "./timetableValidationBundle.js";
+import { activePublishedTimetables, applyNextHours, applyPlacements, buildSessions, checkChange, classSectionResolver, clashesWithoutChange, groupMembers, operationalClassLabel, readyToPublish, scheduledTimetables, scopeSections, sectionScheduleProblem, sessionEntries, sessionsToPlace, timetableGroup, timetableHourPlan, timetableSection, waitingClashText } from "./timetableValidationBundle.js";
 
 const fail = (status, code, message, extra = {}) => { throw Object.assign(new GradingApiError(status, code, message), extra); };
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -59,8 +59,9 @@ async function requireNoWaitingClash({ reader, schoolId, schoolYearId, schedules
   const [entries, allClasses, allPeriods] = await Promise.all([scoped("timetableEntries").where("scheduleId", "in", inPlace).get().then(rows), classes ?? scoped("classes").get().then(rows), periods ?? scoped("schedulePeriods").get().then(rows)]);
   const clash = clashesWithoutChange({ changeId, timetables: schedules, entries: entries.filter((item) => item.active !== false), classes: allClasses, periods: allPeriods, until })[0];
   if (!clash) return;
-  const named = (await reader.doc(`${clash.kind === "teacher" ? "teachers" : "rooms"}/${clash.id}`).get()).data();
-  fail(409, "other-section-depends", waitingClashText(clash, clash.kind === "teacher" ? named?.fullName ?? "un enseignant" : `la salle ${named?.name ?? ""}`.trim(), Boolean(until)));
+  const { entry } = clash, own = allClasses.find((item) => item.id === entry.classId);
+  const [subject, teacher, room] = await Promise.all([`subjects/${entry.subjectId}`, `teachers/${entry.teacherId}`, clash.kind === "room" && `rooms/${entry.roomId}`].map((path) => path ? reader.doc(path).get().then((item) => item.data()) : undefined));
+  fail(409, "other-section-depends", waitingClashText(clash, { subject: subject?.name, className: own && operationalClassLabel(own), teacher: teacher?.fullName, room: room?.name }, Boolean(until)));
 }
 
 async function publishChange({ db, caller, body, nowMs }) {

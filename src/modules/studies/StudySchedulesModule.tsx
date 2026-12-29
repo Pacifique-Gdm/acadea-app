@@ -8,7 +8,7 @@ import { exportFilteredStudySchedulePdf } from "./studySchedulePdf";
 import { getActiveSchedulePersonnel } from "./studyPersonnel";
 import { currentStudyTimetable, getActiveCoursePeriods, schedulePeriodLabel, sortTimetableEntriesForDisplay, studyDayLabel } from "./studySchedule";
 import { resolveAllAttendanceSchoolDays } from "../../utils/attendance";
-import { classesWithSectionSchoolDays } from "./studyScope";
+import { classesWithSectionSchoolDays, operationalClassLabel } from "./studyScope";
 import { DeterministicTimetableSolver } from "./timetableSolver";
 import { publishTimetable, saveGeneratedGroupTimetable, saveGeneratedTimetable, validateSavedTimetable } from "./studyService";
 import { scheduleEntryDescription, validateTimetable } from "./scheduleValidation";
@@ -281,7 +281,9 @@ export function StudySchedulesModule({ user, school, year, data, refreshToken = 
   const waitingClash = (until?: string) => {
     if (!plannedChange) return null;
     const clash = clashesWithoutChange({ changeId: plannedChange.changeId, timetables: data.timetables, entries: data.timetableEntries, classes: scheduleClasses, periods: data.periods, until })[0];
-    return clash ? waitingClashText(clash, clash.kind === "teacher" ? data.teachers.find((item) => item.id === clash.id)?.fullName ?? "un enseignant" : `la salle ${data.rooms.find((item) => item.id === clash.id)?.name ?? ""}`.trim(), Boolean(until)) : null;
+    if (!clash) return null;
+    const { entry } = clash, own = scheduleClasses.find((item) => item.id === entry.classId);
+    return waitingClashText(clash, { subject: data.subjects.find((item) => item.id === entry.subjectId)?.name, className: own && operationalClassLabel(own), teacher: data.teachers.find((item) => item.id === entry.teacherId)?.fullName, room: data.rooms.find((item) => item.id === entry.roomId)?.name }, Boolean(until));
   };
   function openChange(source?: ShownTimetable) { if (!canModify) return; setFeedback(""); setPlacementNotice(undefined); setChanging({ base: publishedBase, ...(source ? { source: { version: source.version, ids: source.memberIds ?? [source.id] } } : {}) }); }
   function changePublished(result: ChangeResult, from: string) {
