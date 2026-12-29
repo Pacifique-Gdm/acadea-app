@@ -186,6 +186,49 @@ describe("cours à la même heure", () => {
   });
 });
 
+describe("l'avertissement « ont cours à cette heure » informe seulement (Pacifique, 29/12/2026)", () => {
+  /** Jeudi 17/12/2026, pendant le cours de Daniel (10:20 – 11:10). */
+  const during = { ...council, startTime: "10:20", endTime: "11:10" };
+  const directions = ["dir", "prefet", "primaire", "maternelle"];
+  const school = () => ({ ...seed(), "users/maternelle": { role: "study_director", schoolId: "a", name: "Maternelle Fictive", sectionIds: ["Primaire"], studyFunction: "nursery_director" } });
+  const lessons = (rows: Map<string, Row>) => JSON.stringify([...rows.entries()].filter(([key]) => /^timetable|^schedulePeriods|^pedagogicalAssignments/.test(key)));
+  // Ce que la personne change, à partir d'une réunion sans aucun cours à la même heure.
+  const changes: [string, Row, Row][] = [
+    ["l'heure", council, during],
+    ["la date", { ...during, date: "2026-12-18" }, during],
+    ["les enseignants", { ...during, teacherUserIds: ["ruth"] }, during],
+    ["tout à la fois", { ...council, date: "2026-12-18", teacherUserIds: ["ruth"] }, { ...during, title: "Autre titre", place: "Autre salle" }],
+  ];
+  it("création : jamais un refus, pour aucune fonction ; l'horaire des cours ne change pas", async () => {
+    for (const uid of directions) {
+      const { db, rows } = fakeDb(school()), before = lessons(rows);
+      expect(await call(saveStaffMeeting, db, who(uid), during), uid).toMatchObject({ saved: false, teachers: 1 });
+      expect(await call(saveStaffMeeting, db, who(uid), { ...during, confirmed: true }), uid).toMatchObject({ saved: true });
+      expect((await list(db, who(uid)))[0], uid).toMatchObject({ startTime: "10:20", endTime: "11:10", status: "planned" });
+      expect(lessons(rows), uid).toBe(before);
+    }
+  });
+  it.each(changes)("modification de %s : le même avertissement, jamais un refus, pour aucune fonction", async (_what, first, next) => {
+    for (const uid of directions) {
+      const { db, rows } = fakeDb(school()), before = lessons(rows);
+      const { id } = await call(saveStaffMeeting, db, who(uid), first);
+      expect(await call(saveStaffMeeting, db, who(uid), { ...next, id, version: 1 }), uid).toMatchObject({ saved: false, teachers: 1, courses: [{ teacherName: "Daniel Fictif", subject: "Mathématiques" }] });
+      expect(await call(saveStaffMeeting, db, who(uid), { ...next, id, version: 1, confirmed: true }), uid).toEqual({ id, saved: true });
+      const { title, date, startTime, teacherUserIds } = next;
+      expect(rows.get(`staffMeetings/${id}`), uid).toMatchObject({ title, date, startTime, teacherUserIds, version: 2 });
+      expect(lessons(rows), uid).toBe(before);
+    }
+  });
+  it("modification du lieu ou du titre d'une réunion déjà placée pendant un cours : enregistrée tout de suite", async () => {
+    const { db, rows } = fakeDb(school()), before = lessons(rows);
+    const { id } = await call(saveStaffMeeting, db, dir, { ...during, confirmed: true });
+    expect(await call(saveStaffMeeting, db, dir, { ...during, place: "Bibliothèque", id, version: 1 })).toEqual({ id, saved: true });
+    expect(await call(saveStaffMeeting, db, prefet, { ...during, place: "Bibliothèque", title: "Nouveau titre", id, version: 2 })).toEqual({ id, saved: true });
+    expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ place: "Bibliothèque", title: "Nouveau titre", version: 3 });
+    expect(lessons(rows)).toBe(before);
+  });
+});
+
 describe("notifications et historique : la date et l'heure seulement", () => {
   it("ajout, changement, retrait et annulation : un seul message par enseignant et par événement, jamais le titre, le lieu ni un nom", async () => {
     const { db, rows } = fakeDb(seed());
