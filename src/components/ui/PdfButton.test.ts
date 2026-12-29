@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { pdfAtEnd } from "./buttonBarScroll";
 import { PdfButton } from "./PdfButton";
 
 // Décision de Pacifique du 29/12/2026 : tout bouton qui donne un PDF s'appelle « PDF », avec la petite icône de téléchargement.
@@ -11,7 +12,7 @@ const ecrans = (readdirSync("src", { recursive: true }) as string[]).map((path) 
 describe("un seul bouton « PDF »", () => {
   it("icône et mot « PDF », jamais « Télécharger »", () => {
     const html = renderToStaticMarkup(createElement(PdfButton));
-    expect(html).toMatch(/^<button[^>]*class="pdf-export-button" type="button"><svg[^]*<\/svg> PDF<\/button>$/);
+    expect(html).toMatch(/^<button[^>]*class="pdf-export-button" type="button" data-pdf-a-droite=""><svg[^]*<\/svg> PDF<\/button>$/);
     expect(html).not.toContain("Télécharger");
   });
   it("pendant la préparation : bloqué, avec le chargement officiel", () => {
@@ -23,6 +24,15 @@ describe("un seul bouton « PDF »", () => {
     const html = renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }));
     expect(html).toContain('title="PDF" aria-label="PDF"');
     expect(html).toContain('<span class="pdf-word">PDF</span>');
+  });
+  it("reste à droite d'une barre qui défile s'il la termine, sauf en icône seule", () => {
+    const bouton = (pdf: boolean) => ({ hasAttribute: (name: string) => pdf && name === "data-pdf-a-droite" }) as unknown as Element;
+    const filtre = bouton(false), pdf = bouton(true);
+    expect(pdfAtEnd([filtre, pdf])).toBe(pdf);
+    expect(pdfAtEnd([pdf, filtre])).toBeUndefined();
+    expect(pdfAtEnd([])).toBeUndefined();
+    expect(renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }))).not.toContain("data-pdf-a-droite");
+    expect(readFileSync("src/styles.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
   });
   it("icône seule à deux endroits seulement : filtres d'Élèves et fiche d'élève de Contrôle", () => {
     expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx", "modules/students/StudentsModule.tsx"]);

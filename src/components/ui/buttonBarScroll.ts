@@ -6,6 +6,12 @@ export function barItems(bar: Element): Element[] {
   return [...bar.children].flatMap((child) => child.hasAttribute("data-bar-group") ? barItems(child) : [child]);
 }
 
+/** Bouton « PDF » d'une barre, s'il la termine : il reste à droite pendant que les filtres défilent (Pacifique, 29/12/2026). */
+export function pdfAtEnd(items: Element[]) {
+  const last = items.at(-1);
+  return last?.hasAttribute("data-pdf-a-droite") ? last : undefined;
+}
+
 /** Côtés où il reste des boutons à voir (« left », « right », « left right » ou rien). */
 export function hiddenSides(scrollLeft: number, visibleWidth: number, fullWidth: number) {
   const sides: string[] = [];
@@ -70,12 +76,23 @@ function reservePlace(bar: HTMLElement) {
  * le premier affichage. Seul le clavier (touche Tab) la déplace, pour montrer le bouton atteint ; plus jamais le bouton choisi. */
 export function followBar(bar: HTMLElement): () => void {
   const root = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // Place prise à droite par « PDF » quand la barre défile, avec l'espace qui le sépare des filtres ; 0 sinon.
+  let pinned: Element | undefined, room = 0;
+  const pin = () => {
+    pinned = bar.scrollWidth > bar.clientWidth + 1 ? pdfAtEnd(barItems(bar).filter((child) => child.getBoundingClientRect().width > 1)) : undefined;
+    room = pinned ? pinned.getBoundingClientRect().width + root() / 2 : 0;
+    bar.toggleAttribute("data-pdf-fixe", Boolean(pinned));
+    if (pinned) bar.style.setProperty("--pdf-place", `${room}px`); else bar.style.removeProperty("--pdf-place");
+  };
+  const filters = () => barItems(bar).filter((child) => child !== pinned);
+  const edgesOf = () => { const { left, right } = bar.getBoundingClientRect(); return { left, right: right - room }; };
   const mark = () => {
+    pin();
     const sides = hiddenSides(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
     if (bar.getAttribute("data-more") !== sides) bar.setAttribute("data-more", sides);
     if (!sides) return;
     const rem = root();
-    const edges = bar.getBoundingClientRect(), items = barItems(bar).map((child) => child.getBoundingClientRect());
+    const edges = edgesOf(), items = filters().map((child) => child.getBoundingClientRect());
     for (const side of ["left", "right"] as const) bar.style.setProperty(`--fade-${side}`, `${fadeWidth(edges, items, side, rem)}px`);
   };
   const hint = () => {
@@ -84,8 +101,9 @@ export function followBar(bar: HTMLElement): () => void {
     bar.style.setProperty("--bar-room", "0px");
     if (bar.scrollWidth <= bar.clientWidth + 1) return;
     const start = bar.getBoundingClientRect().left - bar.scrollLeft;
-    const items = barItems(bar).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
-    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth, items, root())}px`);
+    pin();
+    const items = filters().map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
+    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth - room, items, root())}px`);
     if (bar.scrollLeft !== left) bar.scrollLeft = left;
   };
   // La marge « on devine que la barre défile » est calculée à l'ouverture, puis seulement si le téléphone tourne, si le texte
@@ -109,7 +127,7 @@ export function followBar(bar: HTMLElement): () => void {
   let keyboard = false;
   const key = () => { keyboard = true; }, touch = () => { keyboard = false; };
   const focused = (event: FocusEvent) => {
-    if (keyboard && bar.scrollWidth > bar.clientWidth + 1) bar.scrollLeft += scrollToShow(bar.getBoundingClientRect(), (event.target as Element).getBoundingClientRect(), 2 * root());
+    if (keyboard && bar.scrollWidth > bar.clientWidth + 1 && !pinned?.contains(event.target as Element)) bar.scrollLeft += scrollToShow(edgesOf(), (event.target as Element).getBoundingClientRect(), 2 * root());
     mark();
   };
   addEventListener("keydown", key, true);
@@ -119,6 +137,6 @@ export function followBar(bar: HTMLElement): () => void {
     cancelAnimationFrame(frame); sizes?.disconnect(); changes?.disconnect();
     removeEventListener("keydown", key, true); removeEventListener("pointerdown", touch, true);
     bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused);
-    bar.style.removeProperty("--bar-room"); bar.removeAttribute("data-more");
+    bar.style.removeProperty("--bar-room"); bar.style.removeProperty("--pdf-place"); bar.removeAttribute("data-more"); bar.removeAttribute("data-pdf-fixe");
   };
 }

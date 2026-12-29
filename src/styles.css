@@ -1241,6 +1241,18 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar][data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); }
   :root [data-button-bar][data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); }
   :root [data-button-bar][data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); }
+  /* « PDF » à la fin d'une barre qui défile (Pacifique, 29/12/2026) : il reste à droite, les filtres défilent à sa gauche et le fondu
+     s'arrête avant lui. En ligne « flex » : dans une grille, « sticky » ne sort pas de sa colonne. Mêmes largeurs que la grille. */
+  :root [data-button-bar][data-pdf-fixe] { display: flex !important; flex-wrap: nowrap !important; }
+  :root [data-button-bar][data-pdf-fixe] > :not(.sr-only),
+  :root [data-button-bar][data-pdf-fixe] [data-bar-group] > :not(.sr-only, [data-bar-group]) { flex: 0 0 auto !important; width: auto !important; }
+  :root [data-button-bar][data-pdf-fixe] [data-pdf-a-droite] { --bar-room: 0px; position: sticky; right: 0; z-index: 1; }
+  :root [data-button-bar][data-pdf-fixe] [data-pdf-a-droite]:disabled { opacity: 1; background: #8a92a0; border-color: #8a92a0; }
+  :root [data-button-bar][data-pdf-fixe][data-more*="right"] {
+    --fondu-pdf: linear-gradient(to right, transparent, #000 var(--fondu-gauche, 0px), #000 calc(100% - var(--pdf-place) - var(--fade-right, 2rem)), transparent calc(100% - var(--pdf-place)), transparent calc(100% - var(--pdf-place) + 0.5rem), #000 calc(100% - var(--pdf-place) + 0.5rem));
+    -webkit-mask-image: var(--fondu-pdf); mask-image: var(--fondu-pdf);
+  }
+  :root [data-button-bar][data-pdf-fixe][data-more="left right"] { --fondu-gauche: var(--fade-left, 2rem); }
   /* Icône et texte collés au centre du bouton (25/12/2026). « svg:only-child » ne voit pas un texte écrit sans balise : des marges
      automatiques sur l'icône l'éloignaient du texte. Une icône seule reste au milieu, elle aussi. */
   :root [data-button-bar] :is(button, a):not(.hidden, [aria-haspopup]):has(> svg) { display: inline-flex !important; align-items: center; justify-content: center; gap: 0.5rem; }
