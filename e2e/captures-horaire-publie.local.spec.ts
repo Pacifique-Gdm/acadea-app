@@ -16,7 +16,7 @@ async function connect(page: Page) {
   for (const file of ["/src/modules/studies/hourBlocksClient.ts", "/src/services/provisioning.ts", "/src/services/staffLabels.ts", "/src/modules/studies/timetableChangeClient.ts"]) await patch(file, token);
   await patch("/src/modules/leave/useSchoolLeave.ts", (body) => body.replace(/!canUseFirestoreData\(\)/g, "false"));
   const sent: Record<string, unknown>[] = [];
-  await page.route("**/api/**", async (route) => {
+  await page.route(/\/api\/[a-z-]+(\?.*)?$/, async (route) => {
     const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
     if (body.action === "school-leave") return route.fulfill({ json: { today: "2027-01-06", canEdit: false, pauses: [], leaves: [{ id: "l1", personId: "u-ntu", personName: "Samuel NTUMBA", kind: "leave", from: "2027-01-12", to: "2027-01-12" }] } });
     if (body.action === "hour-blocks-list") return route.fulfill({ json: { blocks: [] } });

@@ -118,7 +118,7 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
     expect(await read("schedulePeriods/p1")).toMatchObject({ startTime: "08:00", nextHours: { startTime: "08:10" } });
     // Pendant l'attente, l'heure ne change plus : les familles sont prévenues.
     const waiting = await read("schedulePeriods/p1");
-    await expect(executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...waiting, startTime: "08:20" }, expectedUpdatedAt: waiting.updatedAt } })).rejects.toMatchObject({ code: "change-planned" });
+    await expect(executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...p1, startTime: "08:20" }, expectedUpdatedAt: waiting.updatedAt } })).rejects.toMatchObject({ code: "change-planned" });
     await tick(MIDNIGHT);
     expect(await read("schedulePeriods/p1")).toMatchObject({ startTime: "08:10", publishedHours: { pub: { startTime: "08:00", endTime: "09:00" } } });
     expect((await read("schedulePeriods/p1")).nextHours).toBeUndefined();
