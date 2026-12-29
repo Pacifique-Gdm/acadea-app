@@ -7,6 +7,7 @@ import { countLabel } from "../../utils/plural";
 import { userFacingError } from "../../utils/userFacingError";
 import { longDay, shortDay } from "../../../api/_lib/timetableChangeDates.js";
 import { timetableChanges } from "./publishedChange";
+import { Sentences } from "./Sentences";
 import { cancelTimetableChange } from "./timetableChangeClient";
 import type { SchedulePeriod, Timetable, TimetableEntry } from "./studyTypes";
 
@@ -30,7 +31,7 @@ export function PlannedChangeDrawer({ base, planned, scope, baseEntries, entries
     footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!canCancel || Boolean(cancelError) || busy} onClick={() => setConfirm(true)}>Annuler le changement</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={onClose}>Garder</button></ButtonBar>}>
     <div><h3>À partir du {longDay(change.effectiveFrom)}</h3><p className="note-titre">Version {change.version} · {scope} · {countLabel(count, "cours change", "cours changent")}</p>
       {planned[0]?.validatedBy && <ModifiedBy userId={planned[0].validatedBy} schoolId={base.schoolId} at={planned[0].validatedAt} verb="Publié" />}</div>
-    {(error || cancelError) && <Notice tone={error ? "error" : "wait"} role={error ? "alert" : "status"}><p>{error || cancelError}</p></Notice>}
+    {(error || cancelError) && <Notice tone={error ? "error" : "wait"} role={error ? "alert" : "status"}><Sentences text={error || cancelError || ""} /></Notice>}
     <div className={card}><h3>Messages envoyés</h3><p className={text}>{sent ? `${countLabel(sent.teachers, "enseignant")} et ${countLabel(sent.parents, "parent")} ont reçu le message dans Acadéa.` : "Les messages partent dans quelques minutes."}</p></div>
     <div className={card}><h3>Annuler avant le {shortDay(change.effectiveFrom)}</h3><p className={text}>L’horaire actuel (version {base.version}) reste en place. Les personnes déjà prévenues reçoivent un message&nbsp;: «&nbsp;Le changement d’horaire prévu le {shortDay(change.effectiveFrom)} est annulé.&nbsp;»</p></div>
     <div className={card}><h3>Revenir en arrière après le {shortDay(change.effectiveFrom)}</h3><p className={text}>Choisissez la version {base.version} dans la liste des versions, puis «&nbsp;Reprendre cet horaire&nbsp;». Acadéa refait les mêmes contrôles, avec une nouvelle date de départ. Aucune version n’est effacée.</p></div>

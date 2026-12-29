@@ -225,7 +225,9 @@ export function clashesWithoutChange(input: { changeId: string; timetables: read
 /** Pourquoi le changement prévu ne peut pas être annulé ou reporté. L'autre section est nommée, jamais sa classe ni sa matière. */
 export function waitingClashText(clash: WaitingClash, names: { subject?: string; className?: string; teacher?: string; room?: string }, postponed: boolean) {
   const section = clash.section ? `la section ${clash.section}` : "une autre section";
-  return `${postponed ? "Date impossible" : "Annulation impossible"}\u00a0: ${names.subject ?? "un cours"}${names.className ? ` en ${names.className}` : ""}, le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} à ${clash.startTime.replace(":", "\u00a0h\u00a0")}, gêne ${section}. ${clash.kind === "teacher" ? `${names.teacher ?? "L’enseignant"} aurait deux cours` : `La salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d’abord le changement de cette section"}.`;
+  const when = `Le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} à ${clash.startTime.replace(":", "\u00a0h\u00a0")}`, course = `${names.subject ?? "Un cours"}${names.className ? ` en ${names.className}` : ""}`;
+  const twice = clash.kind === "teacher" ? `${names.teacher ?? "l’enseignant"} aurait deux cours` : `la salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`;
+  return `${postponed ? "Date impossible" : "Annulation impossible"}. ${when}, ${twice}. ${course} gêne ${section}. ${postponed ? "Choisissez une date plus proche" : "Annulez d’abord l’autre changement"}.`;
 }
 
 /** Donne aux cours d'un changement prévu leur nouvelle heure. */

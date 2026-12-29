@@ -139,7 +139,7 @@ describe("annuler ou reporter un changement prévu", () => {
     const errors = [await cancel(changeId).catch((cause) => cause), await publish("pri", freed, { replaceChangeId: changeId, effectiveFrom: "2027-01-18" }).catch((cause) => cause)];
     for (const error of errors) {
       expect(error).toMatchObject({ status: 409, code: "other-section-depends" });
-      expect(error.message).toMatch(/Mathématiques en 5ème Primaire, le lundi à 10\u00a0h\u00a000, gêne la section CTEB\. Jean KABEYA aurait deux cours\./);
+      expect(error.message).toMatch(/impossible\. Le lundi à 10\u00a0h\u00a000, Jean KABEYA aurait deux cours\. Mathématiques en 5ème Primaire gêne la section CTEB\./);
       expect(error.message).not.toMatch(/7ème|8ème/);
     }
     expect(await read("timetables/pri")).toEqual(before);

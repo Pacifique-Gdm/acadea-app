@@ -13,6 +13,7 @@ import { freeHourNotes, placeFreeHourText } from "./changeFreeHours";
 import { leaveNotes } from "./changeNotes";
 import type { FreeHourPlacementSetting } from "./freeHourPlacement";
 import { scheduleHourRows } from "./hourPlanRows";
+import { Sentences } from "./Sentences";
 import { MoveCourseDrawer } from "./MoveCourseDrawer";
 import { applyExchange, buildSessions, changedSessions, changesForStudents, checkChange, classesTouched, className, conflictsOf, exchangeFor, hoursToPlace, momentText, placeAll, placementsOf, placeSession, proposalsFor, readyToPublish, sameSlot, sessionEntries, sessionsToPlace, slotText, subjectName, teachersTouched, teacherName, timetableChanges, type ChangeContext, type CourseSession } from "./publishedChange";
 import { assignmentAppliesToClass } from "./studyCourseScope";
@@ -154,7 +155,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
 
   const dateCard = <Card><h3>À partir de quelle date&nbsp;?</h3><div className="grid min-w-0 gap-3 sm:grid-cols-[14rem_minmax(0,1fr)] sm:items-end"><FrenchDateField label="Date de départ" value={from} onChange={(value) => { if (value) { setFrom(value); setValidDate(true); } else setValidDate(false); }} onValidityChange={setValidDate} />
     {!dateError && <p className="text-sm text-slate-600">Le nouvel horaire commence le {longDay(from)}. L’horaire actuel reste vrai jusqu’au {longDay(dayBefore(from))}.</p>}</div>
-    {dateError && <Notice tone="error" role="alert"><p>{dateError}</p></Notice>}
+    {dateError && <Notice tone="error" role="alert"><Sentences text={dateError} /></Notice>}
     {pause && <Notice tone="wait" action={<button type="button" className="secondary-button" onClick={() => setFrom(resume)}>Choisir le {shortDay(resume)}</button>}><p>Cette date tombe pendant «&nbsp;{pause.name}&nbsp;». Les cours reprennent le {longDay(resume)}.</p></Notice>}</Card>;
 
   const changeCards = <div className="grid min-w-0 content-start gap-3"><h3>Vos changements ({changed.length})</h3>{changed.length === 0 && <p className="note-titre">Aucun cours déplacé pour le moment.</p>}
@@ -182,7 +183,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
   const touchedTeachers = teachersTouched(changes).map((id) => nameOfTeacher(id)).sort((left, right) => left.localeCompare(right, "fr")), touchedClasses = classesTouched(changes).map((id) => className(problem, id)).sort((left, right) => left.localeCompare(right, "fr", { numeric: true }));
   const restoredText = source ? ` Il reprend la version ${source.version}.` : "";
   const summaryStep = <>{changes.length === 0 ? <Notice tone="info" role="status"><p>Rien ne change encore. Déplacez au moins un cours pour publier.</p></Notice> : ready ? <GoodNews>Aucun conflit. Tous les cours ont une place.</GoodNews>
-    : <Notice tone="error" role="status"><p>{dateError || (stale ? "Les attributions ont changé." : [conflicts.length ? `${countLabel(conflicts.length, "conflit")} à régler.` : "", waitingHours ? `${countLabel(waitingHours, "heure")} à replacer.` : ""].filter(Boolean).join(" ") || "L’horaire ne peut pas encore être publié.")}</p></Notice>}
+    : <Notice tone="error" role="status"><Sentences text={dateError || (stale ? "Les attributions ont changé." : [conflicts.length ? `${countLabel(conflicts.length, "conflit")} à régler.` : "", waitingHours ? `${countLabel(waitingHours, "heure")} à replacer.` : ""].filter(Boolean).join(" ") || "L’horaire ne peut pas encore être publié.")} /></Notice>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-2"><Card><h3>Quand&nbsp;?</h3><p className="note-titre">Le nouvel horaire commence le {longDay(from)}.{restoredText} L’horaire actuel (version {base[0].version}) reste vrai jusqu’au {longDay(dayBefore(from))}.</p>
       {planned && <p className="text-sm text-slate-600">Il remplace le changement déjà prévu le {shortDay(planned.effectiveFrom)}.</p>}</Card>
       <Card><h3>Qui reçoit un message&nbsp;?</h3>{changes.length === 0 ? <p className="note-titre">Personne pour le moment.</p> : <><ul className="grid gap-1 text-sm"><li>{countLabel(touchedTeachers.length, "enseignant")}&nbsp;: {listed(touchedTeachers)}</li>{touchedClasses.length > 0 && <><li>{countLabel(touchedClasses.length, "classe")}&nbsp;: {listed(touchedClasses)}</li><li>Les parents de {touchedClasses.length > 1 ? "ces classes" : "cette classe"}</li></>}</ul><p className="text-sm text-slate-600">Les autres enseignants, classes et parents ne reçoivent rien.</p></>}</Card></div>
@@ -190,7 +191,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
       <div className={cards}>{changes.map((change, index) => <CourseCard key={index} title={titleOf(change)} detail={change.teacherBefore && change.teacherAfter && change.teacherBefore !== change.teacherAfter ? `${nameOfTeacher(change.teacherBefore)}, puis ${nameOfTeacher(change.teacherAfter)}` : nameOfTeacher(change.teacherAfter ?? change.teacherBefore)}><BeforeAfter from={from} before={change.before ? momentText(change.before) : "Pas de cours"} after={change.after ? momentText(change.after) : waiting.some((item) => { const own = courseOf(item); return own.classId === change.classId && own.subjectId === change.subjectId; }) ? "À replacer" : "Cours retiré"} /></CourseCard>)}</div></>}
     {changes.length > 0 && !changesForStudents(changes).length && <Notice tone="info"><p>Les heures ne changent pas pour les élèves&nbsp;: les parents ne reçoivent rien.</p></Notice>}
     {notes.map((note) => <Notice key={note.id} tone="info"><p>À savoir&nbsp;: {note.text}</p></Notice>)}
-    {error && <Notice tone="error" role="alert"><p>{error}</p></Notice>}</>;
+    {error && <Notice tone="error" role="alert"><Sentences text={error} /></Notice>}</>;
 
   return <><AdminDrawer title={source ? `Reprendre l’horaire de la version ${source.version}` : "Modifier l’horaire publié"} shortTitle={source ? `Reprendre la version ${source.version}` : undefined} closeLabel="Fermer la modification de l’horaire" width="full" onClose={onClose} dirty={changed.length > 0} locked={busy} toolbar={toolbar} footer={footer}>
     {stale && <Notice tone="wait" role="status" action={<button type="button" className="secondary-button" onClick={restart}>Recommencer</button>}><p>Une attribution, une disponibilité ou une période a changé pendant votre travail. Recommencez avec les données du jour.</p></Notice>}

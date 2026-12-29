@@ -615,7 +615,9 @@ function clashesWithoutChange(input) {
 }
 function waitingClashText(clash, names, postponed) {
   const section = clash.section ? `la section ${clash.section}` : "une autre section";
-  return `${postponed ? "Date impossible" : "Annulation impossible"}\xA0: ${names.subject ?? "un cours"}${names.className ? ` en ${names.className}` : ""}, le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} \xE0 ${clash.startTime.replace(":", "\xA0h\xA0")}, g\xEAne ${section}. ${clash.kind === "teacher" ? `${names.teacher ?? "L\u2019enseignant"} aurait deux cours` : `La salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`}. ${postponed ? "Choisissez une date plus proche" : "Annulez ou modifiez d\u2019abord le changement de cette section"}.`;
+  const when = `Le ${studyDayLabel(clash.entry.dayOfWeek).toLocaleLowerCase("fr")} \xE0 ${clash.startTime.replace(":", "\xA0h\xA0")}`, course = `${names.subject ?? "Un cours"}${names.className ? ` en ${names.className}` : ""}`;
+  const twice = clash.kind === "teacher" ? `${names.teacher ?? "l\u2019enseignant"} aurait deux cours` : `la salle${names.room ? ` ${names.room}` : ""} serait prise deux fois`;
+  return `${postponed ? "Date impossible" : "Annulation impossible"}. ${when}, ${twice}. ${course} g\xEAne ${section}. ${postponed ? "Choisissez une date plus proche" : "Annulez d\u2019abord l\u2019autre changement"}.`;
 }
 function withPlannedHours(entries, planned) {
   const plannedHours = new Map(planned.map((item) => [item.id, item.plannedHours]));
