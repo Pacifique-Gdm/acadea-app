@@ -2,8 +2,9 @@
 // L'enseignant voit SEULEMENT ses fiches, une fois que le Conseiller pédagogique les lui a envoyées (le serveur vérifie).
 // 17/12/2026 (lot C) : la Direction peut aussi lui envoyer ses fiches ; « Créé par [nom, fonction] ».
 // Il lit, télécharge le PDF et répond ; sa réponse reste corrigible (« modifiée le … à … »). Jamais les notes de suivi.
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useState } from "react";
-import { Download, Pencil, Send } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { formatDateAtHour } from "../../utils/roleLabels";
@@ -64,13 +65,13 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
         <label className="grid min-w-0 gap-1 text-left text-sm font-medium text-slate-700">Votre réponse
           <textarea className="input min-h-28" maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
         <p className="text-left text-xs text-slate-500">Visible par l'auteur de la fiche, la direction des études et l'administrateur. Jamais par les élèves ni les parents.</p>
-        <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton primary icon={Send} disabled={saving || !draft.trim()} onClick={() => void send()}><ButtonLoading busy={saving} label="Envoi de la fiche de visite…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></VisitButton></TwoButtons>
+        <TwoButtons><PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => pdf(selected)} /><VisitButton primary icon={Send} disabled={saving || !draft.trim()} onClick={() => void send()}><ButtonLoading busy={saving} label="Envoi de la fiche de visite…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></VisitButton></TwoButtons>
       </> : selected.replySentAt ? <>
         <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-left text-sm font-semibold text-mint">Réponse envoyée le {formatDateAtHour(selected.replySentAt)}{selected.replyUpdatedAt ? `, modifiée le ${formatDateAtHour(selected.replyUpdatedAt)}` : ""}. L'auteur de la fiche et la direction des études la voient.</p>
         <div className={visitCard}><h3>Votre réponse</h3><p className="whitespace-pre-line break-words text-left text-sm text-slate-700">{selected.replyText}</p></div>
-        {readOnlyYear ? <VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton>
-          : <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton icon={Pencil} onClick={() => { setSaveError(null); setDraft(selected.replyText ?? ""); }}>Modifier</VisitButton></TwoButtons>}
-      </> : <VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton>}
+        {readOnlyYear ? <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => pdf(selected)} />
+          : <TwoButtons><PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => pdf(selected)} /><VisitButton icon={Pencil} onClick={() => { setSaveError(null); setDraft(selected.replyText ?? ""); }}>Modifier</VisitButton></TwoButtons>}
+      </> : <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => pdf(selected)} />}
     </div> : <div className="grid min-w-0 gap-3">
       <p className="note-titre">Les visites que le Conseiller pédagogique ou la Direction vous ont envoyées.</p>
       <ErrorNotice error={data.error} fallback="Fiches de visite indisponibles." onRetry={data.retry} load="Vos fiches de visite n'ont pas pu être chargées" />
@@ -84,7 +85,7 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
           <p className="break-words text-xs text-slate-500">{visitDateLine({ ...visit, nextVisitDate: "" }, false)}</p>
           <p className="break-words text-xs font-medium text-slate-600" data-visit-author>{createdByLabel(visit)}</p>
           <Pill tone={status.tone}>{status.label}</Pill>
-          <TwoButtons bottom><VisitButton icon={Download} onClick={() => pdf(visit)}>PDF</VisitButton>
+          <TwoButtons bottom><PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => pdf(visit)} />
             <VisitButton primary={canReply} onClick={() => open(visit)}>{canReply ? "Répondre" : "Voir la fiche"}</VisitButton></TwoButtons>
         </article>;
       })}</div>}

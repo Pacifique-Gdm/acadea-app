@@ -1,11 +1,12 @@
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { useTrackLoading } from "../../components/ui/loadFailures";
 import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { useEffect, useMemo, useState } from "react";
 import { useReturnCount, useSilentClassRefresh } from "./coordinationTabReturn";
-import { Download, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import type { AppUser, Coordination, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { SCOPE_FILTER_LABEL, SCOPE_FILTER_SELECT } from "./coordinationScopeFilters";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
@@ -25,7 +26,6 @@ import { sexLabel } from "../../utils/sexLabel";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
-import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
@@ -167,7 +167,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       <select data-reserve={studentStatusReserve(status)} aria-label="Statut des élèves" className="input min-w-0 w-full" value={status} onChange={(event) => setStatus(event.target.value as CoordinationStudentStatus)}>{studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}</select>
       <select aria-label="Classe" className="input min-w-0 w-full" value={classKey} disabled={!classChoicesReady} onChange={(event) => { setClassKey(event.target.value); setOptionKey(""); }}><option value="">Toutes les classes</option>{classes.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
       <select data-reserve="Aucune option disponible" aria-label="Option" className="input min-w-0 w-full" value={optionKey} disabled={!classChoicesReady || options.length === 0} onChange={(event) => setOptionKey(event.target.value)}><option value="">{options.length ? "Toutes les options" : "Aucune option disponible"}</option>{options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4"/> <ButtonLoading busy={exporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
+      <PdfButton className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()} busy={exporting} />
       </ButtonBar>
     </div>
     {classChoicesReady && options.length === 0 && <Notice tone="info" role="status">{classKey ? "Aucune option disponible pour la classe sélectionnée." : "Aucune option disponible pour les classes accessibles."}</Notice>}

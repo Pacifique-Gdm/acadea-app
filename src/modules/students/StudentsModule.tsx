@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import "./elevesTelephone.css";
-import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { requestTerminalStudentCompletion, requestTerminalStudentReenrollment } from "../../services/provisioning";
@@ -381,9 +382,7 @@ export function StudentsModule({
           {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule sur ordinateur, dans la ligne des filtres ;
               jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF » (pendant la génération, le nom lu
               est la description du chargement). Téléphone (24/12/2026) : le mot « PDF » écrit. Contenu du PDF inchangé. */}
-          <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone>
-            <Download className="h-4 w-4" /><ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="pdf-word">{"PDF"}</span></ButtonLoading>
-          </button>
+          <PdfButton onClick={() => void printStudentsPdf()} disabled={isExporting} className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" iconOnly data-pdf-icone busy={isExporting} busyLabel="Génération du PDF des élèves…" />
           </ButtonBar>
           </div>
         </div>

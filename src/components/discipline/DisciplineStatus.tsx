@@ -1,10 +1,10 @@
 import { countLabel } from "../../utils/plural";
-import { Download, Plus } from "lucide-react";
+import { PdfButton } from "../ui/PdfButton";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
-import { ButtonLoading } from "../ui";
 import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { ButtonBar } from "../ui/ButtonBar";
 
@@ -132,9 +132,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
             <option value="all">{compact ? "Classes" : "Toutes les classes"}</option>
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0" type="button" title="PDF">
-            <Download className="h-4 w-4" /> <ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
-          </button>
+          <PdfButton onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0" title="PDF" busy={pdf.isPending("export")} />
           </ButtonBar>
         </div>
       </div>

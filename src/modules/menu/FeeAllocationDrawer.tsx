@@ -1,4 +1,5 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { TreeArrowName } from "./TreeArrowName";
@@ -347,7 +348,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
         {commandsShown && <button type="button" className="primary-button button-text min-h-11 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
         <label className="min-w-0" data-line="list"><span className="sr-only">Filtre</span><select aria-label="Filtre" className="input h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" value={filter.kind} onChange={event => setFilter({ kind: event.target.value as AllocationFilter["kind"], value: event.target.value === "period" ? "year" : "", from: "", to: "" })}><option value="fee">Frais</option><option value="class">Classe</option><option value="period">Période</option></select></label>
         <label className="min-w-0" data-line="list"><span className="sr-only">Valeur du filtre</span><select aria-label="Valeur correspondante" className="input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm" value={filter.value} onChange={event => setFilter({ ...filter, value: event.target.value })}>{filter.kind === "period" ? periods.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="">{allAllocationChoiceLabel(filter.kind === "fee" ? "fee" : "class", narrowScreen)}</option>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>}</select></label>
-        <Action busy={pdfBusy} busyLabel="Génération du PDF…" busyShortLabel="PDF…" disabled={!current || !hasConfiguration} className="secondary-button button-text w-full min-w-0 justify-items-center px-1 sm:px-3" onClick={() => void exportPdf()}>PDF</Action>
+        <PdfButton busy={pdfBusy} disabled={!current || !hasConfiguration} className="pdf-export-button button-text w-full min-w-0 px-1 sm:px-3" onClick={() => void exportPdf()} />
       </ButtonBar>
       {/* F2 (27/11/2026) : le bouton direct « Partie 2 — cas sociaux » (doublon) est retiré ; la partie 2 s'ouvre depuis le détail d'une rubrique. */}
     </div>

@@ -1,10 +1,11 @@
 import { useTrackLoading } from "../../components/ui/loadFailures";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
+import { Bell, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
@@ -1351,9 +1352,7 @@ export function ControlModule({
                   <p className="break-words text-slate-500">{formatExpenseDateTime(expense)} | {expenseCategoryLabel(expense.category, expense.categoryDetail)} | {formatMoney(expense.amount)}</p>
                 </div>
                 <ButtonBar className="flex shrink-0 flex-wrap gap-1">
-                  <button disabled={receiptAction.isPending(expense.id)} aria-busy={receiptAction.isPending(expense.id)} onClick={() => void receiptAction.run(expense.id, () => generateExpensePdf(expense, school, year, resolveExpenseCashierName(expense, yearData.auditLogs)))} className="inline-flex items-center justify-center rounded bg-slate-100 p-2" title="Télécharger le justificatif PDF" type="button">
-                    <Download className="h-4 w-4" /><span className="pdf-word">PDF</span>
-                  </button>
+                  <PdfButton disabled={receiptAction.isPending(expense.id)} aria-busy={receiptAction.isPending(expense.id)} onClick={() => void receiptAction.run(expense.id, () => generateExpensePdf(expense, school, year, resolveExpenseCashierName(expense, yearData.auditLogs)))} className="pdf-export-button shrink-0 px-3" title="Justificatif PDF" />
                   {user.role !== "cashier" && canManageExpenses && !expense.personnelPaymentId && <button onClick={() => openEditExpense(expense)} className="rounded bg-slate-100 p-2" title="Modifier" type="button">
                     <Edit3 className="h-4 w-4" />
                   </button>}
@@ -1409,9 +1408,7 @@ export function ControlModule({
             >
               <X className="h-4 w-4" />
             </button>
-            <button onClick={() => void createStudentHistoryPdf("print")} className="pdf-export-button h-8 w-8 shrink-0 gap-0 p-0" type="button" aria-label={historyPdfLoading ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" disabled={historyPdfLoading || refreshing || Boolean(refreshError)} data-pdf-icone>
-              <Download className="h-4 w-4 shrink-0" /><ButtonLoading busy={historyPdfLoading} label="Préparation du PDF…" shortLabel="PDF…"><span className="pdf-word">{"PDF"}</span></ButtonLoading>
-            </button>
+            <PdfButton onClick={() => void createStudentHistoryPdf("print")} className="pdf-export-button h-8 w-8 shrink-0 gap-0 p-0" disabled={historyPdfLoading || refreshing || Boolean(refreshError)} iconOnly data-pdf-icone busy={historyPdfLoading} busyLabel="Préparation du PDF…" />
           </div>
         </div>
         <ErrorNotice error={historyPdfError} />
@@ -1583,15 +1580,13 @@ export function ControlModule({
               {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
-              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" type="button">
-                <Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
-              </button>
+              <PdfButton onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" busy={pdfExporting} />
               </ButtonBar>
           </div>
         </div>
         {recordedPersonnelPayment && <div role="status" className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">
           <span className="min-w-0 flex-1 break-words">Paiement du personnel enregistré : {recordedPersonnelPayment.reference}</span>
-          <ButtonBar phoneOnly className="order-last basis-full"><button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(recordedPersonnelPayment, school)}>{recordedPersonnelPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button></ButtonBar>
+          <ButtonBar phoneOnly className="order-last basis-full"><PdfButton className="pdf-export-button" onClick={() => void printPersonnelPaymentPdf(recordedPersonnelPayment, school)} /></ButtonBar>
           <button type="button" aria-label="Fermer la confirmation du paiement" onClick={() => setRecordedPersonnelPayment(undefined)}><X className="h-4 w-4" /></button>
         </div>}
         <div className="grid min-w-0 gap-3">
@@ -1935,9 +1930,7 @@ export function ControlModule({
                     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <p className="min-w-0 break-words font-semibold text-ink">{studentLabel}</p>
                       <ButtonBar className="flex shrink-0 flex-wrap gap-1">
-                        {student && <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="inline-flex items-center justify-center rounded bg-slate-100 p-2" title="Voir le reçu PDF">
-                          <Download className="h-4 w-4" /><span className="pdf-word">PDF</span>
-                        </button>}
+                        {student && <PdfButton disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="pdf-export-button shrink-0 px-3" title="Voir le reçu PDF" />}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => correctPayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-slate-100 p-2 disabled:opacity-50" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => deletePayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-red-50 p-2 text-red-700 disabled:opacity-50" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                       </ButtonBar>

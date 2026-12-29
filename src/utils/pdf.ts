@@ -1745,6 +1745,9 @@ function addPdfFooters(doc: PdfDoc, generatedAtText: string, showGeneratedAt = t
   }
 }
 
+/** Icônes de l'aperçu, les mêmes que dans PdfButton (l'aperçu est écrit en texte HTML, hors React). */
+const pdfViewerIcon = (paths: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
 function openPdfViewerShell({ filename, title }: { filename: string; title: string }) {
   const overlay = document.createElement("div");
   overlay.className = "acadea-pdf-viewer";
@@ -1781,6 +1784,11 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         white-space: nowrap;
         font-size: 14px;
       }
+      /* « PDF » et ✕ (Pacifique, 29/12/2026) : même taille, à droite du titre, au téléphone comme sur ordinateur. */
+      .acadea-pdf-viewer a[data-pdf-download],
+      .acadea-pdf-viewer button[data-pdf-close] { display: inline-flex; flex: 0 0 5rem; width: 5rem; height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0; font-size: 14px; font-weight: 600; }
+      .acadea-pdf-viewer a[data-pdf-download] { background: #ffffff; color: #14213d; }
+      .acadea-pdf-viewer a[data-pdf-download]:hover { background: #e2e8f0; }
       .acadea-pdf-viewer__title span { color: #94a3b8; font-size: 12px; }
       .acadea-pdf-viewer__actions {
         display: flex;
@@ -1869,21 +1877,18 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         pointer-events: none;
       }
       @media (max-width: 720px) {
-        .acadea-pdf-viewer__toolbar { align-items: flex-start; flex-direction: column; }
-        .acadea-pdf-viewer__actions { width: 100%; justify-content: flex-start; }
-        .acadea-pdf-viewer__actions a,
-        .acadea-pdf-viewer__actions button { flex: 1 1 44%; text-align: center; }
+        .acadea-pdf-viewer__toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 5rem; gap: 8px; }
+        .acadea-pdf-viewer__actions { display: contents; }
+        .acadea-pdf-viewer__title strong { white-space: normal; overflow-wrap: break-word; }
         .acadea-pdf-viewer__body { padding: 8px; }
         .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 224px); }
         .acadea-pdf-viewer iframe { height: calc(100vh - 154px); }
       }
-      /* Barre commune (ButtonBar) : au téléphone, les boutons défilent sur une ligne et « Fermer » reste toujours visible à droite. */
+      /* Barre commune (ButtonBar) : au téléphone, les autres boutons sont sur une ligne, sous le titre, « PDF » et ✕. */
       .acadea-pdf-viewer__bar { display: contents; }
+      @media (max-width: 720px) { .acadea-pdf-viewer__bar { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 8px; } .acadea-pdf-viewer__bar > * { flex: 1 1 auto; text-align: center; } }
       @media (max-width: 639.98px) {
-        .acadea-pdf-viewer__actions { flex-wrap: nowrap; align-items: stretch; }
-        .acadea-pdf-viewer__actions .acadea-pdf-viewer__bar { flex: 1 1 0; }
         .acadea-pdf-viewer__bar > * { display: flex; align-items: center; justify-content: center; }
-        .acadea-pdf-viewer__actions button[data-pdf-close] { flex: 0 0 auto; font-size: var(--button-text-size, 14px); }
         .acadea-pdf-viewer__title { max-width: 100%; }
       }
     </style>
@@ -1895,18 +1900,18 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       <div class="acadea-pdf-viewer__actions">
         <div class="acadea-pdf-viewer__bar" data-button-bar>
         <a data-pdf-open href="#" target="_blank" rel="noopener" aria-disabled="true">Ouvrir le PDF</a>
-        <a data-pdf-download href="#" download="${escapePdfHtml(filename)}" target="_blank" rel="noopener" aria-disabled="true">Télécharger</a>
         <button type="button" data-pdf-print disabled>Imprimer</button>
         <button type="button" data-pdf-zoom-out disabled>-</button>
         <button type="button" data-pdf-zoom-in disabled>+</button>
         </div>
-        <button type="button" data-pdf-close>Fermer</button>
+        <a data-pdf-download href="#" download="${escapePdfHtml(filename)}" target="_blank" rel="noopener" aria-disabled="true">${pdfViewerIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>')}PDF</a>
+        <button type="button" data-pdf-close aria-label="Fermer" title="Fermer">${pdfViewerIcon('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button>
       </div>
     </div>
     <div class="acadea-pdf-viewer__body">
       <div class="acadea-pdf-viewer__loading acadea-splash" data-pdf-loading role="status" aria-live="polite">${pdfLoadingSplashHtml()}</div>
       <div class="acadea-pdf-viewer__mobile-message" data-pdf-mobile-message>
-        Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton Télécharger.
+        Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton PDF.
       </div>
       <iframe data-pdf-frame title="${escapePdfHtml(title)}"></iframe>
     </div>

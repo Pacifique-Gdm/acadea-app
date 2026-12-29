@@ -1,8 +1,9 @@
 // Lot 3 : onglet (ou tiroir) « Enfants » du personnel. Même présentation que l'onglet « Enfants » du parent :
 // frais attendus après la décision de l'administrateur, montant payé, solde, détail par frais et reçus.
+import { PdfButton } from "../ui/PdfButton";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMenuToolTrigger, type MenuToolTrigger } from "../ui/MenuFamilies";
-import { Baby, Download } from "lucide-react";
+import { Baby } from "lucide-react";
 import { AdminDrawer, BlockSkeleton, Metric } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { PaymentListSkeleton } from "../ui/Skeleton";
@@ -128,10 +129,8 @@ export function StaffChildrenContent({ school }: { school: School }) {
             const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);
             return <div key={payment.id} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0"><span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? currency)}</span><span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span></div>
-              <button type="button" disabled={!fee || busyPaymentId === payment.id} aria-busy={busyPaymentId === payment.id} className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto" title="Télécharger le reçu PDF"
-                onClick={() => { if (!fee) return; setBusyPaymentId(payment.id); void generateReceiptPdf(payment, student, fee, school).finally(() => setBusyPaymentId("")); }}>
-                <Download className="h-4 w-4" /> PDF
-              </button>
+              <PdfButton disabled={!fee || busyPaymentId === payment.id} aria-busy={busyPaymentId === payment.id} className="pdf-export-button w-full px-3 sm:w-auto" title="Reçu PDF"
+                onClick={() => { if (!fee) return; setBusyPaymentId(payment.id); void generateReceiptPdf(payment, student, fee, school).finally(() => setBusyPaymentId("")); }} />
             </div>;
           })}
         </div>

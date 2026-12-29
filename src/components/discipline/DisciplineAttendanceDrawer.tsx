@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../ui/PdfButton";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { requestBiometricConnection, requestBiometricOverview, requestStudentPresence, type BiometricPassageRow, type StudentPresenceWeek } from "../../services/provisioning";
 import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
@@ -512,9 +513,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               </select>
             )}
             {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
-            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0" type="button" aria-label="PDF" title="PDF">
-              <Download className="h-4 w-4" /> PDF
-            </button>
+            <PdfButton onClick={exportAttendancePdf} className="pdf-export-button shrink-0" title="PDF" />
           </ButtonBar>
         </div>
       </div>
