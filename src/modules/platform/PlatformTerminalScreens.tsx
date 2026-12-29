@@ -4,17 +4,18 @@
 // - « Terminaux et appareils » : une ligne par école et par appareil, avec une couleur (vert ou rouge).
 // Tout est lu par le serveur (`provision-school-account`, rôle Super admin vérifié) ; rien n'est écrit.
 // Pas de bouton « Actualiser » : la flèche ronde de l'en-tête relit l'écran ouvert.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requestPlatformPassages, requestPlatformTerminals } from "../../services/provisioning";
+import { readTerminal } from "../../services/terminalRead";
 import type { PlatformPassageResult, PlatformPassages, PlatformTerminalReason, PlatformTerminalRow } from "../../services/provisioning";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText } from "../../utils/schoolTime.js";
 import { Pill } from "../biometrics/PresenceDeskPage";
-import { dayText, driftText, schoolToday, schoolZoneLabel, verificationLabel, type Tone } from "../biometrics/presenceDesk";
+import { clockText, dayText, driftText, schoolToday, schoolZoneLabel, verificationLabel, type Tone } from "../biometrics/presenceDesk";
 import { BarGroup, ButtonBar } from "../../components/ui/ButtonBar";
 
 type SchoolChoice = { id: string; name: string };
@@ -62,15 +63,19 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
   const [data, setData] = useState<PlatformPassages | null>(initial ?? null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(!initial);
+  const lastRequest = useRef(0);
   const load = useCallback(async () => {
+    // Seule la dernière demande compte : la réponse tardive d'un autre jour ou d'une autre école est laissée de côté.
+    const request = ++lastRequest.current;
     setLoading(true);
     setError(null);
     try {
-      setData(await requestPlatformPassages({ date, ...(schoolId ? { schoolId } : {}) }));
+      const value = await readTerminal(() => requestPlatformPassages({ date, ...(schoolId ? { schoolId } : {}) }));
+      if (request === lastRequest.current) setData(value);
     } catch (loadError) {
-      setError(loadError);
+      if (request === lastRequest.current) setError(loadError);
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   }, [date, schoolId]);
   useEffect(() => { if (!initial) void load(); }, [load, refreshToken, initial]);
@@ -79,7 +84,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
   const schoolCount = shown ? new Set(shown.passages.map((row) => row.schoolId)).size : 0;
 
   return <div className="grid min-w-0 gap-3" data-platform-passages>
-    <p className="note-titre">Lecture seule. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
+    <p className="note-titre">Lecture seule. Le passage le plus récent est en haut. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
     <ButtonBar className="grid min-w-0 gap-3">
     <BarGroup className="grid min-w-0 grid-cols-1 gap-2" data-platform-passages-filters>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
@@ -105,7 +110,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
       <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{[`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}`, resultBreakdownText(passagesBreakdown(shown.passages)), schoolId ? "" : `${schoolCount} école${schoolCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>
       {(shown.outOfServicePassages ?? 0) > 0 && <Notice tone="wait" data-platform-passages-out-of-service>{outOfServiceText(shown.outOfServicePassages ?? 0)}</Notice>}
       {shown.readAt && <p className="break-words text-xs text-slate-500" data-platform-passages-read-at>{readAtText(shown.readAt)}</p>}
-      {shown.truncated && <Notice tone="wait" data-platform-passages-cap>{`Plus de ${shown.limit} passages ce jour-là : seuls les ${shown.limit} premiers sont affichés. Choisissez une école pour tout voir.`}</Notice>}
+      {shown.truncated && <Notice tone="wait" data-platform-passages-cap>{`Plus de ${shown.limit} passages ce jour-là : seuls les ${shown.limit} plus récents sont affichés.${schoolId ? "" : " Choisissez une école pour voir les siens."}`}</Notice>}
       {shown.passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu ce jour-là.</p>}
       <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-platform-passages-list>
         {shown.passages.map((row, index) => <div key={`${row.schoolId}-${row.occurredAt}-${row.number}-${index}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 bg-white p-3">
@@ -113,7 +118,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
             <b className="block break-all font-mono text-sm text-ink">{row.number || "—"}</b>
             <p className="break-words text-xs text-slate-600">{`${row.schoolName || row.schoolId} · ${verificationLabel(row.verification).toLowerCase()}`}</p>
           </div>
-          <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{row.localTime.replace(":", " h ")}</b><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></div>
+          <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{clockText(row.localTime, Date.parse(row.occurredAt))}</b><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></div>
         </div>)}
       </div>
       {shown.passages.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-platform-passages-table>
@@ -122,7 +127,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
           <tbody>{shown.passages.map((row, index) => <tr key={`${row.schoolId}-${row.occurredAt}-${row.number}-${index}`} className="border-t border-slate-100">
             <td className="px-3 py-2">{row.schoolName || row.schoolId}</td>
             <td className="px-3 py-2 font-mono">{row.number || "—"}</td>
-            <td className="whitespace-nowrap px-3 py-2 font-semibold">{row.localTime.replace(":", " h ")}</td>
+            <td className="whitespace-nowrap px-3 py-2 font-semibold">{clockText(row.localTime, Date.parse(row.occurredAt))}</td>
             <td className="px-3 py-2">{verificationLabel(row.verification)}</td>
             <td className="px-3 py-2"><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></td>
           </tr>)}</tbody>
@@ -172,7 +177,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
     setLoading(true);
     setError(null);
     try {
-      const result = await requestPlatformTerminals();
+      const result = await readTerminal(requestPlatformTerminals);
       setRows(result.rows);
       setCheckedAt(result.checkedAt ?? null);
     } catch (loadError) {

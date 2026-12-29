@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.106.3] — 2026-12-29 — Correction
+- Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
+
 ## [1.106.2] — 2026-12-29 — Correction
 - Enseignants : rappels du premier cours 31 et 16 minutes avant (cours à 7 h 30 : 6 h 59 et 7 h 14) ; un passage manqué est rattrapé, 26 et 11 minutes avant au plus tard
 

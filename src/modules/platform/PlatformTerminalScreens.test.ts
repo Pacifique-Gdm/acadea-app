@@ -53,7 +53,7 @@ describe("écrans", () => {
   it("passages : tous les passages (le 1er comme les suivants), matricule, résultat, plafond affiché ; aucun bouton Actualiser", () => {
     const html = renderToStaticMarkup(createElement(PlatformPassagesScreen, { schools: [{ id: "school-a", name: "École Fictive A" }], refreshToken: 0, initial: passages }));
     expect(html.match(/CS1A0001/g)?.length).toBe(4); // 2 passages × (liste téléphone + tableau)
-    for (const text of ["07 h 10", "15 h 40", "Reçu", "Numéro inconnu", "À vérifier", "Empreinte", "Carte", "22/12/2026 : 4 passages · 2 reçus · 1 numéro inconnu · 1 à vérifier · 2 écoles", "seuls les 500 premiers", "Jour d&#x27;avant", "Jour d&#x27;après", "Toutes les écoles"]) expect(html).toContain(text);
+    for (const text of ["07:10:00", "15:40:00", "Reçu", "Numéro inconnu", "À vérifier", "Empreinte", "Carte", "22/12/2026 : 4 passages · 2 reçus · 1 numéro inconnu · 1 à vérifier · 2 écoles", "seuls les 500 plus récents", "Jour d&#x27;avant", "Jour d&#x27;après", "Toutes les écoles"]) expect(html).toContain(text);
     expect(html).not.toMatch(/Actualiser/);
   });
 

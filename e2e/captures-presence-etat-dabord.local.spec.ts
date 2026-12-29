@@ -58,13 +58,13 @@ for (const [width, height] of SIZES) {
   test(`personnel, école non active, ${width}`, async ({ page }) => {
     await open(page, "personnel", "non-connectee", width, height, 2500);
     if (AVANT) await page.getByRole("dialog").waitFor({ timeout: 60_000 });
-    else await expect(page.getByText("Vérification de la présence par terminal…")).toBeVisible({ timeout: 60_000 });
+    else await expect(page.getByText("Vérification du terminal…")).toBeVisible({ timeout: 60_000 });
     await shot(page, `personnel-non-active-${width}-1-ouverture`);
     await expect(page.getByText(/pas encore active/)).toBeVisible({ timeout: 10_000 });
     await shot(page, `personnel-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
     expect(await seen(page), "rien d'autre n'a paru").toEqual(["message"]);
     // Deuxième ouverture : l'état gardé s'affiche tout de suite, sans attendre le serveur.
     await open(page, "personnel", "non-connectee", width, height, 5000);
@@ -104,7 +104,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `eleves-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
     // La présence manuelle des élèves reste permise sans terminal.
     await expect(page.getByLabel("Choisir une classe")).toBeEnabled();
     await open(page, "eleves", "non-connectee", width, height, 5000);
@@ -115,7 +115,7 @@ for (const [width, height] of SIZES) {
   });
   // 26/12/2026 (Pacifique) : même vérification dans « Empreintes et Cartes » (Administrateur et Secrétaire ; Directeur de discipline).
   for (const ecran of ["empreintes-personnel", "empreintes-eleves"] as const) test(`${ecran}, l'état d'abord, ${width}`, async ({ page }) => {
-    const waiting = page.getByText("Vérification de la présence par terminal…");
+    const waiting = page.getByText("Vérification du terminal…");
     await open(page, ecran, "non-connectee", width, height, 2500);
     if (AVANT) await page.getByRole("dialog").waitFor({ timeout: 60_000 });
     else { await expect(waiting).toBeVisible({ timeout: 60_000 }); expect(await seen(page), "rien avant de savoir").toEqual([]); }
@@ -124,7 +124,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `${ecran}-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message justifié par la règle commune").toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
     expect(await seen(page), "jamais de cartes grises").not.toContain("cartes grises");
     const list = await page.evaluate(() => {
       const select = document.querySelector<HTMLSelectElement>('[data-tab-panel="numbers"] select')!, style = getComputedStyle(select), pen = document.createElement("canvas").getContext("2d")!;
@@ -183,7 +183,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `personnel-jour-${width}-2-lu`);
     // Panne : ni les états de l'autre jour, ni une attente sans fin.
     await day.fill("2026-12-22");
-    await expect(page.getByText(/La fiche de présence n'a pas pu être chargée/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/La fiche de présence n'a pas pu être chargée/)).toBeVisible({ timeout: 25_000 });
     for (const text of ["Absent", "Pas encore arrivé", "Chargement…"]) await expect(states(text)).toHaveCount(0);
     await expect(states("Enseignant Fictif 1")).toHaveCount(1);
     await shot(page, `personnel-jour-${width}-3-panne`);

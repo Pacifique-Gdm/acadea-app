@@ -8,12 +8,14 @@
    « data-sans-nom » : texte fixe d'Acadéa (Bibliothèque), aucun nom de personne possible, donc coupure permise.
    « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte.
    5. Exception de Pacifique (25/12/2026) : « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (« data-ligne-info »,
-      posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots. */
+      posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots.
+   6. Exception de Pacifique (29/12/2026) : état du terminal et texte sous « Présence manuelle exceptionnelle » (« data-texte-gauche ») :
+      à gauche, jamais justifiés, aucun mot coupé par un tiret. */
 
 :is(p, dd, .acadea-notice__text, [data-texte]):not(
   .acadea-pdf *, table *, button *, a *, summary *, [role="button"] *, [role="tab"] *, [role="option"] *,
   h1 *, h2 *, h3 *, h4 *, h5 *, h6 *, .sphere-block *, .relief-case *, .relief-case, .sphere-notes *, .acadea-splash *,
-  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, .break-all, [data-etiquette], [data-ligne-info], [data-texte-non], [data-texte-non] *
+  .font-bold, .font-extrabold, .font-black, .uppercase, .truncate, .font-semibold.text-ink, .text-right, .break-all, [data-etiquette], [data-ligne-info], [data-texte-non], [data-texte-non] *, [data-texte-gauche], [data-texte-gauche] *
 ) { text-align: justify; overflow-wrap: break-word; }
 
 /* Texte centré : les lignes pleines sont justifiées, la dernière (ou la seule) reste au centre. */
@@ -31,9 +33,9 @@
 .acadea-notice__text label { text-align: left; }
 
 /* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
-[data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }
+[data-coupe]:not(.acadea-pdf *, [data-texte-gauche], [data-texte-gauche] *) { -webkit-hyphens: auto; hyphens: auto; }
 [data-coupe] { hyphenate-limit-chars: 5 2 3; }
 /* Grands vides : le navigateur ne coupe jamais le DERNIER mot d'un texte (« Enregistrement        préparatoire / uniquement. »).
    Cette marque invisible, sans largeur, fait qu'il n'est plus le dernier. */
 [data-coupe]:not(.acadea-pdf *, .flex, .inline-flex, .grid, .truncate, :has(> :is(p, div, ul, ol, button, label, table, h2, h3, h4)))::after { content: ""; display: inline-block; width: 0; }
-:is(p, .acadea-notice__text, [data-texte]):not([data-coupe]), .sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }
+:is(p, .acadea-notice__text, [data-texte]):not([data-coupe]), .sans-coupure, [data-matricule], [data-texte-gauche] { -webkit-hyphens: none; hyphens: none; }

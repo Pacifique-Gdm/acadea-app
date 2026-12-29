@@ -16,13 +16,14 @@ import { ButtonLoading, StatusLoading } from "../../components/ui/ButtonLoading"
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, dayUnknown, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
+  acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, dayUnknown, driftText, functionGroup, groupUnknownNumbers, newestFirst, passageClock, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, lateRuleNote, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { useNarrowPhone } from "../../hooks/useSmallPhone";
 import { Reserved } from "../../components/ui/Reserved";
+import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
 
@@ -110,7 +111,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const value = await requestBiometricOverview({ schoolId, date: schoolToday(overview?.timeZone), withPending: true });
+      const value = await readTerminal(() => requestBiometricOverview({ schoolId, date: schoolToday(overview?.timeZone), withPending: true }));
       setOverview(value);
       if (value.connection) rememberAttendanceConnection(schoolId, value.connection);
     }
@@ -122,8 +123,9 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
 
   const people = useMemo(() => overview?.people ?? [], [overview]);
   const byKey = useMemo(() => new Map(people.map((person) => [personKey(person.personType, person.personId), person])), [people]);
-  const passages = useMemo(() => overview?.passages ?? [], [overview]);
-  const pending = useMemo(() => overview?.pending ?? [], [overview]);
+  // 29/12/2026 (Pacifique) : du plus récent au plus ancien, heure exacte à la seconde ; toutes les listes ci-dessous gardent cet ordre.
+  const passages = useMemo(() => newestFirst(overview?.passages ?? []), [overview]);
+  const pending = useMemo(() => newestFirst(overview?.pending ?? []), [overview]);
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
   // Règle de l'arrivée : seul le 1er passage du jour peut être « En retard » ; les suivants ne sont pas affichés.
@@ -200,10 +202,10 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
   // 26/12/2026 (Pacifique) : l'état d'abord, comme la Fiche de présence. Jamais lu = une seule ligne « Vérification… », sans
   // cartes grises ; école pas encore active = le message tout de suite (numéros et préparation du terminal restent utilisables).
   const connection = overview ? overview.connection : remembered;
-  const notActive = connection?.connected === false && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>;
+  const notActive = connection?.connected === false && <Notice tone="info" data-presence-non-active data-texte-gauche>{NOT_CONNECTED_MESSAGE}</Notice>;
   if (!overview && !loadError && !connection?.connected) return <div className="grid min-w-0 gap-4" data-presence-verification>
     {notActive}
-    <StatusLoading label={notActive ? "Chargement des numéros…" : "Vérification de la présence par terminal…"} className="text-sm text-slate-600" />
+    <StatusLoading label={notActive ? "Chargement des numéros…" : TERMINAL_READING} className="text-sm text-slate-600" />
   </div>;
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
   if (!overview) return <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} />;
@@ -356,7 +358,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
               <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
                 <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : "", lateRuleNote(passage), deletedTerminalText(passage)].filter(Boolean).join(" · ")}</small></div>
-              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></div>
+              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{passageClock(passage)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></div>
             </div>;
           })}
         </div>
@@ -369,7 +371,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
               const person = byKey.get(personKey(passage.personType, passage.personId));
               const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
               return <tr key={passage.id} className="border-t border-slate-100">
-                <td className="whitespace-nowrap px-3 py-2 font-semibold">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{passageClock(passage)}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-mono">{passage.personNumber}</td>
                 <td className="px-3 py-2">{nameOf(passage)}</td>
                 <td className="px-3 py-2">{detailOf(passage) || "—"}</td>

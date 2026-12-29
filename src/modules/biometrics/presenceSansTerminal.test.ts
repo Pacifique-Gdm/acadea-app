@@ -52,7 +52,7 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
 
   it("état jamais lu : un seul indicateur, ni recherche, ni bouton, ni liste, ni cartes, ni message", () => {
     const html = first();
-    expect(html).toContain("Vérification de la présence par terminal…");
+    expect(html).toContain("Vérification du terminal…");
     expect(html).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
   });
   it("dernier état connu : le bon écran tout de suite, pour cette école seulement", () => {
@@ -68,7 +68,7 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
     for (const scope of ["students", "personnel"] as const) {
       const desk = () => renderToStaticMarkup(createElement(PresenceDeskPage, { schoolId: "ecole", scope }));
       store.clear();
-      expect(desk()).toContain("Vérification de la présence par terminal…");
+      expect(desk()).toContain("Vérification du terminal…");
       expect(desk()).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
       rememberAttendanceConnection("ecole", { connected: false, since: null });
       expect(desk()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
