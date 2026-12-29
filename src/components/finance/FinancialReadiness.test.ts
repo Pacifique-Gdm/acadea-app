@@ -55,7 +55,7 @@ describe("attente à la place des montants", () => {
 
   it("montre un message avec la consigne ↻, sans bouton, si la lecture échoue", () => {
     const html = renderToStaticMarkup(createElement(FinancialGate, { readiness: { pending: true, error: "Connexion impossible.", retry: vi.fn() } }, montants));
-    expect(html).toContain("Appuyez sur ↻ en haut pour réessayer");
+    expect(html).toContain("Appuyez sur ↻ en haut");
     expect(html).not.toContain("Réessayer</button>");
     expect(html).not.toMatch(/Solde|215/);
   });
@@ -83,7 +83,7 @@ describe("fiche élève de l'Administrateur et de la Secrétaire pendant la lect
 
     it(`${role} : échec de lecture = message avec la consigne ↻, sans montant`, () => {
       const html = render(role, { financialError: "Connexion impossible.", onFinancialRetry: () => undefined });
-      expect(html).toContain("Appuyez sur ↻ en haut pour réessayer");
+      expect(html).toContain("Appuyez sur ↻ en haut");
     expect(html).not.toContain("Réessayer</button>");
       for (const hidden of ["Solde", "0,00", "215", "Aucun paiement"]) expect(html).not.toContain(hidden);
     });

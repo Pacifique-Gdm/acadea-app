@@ -202,7 +202,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
           {reasonMissing && <span className="text-xs font-semibold text-red-700">Choisissez le motif avant d'enregistrer.</span>}
         </label>
       </div>
-      <p className="text-xs font-semibold text-slate-500">Sans heure et sans retard. Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
+      <p className="text-xs font-semibold text-slate-500">Sans heure et sans retard. Source : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
       </>}
 
       {/* Retour d'un seul niveau (règle commune, 1.96.6) : la question posée par-dessus la liste compte comme un niveau ;

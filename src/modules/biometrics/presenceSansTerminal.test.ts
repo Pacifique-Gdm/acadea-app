@@ -52,12 +52,12 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
 
   it("état jamais lu : un seul indicateur, ni recherche, ni bouton, ni liste, ni cartes, ni message", () => {
     const html = first();
-    expect(html).toContain("Vérification de la présence par terminal…");
+    expect(html).toContain("Vérification du terminal…");
     expect(html).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
   });
   it("dernier état connu : le bon écran tout de suite, pour cette école seulement", () => {
     rememberAttendanceConnection("ecole", { connected: false, since: null });
-    expect(first()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
+    expect(first()).toContain("Elle s&#x27;activera dès le premier passage du terminal.");
     expect(first()).not.toMatch(/<input|<button|<select|skeleton|Vérification/);
     rememberAttendanceConnection("ecole", { connected: true, since: "2026-12-22" });
     expect(first()).toContain("Présence manuelle");
@@ -68,10 +68,10 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
     for (const scope of ["students", "personnel"] as const) {
       const desk = () => renderToStaticMarkup(createElement(PresenceDeskPage, { schoolId: "ecole", scope }));
       store.clear();
-      expect(desk()).toContain("Vérification de la présence par terminal…");
+      expect(desk()).toContain("Vérification du terminal…");
       expect(desk()).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
       rememberAttendanceConnection("ecole", { connected: false, since: null });
-      expect(desk()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
+      expect(desk()).toContain("Elle s&#x27;activera dès le premier passage du terminal.");
       expect(desk()).not.toMatch(/<button|skeleton|Vérification/);
       rememberAttendanceConnection("ecole", { connected: true, since: "2026-12-22" });
       expect(desk()).toContain("Chargement des passages et des numéros…");
@@ -80,7 +80,7 @@ describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
   });
   it("panne : l'état n'a pas pu être lu, jamais « pas encore active »", () => {
     const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
-    expect(sheet).toMatch(/if \(!connected\) return[^]*?\{loadError \? <ErrorNotice error=\{loadError\} load="L'état de la présence par terminal n'a pas pu être lu"/);
+    expect(sheet).toMatch(/if \(!connected\) return[^]*?\{loadError \? <ErrorNotice error=\{loadError\} load="État non lu"/);
     expect(read("components/discipline/DisciplineAttendanceDrawer.tsx")).toContain("const notActive = !connectionError && (connection ?? remembered)?.connected === false;");
   });
 });

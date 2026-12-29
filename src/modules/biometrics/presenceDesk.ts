@@ -168,6 +168,25 @@ export function passagesToCheck(pending: BiometricPassageRow[]) {
   return pending.filter((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && passage.personId && !passage.resolution);
 }
 
+/** « 07:10:25 » : heure de l'école, et secondes de l'instant enregistré (les mêmes dans tous les fuseaux). */
+export function clockText(localTime: string | null | undefined, instantMs: number) {
+  if (!localTime) return "—";
+  return Number.isFinite(instantMs) ? `${localTime}:${String(new Date(instantMs).getUTCSeconds()).padStart(2, "0")}` : localTime;
+}
+/** Heure montrée d'un passage : celle du terminal, ou l'heure corrigée une fois acceptée (heure du terminal moins son écart). */
+export function passageClock(passage: BiometricPassageRow) {
+  const instant = Date.parse(passage.occurredAt);
+  if (passage.resolution?.action !== "accepted") return clockText(passage.localTime, instant);
+  return clockText(passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime, instant - Math.trunc(passage.clockDriftSeconds ?? 0) * 1000);
+}
+/** Du plus récent au plus ancien (Pacifique, 29/12/2026) : l'heure montrée d'abord ; à la même seconde, le dernier arrivé en haut.
+ * Le serveur donne les passages dans leur ordre d'arrivée. */
+export function newestFirst(passages: BiometricPassageRow[]) {
+  const key = (passage: BiometricPassageRow) => `${passage.localDate} ${passageClock(passage)}`;
+  return passages.map((passage) => ({ passage, key: key(passage) })).reverse()
+    .sort((left, right) => (left.key < right.key ? 1 : left.key > right.key ? -1 : 0)).map(({ passage }) => passage);
+}
+
 /** Passages du jour déjà acceptés : montrés avec qui l'a fait. */
 export function acceptedPassages(passages: BiometricPassageRow[]) {
   return passages.filter((passage) => passage.resolution?.action === "accepted");

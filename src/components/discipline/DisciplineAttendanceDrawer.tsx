@@ -17,6 +17,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
 import { StatusLoading } from "../ui/ButtonLoading";
+import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
 import { dateHourText } from "../../utils/schoolTime.js";
@@ -226,7 +227,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (initialConnection) return undefined;
     let active = true;
     setConnectionError(null);
-    loadConnection(school.id)
+    readTerminal(() => loadConnection(school.id))
       .then((value) => { if (!active) return; setConnection(value); rememberAttendanceConnection(school.id, value); })
       .catch((cause) => { if (active) setConnectionError(cause); });
     return () => { active = false; };
@@ -270,7 +271,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (initialPresence || !connection?.connected || !weekKey) return undefined;
     let active = true;
     setPresenceError(null);
-    loadPresence({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") })
+    readTerminal(() => loadPresence({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") }))
       .then((value) => { if (active) setPresence(value); })
       .catch((cause) => { if (active) setPresenceError(cause); });
     return () => { active = false; };
@@ -535,14 +536,15 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           ))}
         </select>
         {success && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint" role="status" data-presence-manuelle-message>{success}</p>}
-        <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte biométrique brute n'est stockée.</p>
+        <p className="text-xs font-semibold text-slate-500">Source : manuel. Aucune empreinte n'est stockée.</p>
       </section>
       <ErrorNotice error={error} />
-      <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
-      {!connection && !remembered && !connectionError && <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
+      {/* 29/12/2026 (Pacifique) : lire d'abord. Rien de rouge pendant la lecture ni les nouvelles tentatives ; texte à gauche. */}
+      {connectionError ? <ErrorNotice error={connectionError} load="Terminal non vérifié" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
+      {!connection && !notActive && !connectionError && <div data-presence-verification><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
       {notActive && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
-      <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
+      {presenceError ? <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}
       {toVerify > 0 && <Notice tone="wait" data-presence-a-verifier>{`${countLabel(toVerify, "élève")} « À vérifier » aujourd'hui : faites la présence manuelle.`}</Notice>}
       <LateLimitAlerts issues={limits?.issues} />

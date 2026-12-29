@@ -10,6 +10,10 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - « Élèves » et fiche d'élève : le bouton PDF en icône seule, au téléphone aussi
 - Fiche du personnel, au téléphone : tous les boutons dans la barre commune
 
+## [1.107.1] — 2026-12-29 — Correction
+- Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
+- Textes : avertissements, bandeaux et explications justifiés partout, sans mot coupé ; phrases des bandeaux d'échec raccourcies
+
 ## [1.107.0] — 2026-12-29 — Fonctionnalité
 - Enseignant : un message dans la cloche quand une fiche de visite lui est envoyée ; le toucher ouvre la fiche
 - Panne du terminal : « Le terminal ne répond plus depuis… : à vérifier », une seule fois, après 40 minutes sans lecture et jamais avant la fin de la récréation + 30 minutes ; une heure sans passage n'est pas une panne
