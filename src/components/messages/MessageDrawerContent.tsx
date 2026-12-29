@@ -40,8 +40,8 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
-/** Une heure (« 7 h 22 ») n'est jamais coupée en deux lignes. */
-const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2");
+/** Une heure (« 7 h 22 », « 13 h 00 – 14 h 30 ») n'est jamais coupée en deux lignes, même après le tiret. */
+const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2").replace(/–\u00a0/g, "–\u2060\u00a0");
 
 export function MessageDrawerContent({
   user,

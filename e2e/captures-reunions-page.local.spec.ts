@@ -1,13 +1,17 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import manageTeacherGrading from "../api/manage-teacher-grading.js";
+import { runMeetingReminders } from "../api/_lib/meetingReminders.js";
 import { serveApi } from "./support/ecolesFictives";
 import { fixture, invoke } from "./support/emulatorRecipe";
 
 // 29/12/2026 : « Réunions » dans la VRAIE page d'Acadéa (menu de gauche, ligne du haut, tous les styles), par le vrai serveur sur les émulateurs.
-// Directeur des études : liste, formulaire, cours à la même heure. Enseignant : Accueil. 320 et 1440. Données fictives.
+// Administrateur, Secrétaire, Directeur des études : menu, liste, création, avertissement, détail, modification, annulation. Enseignant : Accueil et cloche. 320 et 1440. Données fictives.
 test.use({ locale: "fr-FR", launchOptions: { args: ["--lang=fr-FR"], env: { ...process.env, LANG: "fr_FR.UTF-8", LANGUAGE: "fr_FR" } as Record<string, string> } });
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/reunions-page";
+const ROLES = [["school_admin", "administrateur"], ["secretary", "secretaire"], ["directeur", "directeur"]] as const;
+const STEPS = ["menu", "liste", "creation", "cours-meme-heure", "detail", "modification", "annulation"];
+const bell = (page: Page) => page.getByRole("button", { name: "Messagerie", exact: true });
 const DAY = 86_400_000, iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /** Le premier jeudi, deux jours au moins après aujourd'hui. */
 function thursday() { let ms = Date.now() + 2 * DAY; while (new Date(ms).getUTCDay() !== 4) ms += DAY; return ms; }
@@ -38,26 +42,28 @@ async function shoot(page: Page, name: string, focus?: string) {
   }
 }
 
-/** Une planche par largeur : toutes les images côte à côte. */
+/** Une planche par rôle et par largeur : toutes les images côte à côte. */
 async function boards(page: Page) {
-  for (const [width, columns] of [[320, 5], [1440, 2]] as const) {
-    const pictures = await Promise.all(["directeur-liste", "directeur-formulaire", "directeur-cours-meme-heure", "enseignant-accueil", "enseignant-reunions"].map(async (name) => `<img style="width:100%;border:1px solid #94a3b8" src="data:image/png;base64,${(await readFile(`${OUT}/page-${name}-${width}.png`)).toString("base64")}">`));
+  const groups = [...ROLES.map(([, label]) => [label, STEPS.map((step) => `${label}-${step}`)] as const), ["enseignant", ["enseignant-accueil", "enseignant-reunions", "enseignant-cloche"]] as const];
+  for (const [label, names] of groups) for (const [width, columns] of [[320, 4], [1440, 2]] as const) {
+    const pictures = await Promise.all(names.map(async (name) => `<img style="width:100%;border:1px solid #94a3b8" src="data:image/png;base64,${(await readFile(`${OUT}/page-${name}-${width}.png`)).toString("base64")}">`));
     await page.setViewportSize({ width: 1700, height: 900 });
     await page.setContent(`<body style="margin:0;padding:12px;background:#fff"><div style="display:grid;gap:12px;align-items:start;grid-template-columns:repeat(${columns},1fr)">${pictures.join("")}</div></body>`);
     await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
-    await page.screenshot({ path: `${OUT}/planche-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `${OUT}/planche-${label}-${width}.png`, fullPage: true });
   }
 }
 
-test("Réunions dans la vraie page : Directeur des études et enseignant", async ({ browser }) => {
-  test.setTimeout(600_000);
+test("Réunions dans la vraie page : Administrateur, Secrétaire, Directeur des études et enseignant", async ({ browser }) => {
+  test.setTimeout(1_200_000);
   await mkdir(OUT, { recursive: true });
   const f = fixture();
-  await f.seed([]);
+  await f.seed(["school_admin", "secretary"]);
   try {
     const base = { schoolId: f.school, schoolYearId: f.year }, id = (key: string) => `${f.tag}-${key}`, stamp = { createdAt: "2026-12-01T07:00:00.000Z", updatedAt: "2026-12-01T07:00:00.000Z", createdBy: "fixture", updatedBy: "fixture" };
     const sections = ["Primaire", "Secondaire"];
     await f.db.doc(`schools/${f.school}`).update({ schoolType: "Mixte", educationLevels: sections, timeZone: "Africa/Kinshasa", name: "Complexe Scolaire Essai" });
+    for (const [key, name] of [["school_admin", "Tshibola Anne"], ["secretary", "Kapinga Rose"]] as const) await f.db.doc(`users/${f.accounts[key].uid}`).update({ name, displayName: name });
     const people = [["directeur", "study_director", "Kasongo Marie", { studyFunction: "director_of_studies", sectionIds: sections, section: "Primaire" }], ["prefet", "study_director", "Mukendi Alain", { studyFunction: "prefect_of_studies", sectionIds: sections, section: "Primaire" }],
       ["mbuyi", "teacher", "Mbuyi Kalala Jeanne", { sectionIds: ["Primaire"], section: "Primaire" }], ["kabeya", "teacher", "Kabeya Mwamba Luc", { sectionIds: ["Primaire"], section: "Primaire" }], ["ilunga", "teacher", "Ilunga Tshibanda Paul", { sectionIds: ["Secondaire"], section: "Secondaire" }]] as const;
     for (const [key, role, name, extra] of people) {
@@ -80,38 +86,55 @@ test("Réunions dans la vraie page : Directeur des études et enseignant", async
     // Trois réunions, par le vrai serveur : une changée par le Préfet, une annulée, une simple.
     const day = thursday(), date = iso(day);
     const send = async (key: string, body: Record<string, unknown>) => {
-      const answer = await invoke(manageTeacherGrading as never, await f.token(key), { schoolId: f.school, confirmed: true, ...body });
+      const answer = await invoke(manageTeacherGrading as never, await f.token(key), { schoolId: f.school, ...body });
       expect(answer.status, JSON.stringify(answer.payload)).toBe(200);
       return String(answer.payload.id);
     };
     const council = { action: "save-staff-meeting", title: "Conseil des titulaires", place: "Salle des professeurs", date, startTime: "10:00", endTime: "11:30", audience: "chosen", teacherUserIds: [id("mbuyi"), id("kabeya")] };
     const moved = await send("directeur", council);
-    await send("prefet", { ...council, id: moved, version: 1, startTime: "10:30", endTime: "12:00" });
+    await send("prefet", { ...council, id: moved, version: 1, place: "Bibliothèque", startTime: "10:30", endTime: "12:00" });
     const gone = await send("prefet", { ...council, title: "Réunion de section", place: "Bibliothèque", date: iso(day - DAY), startTime: "14:00", endTime: "15:00", audience: "section", section: "Primaire" });
     await send("directeur", { action: "cancel-staff-meeting", id: gone, version: 1 });
     await send("directeur", { ...council, title: "Préparation de la fête de fin d'année et de la remise des bulletins", place: "", date: iso(day + DAY), startTime: "13:00", endTime: "14:30", audience: "all" });
+    // Essai lancé la nuit : les messages gardés partent comme au premier passage du matin.
+    if ((await f.db.collection("staffMeetings").where("schoolId", "==", f.school).get()).docs.some((doc) => doc.data().hasWaiting)) await runMeetingReminders({ db: f.db, nowMs: Date.now() + 8 * 3_600_000 } as never);
 
     const open = (key: string) => f.session(browser, key, {}, undefined, (target) => serveApi(target));
-    {
-      const { page, context } = await open("directeur");
+    for (const [key, label] of ROLES) {
+      const { page, context } = await open(key), form = page.locator("[data-meeting-form]:visible"), back = () => form.getByRole("button", { name: "Retour", exact: true }).click();
       await page.getByRole("navigation").getByRole("button", { name: "Menu", exact: true }).first().click();
-      const family = page.locator("[data-menu-family]").filter({ has: page.locator('[data-menu-tool="staffMeetings"]') }).first();
+      const tool = page.locator('[data-menu-tool="staffMeetings"]'), family = page.locator("[data-menu-family]").filter({ has: tool }).first();
       await expect(page.locator("[data-menu-families]")).toBeVisible({ timeout: 60_000 });
-      if (!(await page.locator('[data-menu-tool="staffMeetings"]').isVisible().catch(() => false))) await (await family.count() ? family : page.locator('[data-menu-family="personnes"]')).locator("button[aria-expanded]").first().click();
-      await page.locator('[data-menu-tool="staffMeetings"]').click();
+      if (!(await tool.isVisible().catch(() => false))) await (await family.count() ? family : page.locator('[data-menu-family="personnes"]')).locator("button[aria-expanded]").first().click();
+      await expect(tool).toBeVisible();
+      await shoot(page, `${label}-menu`, '[data-menu-tool="staffMeetings"]');
+      await tool.click();
+      const card = page.locator("[data-meeting-card]").filter({ hasText: "Conseil des titulaires" });
       await expect(page.locator("[data-meeting-card]")).toHaveCount(3, { timeout: 60_000 });
-      await shoot(page, "directeur-liste");
-      await page.getByRole("button", { name: "+ Ajouter une réunion", exact: true }).click();
-      await shoot(page, "directeur-formulaire");
-      await page.getByLabel("Titre").fill("Conseil de fin de trimestre");
-      await page.getByLabel("Date", { exact: true }).fill(digits(date));
-      await page.getByLabel("Début").fill("10:20");
-      await page.getByLabel("Fin", { exact: true }).fill("11:10");
-      await page.getByRole("button", { name: "Choisis", exact: true }).click();
-      for (const name of ["Mbuyi Kalala Jeanne", "Kabeya Mwamba Luc"]) await page.getByLabel(name).check();
-      await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      await shoot(page, `${label}-liste`);
+      await page.getByRole("tab", { name: "Nouvelle réunion", exact: true }).click();
+      await shoot(page, `${label}-creation`);
+      await form.getByLabel("Titre").fill("Conseil de fin de trimestre");
+      await form.getByLabel("Date", { exact: true }).fill(digits(date));
+      await form.getByLabel("Début").fill("10:20");
+      await form.getByLabel("Fin", { exact: true }).fill("11:10");
+      await form.getByRole("button", { name: "Choisis", exact: true }).click();
+      for (const name of ["Mbuyi Kalala Jeanne", "Kabeya Mwamba Luc"]) await form.getByLabel(name).check();
+      // L'avertissement arrive pendant la saisie ; « Enregistrer » reste actif.
       await expect(page.locator("[data-meeting-warning]")).toContainText("2 enseignants ont cours à cette heure", { timeout: 60_000 });
-      await shoot(page, "directeur-cours-meme-heure", "h3:has-text('Cours à la même heure')");
+      await expect(form.getByRole("button", { name: "Enregistrer", exact: true })).toBeEnabled();
+      await shoot(page, `${label}-cours-meme-heure`, "h3:has-text('Cours à la même heure')");
+      await back();
+      await card.getByRole("button", { name: "Voir le détail" }).click();
+      await expect(page.locator("[data-meeting-detail]")).toContainText("Enseignants invités (2)");
+      await shoot(page, `${label}-detail`);
+      await page.locator("[data-meeting-detail]").getByRole("button", { name: "Modifier", exact: true }).click();
+      await expect(form.getByLabel("Titre")).toHaveValue("Conseil des titulaires");
+      await shoot(page, `${label}-modification`);
+      await back();
+      await card.getByRole("button", { name: "Annuler la réunion" }).click();
+      await shoot(page, `${label}-annulation`, "[data-meeting-confirm]");
+      await card.getByRole("button", { name: "Non", exact: true }).click();
       await context.close();
     }
     {
@@ -122,6 +145,9 @@ test("Réunions dans la vraie page : Directeur des études et enseignant", async
       await page.setViewportSize({ width: 320, height: 720 });
       await page.locator("[data-my-meeting]").first().scrollIntoViewIfNeeded();
       await shoot(page, "enseignant-reunions", "[data-my-meeting]");
+      await bell(page).click();
+      await expect(page.getByText(/^Maintenant prévue le/).first()).toBeVisible({ timeout: 60_000 });
+      await shoot(page, "enseignant-cloche");
       await context.close();
       const board = await browser.newPage();
       await boards(board);

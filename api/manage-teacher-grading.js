@@ -88,7 +88,7 @@ export default async function handler(req, res) {
     if (Object.hasOwn(STAFF_MEETING_ACTIONS, action)) {
       if (Buffer.byteLength(JSON.stringify(body), "utf8") > 64 * 1024) throw new GradingApiError(400, "invalid-argument", "Requête trop volumineuse.");
       await requireActiveApiUser(db, caller);
-      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: `studies.${action}`, ...(action === "staff-meetings" ? API_RATE_LIMITS.MESSAGE_RECIPIENTS : API_RATE_LIMITS.FINANCE_MUTATE) });
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: `studies.${action}`, ...(["staff-meetings", "staff-meeting-courses"].includes(action) ? API_RATE_LIMITS.MESSAGE_RECIPIENTS : API_RATE_LIMITS.FINANCE_MUTATE) });
       return send(res, 200, await STAFF_MEETING_ACTIONS[action]({ db, caller, body }));
     }
     // Lots 10 et 11 : conseillers (lecture des enseignants, élèves sans argent, cotes ; fiches de visite).

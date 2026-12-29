@@ -2,7 +2,7 @@
 import type { DirectionMeeting, MeetingAuthor } from "../../services/staffMeetings";
 import { dateHourText } from "../../utils/schoolTime.js";
 
-export const MARK_LABEL = { cancelled: "Annulée", hour: "Heure changée", date: "Date changée" } as const;
+export const MARK_LABEL = { cancelled: "Annulée", changed: "Modifiée" } as const;
 export const teacherCountText = (count: number) => `${count}\u00a0enseignant${count > 1 ? "s" : ""}`;
 const joined = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} et ${items.at(-1)}` : items[0] ?? "");
 /** « Tous les enseignants (24 enseignants) », « Section Primaire (8 enseignants) », « 3 enseignants choisis ». */

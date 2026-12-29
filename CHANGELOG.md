@@ -4,7 +4,7 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.109.0] — 2026-12-29 — Fonctionnalité
-- Réunions : la Direction des études réunit les enseignants à une date et une heure ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
+- Réunions : l'Administrateur, le Secrétaire et la Direction des études réunissent les enseignants à une date et une heure, modifient ou annulent une réunion ; un cours à la même heure avertit sans rien bloquer ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
 
 ## [1.107.0] — 2026-12-29 — Fonctionnalité
 - Enseignant : un message dans la cloche quand une fiche de visite lui est envoyée ; le toucher ouvre la fiche

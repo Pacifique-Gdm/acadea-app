@@ -1,20 +1,23 @@
 // « Réunions » à une date et une heure (F2). Espace à part « staffMeetings », lu et écrit par le serveur seulement (règle générale
 // « tout refuser » de firestore.rules, inchangée ; oui de Pacifique, 28/12/2026).
-// Écrit : la Direction des études (Directeur des études, Préfet, Directeur primaire, Directrice maternelle), dans ses sections.
-// Lit : la Direction, les réunions de ses sections ; un enseignant, seulement les siennes. Personne d'autre, Administrateur compris.
+// Écrit : l'Administrateur et le Secrétaire, pour toute l'école (Pacifique, 29/12/2026) ; la Direction des études (Directeur des études,
+// Préfet, Directeur primaire, Directrice maternelle), dans ses sections. Lit : les mêmes ; un enseignant, seulement les siennes. Personne d'autre.
 // Notification et historique de l'école : la date et l'heure, jamais le titre, le lieu ni un nom.
 import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
 import { addDays, pauseOn, schoolToday, validDay } from "./leaveRules.js";
 import { meetingOver, overlaps, validTime, whenText } from "./meetingRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
-import { STUDY_FUNCTION_LABELS } from "./staffLabels.js";
+import { staffFunctionLabel } from "./staffLabels.js";
 import { comparableSection, teacherSections } from "./studySectionScope.js";
 import { composePublishedEntries } from "./timetableValidationBundle.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 
 export const STAFF_MEETINGS = "staffMeetings";
 export const DIRECTION = "study_director";
+/** Toute l'école, même avec des sections sur le compte : ailleurs non plus, leur accès n'en dépend pas. */
+const WHOLE_SCHOOL = ["school_admin", "secretary"];
+const MANAGERS = [DIRECTION, ...WHOLE_SCHOOL];
 const TITLE_MAX = 80;
 const PLACE_MAX = 80;
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -45,7 +48,9 @@ async function member(db, caller, body, roles) {
   if (!activeAccount(user) || user.role !== caller.role || user.schoolId !== schoolId) throw refuse(403, "permission-denied", "Compte non autorisé.");
   if (!school || school.status !== "active") throw refuse(409, "failed-precondition", "École inactive.");
   if (!school.activeSchoolYearId) throw refuse(409, "failed-precondition", "Aucune année scolaire active.");
-  return { db, schoolId, school, user, uid: caller.uid, yearId: school.activeSchoolYearId, timeZone: resolveSchoolTimeZone(school.timeZone), authority: resolveSectionAuthority(user, school) };
+  const authority = resolveSectionAuthority(user, school);
+  return { db, schoolId, school, user, uid: caller.uid, yearId: school.activeSchoolYearId, timeZone: resolveSchoolTimeZone(school.timeZone),
+    authority: WHOLE_SCHOOL.includes(user.role) ? { ...authority, wholeSchool: true, sections: [...authority.schoolSections] } : authority };
 }
 const scoped = (actor, name) => actor.db.collection(name).where("schoolId", "==", actor.schoolId).where("schoolYearId", "==", actor.yearId);
 
@@ -127,9 +132,9 @@ async function coursesDuring(actor, meeting, people) {
 const shared = ({ id, title, place, date, startTime, endTime, status, previous }) => ({ id, title, place: place ?? "", date, startTime, endTime, status, previous: previous ?? null });
 const bySoonest = (left, right) => `${left.date}${left.startTime}`.localeCompare(`${right.date}${right.startTime}`);
 
-/** Lecture. Direction : les réunions qui touchent au moins une de ses sections. Enseignant : les siennes, à venir ou du jour. */
+/** Lecture. Administrateur et Secrétaire : toutes. Direction : les réunions qui touchent au moins une de ses sections. Enseignant : les siennes, à venir ou du jour. */
 export async function readStaffMeetings({ db, caller, body, nowMs = Date.now() }) {
-  const actor = await member(db, caller, body, [DIRECTION, "teacher"]);
+  const actor = await member(db, caller, body, [...MANAGERS, "teacher"]);
   const now = schoolNow(nowMs, actor.timeZone);
   if (actor.user.role === "teacher") {
     const own = rowsOf(await db.collection(STAFF_MEETINGS).where("teacherUserIds", "array-contains", actor.uid).get());
@@ -147,7 +152,7 @@ export async function readStaffMeetings({ db, caller, body, nowMs = Date.now() }
   return { today: now.date, sections: actor.authority.sections, wholeSchool: actor.authority.wholeSchool, meetings, ...(people ? { people } : {}) };
 }
 
-const authorOf = (actor) => ({ uid: actor.uid, name: clean(actor.user.name), function: STUDY_FUNCTION_LABELS[actor.user.studyFunction] ?? STUDY_FUNCTION_LABELS.director_of_studies });
+const authorOf = (actor) => ({ uid: actor.uid, name: clean(actor.user.name), function: staffFunctionLabel(actor.user) });
 const meetingId = (body) => {
   const id = typeof body.id === "string" && body.id ? body.id : null;
   if (id && !/^[A-Za-z0-9_-]{1,160}$/.test(id)) throw refuse(400, "invalid-argument", "Réunion invalide.");
@@ -166,10 +171,10 @@ function checkPrior(actor, prior, body, now) {
 }
 
 const NOTICES = {
-  created: { title: "Nouvelle réunion", body: (when) => `Une réunion est prévue pour vous : ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
-  updated: { title: "Réunion modifiée", body: (when) => `Votre réunion est modifiée. Elle est maintenant prévue : ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
-  cancelled: { title: "Réunion annulée", body: (when) => `La réunion prévue est annulée : ${when}.` },
-  removed: { title: "Réunion annulée pour vous", body: (when) => `Cette réunion ne vous concerne plus : ${when}.` },
+  created: { title: "Nouvelle réunion", body: (when) => `Elle est prévue le ${when}. Détail dans «\u00a0Mes réunions\u00a0».` },
+  updated: { title: "Réunion modifiée", body: (when) => `Maintenant prévue le ${when}. Détail dans «\u00a0Mes réunions\u00a0».` },
+  cancelled: { title: "Réunion annulée", body: (when) => `La réunion du ${when} est annulée.` },
+  removed: { title: "Réunion annulée pour vous", body: (when) => `La réunion du ${when} ne vous concerne plus.` },
 };
 /** Jamais de message la nuit, comme les présences : gardé dans la réunion, il part au premier passage du matin. */
 const DAY_START = "05:00", DAY_END = "22:00";
@@ -202,18 +207,18 @@ function store(transaction, actor, ref, meeting, fresh, nowMs) {
   transaction.set(ref, { ...meeting, waiting: night ? all : [], hasWaiting: night && all.length > 0 });
   if (!night) for (const notice of all) transaction.set(actor.db.doc(`notifications/${notice.id}`), withoutKnown(notice));
 }
-/** Historique de l'école : la date et l'heure seulement. Qui a fait quoi reste dans la réunion, visible par la Direction. */
+/** Historique de l'école : la date et l'heure seulement. Qui a fait quoi reste dans la réunion, visible par ceux qui la gèrent. */
 function audit(transaction, actor, meeting, event, text, nowIso) {
   const ref = actor.db.collection("auditLogs").doc();
-  transaction.set(ref, { id: ref.path.split("/")[1], eventType: `${STAFF_MEETINGS}.${event}`, schoolId: actor.schoolId, actorRole: DIRECTION, actorName: "Direction des études", action: text, resourceType: STAFF_MEETINGS, source: "server", createdAt: nowIso });
+  transaction.set(ref, { id: ref.path.split("/")[1], eventType: `${STAFF_MEETINGS}.${event}`, schoolId: actor.schoolId, actorRole: actor.user.role, actorName: actor.user.role === DIRECTION ? "Direction des études" : staffFunctionLabel(actor.user), action: text, resourceType: STAFF_MEETINGS, source: "server", createdAt: nowIso });
 }
 
-/**
- * Ajoute ou modifie. Si des convoqués ont cours à cette heure, rien n'est encore écrit : la liste est rendue, et le même envoi avec
- * `confirmed: true` enregistre (avertissement, jamais un refus). L'horaire des cours n'est jamais touché.
- */
-export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() }) {
-  const actor = await member(db, caller, body, [DIRECTION]);
+const sameHours = (left, right) => left.startTime === right.startTime && left.endTime === right.endTime;
+const sameTime = (left, right) => left.date === right.date && sameHours(left, right);
+const samePeople = (left, right) => left.length === right.length && left.every((userId) => right.includes(userId));
+/** Contrôles communs à l'enregistrement et à l'avertissement : compte, sections, date, convoqués. */
+async function prepare({ db, caller, body, nowMs }) {
+  const actor = await member(db, caller, body, MANAGERS);
   if (!actor.authority.sections.length) throw refuse(403, "permission-denied", "Aucune section n'est attribuée à votre compte.");
   const id = meetingId(body), now = schoolNow(nowMs, actor.timeZone), step = cleanStep(body);
   if (step.date > addDays(now.date, 366)) throw refuse(400, "invalid-argument", "Date trop lointaine : vérifiez l'année.");
@@ -222,14 +227,30 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
   const known = before?.exists ? before.data() : null;
   if (id) checkPrior(actor, known, body, now);
   const value = { ...step, ...audienceOf(actor, body, step.audience, people, known) };
-  const sameTime = (left, right) => left.date === right.date && left.startTime === right.startTime && left.endTime === right.endTime;
-  const samePeople = (left, right) => left.length === right.length && left.every((userId) => right.includes(userId));
   // Mêmes enseignants choisis : les sections touchées restent celles du départ, même si un compte plus large change l'heure.
   if (known?.audience === "chosen" && value.audience === "chosen" && samePeople(known.teacherUserIds, value.teacherUserIds)) value.sections = known.sections;
-  if (body.confirmed !== true && !(known && sameTime(known, value) && value.teacherUserIds.every((userId) => known.teacherUserIds.includes(userId)))) {
-    const courses = await coursesDuring(actor, value, people);
-    if (courses.length) return { saved: false, teachers: new Set(courses.map((course) => course.userId)).size, courses: courses.map(({ userId: _userId, ...course }) => course) };
-  }
+  return { actor, id, now, people, known, value };
+}
+
+/**
+ * Avertissement pendant la saisie : les cours des convoqués à cette date et à cette heure. Lecture seule, il informe et ne bloque rien
+ * (Pacifique, 29/12/2026) : l'enregistrement n'en dépend pas. À la modification : seulement si la date, l'heure ou un enseignant ajouté change.
+ */
+export async function readMeetingCourses({ db, caller, body, nowMs = Date.now() }) {
+  // Le titre peut encore manquer pendant la saisie.
+  const { actor, people, known, value } = await prepare({ db, caller, body: { ...body, title: "En cours de saisie", place: "" }, nowMs });
+  if (known && sameTime(known, value) && value.teacherUserIds.every((userId) => known.teacherUserIds.includes(userId))) return { teachers: 0, courses: [] };
+  const courses = await coursesDuring(actor, value, people);
+  return { teachers: new Set(courses.map((course) => course.userId)).size, courses: courses.map(({ userId: _userId, ...course }) => course) };
+}
+
+/** Ce qui vient de changer, pour « Avant : … » ; un ancien changement d'un autre élément reste affiché. `{}` : seulement le titre ou les enseignants. */
+const previousOf = (prior, value) => ({ ...(prior.previous ?? {}), ...(prior.date !== value.date ? { date: prior.date } : {}),
+  ...(!sameHours(prior, value) ? { startTime: prior.startTime, endTime: prior.endTime } : {}), ...((prior.place ?? "") !== value.place ? { place: prior.place ?? "" } : {}) });
+
+/** Ajoute ou modifie, dès le premier envoi : un cours à la même heure ne refuse ni ne retarde rien. L'horaire des cours n'est jamais touché. */
+export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() }) {
+  const { actor, id, now, value } = await prepare({ db, caller, body, nowMs });
   const ref = id ? db.doc(`${STAFF_MEETINGS}/${id}`) : db.collection(STAFF_MEETINGS).doc(), cardId = ref.path.split("/")[1], nowIso = new Date(nowMs).toISOString(), by = authorOf(actor);
   return db.runTransaction(async (transaction) => {
     const snapshot = id ? await transaction.get(ref) : null, prior = snapshot?.exists ? snapshot.data() : null;
@@ -243,7 +264,7 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
     const moved = !sameTime(prior, value), people = !samePeople(prior.teacherUserIds, value.teacherUserIds);
     const seen = moved || prior.title !== value.title || (prior.place ?? "") !== value.place;
     if (!seen && !people && prior.audience === value.audience) return { id: cardId, saved: true };
-    const meeting = { ...prior, ...value, version: prior.version + 1, updatedBy: by, updatedAt: nowIso, ...(moved ? { previous: { date: prior.date, startTime: prior.startTime, endTime: prior.endTime }, scheduledAt: nowIso } : {}) };
+    const meeting = { ...prior, ...value, version: prior.version + 1, updatedBy: by, updatedAt: nowIso, previous: previousOf(prior, value), ...(moved ? { scheduledAt: nowIso } : {}) };
     const kept = value.teacherUserIds.filter((userId) => prior.teacherUserIds.includes(userId));
     store(transaction, actor, ref, meeting, [
       ...(seen ? notices(actor, meeting, "updated", kept, nowIso, prior) : []),
@@ -258,7 +279,7 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
 
 /** Annuler : la réunion n'est jamais effacée, elle reste visible avec « Annulée par… ». */
 export async function cancelStaffMeeting({ db, caller, body, nowMs = Date.now() }) {
-  const actor = await member(db, caller, body, [DIRECTION]);
+  const actor = await member(db, caller, body, MANAGERS);
   const id = meetingId(body), now = schoolNow(nowMs, actor.timeZone), nowIso = new Date(nowMs).toISOString();
   if (!id) throw refuse(400, "invalid-argument", "Réunion invalide.");
   const ref = db.doc(`${STAFF_MEETINGS}/${id}`);
@@ -272,4 +293,4 @@ export async function cancelStaffMeeting({ db, caller, body, nowMs = Date.now() 
   });
 }
 
-export const STAFF_MEETING_ACTIONS = Object.freeze({ "staff-meetings": readStaffMeetings, "save-staff-meeting": saveStaffMeeting, "cancel-staff-meeting": cancelStaffMeeting });
+export const STAFF_MEETING_ACTIONS = Object.freeze({ "staff-meetings": readStaffMeetings, "staff-meeting-courses": readMeetingCourses, "save-staff-meeting": saveStaffMeeting, "cancel-staff-meeting": cancelStaffMeeting });

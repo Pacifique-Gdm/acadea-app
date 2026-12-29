@@ -19,15 +19,17 @@ export const overlaps = (left, right) => left.startTime < right.endTime && left.
 /** Passée dès son heure de fin, à l'heure de l'école. now : { date, time }. */
 export const meetingOver = (meeting, now) => meeting.date < now.date || (meeting.date === now.date && meeting.endTime <= now.time);
 
-/** « Heure changée », « Date changée », « Annulée » ou rien. */
+/** « Annulée », « Modifiée » ou rien (Pacifique, 29/12/2026). */
 export function meetingMark(meeting) {
   if (meeting.status === "cancelled") return "cancelled";
-  if (!meeting.previous) return "";
-  return meeting.previous.date === meeting.date ? "hour" : "date";
+  return meeting.previous ? "changed" : "";
 }
-/** « Avant : 13 h 00 – 14 h 30 », avec le jour s'il a changé. */
-export function previousText(meeting) {
-  if (!meeting.previous) return "";
-  const hours = hoursText(meeting.previous);
-  return meeting.previous.date === meeting.date ? hours : `${dayText(meeting.previous.date)}, ${hours}`;
+/** « Avant : … » de chaque élément changé : la date, l'heure, le lieu ; rien pour une réunion annulée. */
+export function previousTexts(meeting) {
+  const before = meeting.status === "cancelled" ? null : meeting.previous;
+  return {
+    ...(before?.date && before.date !== meeting.date ? { date: dayText(before.date) } : {}),
+    ...(before?.startTime && (before.startTime !== meeting.startTime || before.endTime !== meeting.endTime) ? { hours: hoursText(before) } : {}),
+    ...(before?.place !== undefined && before.place !== (meeting.place ?? "") ? { place: before.place || "sans lieu" } : {}),
+  };
 }

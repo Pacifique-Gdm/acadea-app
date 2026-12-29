@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { DirectionMeeting, DirectionMeetings, MyMeeting } from "../../services/staffMeetings";
-import { MeetingForm } from "./MeetingForm";
+import { MeetingForm, MeetingWarning } from "./MeetingForm";
 import { MyMeetingsList } from "./MyMeetingsCard";
 import { audienceText, busyText, dayKeyOf, meetingTrace } from "./meetingView";
 
@@ -32,22 +32,27 @@ describe("l'avertissement de cours informe seulement (Pacifique, 29/12/2026)", (
   const view = { today: "2026-12-14", sections: ["Primaire"], wholeSchool: true, meetings: [meeting], people: [{ userId: "d", name: "Daniel Fictif", sections: ["Primaire"] }] } as DirectionMeetings;
   const courses = [{ id: "1", teacherName: "Daniel Fictif", subject: "Mathématiques", className: "3ème année primaire", startTime: "10:20", endTime: "11:10" }];
   const noop = () => undefined;
-  const form = (editing: DirectionMeeting | undefined, teachers: number) => plain(renderToStaticMarkup(createElement(MeetingForm, { meeting: editing, view, busy: false, error: null, warning: teachers ? { teachers, courses } : null, onCancel: noop, onChange: noop, onSave: noop })).replace(/&#x27;/g, "'"));
+  const text = (html: string) => plain(html).replace(/&#x27;/g, "'").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const form = (editing: DirectionMeeting | undefined) => renderToStaticMarkup(createElement(MeetingForm, { meeting: editing, view, busy: false, error: null, onCancel: noop, onChange: noop, onCourses: async () => ({ teachers: 0, courses: [] }), onSave: noop }));
   it("phrase exacte pour un enseignant et pour plusieurs", () => {
     expect(plain(busyText(1))).toBe(`1 enseignant a cours à cette heure. ${same}`);
     expect(plain(busyText(4))).toBe(`4 enseignants ont cours à cette heure. ${same}`);
   });
-  it.each([["création", undefined], ["modification", meeting]])("%s : la même phrase s'affiche et « Enregistrer » reste actif", (_name, editing) => {
-    for (const teachers of [0, 1, 4]) {
-      const html = form(editing, teachers), save = html.match(/<button[^>]*primary-button[^>]*>(?:(?!<\/button>).)*Enregistrer(?:(?!<\/button>).)*<\/button>/)?.[0];
-      expect(save).toBeTruthy();
-      expect(save!.split(">")[0]).not.toContain("disabled=");
-      if (teachers) expect(html).toContain(plain(busyText(teachers)));
-      else expect(html).not.toContain("cours à cette heure");
+  it("l'avertissement montre la phrase et les cours, sans aucun bouton", () => {
+    for (const teachers of [1, 4]) {
+      const html = renderToStaticMarkup(createElement(MeetingWarning, { warning: { teachers, courses } }));
+      expect(text(html)).toContain(plain(busyText(teachers)));
+      expect(text(html)).toContain("Daniel Fictif Mathématiques, 3ème année primaire 10 h 20 – 11 h 10");
+      expect(html).not.toContain("<button");
     }
   });
+  it.each([["création", undefined], ["modification", meeting]])("%s : « Enregistrer » est actif et enregistre dès le premier appui", (_name, editing) => {
+    const save = form(editing).match(/<button type="submit"[^>]*>/)?.[0];
+    expect(save).toContain("primary-button");
+    expect(save).not.toContain("disabled=");
+  });
   it("l'enseignant invité lit ses propres cours ; rien pour une réunion annulée", () => {
-    const seen = (status: MyMeeting["status"]) => plain(renderToStaticMarkup(createElement(MyMeetingsList, { meetings: [{ ...meeting, status }], courses: () => ["Mathématiques, 3ème année primaire", "Français, 4ème année primaire"] })));
+    const seen = (status: MyMeeting["status"]) => text(renderToStaticMarkup(createElement(MyMeetingsList, { meetings: [{ ...meeting, status }], courses: () => ["Mathématiques, 3ème année primaire", "Français, 4ème année primaire"] })));
     expect(seen("planned")).toContain("Vous avez cours à cette heure : Mathématiques, 3ème année primaire ; Français, 4ème année primaire.");
     expect(seen("cancelled")).not.toContain("Vous avez cours");
   });

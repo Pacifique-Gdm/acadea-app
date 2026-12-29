@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { cancelStaffMeeting, readStaffMeetings, saveStaffMeeting } from "../api/_lib/staffMeetings.js";
+import { cancelStaffMeeting, readMeetingCourses, readStaffMeetings, saveStaffMeeting } from "../api/_lib/staffMeetings.js";
 
 // 28/12/2026 (Pacifique) : « Réunions » à une date et une heure. L'écran réel parle au VRAI code du serveur, sur une base en mémoire fictive.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
@@ -29,7 +29,7 @@ const year = { schoolId: "a", schoolYearId: "y" };
 const teachers: [string, string, string[]][] = [["mbuyi", "Mbuyi Kalala Jeanne", ["Primaire"]], ["kabeya", "Kabeya Mwamba Luc", ["Primaire"]], ["ngalula", "Ngalula Kapinga Rose-Antoinette", ["Primaire", "Secondaire"]], ["ilunga", "Ilunga Tshibanda Paul", ["Secondaire"]], ["tshala", "Tshala Mutombo Grâce", ["Secondaire"]], ["mwamba", "Mwamba Kasongo Pierre", ["Maternelle"]]];
 const directors: [string, string, string, string[]][] = [["dir", "Kasongo Marie", "director_of_studies", ["Maternelle", "Primaire", "Secondaire"]], ["prefet", "Mukendi Alain", "prefect_of_studies", ["Maternelle", "Primaire", "Secondaire"]], ["primaire", "Lukusa Bernard", "primary_director", ["Primaire"]], ["maternelle", "Kanku Béatrice", "nursery_director", ["Maternelle"]]];
 const caller = (uid: string) => ({ uid, role: teachers.some(([id]) => id === uid) ? "teacher" : "study_director", schoolId: "a" });
-const ACTIONS = { "staff-meetings": readStaffMeetings, "save-staff-meeting": saveStaffMeeting, "cancel-staff-meeting": cancelStaffMeeting } as const;
+const ACTIONS = { "staff-meetings": readStaffMeetings, "staff-meeting-courses": readMeetingCourses, "save-staff-meeting": saveStaffMeeting, "cancel-staff-meeting": cancelStaffMeeting } as const;
 async function seeded() {
   const base = fakeDb({
     "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", schoolType: "Mixte", educationLevels: ["Maternelle", "Primaire", "Secondaire"] },
@@ -40,10 +40,10 @@ async function seeded() {
     "timetableEntries/1": { ...year, scheduleId: "h", teacherId: "t-mbuyi", classId: "c3", periodId: "p1", subjectId: "math", dayOfWeek: "thursday", active: true },
     "timetableEntries/2": { ...year, scheduleId: "h", teacherId: "t-kabeya", classId: "c3", periodId: "p1", subjectId: "fr", dayOfWeek: "thursday", active: true },
   });
-  const add = async (by: string, body: Row, nowMs = NOW - 3_600_000) => (await saveStaffMeeting({ db: base.db, caller: caller(by), body: { schoolId: "a", confirmed: true, ...body }, nowMs } as never) as { id: string }).id;
+  const add = async (by: string, body: Row, nowMs = NOW - 3_600_000) => (await saveStaffMeeting({ db: base.db, caller: caller(by), body: { schoolId: "a", ...body }, nowMs } as never) as { id: string }).id;
   const council = { title: "Conseil des titulaires", place: "Salle des professeurs", date: "2026-12-17", startTime: "10:00", endTime: "11:30", audience: "chosen", teacherUserIds: ["mbuyi", "kabeya", "ngalula"] };
   const moved = await add("dir", council, NOW - 7_200_000);
-  await add("prefet", { ...council, startTime: "10:30", endTime: "12:00", id: moved, version: 1 });
+  await add("prefet", { ...council, place: "Bibliothèque", startTime: "10:30", endTime: "12:00", id: moved, version: 1 });
   await add("primaire", { title: "Préparation de la fête de fin d'année et de la remise des bulletins", date: "2026-12-18", startTime: "13:00", endTime: "14:30", audience: "all" });
   const gone = await add("prefet", { title: "Réunion de section", place: "Bibliothèque", date: "2026-12-16", startTime: "14:00", endTime: "15:00", audience: "section", section: "Primaire" });
   await cancelStaffMeeting({ db: base.db, caller: caller("dir"), body: { schoolId: "a", id: gone, version: 1 }, nowMs: NOW - 1_800_000 } as never);
@@ -77,7 +77,7 @@ async function check(page: Page, name: string) {
       cut: visible.filter((el) => el.matches("button, span") && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && getComputedStyle(el).display !== "inline").map((el) => el.innerText),
       hours: hours.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getClientRects().length > 1 || el.getBoundingClientRect().height > 30).map((el) => el.innerText),
       traces: [...document.querySelectorAll("[data-meeting-trace]")].map((el) => getComputedStyle(el).textAlign),
-      pairs: [...document.querySelectorAll("[data-button-bar]")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2).map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top) })),
+      pairs: [...document.querySelectorAll("[data-button-bar]")].filter((bar) => !bar.textContent!.includes("Annuler la réunion")).map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2).map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top) })),
       text: document.body.innerText,
     };
   });
@@ -91,6 +91,9 @@ async function check(page: Page, name: string) {
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const cards = (page: Page) => page.locator("[data-meeting-card]");
+const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+/** Le formulaire à l'écran : la saisie de l'autre onglet est gardée, cachée. */
+const form = (page: Page) => page.locator("[data-meeting-form]:visible");
 const sizes = [[320, 720], [390, 844], [1440, 900]] as const, themes = ["clair", "sombre"] as const;
 
 for (const [width, height] of sizes) for (const theme of width === 390 ? ["clair"] as const : themes) {
@@ -103,29 +106,36 @@ for (const [width, height] of sizes) for (const theme of width === 390 ? ["clair
     await page.goto(`/e2e/fixtures/reunions.html?theme=${theme}`);
     await expect(cards(page)).toHaveCount(3, { timeout: 60_000 });
     const council = cards(page).filter({ hasText: "Conseil des titulaires" });
-    await expect(council).toContainText(/Heure changée/);
+    await expect(council).toContainText("Modifiée");
+    await expect(council.locator("[data-meeting-before]")).toHaveText([/Avant : 10.h.00 – 11.h.30/, "Avant : Salle des professeurs"]);
     await expect(council).toContainText(/Créée par Kasongo Marie, Directeur des études, le/);
     await expect(council).toContainText(/Modifiée par Mukendi Alain, Préfet d'études, le/);
-    await expect(cards(page).filter({ hasText: "Annulée par Kasongo Marie" }).getByRole("button")).toHaveCount(0);
+    await expect(cards(page).filter({ hasText: "Annulée par Kasongo Marie" }).getByRole("button")).toHaveText(["Voir le détail"]);
+    await expect(page.locator("[data-meeting-note]")).toHaveText("Une réunion annulée reste visible, avec la mention « Annulée ».");
     await check(page, `${name}-1-liste`);
     await button(page, "Voir les réunions passées (1)").click();
-    await expect(cards(page).filter({ hasText: "Assemblée de rentrée" }).getByRole("button")).toHaveCount(0);
+    await expect(cards(page).filter({ hasText: "Assemblée de rentrée" }).getByRole("button")).toHaveText(["Voir le détail"]);
     await check(page, `${name}-2-passees`);
-    await button(page, "+ Ajouter une réunion").click();
+    await tab(page, "Nouvelle réunion").click();
     await button(page, "Enregistrer").click();
     await expect(page.getByText("Donnez un titre à la réunion.")).toBeVisible();
     await check(page, `${name}-3-formulaire`);
-    await page.getByLabel("Titre").fill("Conseil de fin de trimestre");
-    await page.getByLabel("Date", { exact: true }).fill("17122026");
-    await page.getByLabel("Début").fill("10:20");
-    await page.getByLabel("Fin", { exact: true }).fill("11:10");
-    await page.getByLabel(/^Lieu/).fill("Salle polyvalente");
+    await form(page).getByLabel("Titre").fill("Conseil de fin de trimestre");
+    await form(page).getByLabel("Date", { exact: true }).fill("17122026");
+    await form(page).getByLabel("Début").fill("10:20");
+    await form(page).getByLabel("Fin", { exact: true }).fill("11:10");
+    await form(page).getByLabel(/^Lieu/).fill("Salle polyvalente");
     await button(page, "Choisis").click();
-    for (const person of ["Mbuyi Kalala Jeanne", "Kabeya Mwamba Luc", "Ilunga Tshibanda Paul"]) await page.getByLabel(person).check();
+    for (const person of ["Mbuyi Kalala Jeanne", "Kabeya Mwamba Luc", "Ilunga Tshibanda Paul"]) await form(page).getByLabel(person).check();
     await check(page, `${name}-4-choisis`);
     const timetable = JSON.stringify(rows.get("timetableEntries/1"));
-    await button(page, "Enregistrer").click();
-    await expect(page.locator("[data-meeting-warning]")).toContainText("2 enseignants ont cours à cette heure");
+    // L'avertissement arrive tout seul pendant la saisie ; la saisie reste quand on regarde l'autre onglet.
+    await expect(page.locator("[data-meeting-warning]")).toContainText("2 enseignants ont cours à cette heure. Vous pouvez quand même enregistrer : l'horaire des cours ne change pas.");
+    await tab(page, "Réunions").click();
+    await expect(cards(page).first()).toBeVisible();
+    await tab(page, "Nouvelle réunion").click();
+    await expect(form(page).getByLabel("Titre")).toHaveValue("Conseil de fin de trimestre");
+    await expect(button(page, "Enregistrer")).toBeEnabled();
     await check(page, `${name}-5-cours-meme-heure`);
     await button(page, "Enregistrer").click();
     await expect(cards(page)).toHaveCount(5);
@@ -133,7 +143,7 @@ for (const [width, height] of sizes) for (const theme of width === 390 ? ["clair
     const added = cards(page).filter({ hasText: "Conseil de fin de trimestre" });
     await added.getByRole("button", { name: "Annuler la réunion" }).click();
     await check(page, `${name}-6-annuler`);
-    await added.getByRole("button", { name: "Oui, annuler" }).click();
+    await added.locator("[data-meeting-confirm]").getByRole("button", { name: "Annuler la réunion" }).click();
     await expect(added).toContainText("Annulée par Kasongo Marie");
   });
   test(`Enseignant, seulement ses réunions, ${width}, ${theme}`, async ({ page }) => {
@@ -157,11 +167,11 @@ for (const [width, height] of sizes) for (const [uid, count, label] of [["prefet
     await page.setViewportSize({ width, height });
     await connect(page, db, uid);
     await page.goto("/e2e/fixtures/reunions.html");
-    await expect(button(page, "+ Ajouter une réunion")).toBeVisible({ timeout: 60_000 });
+    await expect(tab(page, "Nouvelle réunion")).toBeVisible({ timeout: 60_000 });
     await expect(cards(page)).toHaveCount(count);
-    if (uid === "primaire") await expect(cards(page).filter({ hasText: "Conseil des titulaires" }).getByRole("button")).toHaveCount(await canEditCouncil(db) ? 2 : 0);
+    if (uid === "primaire") await expect(cards(page).filter({ hasText: "Conseil des titulaires" }).getByRole("button")).toHaveCount(await canEditCouncil(db) ? 3 : 1);
     await check(page, `role-${label}-${width}`);
-    await button(page, "+ Ajouter une réunion").click();
+    await tab(page, "Nouvelle réunion").click();
     await expect(button(page, "Une section")).toHaveCount(uid === "prefet" ? 1 : 0);
     await button(page, "Choisis").click();
     await expect(page.locator("[data-meeting-people] input[type=checkbox]")).toHaveCount(uid === "prefet" ? 6 : uid === "primaire" ? 3 : 1);
@@ -183,11 +193,11 @@ test("Directeur et Préfet en même temps : rien n'est effacé en silence", asyn
   await connect(page, db, "dir");
   await page.goto("/e2e/fixtures/reunions.html");
   await cards(page).filter({ hasText: "Conseil des titulaires" }).getByRole("button", { name: "Modifier" }).click({ timeout: 60_000 });
-  await page.getByLabel("Titre").fill("Mon changement");
-  await saveStaffMeeting({ db, caller: caller("prefet"), body: { schoolId: "a", ...council, title: "Titre du Préfet", id: moved, version: 2, confirmed: true }, nowMs: NOW } as never);
+  await form(page).getByLabel("Titre").fill("Mon changement");
+  await saveStaffMeeting({ db, caller: caller("prefet"), body: { schoolId: "a", ...council, title: "Titre du Préfet", id: moved, version: 2 }, nowMs: NOW } as never);
   await button(page, "Enregistrer").click();
   await expect(page.getByText(/Mukendi Alain \(Préfet d'études\) vient de changer cette réunion/)).toBeVisible();
-  await expect(page.getByLabel("Titre")).toHaveValue("Titre du Préfet");
+  await expect(form(page).getByLabel("Titre")).toHaveValue("Titre du Préfet");
   await expect(page.getByText(/vient de changer cette réunion/)).toBeInViewport({ ratio: 1 });
   await check(page, "directeur-320-conflit");
   expect(rows.get(`staffMeetings/${moved}`)).toMatchObject({ title: "Titre du Préfet", version: 3 });
