@@ -2,7 +2,7 @@
 // L'enseignant voit SEULEMENT ses fiches, une fois que le Conseiller pédagogique les lui a envoyées (le serveur vérifie).
 // 17/12/2026 (lot C) : la Direction peut aussi lui envoyer ses fiches ; « Créé par [nom, fonction] ».
 // Il lit, télécharge le PDF et répond ; sa réponse reste corrigible (« modifiée le … à … »). Jamais les notes de suivi.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Pencil, Send } from "lucide-react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
@@ -19,7 +19,7 @@ export type TeacherVisitsData = { value?: TeacherVisits; loading: boolean; error
 /** Nombre rouge du Menu : fiches envoyées pas encore ouvertes. */
 export const teacherVisitsBadge = (value?: TeacherVisits) => value?.unread ?? 0;
 
-export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: School; year: SchoolYear; data: TeacherVisitsData; onClose: () => void }) {
+export function TeacherVisitsDrawer({ school, year, data, focusVisitId, onClose }: { school: School; year: SchoolYear; data: TeacherVisitsData; focusVisitId?: string; onClose: () => void }) {
   const scope = { schoolId: school.id, schoolYearId: year.id };
   const readOnlyYear = year.status === "archived";
   const [selectedId, setSelectedId] = useState("");
@@ -38,6 +38,14 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
       void markTeacherVisitRead({ ...scope, visitId: visit.id }).then(({ visit: saved }) => { remember(saved); data.reload(); }).catch(() => undefined);
     }
   }
+  // Fiche touchée dans la cloche : ouverte dès qu'elle est chargée, une seule fois (« Retour » mène à la liste).
+  const focusedRef = useRef<string | undefined>(undefined);
+  const focusedVisit = focusVisitId ? visits.find((visit) => visit.id === focusVisitId) : undefined;
+  useEffect(() => {
+    if (!focusedVisit || focusedRef.current === focusedVisit.id) return;
+    focusedRef.current = focusedVisit.id;
+    open(focusedVisit);
+  });
   const back = () => { setSelectedId(""); setDraft(undefined); setSaveError(null); };
 
   async function send() {
