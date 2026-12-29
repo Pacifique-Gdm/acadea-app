@@ -60,6 +60,7 @@ export function MessageDrawerContent({
   notificationPagination,
   loading = false,
   focusedMessageId,
+  onOpenClassVisit,
   onOpenAvailabilityRequests,
   onOpenSchedule,
   onOpenArrivalTime,
@@ -77,6 +78,7 @@ export function MessageDrawerContent({
   loading?: boolean;
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
+  onOpenClassVisit?: (visitId: string) => void;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
   /** F1 : « Ouvrir mon horaire » de l'enseignant. */
   onOpenSchedule?: () => void;
@@ -340,8 +342,11 @@ export function MessageDrawerContent({
   }
 
   function renderNotification(item: NotificationFeedItem) {
+    const { type, visitId } = item.notification;
+    const openVisit = type === "class_visit" && user.role === "teacher" && visitId && onOpenClassVisit ? () => onOpenClassVisit(visitId) : undefined;
     return (
-      <article className={`rounded border p-3 text-sm ${notificationItemClassName(item)}`}>
+      // Fiche de visite : toucher n'importe où sur le message l'ouvre ; le bouton (clavier, lecteur d'écran) passe par le même clic.
+      <article onClick={openVisit} className={`rounded border p-3 text-sm ${openVisit ? "cursor-pointer " : ""}${notificationItemClassName(item)}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="break-words font-semibold text-slate-700">{item.title}</div>
           <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${item.unread ? "bg-blue-600 text-white" : "bg-white text-slate-500"}`}>
@@ -355,6 +360,7 @@ export function MessageDrawerContent({
         {item.notification.type === "timetable_change" && user.role === "teacher" && onOpenSchedule && (
           <button type="button" className="secondary-button mt-3" onClick={onOpenSchedule}>Ouvrir mon horaire</button>
         )}
+        {openVisit && <button type="button" className="secondary-button mt-3">Ouvrir la fiche de visite</button>}
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité
