@@ -1,0 +1,35 @@
+/* UNE SEULE LIGNE EN HAUT, sur ordinateur (demande de Pacifique, 29/12/2026) : le bloc du logo, l'en-tête et le titre des
+   tiroirs ont la même hauteur (56 px, trait compris) et leur trait du bas forme une seule ligne, d'un bord à l'autre.
+   UNE SEULE valeur pour tous les rôles et toutes les mises en page : aucun écran n'écrit la sienne. Elle est connue dès la
+   première image, quel que soit l'ordre d'arrivée de l'en-tête et du menu.
+   Publicité dans l'en-tête : il est plus haut ; le menu mesure alors l'en-tête et le logo le suit (MobileBottomNavigation).
+   « only screen » : ce bloc n'est pas recopié au téléphone couché (postcss.affichageLateral.js), qui garde ses mesures. */
+@media only screen and (min-width: 1024px) {
+  body:has(.mobile-bottom-navigation) { --acadea-barre-du-haut: 3.5rem; --acadea-top-bar-height: var(--acadea-barre-du-haut); }
+
+  /* En-tête : le contenu est centré dans la hauteur commune ; ses marges du haut et du bas ne comptent plus. */
+  body:has(.mobile-bottom-navigation) :is(header.sticky, header.fixed):not(:has([data-testid="header-ad-banner"])) {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    justify-content: center;
+    height: var(--acadea-barre-du-haut);
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  body:has(.mobile-bottom-navigation) :is(header.sticky, header.fixed):not(:has([data-testid="header-ad-banner"])) > div:first-child { padding-top: 0; padding-bottom: 0; }
+
+  /* Titre des tiroirs : tout en haut du tiroir, trait d'un bord à l'autre ; le texte et la croix ne bougent pas de côté. */
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] { --acadea-tiroir-gauche: 1rem; padding-top: 0; }
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] > [data-drawer-head] {
+    box-sizing: border-box;
+    min-height: var(--acadea-barre-du-haut);
+    margin-left: calc(-1 * var(--acadea-tiroir-gauche));
+    margin-right: -1rem;
+    padding: 0 1rem 0 var(--acadea-tiroir-gauche);
+  }
+}
+@media screen and (min-width: 1280px) {
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] { --acadea-tiroir-gauche: calc(var(--acadea-espace-gauche) - 1px); }
+}
