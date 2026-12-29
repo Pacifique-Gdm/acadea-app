@@ -7,6 +7,7 @@ import { DashboardCard } from "../../src/components/ui/DashboardCard";
 import { MyMeetingsCard } from "../../src/modules/meetings/MyMeetingsCard";
 import { StaffMeetingsDrawer } from "../../src/modules/meetings/StaffMeetingsDrawer";
 import { dayKeyOf } from "../../src/modules/meetings/meetingView";
+import { startCoupureMots } from "../../src/utils/coupureMots";
 import type { MyMeeting } from "../../src/services/staffMeetings";
 import type { School } from "../../src/types";
 // Les mêmes styles que src/main.tsx, dans le même ordre : sans eux, les titres ne sont pas en gras.
@@ -26,4 +27,5 @@ const courses = (meeting: MyMeeting) => (dayKeyOf(meeting.date) === "thursday" &
 const teacher = <div className="grid min-w-0 gap-4 p-3 sm:p-6"><MyMeetingsCard schoolId="a" courses={courses} />
   <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2"><DashboardCard title="Cours aujourd'hui – Lundi" icon={CalendarDays}><p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p></DashboardCard>
     <DashboardCard title="Prochain cours" icon={Clock3}><p className="text-sm text-slate-500">Vos cours de la journée sont terminés.</p></DashboardCard></div></div>;
+startCoupureMots();
 createRoot(document.getElementById("root")!).render(<main className="min-h-screen bg-[#f6f8fb]">{query.get("vue") === "enseignant" ? teacher : <StaffMeetingsDrawer school={school} onClose={() => { document.title = "ferme"; }} />}</main>);

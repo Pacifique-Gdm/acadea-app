@@ -16,7 +16,7 @@ export function MyMeetingsList({ meetings, courses }: { meetings: MyMeeting[]; c
     const cancelled = meeting.status === "cancelled", before = cancelled ? "" : previousText(meeting), busy = cancelled ? [] : courses(meeting);
     return <article key={meeting.id} className="grid min-w-0 content-start gap-1 rounded border border-slate-200 p-3 text-sm text-slate-600" data-my-meeting={meeting.id}>
       <div className="flex min-w-0 items-start justify-between gap-2"><h3 className={`min-w-0 ${cancelled ? "line-through" : ""}`}>{meeting.title}</h3><MeetingMark meeting={meeting} /></div>
-      <p data-texte-non className="break-words">{dayText(meeting.date)}<span className="block whitespace-nowrap font-semibold text-ink" data-meeting-hour>{hoursText(meeting)}</span>{before && <span className="block">Avant : {before}</span>}{meeting.place && <span className="block">{meeting.place}</span>}</p>
+      <p data-texte-non className="grid min-w-0 break-words">{dayText(meeting.date)}<span className="block whitespace-nowrap font-semibold text-ink" data-meeting-hour>{hoursText(meeting)}</span>{before && <span className="block">Avant : {before}</span>}{meeting.place && <span className="block">{meeting.place}</span>}</p>
       {busy.length > 0 && <p data-texte-non className="break-words font-semibold text-amber-900">Vous avez cours à cette heure : {busy.join(" ; ")}.</p>}
     </article>;
   })}</div>;

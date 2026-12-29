@@ -26,10 +26,14 @@ async function shoot(page: Page, name: string, focus?: string) {
       const zone = [...document.querySelectorAll("[data-drawer-panel]")].filter(shown).at(-1) ?? document.querySelector("main")!;
       const line = (selector: string) => { const el = [...document.querySelectorAll(selector)].filter(shown).at(-1); return el ? el.getBoundingClientRect().bottom : null; };
       return { page: document.documentElement.scrollWidth - innerWidth, thin: [...zone.querySelectorAll("h1, h2, h3, h4")].filter((el) => shown(el) && Number(getComputedStyle(el).fontWeight) < 700).map((el) => el.textContent),
+        empty: [...document.querySelectorAll("[data-meeting-hour]")].filter((el) => shown(el) && el.parentElement!.getBoundingClientRect().bottom - el.parentElement!.lastElementChild!.getBoundingClientRect().bottom > 2).map((el) => el.textContent),
+        loose: [...document.querySelectorAll("[data-meeting-trace]")].filter((el) => getComputedStyle(el).textAlign === "justify").map((el) => el.textContent),
         brand: line("[data-nav-brand]"), head: line("[data-drawer-head]") ?? line("header.sticky, header.fixed") };
     });
     expect.soft(seen.page, `${name}, ${width} : rien ne dépasse`).toBeLessThanOrEqual(0);
     expect.soft(seen.thin, `${name}, ${width} : tous les titres sont en gras`).toEqual([]);
+    expect.soft(seen.empty, `${name}, ${width} : aucune ligne vide sous l'heure`).toEqual([]);
+    expect.soft(seen.loose, `${name}, ${width} : « Créée par… » à gauche`).toEqual([]);
     if (width === 1440) expect.soft(Math.abs(Number(seen.brand) - Number(seen.head)), `${name} : une seule ligne en haut (${seen.brand}, ${seen.head})`).toBeLessThanOrEqual(0.5);
   }
 }

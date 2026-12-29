@@ -25,7 +25,8 @@ function MeetingCard({ meeting, busy, timeZone, onEdit, onCancelMeeting }: { mee
   const traces = [meetingTrace("Créée", meeting.createdBy, meeting.createdAt, timeZone), meetingTrace("Modifiée", meeting.updatedBy, meeting.updatedAt, timeZone), meetingTrace("Annulée", meeting.cancelledBy, meeting.cancelledAt, timeZone)].filter(Boolean);
   return <article className={`grid min-w-0 content-start gap-2 rounded border border-slate-300 p-3 text-sm sm:p-4 ${quiet ? "bg-slate-100 text-slate-600" : "bg-white text-ink"}`} data-meeting-card={meeting.id}>
     <div className="flex min-w-0 items-start justify-between gap-2"><h3 className="min-w-0">{meeting.title}</h3><MeetingMark meeting={meeting} /></div>
-    <p data-texte-non className="break-words"><b>{dayText(meeting.date)}</b><span className="block whitespace-nowrap" data-meeting-hour>{hoursText(meeting)}</span>{before && <span className="block text-slate-600">Avant : {before}</span>}</p>
+    {/* Grille : la marque invisible de fin de texte (textesJustifies.css) ne fait pas une ligne vide sous l'heure. */}
+    <p data-texte-non className="grid min-w-0 break-words"><b>{dayText(meeting.date)}</b><span className="block whitespace-nowrap" data-meeting-hour>{hoursText(meeting)}</span>{before && <span className="block text-slate-600">Avant : {before}</span>}</p>
     <p data-texte-non className="break-words text-slate-600">{meeting.place && <span className="block">{meeting.place}</span>}{audienceText(meeting)}</p>
     {confirming ? <div className="grid gap-2" data-meeting-confirm><BackLevel close={() => setConfirming(false)} />
       <p className="font-semibold text-ink">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants concernés seront prévenus.`)}</p>
@@ -37,7 +38,7 @@ function MeetingCard({ meeting, busy, timeZone, onEdit, onCancelMeeting }: { mee
       <button type="button" className="secondary-button justify-center" aria-label="Annuler la réunion" onClick={() => setConfirming(true)}><span className="sm:hidden">Annuler</span><span className="hidden sm:inline">Annuler la réunion</span></button>
       <button type="button" className="primary-button justify-center" onClick={onEdit}>Modifier</button>
     </ButtonBar> : !quiet && <p className="text-xs text-slate-600">Lecture seule : cette réunion touche aussi une section qui n'est pas dans votre compte.</p>}
-    <p className="break-words border-t border-slate-200 pt-2 text-left text-xs text-slate-600" data-meeting-trace>{traces.map((text) => <span key={text} className="block">{text}</span>)}</p>
+    <div className="min-w-0 break-words border-t border-slate-200 pt-2 text-xs text-slate-600">{traces.map((text) => <p key={text} data-meeting-trace>{text}</p>)}</div>
   </article>;
 }
 
