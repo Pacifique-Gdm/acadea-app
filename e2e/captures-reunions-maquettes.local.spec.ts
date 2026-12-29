@@ -29,7 +29,9 @@ async function shoot(page: Page, role: string, vue: string, width: number, least
       bars: [...document.querySelectorAll<HTMLElement>("[role=dialog] [data-button-bar]")].filter((bar) => bar.scrollWidth > bar.clientWidth + 1).map((bar) => bar.innerText),
       cut: visible.filter((el) => el.matches("button, span") && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && getComputedStyle(el).display !== "inline").map((el) => el.innerText),
       hours: [...document.querySelectorAll<HTMLElement>("[data-meeting-hour]")].filter((el) => el.getClientRects().length > 1 || el.getBoundingClientRect().height > 30).map((el) => el.innerText),
-      justified: [...document.querySelectorAll<HTMLElement>("[data-maquette-avertissement], [data-meeting-trace], [data-maquette-confirmation] p")].filter((el) => getComputedStyle(el).textAlign === "justify").map((el) => el.innerText),
+      // Avertissements, encadrés et explications justifiés, mots jamais coupés ; « Créée par… » reste à gauche.
+      ragged: [...document.querySelectorAll<HTMLElement>("[data-maquette-avertissement], [data-maquette-note], [data-maquette-confirmation] p")].filter((el) => getComputedStyle(el).textAlign !== "justify" || getComputedStyle(el).hyphens === "auto").map((el) => el.innerText),
+      justified: [...document.querySelectorAll<HTMLElement>("[data-meeting-trace]")].filter((el) => getComputedStyle(el).textAlign === "justify").map((el) => el.innerText),
       text: document.body.innerText,
     };
   });
@@ -37,14 +39,15 @@ async function shoot(page: Page, role: string, vue: string, width: number, least
   expect.soft(seen.bars, `${name} : boutons qui ne tiennent pas`).toEqual([]);
   expect.soft(seen.cut, `${name} : texte coupé`).toEqual([]);
   expect.soft(seen.hours, `${name} : heure coupée`).toEqual([]);
-  expect.soft(seen.justified, `${name} : texte à gauche`).toEqual([]);
+  expect.soft(seen.ragged, `${name} : texte justifié, sans coupure`).toEqual([]);
+  expect.soft(seen.justified, `${name} : « Créée par » à gauche`).toEqual([]);
   expect.soft(seen.text, name).not.toMatch(/undefined|NaN|school_admin|Heure changée|\d{4}-\d{2}-\d{2}/);
 }
 
 test("Maquettes « Réunions » : Administrateur, Secrétaire et enseignant invité", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(OUT, { recursive: true });
-  for (const [width, least] of SIZES) for (const [role, , views] of ROLES) for (const [vue] of views) await shoot(page, role, vue, width, least);
+  for (const [width, least] of SIZES) for (const [role, , views] of ROLES) for (const [vue] of views) await shoot(page, role, vue, width, vue === "cloche" && role === "teacher" ? least + 200 : least);
   const board = await browser.newPage();
   for (const [width] of SIZES) {
     const rows = await Promise.all(ROLES.map(async ([role, label, views]) => `<h2>${label}</h2><div class="row">${(await Promise.all(views.map(async ([vue, title]) => `<figure><figcaption>${title}</figcaption><img src="data:image/png;base64,${(await readFile(`${OUT}/maquette-${role}-${vue}-${width}.png`)).toString("base64")}"></figure>`))).join("")}</div>`));
