@@ -3,10 +3,16 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.106.3] — 2026-12-29 — Correction
+## [1.107.2] — 2026-12-29 — Correction
 - PDF : dans tout Acadéa, le bouton s'appelle « PDF », avec la petite icône de téléchargement ; plus jamais « Télécharger »
 - Aperçu d'un PDF : le titre, « PDF » et ✕ sur la même ligne, deux boutons de même taille, rien de coupé sur un petit téléphone
-- Fiche du personnel, au téléphone : « Actions » et « PDF » dans la barre commune
+- Au téléphone, « PDF » reste visible à droite quand les filtres défilent
+- « Élèves » et fiche d'élève : le bouton PDF en icône seule, au téléphone aussi
+- Fiche du personnel, au téléphone : tous les boutons dans la barre commune
+
+## [1.107.0] — 2026-12-29 — Fonctionnalité
+- Enseignant : un message dans la cloche quand une fiche de visite lui est envoyée ; le toucher ouvre la fiche
+- Panne du terminal : « Le terminal ne répond plus depuis… : à vérifier », une seule fois, après 40 minutes sans lecture et jamais avant la fin de la récréation + 30 minutes ; une heure sans passage n'est pas une panne
 
 ## [1.106.2] — 2026-12-29 — Correction
 - Enseignants : rappels du premier cours 31 et 16 minutes avant (cours à 7 h 30 : 6 h 59 et 7 h 14) ; un passage manqué est rattrapé, 26 et 11 minutes avant au plus tard
