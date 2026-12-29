@@ -57,7 +57,7 @@ export function ligneInfo(texte: string | null | undefined): boolean {
 export function applyCoupure(root: ParentNode) {
   root.querySelectorAll(TEXTES).forEach((element) => {
     // Une longue liste ou un cadre entier n'est pas une phrase : seuls ses paragraphes comptent.
-    // « sans-coupure » : texte justifié dont les mots restent entiers (Pacifique, 29/12/2026).
+    // « sans-coupure » : texte justifié sans aucun mot coupé (Pacifique, 29/12/2026).
     const permis = !element.closest(".sans-coupure") && (element.textContent?.length ?? 0) > 30 && (element.hasAttribute("data-sans-nom") || texteSansNom(element.textContent));
     if (permis !== element.hasAttribute("data-coupe")) element.toggleAttribute("data-coupe", permis);
     const courte = etiquetteCourte(element.textContent, element.classList.contains("note-titre"));

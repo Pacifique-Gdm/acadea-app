@@ -1,6 +1,6 @@
 // « Réunions » (F2) : Administrateur et Secrétaire pour toute l'école ; Directeur des études, Préfet, Directeur primaire et Directrice
 // maternelle, chacun pour ses sections (maquettes acceptées par Pacifique, 15 et 29/12/2026).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
@@ -30,7 +30,7 @@ function MeetingTraces({ meeting, timeZone }: Pick<CardProps, "meeting" | "timeZ
 function MeetingActions({ meeting, busy, onEdit, onCancelMeeting }: CardProps) {
   const [confirming, setConfirming] = useState(false);
   if (confirming) return <div className="grid gap-2" data-meeting-confirm><BackLevel close={() => setConfirming(false)} />
-    <p className="sans-coupure font-semibold">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants seront prévenus. Elle restera visible.`)}</p>
+    <p className="sans-coupure font-semibold">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants seront prévenus et elle restera visible.`)}</p>
     <ButtonBar className="grid gap-2" style={TWO_BUTTONS}>
       <button type="button" className="secondary-button justify-center px-2" disabled={busy} onClick={() => setConfirming(false)}>Non</button>
       <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-2 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={onCancelMeeting}><ButtonLoading busy={busy} label="Annulation…" shortLabel="Annulation…">Annuler la réunion</ButtonLoading></button>
@@ -72,6 +72,8 @@ function MeetingDetail({ people, onBack, ...props }: CardProps & { people: Direc
 
 type Tab = "new" | "list";
 const TABS: { key: Tab; label: string }[] = [{ key: "new", label: "Nouvelle réunion" }, { key: "list", label: "Réunions" }];
+/** Au téléphone, les deux onglets restent à 50/50 dès 320, même en gras (comme « Vacances et congés »). */
+const TAB_ROOM = { "--bar-room": "-0.25rem" } as CSSProperties;
 type Shown = { id: string; as: "detail" | "edit" } | null;
 
 export function StaffMeetingsDrawer({ school, onClose }: { school: School; onClose: () => void }) {
@@ -115,7 +117,7 @@ export function StaffMeetingsDrawer({ school, onClose }: { school: School; onClo
   const canAdd = Boolean(view?.sections.length), listed = !current && tab === "list";
   // Petits onglets, comme « Vacances et congés » : sous le titre, au-dessus du formulaire.
   const tabs = canAdd && !current && <div className="-my-3 sm:max-w-sm"><ButtonBar role="tablist" aria-label="Réunions" className="grid grid-cols-2 !gap-0" data-meeting-tabs>
-    {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} disabled={busy === "save"} onClick={() => choose(item.key)}
+    {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} style={TAB_ROOM} disabled={busy === "save"} onClick={() => choose(item.key)}
       className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-1 py-2 text-center text-sm ${tab === item.key ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{item.label}</button>)}
   </ButtonBar></div>;
   return <AdminDrawer title={!current ? "Réunions" : shown?.as === "edit" ? "Modifier la réunion" : "Détail de la réunion"} width="full" onClose={onClose} closeLabel="Fermer les réunions" toolbar={tabs || undefined}>

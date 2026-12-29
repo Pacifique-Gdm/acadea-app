@@ -23,7 +23,7 @@ async function shoot(page: Page, name: string, focus?: string) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], [aria-busy="true"]')).toHaveCount(0, { timeout: 60_000 });
     await page.waitForTimeout(500);
-    if (focus) await page.locator(focus).last().scrollIntoViewIfNeeded();
+    if (focus) await page.locator(focus).last().evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.screenshot({ path: `${OUT}/page-${name}-${width}.png` });
     const seen = await page.evaluate(() => {
       const shown = (el: Element) => el.checkVisibility() && el.getBoundingClientRect().width > 1;

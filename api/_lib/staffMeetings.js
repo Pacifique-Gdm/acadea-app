@@ -173,8 +173,8 @@ function checkPrior(actor, prior, body, now) {
 const NOTICES = {
   created: { title: "Nouvelle réunion", body: (when) => `Elle est prévue le ${when}. Détail dans «\u00a0Mes réunions\u00a0».` },
   updated: { title: "Réunion modifiée", body: (when) => `Maintenant prévue le ${when}. Détail dans «\u00a0Mes réunions\u00a0».` },
-  cancelled: { title: "Réunion annulée", body: (when) => `La réunion du ${when} est annulée.` },
-  removed: { title: "Réunion annulée pour vous", body: (when) => `La réunion du ${when} ne vous concerne plus.` },
+  cancelled: { title: "Réunion annulée", body: (when) => `Elle était prévue le ${when}.` },
+  removed: { title: "Réunion annulée pour vous", body: (when) => `Elle était prévue le ${when}.` },
 };
 /** Jamais de message la nuit, comme les présences : gardé dans la réunion, il part au premier passage du matin. */
 const DAY_START = "05:00", DAY_END = "22:00";

@@ -107,7 +107,7 @@ for (const [width, height] of sizes) for (const theme of width === 390 ? ["clair
     await expect(cards(page)).toHaveCount(3, { timeout: 60_000 });
     const council = cards(page).filter({ hasText: "Conseil des titulaires" });
     await expect(council).toContainText("Modifiée");
-    await expect(council.locator("[data-meeting-before]")).toHaveText([/Avant : 10.h.00 – 11.h.30/, "Avant : Salle des professeurs"]);
+    await expect(council.locator("[data-meeting-before]")).toHaveText([/^Avant : 10\sh\s00\s–\s11\sh\s30$/, "Avant : Salle des professeurs"]);
     await expect(council).toContainText(/Créée par Kasongo Marie, Directeur des études, le/);
     await expect(council).toContainText(/Modifiée par Mukendi Alain, Préfet d'études, le/);
     await expect(cards(page).filter({ hasText: "Annulée par Kasongo Marie" }).getByRole("button")).toHaveText(["Voir le détail"]);
