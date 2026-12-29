@@ -2,6 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import { runMeetingReminders } from "../api/_lib/meetingReminders.js";
+import { quietHours } from "../api/_lib/staffMeetings.js";
 import { serveApi } from "./support/ecolesFictives";
 import { fixture, invoke } from "./support/emulatorRecipe";
 
@@ -91,13 +92,23 @@ test("Réunions dans la vraie page : Administrateur, Secrétaire, Directeur des 
       return String(answer.payload.id);
     };
     const council = { action: "save-staff-meeting", title: "Conseil des titulaires", place: "Salle des professeurs", date, startTime: "10:00", endTime: "11:30", audience: "chosen", teacherUserIds: [id("mbuyi"), id("kabeya")] };
+    // Essai lancé la nuit (22 h – 5 h) : les messages gardés partent comme au premier passage du matin. Fait aussi entre l'ajout et le
+    // changement ou l'annulation : sinon l'enseignant ne reçoit, comme prévu, qu'un seul message « Nouvelle réunion » avec la dernière heure.
+    const morning = async () => {
+      const meetings = await f.db.collection("staffMeetings").where("schoolId", "==", f.school).get();
+      if (!meetings.docs.some((doc) => doc.data().hasWaiting)) return;
+      let nowMs = Date.now();
+      while (quietHours(nowMs, "Africa/Kinshasa")) nowMs += 600_000;
+      await runMeetingReminders({ db: f.db, nowMs } as never);
+    };
     const moved = await send("directeur", council);
+    await morning();
     await send("prefet", { ...council, id: moved, version: 1, place: "Bibliothèque", startTime: "10:30", endTime: "12:00" });
     const gone = await send("prefet", { ...council, title: "Réunion de section", place: "Bibliothèque", date: iso(day - DAY), startTime: "14:00", endTime: "15:00", audience: "section", section: "Primaire" });
+    await morning();
     await send("directeur", { action: "cancel-staff-meeting", id: gone, version: 1 });
     await send("directeur", { ...council, title: "Préparation de la fête de fin d'année et de la remise des bulletins", place: "", date: iso(day + DAY), startTime: "13:00", endTime: "14:30", audience: "all" });
-    // Essai lancé la nuit : les messages gardés partent comme au premier passage du matin.
-    if ((await f.db.collection("staffMeetings").where("schoolId", "==", f.school).get()).docs.some((doc) => doc.data().hasWaiting)) await runMeetingReminders({ db: f.db, nowMs: Date.now() + 8 * 3_600_000 } as never);
+    await morning();
 
     const open = (key: string) => f.session(browser, key, {}, undefined, (target) => serveApi(target));
     for (const [key, label] of ROLES) {
