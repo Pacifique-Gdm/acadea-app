@@ -20,9 +20,9 @@ async function photo(page: Page, nom: string) {
     const bouton = boutons(page).first();
     const etat = () => bouton.evaluate((el) => {
       const bar = el.closest<HTMLElement>("[data-button-bar]"), r = el.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(el); const texte = t.getBoundingClientRect();
-      const voisins = bar ? [...bar.querySelectorAll<HTMLElement>("button, select, input, a, label")].filter((x) => x !== el && !el.contains(x) && x.getBoundingClientRect().width > 1).map((x) => x.getBoundingClientRect().right) : [];
+      const voisins = bar ? [...bar.querySelectorAll<HTMLElement>("button, select, input, a, label")].filter((x) => x !== el && !el.contains(x) && x.getBoundingClientRect().width > 1).map((x) => x.getBoundingClientRect()) : [];
       const cadre = bar && getComputedStyle(bar).display !== "contents" ? bar.getBoundingClientRect() : undefined;
-      return { glisse: bar?.scrollLeft ?? 0, defile: bar ? bar.scrollWidth > bar.clientWidth + 1 : false, fixe: bar?.hasAttribute("data-pdf-fixe") ?? false, entier: texte.left >= r.left && texte.right <= r.right && r.right <= Math.min(innerWidth, cadre?.right ?? innerWidth) + 1 && r.left >= 0, cache: Math.round(Math.max(0, ...voisins) - r.left), debord: document.documentElement.scrollWidth - innerWidth };
+      return { glisse: bar?.scrollLeft ?? 0, defile: bar ? bar.scrollWidth > bar.clientWidth + 1 : false, fixe: bar?.hasAttribute("data-pdf-fixe") ?? false, entier: texte.left >= r.left && texte.right <= r.right && r.right <= Math.min(innerWidth, cadre?.right ?? innerWidth) + 1 && r.left >= 0, cache: Math.round(Math.max(0, ...voisins.map((x) => x.right)) - r.left), signe: voisins.some((x) => x.left < r.left - 20 && x.right > r.left - 9), debord: document.documentElement.scrollWidth - innerWidth };
     });
     const debut = await etat();
     await page.screenshot({ path: `${OUT}/${nom}-${width}.png` });
@@ -31,6 +31,7 @@ async function photo(page: Page, nom: string) {
     expect.soft(debut, `${nom} à ${width}, sans glisser`).toMatchObject({ glisse: 0, entier: true });
     expect.soft(debut.debord, `${nom} à ${width} : rien ne dépasse`).toBeLessThanOrEqual(1);
     if (width < 640) expect.soft(debut.fixe, `${nom} à ${width} : fixé seulement si la barre défile`).toBe(debut.defile);
+    if (debut.fixe) expect.soft(debut.signe, `${nom} à ${width} : un filtre coupé par le bord montre que la barre défile`).toBe(true);
     let fin = debut;
     if (debut.fixe) {
       await bouton.evaluate((el) => { el.closest("[data-button-bar]")!.scrollLeft = 9999; });

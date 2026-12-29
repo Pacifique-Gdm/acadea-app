@@ -39,11 +39,12 @@ export function fadeWidth(bar: BarEdges, items: BarEdges[], side: "left" | "righ
 }
 
 /** Marge à ajouter de chaque côté du texte des boutons quand la barre défile sans que cela se voie (le dernier bouton visible
- * finit juste au bord, ou presque, le suivant est caché) : le bord coupe alors ce bouton. 0 si un bouton est déjà coupé ou s'il est seul. */
-export function hintRoom(visibleWidth: number, items: BarEdges[], rem: number) {
+ * finit juste au bord, ou presque, le suivant est caché) : le bord coupe alors ce bouton. 0 si un bouton est déjà coupé ou s'il est seul,
+ * sauf à côté de « PDF » fixé à droite (« minimum » 1 : « Date fin » du Rapport financier était cachée sans aucun signe). */
+export function hintRoom(visibleWidth: number, items: BarEdges[], rem: number, minimum = 2) {
   const whole = items.filter((item) => item.right <= visibleWidth + 0.75 * rem);
   const next = items[whole.length];
-  if (!next || whole.length < 2 || visibleWidth - next.left >= 1.5 * rem) return 0;
+  if (!next || whole.length < minimum || visibleWidth - next.left >= 1.5 * rem) return 0;
   return Math.min(rem, (visibleWidth + rem - whole[whole.length - 1].right) / (2 * whole.length));
 }
 
@@ -107,7 +108,7 @@ export function followBar(bar: HTMLElement): () => void {
     const start = bar.getBoundingClientRect().left - bar.scrollLeft;
     pin();
     const items = filters().map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
-    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth - room, items, root())}px`);
+    bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth - room, items, root(), pinned ? 1 : 2)}px`);
     if (bar.scrollLeft !== left) bar.scrollLeft = left;
   };
   // La marge « on devine que la barre défile » est calculée à l'ouverture, puis seulement si le téléphone tourne, si le texte

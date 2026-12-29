@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { pdfAtEnd } from "./buttonBarScroll";
+import { hintRoom, pdfAtEnd } from "./buttonBarScroll";
 import { PdfButton } from "./PdfButton";
 
 // Décision de Pacifique du 29/12/2026 : tout bouton qui donne un PDF s'appelle « PDF », avec la petite icône de téléchargement.
@@ -34,6 +34,11 @@ describe("un seul bouton « PDF »", () => {
     expect(renderToStaticMarkup(createElement(PdfButton))).toContain('data-pdf-a-droite=""');
     expect(renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }))).not.toContain("data-pdf-a-droite");
     expect(readFileSync("src/styles/pdfADroite.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
+  });
+  it("à côté de « PDF » fixé, un filtre seul est élargi pour que le bord le coupe : on voit que la barre défile", () => {
+    const dates = [{ left: 0, right: 133 }, { left: 141, right: 274 }];
+    expect(hintRoom(138, dates, 16)).toBe(0);
+    expect(133 + 2 * hintRoom(138, dates, 16, 1)).toBeGreaterThan(138 + 8);
   });
   it("icône seule partout, téléphone compris : plus aucun mot caché ni réaffiché (Pacifique, 29/12/2026)", () => {
     const styles = (readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".css")).map((path) => readFileSync(`src/${path}`, "utf8")).join("\n");
