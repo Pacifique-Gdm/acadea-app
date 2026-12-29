@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.106.3] — 2026-12-29 — Correction
+- PDF : dans tout Acadéa, le bouton s'appelle « PDF », avec la petite icône de téléchargement ; plus jamais « Télécharger »
+- Aperçu d'un PDF : le titre, « PDF » et ✕ sur la même ligne, deux boutons de même taille, rien de coupé sur un petit téléphone
+- Fiche du personnel, au téléphone : « Actions » et « PDF » dans la barre commune
+
 ## [1.106.1] — 2026-12-29 — Correction
 - Ordinateur : une seule ligne sous le logo, sous l'en-tête et sous le titre des tiroirs, à la même hauteur pour tous les utilisateurs
 
