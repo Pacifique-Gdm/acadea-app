@@ -698,6 +698,14 @@ z-index: 50;
 .z-\[90\] {
 z-index: 90;
 }
+.-mx-4 {
+margin-left: -1rem;
+margin-right: -1rem;
+}
+.-my-3 {
+margin-top: -0.75rem;
+margin-bottom: -0.75rem;
+}
 .mx-0\.5 {
 margin-left: 0.125rem;
 margin-right: 0.125rem;
@@ -705,6 +713,9 @@ margin-right: 0.125rem;
 .mx-auto {
 margin-left: auto;
 margin-right: auto;
+}
+.-mb-px {
+margin-bottom: -1px;
 }
 .mb-1 {
 margin-bottom: 0.25rem;
@@ -832,14 +843,14 @@ max-width: 42rem;
 .max-w-3xl {
 max-width: 48rem;
 }
-.max-w-\[calc\(100vw-1\.5rem\)\] {
-max-width: calc(100vw - 1.5rem);
-}
 .max-w-full {
 max-width: 100%;
 }
 .max-w-md {
 max-width: 28rem;
+}
+.max-w-none {
+max-width: none;
 }
 .flex-1 {
 flex: 1 1 0%;
@@ -896,6 +907,9 @@ justify-content: center;
 }
 .justify-between {
 justify-content: space-between;
+}
+.\!gap-0 {
+gap: 0px !important;
 }
 .gap-1 {
 gap: 0.25rem;
@@ -974,8 +988,14 @@ border-bottom-left-radius: 0px;
 .border {
 border-width: 1px;
 }
+.border-0 {
+border-width: 0px;
+}
 .border-b {
 border-bottom-width: 1px;
+}
+.border-b-\[3px\] {
+border-bottom-width: 3px;
 }
 .border-t {
 border-top-width: 1px;
@@ -995,9 +1015,9 @@ border-color: rgb(191 219 254 / var(--tw-border-opacity, 1));
 --tw-border-opacity: 1;
 border-color: rgb(167 243 208 / var(--tw-border-opacity, 1));
 }
-.border-mint {
+.border-ink {
 --tw-border-opacity: 1;
-border-color: rgb(42 157 143 / var(--tw-border-opacity, 1));
+border-color: rgb(20 33 61 / var(--tw-border-opacity, 1));
 }
 .border-red-200 {
 --tw-border-opacity: 1;
@@ -1014,6 +1034,9 @@ border-color: rgb(226 232 240 / var(--tw-border-opacity, 1));
 .border-slate-300 {
 --tw-border-opacity: 1;
 border-color: rgb(203 213 225 / var(--tw-border-opacity, 1));
+}
+.border-transparent {
+border-color: transparent;
 }
 .bg-\[\#f6f8fb\] {
 --tw-bg-opacity: 1;
@@ -1105,6 +1128,9 @@ background-color: rgb(124 58 237 / var(--tw-bg-opacity, 1));
 --tw-bg-opacity: 1;
 background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
 }
+.p-0 {
+padding: 0px;
+}
 .p-2 {
 padding: 0.5rem;
 }
@@ -1193,6 +1219,9 @@ text-align: left;
 }
 .text-center {
 text-align: center;
+}
+.text-right {
+text-align: right;
 }
 .align-top {
 vertical-align: top;
@@ -2569,6 +2598,18 @@ cursor: not-allowed;
 .disabled\:opacity-50:disabled {
 opacity: 0.5;
 }
+@media not all and (min-width: 768px) {
+.max-md\:appearance-none {
+appearance: none;
+}
+.max-md\:px-1 {
+padding-left: 0.25rem;
+padding-right: 0.25rem;
+}
+.max-md\:text-center {
+text-align: center;
+}
+}
 @media (max-width: 359px) {
 .max-\[359px\]\:gap-1\.5 {
 gap: 0.375rem;
@@ -2583,6 +2624,10 @@ padding-right: 0.625rem;
 }
 }
 @media (min-width: 640px) {
+.sm\:mx-0 {
+margin-left: 0px;
+margin-right: 0px;
+}
 .sm\:inline {
 display: inline;
 }
@@ -2595,6 +2640,9 @@ height: 2.5rem;
 .sm\:max-w-3xl {
 max-width: 48rem;
 }
+.sm\:max-w-\[calc\(100vw-1\.5rem\)\] {
+max-width: calc(100vw - 1.5rem);
+}
 .sm\:max-w-xl {
 max-width: 36rem;
 }
@@ -2606,6 +2654,12 @@ gap: 0.5rem;
 }
 .sm\:gap-3 {
 gap: 0.75rem;
+}
+.sm\:rounded {
+border-radius: 0.25rem;
+}
+.sm\:border {
+border-width: 1px;
 }
 .sm\:p-3 {
 padding: 0.75rem;
@@ -2663,8 +2717,20 @@ width: 19px;
 .lg\:grid-cols-2 {
 grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.lg\:grid-cols-6 {
+grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lg\:flex-col {
+flex-direction: column;
+}
 .lg\:items-center {
 align-items: center;
+}
+.lg\:items-stretch {
+align-items: stretch;
+}
+.lg\:justify-start {
+justify-content: flex-start;
 }
 .lg\:gap-3\.5 {
 gap: 0.875rem;
@@ -2691,6 +2757,9 @@ padding-bottom: 1rem;
 .lg\:pt-3 {
 padding-top: 0.75rem;
 }
+.lg\:text-center {
+text-align: center;
+}
 .lg\:text-base {
 font-size: 1rem;
 line-height: 1.5rem;
@@ -2707,6 +2776,12 @@ grid-template-columns: repeat(3, minmax(0, 1fr));
 
 .horaire-choisi{border:2px solid #14213d;background:#eef2ff;color:#14213d}
 html.dark .horaire-choisi:not(.acadea-pdf *){border-color:#93c5fd;background:#1e3a5f;color:#f1f5f9}
+.icone-seule{flex:0 0 2.5rem!important;width:2.5rem!important;min-width:0!important;padding-left:0!important;padding-right:0!important}
+table .nom-fige{position:sticky;left:0;z-index:1;background:#fff!important}
+table tbody tr:nth-child(even) .nom-fige{background:#f8fafc!important}
+table thead .nom-fige{z-index:2;background:#14213d!important}
+table tfoot .nom-fige{background:#edf6f3!important}
+@media (max-width:767px){table .nom-fige{width:7.75rem;min-width:7.75rem;max-width:7.75rem;overflow-wrap:break-word;white-space:normal;box-shadow:1px 0 0 #cbd5e1}}
 
     .acadea-pdf {
       width: 1060px;
@@ -3319,7 +3394,7 @@ html.dark .horaire-choisi:not(.acadea-pdf *){border-color:#93c5fd;background:#1e
 </script>
 <script>
 const LOGO="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUgZGVzYyI+DQogIDx0aXRsZSBpZD0idGl0bGUiPkFjYWTDqWE8L3RpdGxlPg0KICA8ZGVzYyBpZD0iZGVzYyI+TG9nbyBwYXIgZMOpZmF1dCBBY2Fkw6lhPC9kZXNjPg0KICA8cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0iIzFFM0E4QSIvPg0KICA8cGF0aCBkPSJNMTM3IDM3NiAyMzQgMTM2aDQ3bDk0IDI0MGgtNTVsLTIwLTU1SDIxMWwtMjAgNTVoLTU0Wm05MC05OWg1N2wtMjgtNzgtMjkgNzhaIiBmaWxsPSIjRkZGRkZGIi8+DQogIDxwYXRoIGQ9Ik0xNzkgMzkyaDE1NCIgc3Ryb2tlPSIjN0REM0ZDIiBzdHJva2Utd2lkdGg9IjI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCjwvc3ZnPg0K";
-const ICONES={"triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","clock":"<path d=\"M12 6v6l4 2\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","calendar-days":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>","menu":"<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>","baby":"<path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\"/><path d=\"M15 12h.01\"/><path d=\"M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\"/><path d=\"M9 12h.01\"/>","message-square":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","banknote":"<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","presentation":"<path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","building-2":"<path d=\"M10 12h4\"/><path d=\"M10 8h4\"/><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\"/><path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\"/>","calendar-x":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"m14 14-4 4\"/><path d=\"m10 14 4 4\"/>","heart-pulse":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","megaphone":"<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>","circle-user-round":"<path d=\"M18 20a6 6 0 0 0-12 0\"/><circle cx=\"12\" cy=\"10\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","calendar-clock":"<path d=\"M16 14v2.2l1.6 1\"/><path d=\"M16 2v4\"/><path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"/><path d=\"M3 10h5\"/><path d=\"M8 2v4\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/>","tree-palm":"<path d=\"M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4\"/><path d=\"M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3\"/><path d=\"M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35\"/><path d=\"M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14\"/>","fingerprint":"<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","calendar-range":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M3 10h18\"/><path d=\"M8 2v4\"/><path d=\"M17 14h-6\"/><path d=\"M13 18H7\"/><path d=\"M7 14h.01\"/><path d=\"M17 18h.01\"/>","users-round":"<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","download":"<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>"};
+const ICONES={"triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","clock":"<path d=\"M12 6v6l4 2\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","graduation-cap":"<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>","calendar-days":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>","menu":"<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>","baby":"<path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\"/><path d=\"M15 12h.01\"/><path d=\"M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\"/><path d=\"M9 12h.01\"/>","message-square":"<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","banknote":"<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M6 12h.01M18 12h.01\"/>","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","presentation":"<path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","building-2":"<path d=\"M10 12h4\"/><path d=\"M10 8h4\"/><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\"/><path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\"/>","calendar-x":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"m14 14-4 4\"/><path d=\"m10 14 4 4\"/>","clipboard-check":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"m9 14 2 2 4-4\"/>","heart-pulse":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","megaphone":"<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>","circle-user-round":"<path d=\"M18 20a6 6 0 0 0-12 0\"/><circle cx=\"12\" cy=\"10\" r=\"4\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","calendar-clock":"<path d=\"M16 14v2.2l1.6 1\"/><path d=\"M16 2v4\"/><path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"/><path d=\"M3 10h5\"/><path d=\"M8 2v4\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/>","tree-palm":"<path d=\"M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4\"/><path d=\"M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3\"/><path d=\"M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35\"/><path d=\"M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14\"/>","fingerprint":"<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","calendar-range":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M3 10h18\"/><path d=\"M8 2v4\"/><path d=\"M17 14h-6\"/><path d=\"M13 18H7\"/><path d=\"M7 14h.01\"/><path d=\"M17 18h.01\"/>","users-round":"<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","download":"<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>"};
 const ico = (name, cls = "h-4 w-4") => `<svg class="lucide lucide-${name} ${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[name]}</svg>`;
 const NB = "\u00a0";
 
@@ -3342,7 +3417,7 @@ const NAV = {
 const QUI = { etudes: ["Bonjour, Alice MUKENDI", "Directeur des études · 2026-2027", "AM"], enseignant: ["Bonjour, Ruth TSHIALA", "Enseignant · 2026-2027", "RT"], parent: ["Bonjour, Joseph MUTOMBO", "Parent · 2026-2027", "JM"], discipline: ["Bonjour, Benoît KASONGO", "Directeur de discipline · 2026-2027", "BK"], admin: ["Bonjour, Claire MBALA", "Administrateur · 2026-2027", "CM"] };
 function cadre(role, contenu, tiroir = "", nonLus = 0) {
   const [aria, large, onglets, actif] = NAV[role], [un, deux, sigle] = QUI[role];
-  return `<div class="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">
+  return `<div data-texte-non class="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">
   <header class="sticky top-0 z-20 border-b border-slate-200 bg-white"><div class="px-3 py-2 sm:px-6 lg:px-8"><div class="flex min-w-0 items-center gap-2 sm:gap-3">
     <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-ink font-bold text-white lg:h-10 lg:w-10">${sigle}</span>
     <div class="relative h-9 min-w-0 flex-1"><div class="absolute inset-0 flex min-w-0 flex-col justify-center"><p class="truncate font-bold leading-5 text-ink">${un}</p><p class="truncate text-xs leading-4 text-slate-500">${deux}</p></div></div>
@@ -3353,11 +3428,11 @@ function cadre(role, contenu, tiroir = "", nonLus = 0) {
   <nav aria-label="${aria}" class="mobile-bottom-navigation"><div class="mobile-bottom-navigation__brand"><span class="mobile-bottom-navigation__drawing" style="display:block;height:100%"><img src="${LOGO}" alt="Acadéa" class="mobile-bottom-navigation__logo"></span></div>
   <div class="mobile-bottom-navigation__grid ${large}" data-nav-even style="--nav-columns:${onglets.length};grid-template-columns:repeat(${onglets.length},minmax(0,1fr))">${onglets.map(([nom, icone]) => { const on = nom === actif; return `<button type="button"${on ? ' aria-current="page"' : ""} class="mobile-bottom-navigation__item ${on ? "bg-blue-50 text-blue-700" : "text-slate-500"}">${ico(icone, `h-5 w-5 shrink-0 ${on ? "text-blue-700" : "text-slate-400"}`)}<span class="mobile-bottom-navigation__label"><span class="${nom === "Enseignants" ? "hidden sm:inline" : ""}">${nom}</span>${nom === "Enseignants" ? '<span class="sm:hidden">Profs</span>' : ""}</span></button>`; }).join("")}</div></nav></div>`;
 }
-const tiroir = (titre, corps, { pied = "", outils = "", large = "full", fermer = "1" } = {}) => `<div class="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" role="presentation" data-drawer-overlay><div role="dialog" aria-label="${titre}" data-drawer-panel class="box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${{ full: "", wide: "sm:max-w-3xl xl:max-w-4xl", normal: "sm:max-w-xl" }[large]}">
+const tiroir = (titre, corps, { pied = "", outils = "", large = "full", fermer = "1" } = {}) => `<div class="fixed inset-0 z-50 bg-ink/30 p-0 backdrop-blur-sm sm:p-3" role="presentation" data-drawer-overlay><div role="dialog" aria-label="${titre}" data-drawer-panel class="box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-none flex-col border-0 sm:rounded sm:border sm:max-w-[calc(100vw-1.5rem)] border-slate-200 bg-white p-4 shadow-2xl relative ${{ full: "", wide: "sm:max-w-3xl xl:max-w-4xl", normal: "sm:max-w-xl" }[large]}">
   <div data-drawer-head class="flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3"><h2 class="min-w-0">${titre}</h2><button type="button" class="rounded bg-slate-100 p-2 text-slate-700" aria-label="Fermer" data-vers="${fermer}">${ico("x")}</button></div>
   ${outils ? `<div data-drawer-toolbar class="min-w-0 shrink-0 border-b border-slate-100 py-3">${outils}</div>` : ""}
-  <div data-drawer-body class="min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${outils ? "pt-3" : "pt-4"}">${corps}</div>
-  ${pied ? `<div data-drawer-foot class="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">${pied}</div>` : ""}</div></div>`;
+  <div data-drawer-body class="min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${outils ? "pt-3" : "pt-4"}">${corps}${pied ? `<div>${pied}</div>` : ""}</div>
+  </div></div>`;
 
 
 /* Classes utilisées : primary-button secondary-button */
@@ -3368,7 +3443,8 @@ const justifiee = (motif = "") => `<span class="inline-flex items-center justify
 const rouge = (texte, vers) => `<button type="button" data-vers="${vers}" class="inline-flex items-center justify-center rounded bg-red-700 px-4 py-2 text-sm font-semibold text-white">${texte}</button>`;
 const coche = (texte, on = false, detail = "") => `<label class="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-ink"><input type="checkbox" class="h-5 w-5 shrink-0 accent-mint"${on ? " checked" : ""}><span class="min-w-0 break-words">${texte}${detail ? `<span class="block text-xs font-normal text-slate-500">${detail}</span>` : ""}</span></label>`;
 const date = (label, valeur) => champ(label, `<span class="relative block min-w-0"><input class="input w-full min-w-0 pr-9 font-normal" inputmode="numeric" value="${valeur}" aria-label="${label}"><span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">${ico("calendar-days")}</span></span>`);
-const onglets = (liste_, actif) => barre(liste_.map(([texte, vers], i) => `<button type="button" data-vers="${vers}" aria-pressed="${i === actif}" class="secondary-button justify-center ${i === actif ? "horaire-choisi" : ""}">${texte}</button>`), `grid gap-2 ${liste_.length === 2 ? "grid-cols-2" : "grid-cols-3"}`);
+/* Petits onglets : les mêmes que « Vacances et congés » (SchoolLeaveDrawer.tsx). */
+const onglets = (liste_, actif) => `<div class="-mx-4 -my-3 sm:mx-0"><div data-button-bar role="tablist" class="grid !gap-0" style="grid-template-columns:${liste_.length === 2 ? "1fr 1fr" : "1.3fr 1fr 1fr"}">${liste_.map(([texte, vers], i) => `<button type="button" role="tab" data-vers="${vers}" aria-selected="${i === actif}" style="--bar-room:-0.5rem" class="-mb-px min-h-11 min-w-0 whitespace-nowrap border-b-[3px] px-1 py-2 text-center text-sm ${i === actif ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}">${texte}</button>`).join("")}</div></div>`;
 const traces = (lignes) => `<p data-texte-non class="break-words border-t border-slate-200 pt-2 text-left text-xs text-slate-600">${lignes.map((t) => `<span class="block">${t}</span>`).join("")}</p>`;
 /* Une demande : un enfant, ses dates, son motif, son état. */
 const demande = ({ nom, classe, dates, motif, etat, note = "", suite = "", trace = [] }) => `<article class="grid min-w-0 content-start gap-2 rounded border border-slate-300 bg-white p-3 text-sm text-ink sm:p-4">
@@ -3378,13 +3454,14 @@ const cartes = (liste_, cls = "lg:grid-cols-2 xl:grid-cols-3") => `<div class="g
 const remarque = (t) => `<p class="text-sm text-slate-600">${t}</p>`;
 
 /* Menu en familles, comme src/components/ui/MenuFamilies.tsx. */
-const outil = ([titre, detail, icone, badge, vers]) => `<button type="button"${vers ? ` data-vers="${vers}"` : ""} class="flex w-full min-w-0 items-start gap-3 rounded border ${vers ? "border-mint" : "border-slate-200"} bg-white p-3 text-left lg:items-center lg:px-4 lg:py-3.5"><span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-100 text-ink lg:h-10 lg:w-10">${ico(icone, "h-5 w-5")}${badge ? `<span class="absolute -right-2 -top-2 inline-flex min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold leading-5 text-white">${badge}</span>` : ""}</span><span class="min-w-0"><span class="block break-words font-bold text-ink">${titre}</span><span class="mt-0.5 block break-words text-sm text-slate-500">${detail}</span></span></button>`;
+const outil = ([titre, detail, icone, badge, vers]) => `<button type="button"${vers ? ` data-vers="${vers}"` : ""} class="flex w-full min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-3 text-left lg:items-center lg:px-4 lg:py-3.5"><span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-100 text-ink lg:h-10 lg:w-10">${ico(icone, "h-5 w-5")}${badge ? `<span class="absolute -right-2 -top-2 inline-flex min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold leading-5 text-white">${badge}</span>` : ""}</span><span class="min-w-0"><span class="block break-words font-bold text-ink">${titre}</span><span class="mt-0.5 block break-words text-sm text-slate-500">${detail}</span></span></button>`;
 const famille = ([titre, detail, icone, couleur, nombre, outils]) => `<section class="block min-w-0 rounded-md border border-slate-200 bg-white shadow-sm"><button type="button" aria-expanded="${Boolean(outils)}" class="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-md p-3 text-left max-[359px]:gap-1.5 max-[359px]:px-2.5 lg:min-h-16 lg:gap-3.5 lg:px-[18px] lg:py-3.5 ${outils ? "rounded-b-none border-b border-slate-100" : ""}"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white lg:h-9 lg:w-9 ${couleur}">${ico(icone, "h-[17px] w-[17px] lg:h-[19px] lg:w-[19px]")}</span><span class="min-w-0 flex-1"><span class="block text-[15px] font-bold text-ink lg:text-base">${titre}</span><span class="hidden break-words text-[12.5px] text-slate-500 lg:block">${detail}</span></span><span class="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 max-[359px]:px-1.5 py-0.5 text-xs font-semibold text-slate-600">${nombre} outils</span>${ico("chevron-down", `h-5 w-5 shrink-0 text-slate-500 ${outils ? "rotate-180" : ""}`)}</button>${outils ? `<div class="grid min-w-0 gap-2 p-2.5 lg:px-[18px] lg:pb-4 lg:pt-3">${outils.map(outil).join("")}</div>` : ""}</section>`;
 const menu = (familles) => `<section class="grid min-w-0 content-start gap-3"><div class="min-w-0"><h1>Menu</h1><p class="note-titre">Tous vos outils, rangés par famille.</p></div><div class="min-w-0"><div class="relative min-w-0"><span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">${ico("search", "h-[18px] w-[18px]")}</span><input type="search" placeholder="Rechercher un outil…" aria-label="Rechercher un outil" class="w-full min-w-0 rounded-md border border-slate-300 bg-white py-3 pl-11 pr-11 text-[15px] text-ink shadow-sm placeholder:text-slate-400"></div><p data-etiquette class="mx-0.5 mt-1.5 min-h-[18px] text-[12.5px] text-slate-500">${familles.reduce((n, f) => n + f[4], 0)} outils dans ${familles.length} familles</p></div><div class="grid min-w-0 gap-2.5">${familles.map(famille).join("")}</div></section>`;
 const MENU_PARENT = [
   ["École et organisation", "Vacances et années scolaires de vos enfants.", "building-2", "bg-ink", 2],
-  ["Mes enfants", "Résultats, santé, absences et ressources pour vos enfants.", "graduation-cap", "bg-violet-600", 4, [
+  ["Mes enfants", "Résultats, santé, absences et ressources pour vos enfants.", "graduation-cap", "bg-violet-600", 5, [
     ["Absence justifiée", "Prévenir l’école de l’absence de votre enfant, avec le motif.", "calendar-x", "", "2"],
+    ["Fiche de présence", "Voir la semaine de votre enfant : présences, retards et absences.", "clipboard-check", "", "18"],
     ["Cotes de mes enfants", "Consulter uniquement les résultats publiés par la Direction des études.", "graduation-cap"],
     ["Fiche médicale", "Consulter les informations médicales disponibles pour vos enfants.", "heart-pulse"],
     ["Bibliothèque", "Ressources pour aider votre enfant à apprendre et à réviser.", "library"]]],
@@ -3440,7 +3517,7 @@ const A = {
 };
 const choix = (non, oui) => barre([bouton("Refuser", { vers: non }), bouton("Valider", { vers: oui, genre: "primary" })]);
 const enAttente = (d, non = "8", oui = "10") => demande({ ...d, etat: ATTENTE, suite: choix(non, oui) });
-const ongletsEcole = (n, i, attente = "7") => onglets([[`En attente (${n})`, attente], ["Validées", "10"], ["Refusées", attente]], i);
+const ongletsEcole = (n, i, attente = "7") => onglets([[`En attente (${n})`, attente], ["Validées", "10"], ["Refusées", "16"]], i);
 const piedEcole = barre([bouton("Enregistrer une absence", { vers: "11", genre: "primary", icone: "plus" })], "grid gap-2");
 const validees = [
   demande({ nom: "Naomi TSHIBOLA", classe: "7e CTEB A", dates: du("11/01/2027", "12/01/2027", 2), motif: "Deuil", etat: VALIDEE, suite: `<div class="grid gap-2"><p class="font-semibold text-ink">Annuler cette validation ?</p>${remarque("L’élève redevient « Absente » pour ces jours. Le parent est prévenu.")}${barre([bouton("Garder", { vers: "10" }), rouge("Annuler la validation", "10")])}</div>`, trace: ["Demandé par Julie TSHIBOLA, parent, le 10/01/2027 à 18:10", "Validée par Benoît KASONGO, Directeur de discipline, le 11/01/2027 à 07:05"] }),
@@ -3459,25 +3536,39 @@ const TOTAUX = [["Présences", (v) => v === "P" || v === "R"], ["Absences", (v) 
 const e_ = (sexe) => (sexe === "F" ? "e" : "");
 const pill = (cls, t) => `<span class="inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${cls}">${t}</span>`;
 const caseEcran = (v, s) => v === "P" ? pill("bg-mint/10 text-mint", `Présent${e_(s)}`) : v === "R" ? pill("bg-red-50 text-red-700", "Retard") : v === "A" ? pill("bg-red-50 text-red-700", `Absent${e_(s)}`) : v[0] === "J" ? justifiee() : `<span class="text-slate-300">—</span>`;
-const tuiles = `<div class="grid grid-cols-3 gap-2" aria-label="Totaux de la semaine">${TOTAUX.map(([nom, t], i) => `<div class="min-w-0 rounded border border-slate-200 bg-slate-50 p-2 sm:p-3"><p data-etiquette class="break-words text-xs text-slate-600">${nom}</p><p data-etiquette class="text-lg font-bold ${["text-mint", "text-red-700", "text-blue-800"][i]}">${compte(t)}</p></div>`).join("")}</div>`;
+const tuilesDe = (liste_) => `<div class="grid grid-cols-3 gap-2" aria-label="Totaux de la semaine">${TOTAUX.map(([nom, t], i) => `<div class="min-w-0 rounded border border-slate-200 bg-slate-50 p-2 sm:p-3"><p data-etiquette class="break-words text-xs text-slate-600">${nom}</p><p data-etiquette class="text-lg font-bold ${["text-mint", "text-red-700", "text-blue-800"][i]}">${totalDe(liste_, t)}</p></div>`).join("")}</div>`;
 const pagePresence = (bandeau = "") => `<section class="grid min-w-0 gap-4"><div><h1>Présence</h1><p class="note-titre">Vos sections : CTEB, Secondaire</p></div>${bandeau}
   <div class="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm"><div class="grid min-w-0 gap-3 md:flex md:items-center md:justify-between"><h2>Du 11/01/2027 au 16/01/2027</h2><div data-button-bar class="flex min-w-0 flex-nowrap gap-2"><button type="button" aria-label="Semaine précédente" class="secondary-button shrink-0 justify-center px-2">${ico("chevron-left")}</button><button type="button" class="secondary-button min-w-0 flex-1 justify-center whitespace-nowrap px-2">Semaine actuelle</button><button type="button" aria-label="Semaine suivante" class="secondary-button shrink-0 justify-center px-2">${ico("chevron-right")}</button></div></div>
-  <div data-button-bar class="flex min-w-0 flex-nowrap gap-2">${liste(["CTEB"], "Section")}${liste(["7e CTEB A"], "Classe")}<button type="button" data-vers="15" class="pdf-export-button shrink-0">${ico("download")} PDF</button></div></div>
-  <article class="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm"><div class="grid gap-3 border-b border-slate-200 p-4"><div><h2>7e CTEB A</h2><p data-etiquette class="mt-1 text-sm font-semibold text-slate-500">${CLASSE.length} élèves</p></div>${tuiles}<p class="text-xs text-slate-600">Une absence justifiée est comptée à part : elle n’est ni une absence, ni une sanction.</p></div>
-  <div class="overflow-x-auto"><table class="w-full min-w-[980px] text-left text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">N°</th><th class="px-3 py-3">Nom et post-nom</th><th class="px-3 py-3">Sexe</th>${JOURS_SEMAINE.map(([a, b]) => `<th class="px-3 py-3 text-center">${a}<span class="block font-semibold normal-case text-slate-400">${b}</span></th>`).join("")}</tr></thead>
-  <tbody class="divide-y divide-slate-100">${CLASSE.map((e, i) => `<tr class="align-top"><td class="px-3 py-3 font-semibold text-slate-500">${i + 1}</td><td class="px-3 py-3 font-semibold text-ink">${e.nom}<span class="block text-xs font-semibold text-slate-400">${e.matricule}</span></td><td class="px-3 py-3">${e.sexe}</td>${e.jours.map((v) => `<td class="px-3 py-3 text-center align-middle">${caseEcran(v, e.sexe)}</td>`).join("")}</tr>`).join("")}</tbody>
-  <tfoot class="border-t-2 border-slate-300 bg-slate-50 font-bold text-ink">${TOTAUX.map(([nom, t]) => `<tr><td></td><td class="px-3 py-2" colspan="2">${nom}</td>${JOURS_SEMAINE.map((_, j) => `<td class="px-3 py-2 text-center">${j < 3 ? compte(t, j) : "—"}</td>`).join("")}</tr>`).join("")}</tfoot></table></div></article></section>`;
+  <div data-button-bar class="flex min-w-0 flex-nowrap gap-2">${liste(["CTEB"], "Section")}${liste(["7e CTEB A"], "Classe")}${boutonPdf("15")}</div></div>
+  <article class="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm"><div class="grid gap-3 border-b border-slate-200 p-4"><div><h2>7e CTEB A</h2><p data-etiquette class="mt-1 text-sm font-semibold text-slate-500">${CLASSE.length} élèves</p></div>${tuilesDe(CLASSE)}<p class="text-xs text-slate-600">Une absence justifiée est comptée à part : elle n’est ni une absence, ni une sanction.</p></div>
+  <div class="overflow-x-auto"><table class="w-full min-w-[980px] text-left text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-3">N°</th><th class="nom-fige px-3 py-3">Nom et post-nom</th><th class="px-3 py-3">Sexe</th>${JOURS_SEMAINE.map(([a, b]) => `<th class="px-3 py-3 text-center">${a}<span class="block font-semibold normal-case text-slate-400">${b}</span></th>`).join("")}</tr></thead>
+  <tbody class="divide-y divide-slate-100">${CLASSE.map((e, i) => `<tr class="align-top"><td class="px-3 py-3 font-semibold text-slate-500">${i + 1}</td><td class="nom-fige px-3 py-3 font-semibold text-ink">${e.nom}<span class="block text-xs font-semibold text-slate-400">${e.matricule}</span></td><td class="px-3 py-3">${e.sexe}</td>${e.jours.map((v) => `<td class="px-3 py-3 text-center align-middle">${caseEcran(v, e.sexe)}</td>`).join("")}</tr>`).join("")}</tbody>
+  <tfoot class="border-t-2 border-slate-300 bg-slate-50 font-bold text-ink">${TOTAUX.map(([nom, t]) => `<tr><td></td><td class="nom-fige px-3 py-2">${nom}</td><td></td>${JOURS_SEMAINE.map((_, j) => `<td class="px-3 py-2 text-center">${j < 3 ? compte(t, j) : "—"}</td>`).join("")}</tr>`).join("")}</tfoot></table></div></article></section>`;
 
 /* PDF : styles repris de src/utils/pdf.ts et attendancePdf.ts. */
-const casePdf = (v, s) => v === "P" ? "07\u00a0h\u00a020" : v === "R" ? `<span class="presence-pdf-rouge">07\u00a0h\u00a055\u00a0R</span>` : v === "A" ? `<span class="presence-pdf-rouge">Absent${e_(s)}</span>` : v[0] === "J" ? `Absence justifiée<br>${v.slice(2)}` : "—";
-const pdf = `<div class="acadea-pdf"><header class="pdf-header"><div class="brand-mark"><span class="brand-mark-letters">LP</span></div><div class="school-block"><h1 data-titre-libre>École Les Palmiers</h1><p>Kinshasa · Année scolaire 2026-2027</p></div></header>
-  <div class="document-title"><p>Discipline</p><h2>Fiche hebdomadaire de présence</h2><span>Du 11/01/2027 au 16/01/2027</span></div>
-  <section class="pdf-section presence-pdf"><h2>7e CTEB A · ${CLASSE.length} élèves</h2><table><thead><tr><th>N°</th><th>Nom et post-nom</th><th>Sexe</th>${JOURS_SEMAINE.map(([a, b]) => `<th class="align-center">${a}<br>${b}</th>`).join("")}</tr></thead><tbody>${CLASSE.map((e, i) => `<tr><td>${i + 1}</td><td>${e.nom}</td><td class="align-center">${e.sexe}</td>${e.jours.map((v) => `<td class="align-center">${casePdf(v, e.sexe)}</td>`).join("")}</tr>`).join("")}
-  ${TOTAUX.map(([nom, t]) => `<tr class="pdf-total"><td></td><td colspan="2"><strong>${nom}</strong></td>${JOURS_SEMAINE.map((_, j) => `<td class="align-center"><strong>${j < 3 ? compte(t, j) : "—"}</strong></td>`).join("")}</tr>`).join("")}</tbody></table>
-  <p class="presence-pdf-note">Total de la semaine : ${TOTAUX.map(([nom, t]) => `${nom.toLowerCase()} ${compte(t)}`).join(" · ")}. « Absence justifiée » : comptée à part, ni absence, ni sanction. R = arrivée en retard.</p></section></div>`;
+const casePdf = (v, s) => v === "P" ? "07\u00a0h\u00a020" : v === "R" ? '<span class="presence-pdf-rouge">07\u00a0h\u00a055\u00a0R</span>' : v === "A" ? '<span class="presence-pdf-rouge">Absent' + e_(s) + '</span>' : v[0] === "J" ? "Absence justifiée" : "—";
+const totalDe = (liste_, test, jour) => liste_.reduce((n, e) => n + e.jours.filter((v, j) => (jour === undefined || j === jour) && test(v)).length, 0);
+const fichePdf = (titre, liste_) => `<div class="acadea-pdf"><header class="pdf-header"><div class="brand-mark"><span class="brand-mark-letters">LP</span></div><div class="school-block"><h1 data-titre-libre>École Les Palmiers</h1><p>Kinshasa · Année scolaire 2026-2027</p></div></header>
+  <div class="document-title"><p>Présence</p><h2>Fiche hebdomadaire de présence</h2><span>Période : du 11/01/2027 au 16/01/2027</span></div>
+  <section class="pdf-section presence-pdf"><h2>${titre}</h2><table><thead><tr><th>N°</th><th>Nom et post-nom</th><th>Sexe</th>${JOURS_SEMAINE.map(([a, b]) => `<th class="align-center">${a}<br>${b}</th>`).join("")}</tr></thead><tbody>${liste_.map((e, i) => `<tr><td>${i + 1}</td><td>${e.nom}</td><td class="align-center">${e.sexe}</td>${e.jours.map((v) => `<td class="align-center">${casePdf(v, e.sexe)}</td>`).join("")}</tr>`).join("")}
+  ${TOTAUX.map(([nom, t]) => `<tr class="pdf-total"><td></td><td colspan="2"><strong>${nom}</strong></td>${JOURS_SEMAINE.map((_, j) => `<td class="align-center"><strong>${j < 3 ? totalDe(liste_, t, j) : "—"}</strong></td>`).join("")}</tr>`).join("")}</tbody></table>
+  <p class="presence-pdf-note">Total de la semaine : ${TOTAUX.map(([nom, t]) => `${nom.toLowerCase()} ${totalDe(liste_, t)}`).join(" · ")}. Une absence justifiée est comptée à part : elle n’est ni une absence, ni une sanction. R = arrivée en retard, comptée présente. « — » = jour sans fiche.</p></section></div>`;
+const pdf = fichePdf("7e CTEB A · 8 élèves", CLASSE);
+const a4 = (contenu) => `<div data-a4 class="bg-white" style="width:1123px;height:794px;padding:30px 31px;overflow:hidden">${contenu}</div>`;
+
+/* Fiche de présence du parent : un seul enfant, le sien. */
+const ESPOIR = { ...CLASSE[4], classe: "7e CTEB A" }, JOSUE = { nom: "Josué MUTOMBO", sexe: "M", classe: "2e Secondaire A", jours: ["R", "A", "P", "-", "-", "-"] };
+const boutonPdf = (vers) => `<button type="button" data-vers="${vers}" aria-label="Télécharger le PDF" title="Télécharger le PDF" class="pdf-export-button icone-seule justify-center">${ico("download")}</button>`;
+const semaine = `<div data-button-bar class="flex min-w-0 flex-nowrap gap-2"><button type="button" aria-label="Semaine précédente" class="secondary-button shrink-0 justify-center px-2">${ico("chevron-left")}</button><button type="button" class="secondary-button min-w-0 flex-1 justify-center whitespace-nowrap px-2">Semaine actuelle</button><button type="button" aria-label="Semaine suivante" class="secondary-button shrink-0 justify-center px-2">${ico("chevron-right")}</button></div>`;
+const jourParent = (v, j, s) => `<li class="flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-3 lg:flex-col lg:items-stretch lg:justify-start lg:text-center"><span class="min-w-0"><span class="block font-bold text-ink">${JOURS_SEMAINE[j][0]}</span><span class="block text-xs text-slate-600">${JOURS_SEMAINE[j][1]}/2027</span></span><span class="min-w-0 text-right lg:text-center">${caseEcran(v, s)}${v === "R" ? '<span class="mt-1 block text-xs text-slate-600">Arrivée à 07\u00a0h\u00a055</span>' : v[0] === "J" ? `<span class="mt-1 block break-words text-xs text-slate-600">Motif : ${v.slice(2)}</span>` : ""}</span></li>`;
+const ficheParent = (enfant, choisi) => `<div class="grid min-w-0 gap-3">
+  <div class="grid min-w-0 gap-1"><div class="flex min-w-0 items-center gap-2"><select class="input min-w-0 flex-1 font-normal" aria-label="Enfant">${["Espoir MUTOMBO", "Merveille MUTOMBO", "Josué MUTOMBO"].map((t, i) => `<option${i === choisi ? " selected" : ""}>${t}</option>`).join("")}</select>${boutonPdf("20")}</div><p class="note-titre">${enfant.classe}</p></div>
+  <div class="grid min-w-0 gap-3 md:flex md:items-center md:justify-between"><h3>Du 11/01/2027 au 16/01/2027</h3>${semaine}</div>
+  ${tuilesDe([enfant])}<p class="text-xs text-slate-600">Une absence justifiée est comptée à part : elle n’est ni une absence, ni une sanction.</p>
+  <ul class="grid min-w-0 gap-2 lg:grid-cols-6">${enfant.jours.map((v, j) => jourParent(v, j, enfant.sexe)).join("")}</ul></div>`;
 
 /* Enseignant : aucun motif. */
-const eleves = CLASSE.map((e) => [e.nom, e.matricule, { "Daniel MBUYI": "Aujourd’hui et le 13/01/2027", "Espoir MUTOMBO": "Aujourd’hui et le 13/01/2027", "Naomi TSHIBOLA": "Aujourd’hui" }[e.nom]]);
+const eleves = CLASSE.map((e) => [e.nom, e.matricule, { "Daniel MBUYI": "Aujourd’hui · jusqu’au 13/01/2027", "Espoir MUTOMBO": "Aujourd’hui · jusqu’au 13/01/2027", "Naomi TSHIBOLA": "Aujourd’hui" }[e.nom]]);
 const accueil = (titre, note = "École Les Palmiers · Année scolaire 2026-2027") => `<section class="grid gap-4"><div><h1>${titre}</h1><p class="note-titre">${note}</p></div></section>`;
 const message = (titre, texte, quand, lu = false) => `<article class="rounded border border-blue-200 bg-blue-50 p-3 text-sm"><div class="flex items-start justify-between gap-3"><p data-texte-non class="break-words font-semibold text-slate-700">${titre}</p>${lu ? "" : `<span class="shrink-0 rounded-full bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white">Non lu</span>`}</div><p class="mt-2 text-sm leading-6 text-slate-600">${texte}</p><div class="mt-3">${barre([bouton("Voir mes demandes", { vers: "4" })], "grid gap-2")}</div><p data-etiquette class="mt-2 text-xs text-slate-500">${quand}</p></article>`;
 
@@ -3492,18 +3583,26 @@ const ECRANS = {
     demande({ nom: "Josué MUTOMBO", classe: "2e Secondaire A", dates: du("05/01/2027", "06/01/2027", 2), motif: "Autre : voyage", etat: REFUSEE, note: `<div class="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-800"><p>Raison du refus : l’élève a des interrogations ces deux jours.</p></div>`, trace: ["Envoyée le 04/01/2027 à 18:20", "Refusée par Benoît KASONGO, Directeur de discipline, le 05/01/2027 à 06:50"] }),
     demande({ nom: "Espoir MUTOMBO", classe: "7e CTEB A", dates: du("16/12/2026", "16/12/2026", 1), motif: "Raison familiale", etat: ANNULEE, trace: ["Envoyée le 15/12/2026 à 19:10", "Annulée par vous le 15/12/2026 à 21:03"] }),
   ], ""), { large: "normal", outils: ongletsParent(1) }))],
-  5: ["Parent : messages reçus, sans motif", () => avecOnglet("parent", "Message", () => cadre("parent", accueil("Mes enfants"), tiroir("Messagerie", `<div class="grid gap-3">${message("Absence justifiée : demande validée", "La demande d’absence de Merveille du 12/01/2027 au 13/01/2027 est validée.", "12/01/2027 à 07:02")}${message("Absence justifiée : demande refusée", "La demande d’absence de Josué du 05/01/2027 au 06/01/2027 est refusée. La raison est dans « Mes demandes ».", "05/01/2027 à 06:50", true)}${message("Correction : absence justifiée", "Josué était absent le 10/12/2026 : cette absence est maintenant justifiée.", "10/12/2026 à 16:45", true)}</div>`, { large: "normal" }), 1))],
+  5: ["Parent : messages reçus, sans motif", () => avecOnglet("parent", "Message", () => cadre("parent", accueil("Mes enfants"), tiroir("Messagerie", `<div class="grid gap-3">${message("Absence justifiée : demande validée", "La demande d’absence de Merveille du 12/01/2027 au 13/01/2027 est validée.", "12/01/2027 à 07:02")}${message("Absence justifiée : demande refusée", "La demande d’absence de Josué du 05/01/2027 au 06/01/2027 est refusée. La raison est dans « Mes demandes ».", "05/01/2027 à 06:50")}${message("Correction : absence justifiée", "Josué était absent le 10/12/2026 : cette absence est maintenant justifiée.", "10/12/2026 à 16:45")}</div>`, { large: "normal" }), 1))],
   6: ["Directeur de discipline : Menu, 3 demandes en attente", () => avecOnglet("discipline", "Menu", () => cadre("discipline", menu(MENU_DISCIPLINE)))],
-  7: ["Directeur de discipline : demandes à décider", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, `<p class="note-titre">Vos sections : CTEB, Secondaire. La première réponse compte.</p>${cartes([enAttente(A.espoir), enAttente(A.aline), enAttente(A.trésor)])}`, { fermer: "6", outils: ongletsEcole(3, 0), pied: piedEcole }))],
-  8: ["Directeur de discipline : refuser avec une raison", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, cartes([
-    demande({ ...A.trésor, etat: ATTENTE, suite: `<div class="grid gap-2">${champ("Raison du refus (obligatoire)", `<textarea class="input min-w-0 font-normal" rows="3" maxlength="200" aria-label="Raison du refus">Les examens commencent le 18/01/2027. Demandez une absence plus courte.</textarea>`)}<p class="text-xs text-slate-600">Le parent lit cette raison dans « Mes demandes ».</p>${barre([bouton("Retour", { vers: "7" }), rouge("Refuser la demande", "7")])}</div>` }), enAttente(A.espoir), enAttente(A.aline)]), { fermer: "6", outils: ongletsEcole(3, 0), pied: piedEcole }))],
-  9: ["Administrateur : toute l’école, première réponse gardée", () => cadre("admin", menu(MENU_ADMIN), tiroir(T_ECOLE, `<p class="note-titre">Toute l’école. La première réponse compte.</p>${avis("info", "<p>La demande de Naomi TSHIBOLA a déjà été validée par Benoît KASONGO, Directeur de discipline. Votre réponse n’a rien changé.</p>")}${cartes([enAttente(A.merveille, "9", "9"), enAttente(A.espoir, "9", "9"), enAttente(A.aline, "9", "9"), enAttente(A.trésor, "9", "9")])}`, { fermer: "9", outils: ongletsEcole(4, 0, "9"), pied: piedEcole }))],
-  10: ["Validées : annuler une validation faite par erreur", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, cartes(validees), { fermer: "6", outils: ongletsEcole(3, 1), pied: piedEcole }))],
+  7: ["Directeur de discipline : demandes à décider", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, `<p class="note-titre">Vos sections : CTEB, Secondaire. La première réponse compte.</p>${piedEcole}${cartes([enAttente(A.espoir), enAttente(A.aline), enAttente(A.trésor)])}`, { fermer: "6", outils: ongletsEcole(3, 0) }))],
+  8: ["Directeur de discipline : refuser avec une raison", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, piedEcole + cartes([
+    demande({ ...A.trésor, etat: ATTENTE, suite: `<div class="grid gap-2">${champ("Raison du refus (obligatoire)", `<textarea class="input min-w-0 font-normal" rows="3" maxlength="200" aria-label="Raison du refus">Les examens commencent le 18/01/2027. Demandez une absence plus courte.</textarea>`)}<p class="text-xs text-slate-600">Le parent lit cette raison dans « Mes demandes ».</p>${barre([bouton("Retour", { vers: "7" }), rouge("Refuser la demande", "7")])}</div>` }), enAttente(A.espoir), enAttente(A.aline)]), { fermer: "6", outils: ongletsEcole(3, 0) }))],
+  9: ["Administrateur : toute l’école, première réponse gardée", () => cadre("admin", menu(MENU_ADMIN), tiroir(T_ECOLE, `<p class="note-titre">Toute l’école. La première réponse compte.</p>${piedEcole}${avis("info", "<p>La demande de Naomi TSHIBOLA a déjà été validée par Benoît KASONGO, Directeur de discipline. Votre réponse n’a rien changé.</p>")}${cartes([enAttente(A.merveille, "9", "9"), enAttente(A.espoir, "9", "9"), enAttente(A.aline, "9", "9"), enAttente(A.trésor, "9", "9")])}`, { fermer: "9", outils: ongletsEcole(4, 0, "9") }))],
+  10: ["Validées : annuler une validation faite par erreur", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, piedEcole + cartes(validees), { fermer: "6", outils: ongletsEcole(3, 1) }))],
   11: ["Directeur de discipline : absence apportée en personne", () => cadre("discipline", pagePresence(), tiroir("Enregistrer une absence", `<p class="note-titre">Le parent est venu ou a appelé. L’absence est validée tout de suite, et le parent est prévenu.</p><div class="grid min-w-0 gap-3 sm:grid-cols-2">${champ("Classe", liste(["7e CTEB A", "8e CTEB B", "2e Secondaire A"], "Classe"))}${champ("Élève", liste(["Daniel MBUYI", "Espoir MUTOMBO", "Naomi TSHIBOLA"], "Élève"))}</div><div class="grid min-w-0 gap-1"><div class="grid min-w-0 grid-cols-2 gap-2">${date("Du", "11/01/2027")}${date("Au", "13/01/2027")}</div><p data-etiquette class="text-sm font-semibold text-slate-600">3 jours</p></div>${motif("Maladie")}<p class="text-xs text-slate-600">Votre nom et l’heure sont gardés. Le motif n’est jamais écrit dans un message.</p>`, { large: "normal", fermer: "7", pied: barre([bouton("Annuler", { vers: "7" }), bouton("Enregistrer", { vers: "10", genre: "primary" })]) }))],
-  12: ["Directeur des études : consultation", () => cadre("etudes", menu(MENU_ETUDES), tiroir(T_ECOLE, `<p class="note-titre">Vos sections : CTEB, Secondaire. Lecture seule.</p>${cartes([demande({ ...A.espoir, etat: ATTENTE }), demande({ nom: "Naomi TSHIBOLA", classe: "7e CTEB A", dates: du("11/01/2027", "12/01/2027", 2), motif: "Deuil", etat: VALIDEE, trace: ["Validée par Benoît KASONGO, Directeur de discipline, le 11/01/2027 à 07:05"] }), demande({ nom: "Josué MUTOMBO", classe: "2e Secondaire A", dates: du("05/01/2027", "06/01/2027", 2), motif: "Autre : voyage", etat: REFUSEE, note: remarque("Raison du refus : l’élève a des interrogations ces deux jours."), trace: ["Refusée par Benoît KASONGO, Directeur de discipline, le 05/01/2027 à 06:50"] })])}`, { fermer: "12", outils: `<div data-button-bar class="grid grid-cols-3 gap-2">${liste(["Tous les états", "En attente", "Validées", "Refusées"], "État")}${liste(["Toutes les classes", "7e CTEB A"], "Classe")}${liste(["Cette semaine", "Ce mois"], "Période")}</div>` }))],
+  12: ["Directeur des études : consultation", () => cadre("etudes", menu(MENU_ETUDES), tiroir(T_ECOLE, `<p class="note-titre">Vos sections : CTEB, Secondaire. Lecture seule.</p>${cartes([demande({ ...A.espoir, etat: ATTENTE }), demande({ nom: "Naomi TSHIBOLA", classe: "7e CTEB A", dates: du("11/01/2027", "12/01/2027", 2), motif: "Deuil", etat: VALIDEE, trace: ["Validée par Benoît KASONGO, Directeur de discipline, le 11/01/2027 à 07:05"] }), demande({ nom: "Josué MUTOMBO", classe: "2e Secondaire A", dates: du("05/01/2027", "06/01/2027", 2), motif: "Autre : voyage", etat: REFUSEE, note: remarque("Raison du refus : l’élève a des interrogations ces deux jours."), trace: ["Refusée par Benoît KASONGO, Directeur de discipline, le 05/01/2027 à 06:50"] })])}`, { fermer: "12", outils: `<div data-button-bar class="grid grid-cols-3 gap-2">${[["États", "État"], ["Classes", "Classe"], ["Semaine", "Période"]].map(([t, a]) => liste([t], a).replace("min-w-0", "min-w-0 max-md:appearance-none max-md:px-1 max-md:text-center")).join("")}</div>` }))],
   13: ["Enseignant : étiquette sans motif", () => cadre("enseignant", accueil("Accueil"), tiroir("Mes élèves", `<p class="note-titre">Suivi de mes classes</p>${liste(["Biologie — 7e CTEB A"], "Cours")}<p data-etiquette class="text-sm font-semibold">${eleves.length} élèves</p><div class="grid gap-2">${eleves.map(([n, m, quand]) => `<div class="flex min-w-0 items-center gap-3 rounded border border-slate-200 p-3 text-left"><span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 font-semibold">${n[0]}</span><span class="min-w-0 flex-1"><strong class="block break-words">${n}</strong><span class="block text-xs text-slate-500">${m}</span>${quand ? `<span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">${justifiee()}<span class="text-xs text-slate-600">${quand}</span></span>` : ""}</span></div>`).join("")}</div>`, { large: "normal", fermer: "13" }))],
   14: ["Fiche de présence et totaux", () => cadre("discipline", pagePresence(avis("wait", "<p>2 demandes d’absence attendent votre réponse.</p>", bouton("Voir les demandes", { vers: "7" }))))],
-  15: ["PDF du Directeur de discipline, avec le motif", () => `<div class="flex h-screen min-w-0 flex-col bg-slate-200"><div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white p-3"><p class="titre-fenetre min-w-0 font-bold text-ink">Fiche de présence</p><div data-button-bar class="flex min-w-0 gap-2">${bouton("Télécharger", { genre: "primary", icone: "download" })}${bouton("Fermer", { vers: "14" })}</div></div><div data-pdf-zone class="min-h-0 flex-1 overflow-auto p-3 sm:p-6"><div data-pdf-page class="mx-auto bg-white shadow-lg">${pdf}</div></div></div>`],
+  15: ["Aperçu du PDF, sans motif", () => `<div class="flex h-screen min-w-0 flex-col bg-slate-200"><div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white p-3"><p class="titre-fenetre min-w-0 font-bold text-ink">Fiche de présence</p><div class="flex shrink-0 gap-2"><button type="button" aria-label="Télécharger" title="Télécharger" class="primary-button h-10 w-10 justify-center p-0">${ico("download")}</button><button type="button" aria-label="Fermer" title="Fermer" data-vers="14" class="secondary-button h-10 w-10 justify-center p-0">${ico("x")}</button></div></div><div data-pdf-zone class="min-h-0 flex-1 overflow-auto p-3 sm:p-6"><div data-pdf-page class="mx-auto bg-white shadow-lg">${pdf}</div></div></div>`],
+  16: ["Directeur de discipline : demandes refusées", () => cadre("discipline", pagePresence(), tiroir(T_ECOLE, piedEcole + cartes([
+    demande({ nom: "Josué MUTOMBO", classe: "2e Secondaire A", dates: du("05/01/2027", "06/01/2027", 2), motif: "Autre : voyage", etat: REFUSEE, note: remarque("Raison du refus : l’élève a des interrogations ces deux jours."), trace: ["Demandé par Joseph MUTOMBO, parent, le 04/01/2027 à 18:20", "Refusée par Benoît KASONGO, Directeur de discipline, le 05/01/2027 à 06:50"] }),
+    demande({ nom: "Grâce LUKUSA", classe: "8e CTEB B", dates: du("07/01/2027", "07/01/2027", 1), motif: "Raison familiale", etat: REFUSEE, note: remarque("Raison du refus : la demande a été faite pour le mauvais jour."), trace: ["Demandé par Anne LUKUSA, parent, le 06/01/2027 à 20:12", "Refusée par Claire MBALA, Administrateur, le 07/01/2027 à 06:45"] }),
+  ]), { fermer: "6", outils: ongletsEcole(3, 2) }))],
+  17: ["PDF A4 de la classe, avec les totaux", () => a4(pdf)],
+  18: ["Parent : fiche de présence de son enfant", () => cadre("parent", menu(MENU_PARENT), tiroir("Fiche de présence", ficheParent(ESPOIR, 0)))],
+  19: ["Parent : fiche avec un retard et une absence", () => cadre("parent", menu(MENU_PARENT), tiroir("Fiche de présence", ficheParent(JOSUE, 2)))],
+  20: ["PDF A4 du parent : son enfant seulement", () => a4(fichePdf("Espoir MUTOMBO · 7e CTEB A", [ESPOIR]))],
 };
 const ajusterPdf = () => { const zone = document.querySelector("[data-pdf-zone]"), page = document.querySelector("[data-pdf-page]"); if (page) { page.style.width = "1060px"; page.style.zoom = Math.min(1, (zone.clientWidth - (innerWidth < 640 ? 24 : 48)) / 1060); } };
 
