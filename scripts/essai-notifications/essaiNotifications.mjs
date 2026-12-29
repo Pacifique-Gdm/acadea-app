@@ -98,13 +98,13 @@ async function preparer() {
   console.log(`École fictive prête. Comptes et mots de passe : ${accountsPath}`);
 }
 
-const schoolDay = () => { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); };
+function schoolDay() { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); }
 /** Notifications de l'essai déjà créées aujourd'hui, avec leur trace d'envoi : effacées pour pouvoir recommencer. */
 async function forget(m, type) {
   const rows = (await s.db.collection('notifications').where('schoolId', '==', ids(m.tag).school).where('type', '==', type).get()).docs;
   await Promise.all(rows.flatMap((row) => [...dispatchIds(row).map((id) => s.db.doc(`pushDispatches/${id}`).delete()), row.ref.delete()]));
 }
-const dispatchIds = (row) => [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`];
+function dispatchIds(row) { return [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`]; }
 
 async function enseignant() {
   schoolDay();
@@ -152,10 +152,10 @@ async function parent() {
   console.log(`Retard envoyé à ${clock(now)} : l'avis doit arriver dans la minute. Vérifier avec « etat ».`);
 }
 
-const roundPath = (id) => `${TERMINAL_COVERAGE}/presence-round__${id.school}`;
-const iso = (ms) => new Date(ms).toISOString();
+function roundPath(id) { return `${TERMINAL_COVERAGE}/presence-round__${id.school}`; }
+function iso(ms) { return new Date(ms).toISOString(); }
 /** Heures de cours des élèves fictifs ; l'état du terminal et le tour des présences de CETTE école repartent de zéro. */
-const recessId = (id) => `${id.studentPeriod}-recreation`;
+function recessId(id) { return `${id.studentPeriod}-recreation`; }
 async function studentHours(id, startMs, endMs) {
   if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Heure trop proche de minuit pour cet essai.');
   await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs), active: true }, { merge: true });
