@@ -2,7 +2,7 @@
 //   node scripts/essai-notifications/essaiNotifications.mjs preparer     école, comptes enseignant et parent ; mots de passe dans le dossier privé
 //   … enseignant   premier cours dans 45 à 55 minutes : les deux rappels partent par le VRAI programme de 10 minutes
 //   … parent       passage en retard d'un élève, par le vrai chemin du terminal : l'avis part tout de suite
-//   … panne        le terminal fictif « ne répond plus » : alerte au Directeur de discipline après 15 minutes, par le VRAI programme
+//   … panne        le terminal fictif « ne répond plus » : alerte au Directeur de discipline après 40 minutes de cours, par le VRAI programme
 //   … retour       le terminal fictif répond de nouveau : message de retour tout de suite
 //   … verdict      un parent, deux enfants (un présent, une absente) : UN seul message, à l'heure du verdict (3 minutes après)
 //   … etat         téléphones inscrits, notifications créées, envois acceptés (lecture seule)
@@ -170,7 +170,7 @@ async function panne() {
   await studentHours(id, minute(now) - 60 * 60_000, minute(now) + 120 * 60_000);
   const { send } = await terminal(m, id, scope);
   assert.equal((await send([], { 'x-acadea-terminal-state': 'unreachable' })).statusRecorded, true);
-  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 15 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
+  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 40 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
 }
 
 async function retour() {

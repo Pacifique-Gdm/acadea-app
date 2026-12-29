@@ -52,7 +52,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
 /** Une école : round(heure) lance un tour ; le terminal a tout envoyé jusque-là, sauf autre état donné. */
 function school(extra: Record<string, Row> = {}) {
   const { rows, db } = fakeDb(seed(extra));
-  const terminal = (time: string, state = "ok", until = time, day = DAY) => rows.set("biometricTerminalCoverage/t", { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: new Date(at(until, day)).toISOString() }], unreachable: [], state, stateAt: new Date(at(time, day)).toISOString(), ...(state === "unreachable" ? { downSince: new Date(at(time, day) - 20 * 60_000).toISOString() } : {}) });
+  const terminal = (time: string, state = "ok", until = time, day = DAY) => rows.set("biometricTerminalCoverage/t", { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: new Date(at(until, day)).toISOString() }], unreachable: [], state, stateAt: new Date(at(time, day)).toISOString(), ...(state === "unreachable" ? { downSince: new Date(at(time, day) - 50 * 60_000).toISOString() } : {}) });
   const notes = (event: string) => [...rows.entries()].filter(([key, row]) => key.startsWith("notifications/") && row.event === event).map(([, row]) => row);
   const texts = (event: string) => Object.fromEntries(notes(event).map((row) => [row.recipientUserId, row.body]));
   const round = async (time: string, { state = "ok", until = time, day = DAY, force = null as string | null } = {}) => { terminal(time, state, until, day); return runPresenceRound({ db, schoolId: "a", nowMs: at(time, day), force } as never); };
@@ -64,12 +64,13 @@ const MIREILLE = "Mireille est présente aujourd'hui (arrivée à 7 h 22).", JON
 const NO_HOURS = Object.fromEntries(["m", "s", "r"].map((id) => [`schedulePeriods/${id}`, { ...year, active: false }]));
 
 describe("Terminal en panne pendant les heures de cours (2)", () => {
-  it("2.1 à 2.5 — chacun est prévenu aussitôt, une seule fois, avec l'heure calculée ; personne d'autre", async () => {
+  // 29/12/2026 (Pacifique) : 40 minutes de cours au moins, une seule alerte par panne, texte prudent, le même pour tous.
+  it("chacun est prévenu une seule fois, avec le début de la panne ; personne d'autre", async () => {
     const { down, texts, notes } = school();
-    await down("08:00"); await down("08:10");
-    const other = "Le terminal ne fonctionne pas. Que le Directeur de discipline fasse la présence manuelle juste après la récréation (vers 10 h 00).";
-    const own = "Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation (vers 10 h 00).";
-    expect(texts("terminal_down")).toEqual({ dd: own, dp: own, sec: other, admin: other, de: other });
+    await down("08:10"); await down("08:20");
+    const body = "Aucun passage reçu du terminal depuis 7 h 20 : à vérifier (coupure de courant ou de connexion possible).";
+    expect(texts("terminal_down")).toEqual({ dd: body, dp: body, sec: body, admin: body, de: body });
+    expect(notes("terminal_down").every((row) => row.title === "Terminal à vérifier")).toBe(true);
     expect(notes("terminal_down")).toHaveLength(5);
   });
   it("2 — avant les cours, terminal qui répond, ou simple silence : personne n'est dérangé", async () => {
@@ -77,14 +78,16 @@ describe("Terminal en panne pendant les heures de cours (2)", () => {
     await down("07:00"); await round("08:00"); await round("08:10", { until: "07:00" });
     expect(texts("terminal_down")).toEqual({});
   });
-  it("2.5 — panne après la récréation : faire la présence maintenant", async () => {
-    const { down, texts } = school();
-    await down("11:00");
-    expect(texts("terminal_down").dp).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle maintenant.");
+  it("panne commencée avant les cours : les 40 minutes partent du début des cours", async () => {
+    const { rows, db, texts } = school(), tour = (time: string) => runPresenceRound({ db, schoolId: "a", nowMs: at(time) } as never);
+    rows.set("biometricTerminalCoverage/t", { terminalId: "t", schoolId: "a", covered: [], unreachable: [], state: "unreachable", stateAt: new Date(at("05:30")).toISOString(), downSince: new Date(at("05:30")).toISOString() });
+    for (const time of ["06:10", "07:30", "08:09"]) await tour(time);
+    expect(texts("terminal_down")).toEqual({});
+    await tour("08:10"); expect(texts("terminal_down").dd).toContain("depuis 5 h 30 :");
   });
 });
 
-describe("Panne d'au moins 15 minutes, puis retour (2.6 à 2.9)", () => {
+describe("Panne d'au moins 40 minutes, puis retour (2.6 à 2.9)", () => {
   /** Vraies fiches d'état : says(heure, état, coupures) = un envoi de Sync ; tour(heure) = le programme de 10 minutes. */
   const live = (extra: Record<string, Row> = {}) => {
     const one = school(extra), span = (from: string, to: string) => ({ from: at(from), to: at(to) });
@@ -102,38 +105,44 @@ describe("Panne d'au moins 15 minutes, puis retour (2.6 à 2.9)", () => {
     await tour("09:10"); await tour("09:20"); await tour("09:30");
     expect([texts("terminal_down"), texts("terminal_back")]).toEqual([{}, {}]);
   });
-  it("2.6 — panne de 20 minutes : alerte à partir de 15 minutes, une seule fois, même si Sync répète l'état", async () => {
+  it("coupure de 39 minutes : aucun message, ni alerte ni retour", async () => {
+    const { says, tour, span, texts } = live();
+    await says("09:02", "unreachable"); await tour("09:20"); await tour("09:41"); await says("09:41", "ok", [span("08:57", "09:41")]); await tour("09:50"); await tour("10:10");
+    expect([texts("terminal_down"), texts("terminal_back")]).toEqual([{}, {}]);
+  });
+  it("2.6 — alerte à partir de 40 minutes, une seule fois, même si Sync répète l'état", async () => {
     const { says, tour, texts, notes } = live();
-    await says("09:02", "unreachable"); await tour("09:10"); await tour("09:16");
+    await says("09:02", "unreachable"); await tour("09:10"); await tour("09:17"); await says("09:22", "unreachable"); await tour("09:41");
     expect(texts("terminal_down")).toEqual({});
-    await tour("09:20"); await says("09:32", "unreachable"); await tour("09:40"); await tour("12:10");
+    await says("09:42", "unreachable"); await tour("09:50"); await tour("12:10");
     expect(names(texts("terminal_down"))).toEqual(WARNED);
     expect(notes("terminal_down")).toHaveLength(5);
   });
-  it("2.6 — les 15 minutes partent du premier « unreachable » reçu, pas du début de la coupure", async () => {
+  it("2.6 — les 40 minutes partent du premier « unreachable » reçu, pas du début de la coupure", async () => {
     const { says, tour, span, texts } = live();
     await says("09:02", "unreachable", [span("08:50", "09:02")]); await tour("09:10");
     expect(texts("terminal_down")).toEqual({});
-    await tour("09:17"); expect(names(texts("terminal_down"))).toEqual(WARNED);
+    await tour("09:41"); expect(texts("terminal_down")).toEqual({});
+    await tour("09:42"); expect(names(texts("terminal_down"))).toEqual(WARNED);
   });
   it("2.8 — retour : une seule fois, aux mêmes personnes, à l'heure de la première lecture réussie ; nouvelle panne, nouvelle alerte", async () => {
     const { says, tour, span, texts, notes } = live();
-    await says("09:42", "unreachable"); await tour("10:00"); await says("10:14", "ok", [span("09:37", "10:12")]); await tour("10:20");
+    await says("09:22", "unreachable"); await tour("10:02"); await says("10:14", "ok", [span("09:17", "10:12")]); await tour("10:20");
     expect(texts("terminal_back")).toEqual(Object.fromEntries(WARNED.map((id) => [id, "Le terminal fonctionne de nouveau depuis 10 h 12."])));
     expect(notes("terminal_back")).toHaveLength(5);
-    await says("10:32", "unreachable"); await tour("10:50");
-    expect(notes("terminal_down")).toHaveLength(10);
+    await says("10:32", "unreachable"); await tour("11:11"); expect(notes("terminal_down")).toHaveLength(5);
+    await tour("11:12"); expect(notes("terminal_down")).toHaveLength(10);
   });
   it("2.8 — PC en veille, ou coupure non jointe : jamais une heure fausse", async () => {
     for (const cut of [[["09:37", "10:00"]], []] as [string, string][][]) {
       const { says, tour, span, texts } = live();
-      await says("09:42", "unreachable"); await tour("10:00"); await says("10:30", "ok", cut.map(([from, to]) => span(from, to)));
+      await says("09:22", "unreachable"); await tour("10:02"); await says("10:30", "ok", cut.map(([from, to]) => span(from, to)));
       expect(texts("terminal_back").dd).toBe("Le terminal fonctionne de nouveau.");
     }
   });
   it("2.9 — panne avant la fin des cours, retour le soir ou le lendemain : aucun message de retour", async () => {
     const evening = live();
-    await evening.says("16:20", "unreachable"); await evening.tour("16:40"); await evening.says("18:00", "ok", [evening.span("16:15", "18:00")]); await evening.tour("08:00", "2026-12-16");
+    await evening.says("16:10", "unreachable"); await evening.tour("16:50"); await evening.says("18:00", "ok", [evening.span("16:15", "18:00")]); await evening.tour("08:00", "2026-12-16");
     expect(names(evening.texts("terminal_down"))).toEqual(["admin", "dd", "de", "ds", "sec"]);
     expect(evening.texts("terminal_back")).toEqual({});
     const late = live();
@@ -149,9 +158,9 @@ describe("Panne d'au moins 15 minutes, puis retour (2.6 à 2.9)", () => {
   });
   it("deux terminaux : une alerte au premier en panne, un retour quand TOUS fonctionnent", async () => {
     const { says, tour, span, texts, notes } = live({ "biometricTerminals/t2": { schoolId: "a", status: "connected", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k2": { schoolId: "a", terminalId: "t2", status: "active" } });
-    await says("09:00", "unreachable"); await says("09:10", "unreachable", [], "t2"); await tour("09:20"); await tour("09:30");
+    await says("09:00", "unreachable"); await says("09:10", "unreachable", [], "t2"); await tour("09:30"); expect(notes("terminal_down")).toHaveLength(0); await tour("09:40"); await tour("09:41");
     expect(notes("terminal_down")).toHaveLength(5);
-    await says("09:40", "ok", [span("08:55", "09:40")]); expect(texts("terminal_back")).toEqual({});
+    await says("09:42", "ok", [span("08:55", "09:42")]); expect(texts("terminal_back")).toEqual({});
     await says("09:52", "ok", [span("09:05", "09:51")], "t2");
     expect(texts("terminal_back").dd).toBe("Le terminal fonctionne de nouveau depuis 9 h 51.");
   });
@@ -343,7 +352,7 @@ describe("Réponses définitives de Pacifique (V1 à V8)", () => {
     await says("08:20"); await tour("09:00"); expect(texts("terminal_down")).toEqual({});
     await tour("09:10"); await tour("09:20");
     expect(Object.keys(texts("terminal_down")).sort()).toEqual(WARNED); expect(notes("terminal_down")).toHaveLength(5);
-    expect(texts("terminal_down").dd).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation (vers 10 h 00).");
+    expect(texts("terminal_down").dd).toBe("Aucun passage reçu du terminal depuis 8 h 20 : à vérifier (coupure de courant ou de connexion possible).");
     await tour("11:50"); expect(verdicts()).toEqual({ "compte-par-mireille": MIREILLE }); expect(texts("roll_call_reminder").dd).toContain("Jonathan");
     await says("12:12"); await tour("12:20");
     expect(texts("terminal_back").dd).toBe("Le terminal fonctionne de nouveau depuis 12 h 12."); expect(notes("terminal_back")).toHaveLength(5);
@@ -354,6 +363,7 @@ describe("Réponses définitives de Pacifique (V1 à V8)", () => {
     const night = live(quiet); await night.says("17:30", "ok", "2026-12-14");
     await night.tour("07:40"); await night.tour("08:10"); expect(night.texts("terminal_down")).toEqual({});
     await night.tour("08:20"); expect(Object.keys(night.texts("terminal_down")).sort()).toEqual(WARNED);
+    expect(night.texts("terminal_down").dd).toContain("depuis le 14/12/2026 à 17 h 30 :");
     const old = live(); for (const time of ["08:00", "09:00", "11:00", "12:20"]) await old.tour(time); expect(old.texts("terminal_down")).toEqual({});
   });
   it("V4 — des passages arrivent encore : ce n'est pas un silence", async () => {
@@ -379,12 +389,13 @@ describe("Réponses définitives de Pacifique (V1 à V8)", () => {
     expect((await after(10, "11:50")).verdicts()["compte-par-jonathan"]).toBe(JONATHAN);
     for (const [minutes, until] of [[10, "11:30"], [20, "11:50"]] as [number, string][]) { const one = await after(minutes, until); expect(one.verdicts()["compte-par-jonathan"]).toBeUndefined(); expect(one.texts("roll_call_reminder").dd).toContain("Jonathan"); }
   });
-  it("V8 — panne de plusieurs jours : une alerte par jour de cours, rien le dimanche", async () => {
+  // 29/12/2026 (Pacifique) : « UNE SEULE alerte par panne », à la place d'une par jour de cours.
+  it("V8 — panne de plusieurs jours : une seule alerte pour toute la panne", async () => {
     const { down, notes } = school(); await down("08:00"); await down("10:00");
     const silent = live(); await silent.says("07:35");
     for (const day of ["2026-12-15", "2026-12-16", "2026-12-20", "2026-12-21"]) for (const time of ["08:00", "09:00", "10:00"]) await silent.tour(time, day);
     expect(notes("terminal_down")).toHaveLength(5);
-    expect(silent.notes("terminal_down").filter((row) => row.recipientUserId === "dd").map((row) => row.attendanceDate)).toEqual(["2026-12-15", "2026-12-16", "2026-12-21"]);
+    expect(silent.notes("terminal_down").filter((row) => row.recipientUserId === "dd").map((row) => row.attendanceDate)).toEqual(["2026-12-15"]);
     expect(silent.texts("terminal_back")).toEqual({});
   });
 });
