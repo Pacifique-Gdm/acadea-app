@@ -171,16 +171,36 @@ const NOTICES = {
   cancelled: { title: "Réunion annulée", body: (when) => `La réunion prévue est annulée : ${when}.` },
   removed: { title: "Réunion annulée pour vous", body: (when) => `Cette réunion ne vous concerne plus : ${when}.` },
 };
+/** Jamais de message la nuit, comme les présences : gardé dans la réunion, il part au premier passage du matin. */
+const DAY_START = "05:00", DAY_END = "22:00";
+export const quietHours = (nowMs, timeZone) => { const { time } = schoolNow(nowMs, timeZone); return time < DAY_START || time >= DAY_END; };
+/** Un seul message par enseignant au matin : le dernier ; ajoutée puis changée = « Nouvelle réunion », ajoutée puis annulée = rien. */
+function merged(waiting, fresh) {
+  const byUser = new Map(waiting.map((notice) => [notice.recipientUserId, notice]));
+  for (const { kind, build, prior } of fresh) {
+    const notice = { ...build(kind), ...(kind === "updated" ? { known: prior } : {}) }, held = byUser.get(notice.recipientUserId), unseen = held?.title === NOTICES.created.title;
+    if (unseen && ["cancelled", "removed"].includes(kind)) byUser.delete(notice.recipientUserId);
+    else if (unseen) byUser.set(notice.recipientUserId, build("created"));
+    else if (kind === "created" && held) byUser.set(notice.recipientUserId, build("updated"));
+    // Déplacée puis annulée la même nuit : l'enseignant lit l'heure qu'il connaît.
+    else if (held?.known) byUser.set(notice.recipientUserId, kind === "updated" ? { ...notice, known: held.known } : { ...notice, body: NOTICES[kind].body(whenText(held.known)) });
+    else byUser.set(notice.recipientUserId, notice);
+  }
+  return [...byUser.values()];
+}
 /** Notification d'un enseignant (cloche et téléphone). Jamais livrée après la réunion. */
 export function meetingNotice({ id, userId, meeting, title, body, sendBefore, nowIso }) {
   return { id, schoolId: meeting.schoolId, schoolYearId: meeting.schoolYearId, recipientUserId: userId, type: "staff_meeting", destination: "/dashboard", title, body, sendBefore: new Date(sendBefore).toISOString(), createdAt: nowIso, read: false };
 }
-function notify(transaction, actor, meeting, kind, userIds, nowIso) {
-  const { title, body } = NOTICES[kind], sendBefore = schoolInstant(meeting.date, meeting.endTime, actor.timeZone);
-  for (const userId of userIds) {
-    const id = `staff_meeting_${meeting.id}_${meeting.version}_${userId}`;
-    transaction.set(actor.db.doc(`notifications/${id}`), meetingNotice({ id, userId, meeting, title, body: body(whenText(meeting)), sendBefore, nowIso }));
-  }
+/** « known » (l'heure connue avant) sert la nuit seulement ; jamais dans la notification. */
+export const withoutKnown = ({ known: _known, ...notice }) => notice;
+const notices = (actor, meeting, kind, userIds, nowIso, prior = meeting) => userIds.map((userId) => ({ kind, prior: { date: prior.date, startTime: prior.startTime, endTime: prior.endTime }, build: (as) => meetingNotice({
+  id: `staff_meeting_${meeting.id}_${meeting.version}_${userId}`, userId, meeting, title: NOTICES[as].title, body: NOTICES[as].body(whenText(meeting)), sendBefore: schoolInstant(meeting.date, meeting.endTime, actor.timeZone), nowIso }) }));
+/** Enregistre la réunion avec ses messages : envoyés le jour, gardés la nuit. */
+function store(transaction, actor, ref, meeting, fresh, nowMs) {
+  const all = merged(meeting.waiting ?? [], fresh), night = quietHours(nowMs, actor.timeZone);
+  transaction.set(ref, { ...meeting, waiting: night ? all : [], hasWaiting: night && all.length > 0 });
+  if (!night) for (const notice of all) transaction.set(actor.db.doc(`notifications/${notice.id}`), withoutKnown(notice));
 }
 /** Historique de l'école : la date et l'heure seulement. Qui a fait quoi reste dans la réunion, visible par la Direction. */
 function audit(transaction, actor, meeting, event, text, nowIso) {
@@ -216,8 +236,7 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
     if (id) checkPrior(actor, prior, body, now);
     if (!prior) {
       const meeting = { id: cardId, schoolId: actor.schoolId, schoolYearId: actor.yearId, ...value, status: "planned", version: 1, scheduledAt: nowIso, createdBy: by, createdAt: nowIso };
-      transaction.create(ref, meeting);
-      notify(transaction, actor, meeting, "created", meeting.teacherUserIds, nowIso);
+      store(transaction, actor, ref, meeting, notices(actor, meeting, "created", meeting.teacherUserIds, nowIso), nowMs);
       audit(transaction, actor, meeting, "created", `Réunion ajoutée : ${whenText(meeting)}`, nowIso);
       return { id: cardId, saved: true };
     }
@@ -225,12 +244,13 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
     const seen = moved || prior.title !== value.title || (prior.place ?? "") !== value.place;
     if (!seen && !people && prior.audience === value.audience) return { id: cardId, saved: true };
     const meeting = { ...prior, ...value, version: prior.version + 1, updatedBy: by, updatedAt: nowIso, ...(moved ? { previous: { date: prior.date, startTime: prior.startTime, endTime: prior.endTime }, scheduledAt: nowIso } : {}) };
-    transaction.set(ref, meeting);
     const kept = value.teacherUserIds.filter((userId) => prior.teacherUserIds.includes(userId));
-    if (seen) notify(transaction, actor, meeting, "updated", kept, nowIso);
-    notify(transaction, actor, meeting, "created", value.teacherUserIds.filter((userId) => !kept.includes(userId)), nowIso);
-    // Un enseignant retiré connaît l'ancienne date, pas la nouvelle.
-    notify(transaction, actor, { ...prior, version: meeting.version }, "removed", prior.teacherUserIds.filter((userId) => !kept.includes(userId)), nowIso);
+    store(transaction, actor, ref, meeting, [
+      ...(seen ? notices(actor, meeting, "updated", kept, nowIso, prior) : []),
+      ...notices(actor, meeting, "created", value.teacherUserIds.filter((userId) => !kept.includes(userId)), nowIso),
+      // Un enseignant retiré connaît l'ancienne date, pas la nouvelle.
+      ...notices(actor, { ...prior, version: meeting.version }, "removed", prior.teacherUserIds.filter((userId) => !kept.includes(userId)), nowIso),
+    ], nowMs);
     audit(transaction, actor, meeting, "updated", `Réunion modifiée : ${whenText(meeting)}${moved ? ` (avant : ${whenText(prior)})` : ""}`, nowIso);
     return { id: cardId, saved: true };
   });
@@ -246,8 +266,7 @@ export async function cancelStaffMeeting({ db, caller, body, nowMs = Date.now() 
     const snapshot = await transaction.get(ref), prior = snapshot.exists ? snapshot.data() : null;
     checkPrior(actor, prior, body, now);
     const meeting = { ...prior, status: "cancelled", version: prior.version + 1, cancelledBy: authorOf(actor), cancelledAt: nowIso };
-    transaction.set(ref, meeting);
-    notify(transaction, actor, meeting, "cancelled", meeting.teacherUserIds, nowIso);
+    store(transaction, actor, ref, meeting, notices(actor, meeting, "cancelled", meeting.teacherUserIds, nowIso), nowMs);
     audit(transaction, actor, meeting, "cancelled", `Réunion annulée : ${whenText(meeting)}`, nowIso);
     return { id, saved: true };
   });

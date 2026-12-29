@@ -4,7 +4,7 @@ import { resolveSchoolTimeZone } from "./biometricSync.js";
 import { addDays, leaveOn } from "./leaveRules.js";
 import { whenText } from "./meetingRules.js";
 import { readLeaves } from "./schoolLeave.js";
-import { STAFF_MEETINGS, activeAccount, meetingNotice, schoolInstant, schoolNow } from "./staffMeetings.js";
+import { STAFF_MEETINGS, activeAccount, meetingNotice, quietHours, schoolInstant, schoolNow, withoutKnown } from "./staffMeetings.js";
 
 const KINDS = [
   // Rattrapage jusqu'à 22 h : jamais une alerte dans la nuit.
@@ -41,8 +41,28 @@ async function remind({ db, meeting, school, leaves, nowMs }) {
   return sent.reduce((total, count) => total + count, 0);
 }
 
-/** Toutes les écoles. Une seule lecture quand aucune réunion n'est proche ; une réunion en erreur n'empêche pas les autres. */
+/** Messages gardés la nuit : envoyés au premier passage après 5 h. Réunion déjà finie ou compte fermé : rien. */
+async function sendWaiting({ db, meetingId, nowMs }) {
+  return db.runTransaction(async (transaction) => {
+    const ref = db.doc(`${STAFF_MEETINGS}/${meetingId}`), snapshot = await transaction.get(ref), meeting = snapshot.exists ? snapshot.data() : null;
+    if (!meeting?.hasWaiting) return 0;
+    const schoolSnapshot = await transaction.get(db.doc(`schools/${meeting.schoolId}`)), school = schoolSnapshot.exists ? schoolSnapshot.data() : null;
+    if (school?.status === "active" && quietHours(nowMs, resolveSchoolTimeZone(school.timeZone))) return 0;
+    const accounts = await Promise.all(meeting.waiting.map((notice) => transaction.get(db.doc(`users/${notice.recipientUserId}`))));
+    const ready = school?.status !== "active" || school.activeSchoolYearId !== meeting.schoolYearId ? [] : meeting.waiting.filter((notice, index) => {
+      const user = accounts[index].exists ? accounts[index].data() : null;
+      return activeAccount(user) && user.schoolId === meeting.schoolId && Date.parse(notice.sendBefore) > nowMs;
+    });
+    for (const notice of ready) transaction.set(db.doc(`notifications/${notice.id}`), { ...withoutKnown(notice), createdAt: new Date(nowMs).toISOString() });
+    transaction.update(ref, { waiting: [], hasWaiting: false });
+    return ready.length;
+  });
+}
+
+/** Toutes les écoles. Deux lectures quand aucune réunion n'est proche ; une réunion en erreur n'empêche pas les autres. */
 export async function runMeetingReminders({ db, nowMs = Date.now() }) {
+  const held = await db.collection(STAFF_MEETINGS).where("hasWaiting", "==", true).get();
+  const released = await Promise.allSettled(held.docs.map((doc) => sendWaiting({ db, meetingId: doc.id, nowMs })));
   const day = new Date(nowMs).toISOString().slice(0, 10);
   // Aujourd'hui et demain, quel que soit le fuseau de l'école.
   const found = await db.collection(STAFF_MEETINGS).where("date", "in", [day, addDays(day, 1), addDays(day, 2)]).get();
@@ -54,6 +74,7 @@ export async function runMeetingReminders({ db, nowMs = Date.now() }) {
   const due = meetings.filter((item) => { const school = context.get(item.schoolId); return school?.activeSchoolYearId === item.schoolYearId && reminderDue(item, nowMs, resolveSchoolTimeZone(school.timeZone)); });
   const leaves = new Map();
   const leavesOf = (schoolId) => { if (!leaves.has(schoolId)) leaves.set(schoolId, readLeaves(db, schoolId)); return leaves.get(schoolId); };
-  const results = await Promise.allSettled(due.map(async (meeting) => remind({ db, meeting, school: context.get(meeting.schoolId), leaves: await leavesOf(meeting.schoolId), nowMs })));
+  const reminded = await Promise.allSettled(due.map(async (meeting) => remind({ db, meeting, school: context.get(meeting.schoolId), leaves: await leavesOf(meeting.schoolId), nowMs })));
+  const results = [...released, ...reminded];
   return { meetings: due.length, sent: results.reduce((total, item) => total + (item.status === "fulfilled" ? item.value : 0), 0), failed: results.filter((item) => item.status === "rejected").length };
 }

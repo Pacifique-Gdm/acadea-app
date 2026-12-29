@@ -247,6 +247,65 @@ describe("rappels : la veille à 18 h et le matin à 6 h 30", () => {
   });
 });
 
+describe("jamais de message la nuit, jamais à une autre école ni à une autre section", () => {
+  const night = at("23:00"), dawn = at("05:00", "2026-12-15");
+  const titles = (rows: Map<string, Row>) => notes(rows).map((note) => [note.recipientUserId, note.title]);
+  const pass = (db: unknown, nowMs: number) => runMeetingReminders({ db, nowMs } as never);
+  it("ajoutée à 23 h : le message part au premier passage du matin, une seule fois", async () => {
+    const { db, rows } = fakeDb(seed());
+    const { id } = await call(saveStaffMeeting, db, dir, council, night);
+    for (const nowMs of [at("23:50"), at("04:50", "2026-12-15")]) await pass(db, nowMs);
+    expect(notes(rows)).toEqual([]);
+    for (const nowMs of [dawn, dawn + 600_000]) await pass(db, nowMs);
+    expect(titles(rows)).toEqual([["daniel", "Nouvelle réunion"], ["ruth", "Nouvelle réunion"]]);
+    expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ version: 1, waiting: [], hasWaiting: false });
+    for (const secret of ["Conseil", "Salle", "Fictif", "known"]) expect(JSON.stringify(notes(rows))).not.toContain(secret);
+  });
+  it("ajoutée puis changée la nuit : un seul message, la dernière heure ; ajoutée puis annulée : aucun", async () => {
+    const { db, rows } = fakeDb(seed());
+    const { id } = await call(saveStaffMeeting, db, dir, council, night);
+    await call(saveStaffMeeting, db, prefet, { ...council, startTime: "15:00", endTime: "16:00", teacherUserIds: ["daniel"], id, version: 1 }, night);
+    await pass(db, dawn);
+    expect(titles(rows)).toEqual([["daniel", "Nouvelle réunion"]]);
+    expect(String(notes(rows)[0]!.body)).toContain("15\u00a0h\u00a000");
+    const other = fakeDb(seed()), added = await call(saveStaffMeeting, other.db, dir, council, night);
+    await call(cancelStaffMeeting, other.db, dir, { id: added.id, version: 1 }, night);
+    await pass(other.db, dawn);
+    expect(notes(other.rows)).toEqual([]);
+  });
+  it("connue, puis déplacée et annulée la nuit : une seule annulation, avec l'heure que l'enseignant connaît", async () => {
+    const { db, rows } = fakeDb(seed());
+    const { id } = await call(saveStaffMeeting, db, dir, council);
+    await call(saveStaffMeeting, db, dir, { ...council, startTime: "15:00", endTime: "16:00", id, version: 1 }, night);
+    await call(cancelStaffMeeting, db, dir, { id, version: 2 }, night);
+    await pass(db, dawn);
+    expect(titles(rows).slice(2)).toEqual([["daniel", "Réunion annulée"], ["ruth", "Réunion annulée"]]);
+    expect(String(notes(rows)[2]!.body)).toContain("13\u00a0h\u00a000");
+  });
+  it("changée le matin avant le passage : le message part tout de suite, sans doublon ensuite", async () => {
+    const { db, rows } = fakeDb(seed());
+    const { id } = await call(saveStaffMeeting, db, dir, council, night);
+    await call(saveStaffMeeting, db, dir, { ...council, title: "Autre", id, version: 1 }, dawn + 60_000);
+    await pass(db, dawn + 300_000);
+    expect(titles(rows)).toEqual([["daniel", "Nouvelle réunion"], ["ruth", "Nouvelle réunion"]]);
+  });
+  it("compte fermé ou passé dans une autre école avant l'envoi : rien, ni message gardé ni rappel", async () => {
+    const { db, rows } = fakeDb(seed());
+    await call(saveStaffMeeting, db, dir, council, night);
+    rows.set("users/daniel", { ...rows.get("users/daniel"), schoolId: "b" }); rows.set("users/ruth", { ...rows.get("users/ruth"), status: "inactive" });
+    for (const nowMs of [dawn, at("18:00", "2026-12-16"), at("06:30", "2026-12-17")]) await pass(db, nowMs);
+    expect(notes(rows)).toEqual([]);
+  });
+  it("« Tous » du Directeur primaire : messages et rappels aux seuls enseignants du primaire de cette école", async () => {
+    const { db, rows } = fakeDb({ ...seed(), "users/ailleurs": { role: "teacher", schoolId: "b", name: "Ailleurs", sectionIds: ["Primaire"] }, "teachers/t-ailleurs": { schoolId: "b", schoolYearId: "yb", userId: "ailleurs" } });
+    await call(saveStaffMeeting, db, primaire, { ...council, audience: "all", teacherUserIds: undefined, confirmed: true });
+    for (const nowMs of [at("18:00", "2026-12-16"), at("06:30", "2026-12-17")]) await pass(db, nowMs);
+    expect([...new Set(notes(rows).map((note) => note.recipientUserId))].sort()).toEqual(["daniel", "deux", "ruth"]);
+    expect(notes(rows)).toHaveLength(9);
+    expect(notes(rows).every((note) => note.schoolId === "a" && !JSON.stringify(note).includes("Conseil"))).toBe(true);
+  });
+});
+
 it("les réunions partent avec l'école quand elle est supprimée", () => {
   expect(SCHOOL_OWNED_COLLECTIONS).toContain("staffMeetings");
 });
