@@ -39,6 +39,9 @@ function errorMessage(error: unknown, fallback: string) {
 
 const reconnectButton = <button type="button" className="secondary-button shrink-0" onClick={requestReconnect}>Se reconnecter</button>;
 
+/** « Wi-Fi » n'est jamais coupé en « Wi- / Fi » au bord d'une ligne (téléphone de 320 px) ; le texte ne change pas. */
+const wifiEntier = (text: string) => text.split(/(Wi-Fi)/).map((part, index) => part === "Wi-Fi" ? <span key={index} className="whitespace-nowrap">{part}</span> : part);
+
 /** Des données n'ont pas pu être lues : ce qui manque, la cause, et la consigne « ↻ » (une seule fois par page). */
 function LoadNotice({ error, load, onRetry, fallback = "", className = "", declare = true }: Omit<ErrorNoticeProps, "load"> & { load: string }) {
   const current = errorMessage(error, fallback);
@@ -49,7 +52,7 @@ function LoadNotice({ error, load, onRetry, fallback = "", className = "", decla
   const { attach, role, place } = useLoadFailure(message, retryable ? onRetry : undefined);
   if (!message) return null;
   return <Notice tone="error" ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} data-load-failure className={className} action={kind === "session" ? reconnectButton : undefined}>
-    <p>{espacesInsecables(failedLoadText({ load, cause: message, role, place, retryable }))}</p>
+    <p>{wifiEntier(espacesInsecables(failedLoadText({ load, cause: message, role, place, retryable })))}</p>
   </Notice>;
 }
 

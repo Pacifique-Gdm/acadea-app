@@ -36,7 +36,7 @@ async function open(page: Page, ecran: string, mode: Mode, width: number, height
   await page.clock.setFixedTime(new Date("2026-12-29T09:00:00Z"));
   await page.unrouteAll();
   await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 3 });
     let body = await response.text();
     const fakes = Object.entries(answers(ecran.includes("eleves"))).map(([name, value]) => {
       body = body.replace(new RegExp(`export (async )?function ${name}\\b`), `$1function ${name}Serveur`);
@@ -109,6 +109,7 @@ for (const [width, height] of SIZES) for (const { ecran, reading, failure, good,
     await expect(page.getByText(reading).first()).toBeAttached({ timeout: 60_000 });
     await context.setOffline(true);
     await expect(page.getByText(/Pas d'Internet/)).toBeVisible({ timeout: 60_000 });
+    expect(await page.getByText("Wi-Fi", { exact: true }).evaluate((element) => element.getClientRects().length), "« Wi-Fi » sur une seule ligne").toBe(1);
     await page.getByText(/Pas d'Internet/).scrollIntoViewIfNeeded();
     await shot(page, `${ecran}-${width}-4-vrai-echec-sans-internet`);
     await context.setOffline(false);
