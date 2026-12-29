@@ -104,6 +104,8 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
   useEffect(() => {
     const bar = tabs.current?.querySelector<HTMLElement>("[data-button-bar]"), active = bar?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (bar && active && bar.scrollWidth > bar.clientWidth + 1) bar.scrollLeft += scrollToShow(bar.getBoundingClientRect(), active.getBoundingClientRect(), 2 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    // Chaque étape commence en haut : l'avis rouge ou orange se voit tout de suite.
+    tabs.current?.closest("[data-drawer-panel]")?.querySelector("[data-drawer-body]")?.scrollTo({ top: 0 });
   }, [step]);
 
   async function publish(confirmed = false) {
@@ -183,7 +185,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
     {notes.map((note) => <Notice key={note.id} tone="info"><p>À savoir&nbsp;: {note.text}</p></Notice>)}
     {error && <Notice tone="error" role="alert"><p>{error}</p></Notice>}</>;
 
-  return <AdminDrawer title={source ? `Reprendre l’horaire de la version ${source.version}` : "Modifier l’horaire publié"} shortTitle={source ? `Reprendre la version ${source.version}` : undefined} closeLabel="Fermer la modification de l’horaire" width="full" onClose={onClose} dirty={changed.length > 0} locked={busy} toolbar={toolbar} footer={footer}>
+  return <><AdminDrawer title={source ? `Reprendre l’horaire de la version ${source.version}` : "Modifier l’horaire publié"} shortTitle={source ? `Reprendre la version ${source.version}` : undefined} closeLabel="Fermer la modification de l’horaire" width="full" onClose={onClose} dirty={changed.length > 0} locked={busy} toolbar={toolbar} footer={footer}>
     {stale && <Notice tone="wait" role="status" action={<button type="button" className="secondary-button" onClick={restart}>Recommencer</button>}><p>Une attribution, une disponibilité ou une période a changé pendant votre travail. Recommencez avec les données du jour.</p></Notice>}
     {step === 1 && <><p className="note-titre">Déplacez les cours, puis regardez les conflits. Rien ne change pour l’école avant la publication.</p>{dateCard}
       {planned && <Notice tone="wait"><p>Un changement est déjà prévu le {shortDay(planned.effectiveFrom)}. Si vous publiez, le nouveau le remplace et les personnes déjà prévenues reçoivent un message.</p></Notice>}
@@ -194,8 +196,9 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
         <TimetableLegend free={view === "class"} />
         {cells.length ? <TimetableWeekGrid cells={cells} days={(problem.days ?? []).filter((day) => cells.some((cell) => cell.dayOfWeek === day))} label={`Horaire de ${choices.find((item) => item.id === selected)?.name ?? studyDayLabel("monday")}`} /> : <p className="text-sm text-slate-600">Aucun cours dans cet horaire.</p>}</div>{changeCards}</div></>}
     {step === 2 && conflictStep}{step === 3 && placeStep}{step === 4 && summaryStep}
+  </AdminDrawer>
     {moving && <MoveCourseDrawer key={moving.id} context={context} sessions={sessions} session={moving} onClose={() => setMovingId("")} onPlace={(slot) => { put(moving.id, slot); setMovingId(""); }} />}
     {confirmLeave && <AdminDrawer title="Abandonner les changements&nbsp;?" closeLabel="Fermer" onClose={() => setConfirmLeave(false)} footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setConfirmLeave(false)}>Continuer</button><button type="button" className="primary-button justify-center" onClick={onClose}>Abandonner</button></ButtonBar>}><p className="note-titre">L’horaire publié reste comme il est. Les cours déplacés dans cette fenêtre reviennent à leur place.</p></AdminDrawer>}
     {confirmReplace && planned && <AdminDrawer title="Remplacer le changement prévu&nbsp;?" closeLabel="Fermer" onClose={() => setConfirmReplace(false)} locked={busy} footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setConfirmReplace(false)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void publish(true)}><ButtonLoading busy={busy} label="Publication du changement…" shortLabel="Publication…">Remplacer</ButtonLoading></button></ButtonBar>}><p className="note-titre">Le changement prévu le {shortDay(planned.effectiveFrom)} ne commencera pas. Le nouveau commence le {longDay(from)}. Les personnes déjà prévenues reçoivent un message.</p></AdminDrawer>}
-  </AdminDrawer>;
+  </>;
 }

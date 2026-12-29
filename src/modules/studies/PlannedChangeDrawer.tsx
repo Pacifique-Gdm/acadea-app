@@ -26,7 +26,7 @@ export function PlannedChangeDrawer({ base, planned, scope, baseEntries, entries
     catch (cause) { setError(userFacingError(cause, "Le changement n’a pas pu être annulé. Réessayez.")); setConfirm(false); setBusy(false); }
   }
   const card = "grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3", text = "note-titre";
-  return <AdminDrawer title="Changement prévu" closeLabel="Fermer le changement prévu" onClose={onClose} locked={busy}
+  return <><AdminDrawer title="Changement prévu" closeLabel="Fermer le changement prévu" onClose={onClose} locked={busy}
     footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!canCancel || busy} onClick={() => setConfirm(true)}>Annuler le changement</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={onClose}>Garder</button></ButtonBar>}>
     <div><h3>À partir du {longDay(change.effectiveFrom)}</h3><p className="note-titre">Version {change.version} · {scope} · {countLabel(count, "cours change", "cours changent")}</p>
       {planned[0]?.validatedBy && <ModifiedBy userId={planned[0].validatedBy} schoolId={base.schoolId} at={planned[0].validatedAt} verb="Publié" />}</div>
@@ -34,6 +34,7 @@ export function PlannedChangeDrawer({ base, planned, scope, baseEntries, entries
     <div className={card}><h3>Messages envoyés</h3><p className={text}>{sent ? `${countLabel(sent.teachers, "enseignant")} et ${countLabel(sent.parents, "parent")} ont reçu le message dans Acadéa.` : "Les messages partent dans quelques minutes."}</p></div>
     <div className={card}><h3>Annuler avant le {shortDay(change.effectiveFrom)}</h3><p className={text}>L’horaire actuel (version {base.version}) reste en place. Les personnes déjà prévenues reçoivent un message&nbsp;: «&nbsp;Le changement d’horaire prévu le {shortDay(change.effectiveFrom)} est annulé.&nbsp;»</p></div>
     <div className={card}><h3>Revenir en arrière après le {shortDay(change.effectiveFrom)}</h3><p className={text}>Choisissez la version {base.version} dans la liste des versions, puis «&nbsp;Reprendre cet horaire&nbsp;». Acadéa refait les mêmes contrôles, avec une nouvelle date de départ. Aucune version n’est effacée.</p></div>
+  </AdminDrawer>
     {confirm && <AdminDrawer title="Annuler ce changement&nbsp;?" closeLabel="Fermer" onClose={() => setConfirm(false)} locked={busy} footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setConfirm(false)}>Garder</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void cancel()}><ButtonLoading busy={busy} label="Annulation du changement…" shortLabel="Annulation…">Annuler le changement</ButtonLoading></button></ButtonBar>}><p className={text}>Le nouvel horaire ne commencera pas le {longDay(change.effectiveFrom)}. Les personnes déjà prévenues reçoivent un message.</p></AdminDrawer>}
-  </AdminDrawer>;
+  </>;
 }

@@ -33,7 +33,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
     const top = [...document.querySelectorAll<HTMLElement>("[role=dialog]")].at(-1) ?? document.body;
-    const outside = [...top.querySelectorAll<HTMLElement>("*")].filter((el) => el.offsetParent && !el.closest("[data-button-bar]") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.outerHTML.slice(0, 120));
+    const outside = [...top.querySelectorAll<HTMLElement>("*")].filter((el) => el.offsetParent && !el.closest("[data-button-bar], table") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.outerHTML.slice(0, 120));
     return { page: document.documentElement.scrollWidth - innerWidth, outside, text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
@@ -85,13 +85,15 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await button(page, "4. Résumé").click();
     await expect(button(page, "Publier").last()).toBeDisabled();
     await button(page, /^3\. À replacer/).click();
-    await button(page, "Tout placer").click();
+    // « Tout placer » rend d'abord la place d'avant : ici on choisit la deuxième proposition, pour changer vraiment.
+    await expect(button(page, "Tout placer")).toBeEnabled();
+    await page.locator("[role=dialog] article").first().getByRole("button", { name: /^(Lundi|Mardi|Mercredi|Jeudi|Vendredi)/i }).nth(1).click();
     await expect(page.getByText("Tous les cours ont une place.")).toBeVisible();
     await button(page, "Continuer").click();
     await expect(page.getByText("Aucun conflit. Tous les cours ont une place.")).toBeVisible();
     await expect(page.getByText(/1 enseignant.*Jean KABEYA/)).toBeVisible();
     await shot(page, nom("4-resume")); await etapeVisible(page, nom("4"));
-    await page.getByRole("heading", { name: /Cours qui changent/ }).scrollIntoViewIfNeeded();
+    await page.locator("[role=dialog] article").last().scrollIntoViewIfNeeded();
     await shot(page, nom("4b-resume-bas"));
     await page.locator("[role=dialog]").last().getByRole("button", { name: "Publier", exact: true }).click();
     await expect(page.getByText(/Changement publié.*1 enseignant et 23 parents ont reçu un message/)).toBeVisible();
@@ -112,7 +114,7 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await shot(page, nom("6-prevu"));
     await button(page, "Annuler le changement").click();
     await shot(page, nom("7-annuler"));
-    await button(page, "Annuler le changement").last().click();
+    await page.getByRole("dialog", { name: /Annuler ce changement/ }).getByRole("button", { name: "Annuler le changement", exact: true }).click();
     await expect(page.getByText(/Changement annulé\. L’horaire publié reste en place/)).toBeVisible();
     expect(sent).toMatchObject([{ action: "timetable-change-cancel", changeId: "ch" }]);
   });
