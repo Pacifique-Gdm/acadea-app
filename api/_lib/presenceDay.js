@@ -44,7 +44,7 @@ export function classLines({ classes, sections, date, timeZone, ...rest }) {
   return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rest }) })).filter((line) => line.works).map((line) => {
     const ms = (time) => (time ? instantOf(date, time, timeZone) : null);
     // Panne pendant les heures de cours : heures inconnues, la journée de 8 h à 16 h (comme « terminal muet »).
-    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
+    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), alertMs: ms(line.alertAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
   });
 }
 export const openRanges = (lines) => (lines ?? []).map((line) => ({ from: line.startMs, to: line.endMs }));

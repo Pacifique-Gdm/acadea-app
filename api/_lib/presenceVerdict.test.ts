@@ -29,6 +29,14 @@ describe("Heure de la présence manuelle (3)", () => {
   });
 });
 
+describe("Alerte de panne : jamais avant la récréation + 30 minutes (Pacifique, 29/12/2026)", () => {
+  it("récréation réglée ; sinon début des cours + 3 h 30 ; sans horaire, limite de retard + 3 h 30 ; rien de connu : jamais", () => {
+    expect(line({ periods: [...PERIODS, course("09:45", "10:05", { type: "recess" })] }).alertAt).toBe("10:35");
+    expect([line().alertAt, line({ periods: [] }).alertAt, line({ periods: [], settings: { defaultLateAfter: "07:45" } }).alertAt]).toEqual(["11:30", "11:30", "11:45"]);
+    expect([line({ periods: [], settings: undefined }).alertAt, line({ date: "2026-12-20" }).alertAt]).toEqual([null, null]);
+  });
+});
+
 describe("Heure du verdict (5)", () => {
   it("5.1 — 40 minutes avant la fin du dernier cours de CHAQUE classe", () => {
     expect(line().verdictAt).toBe("11:50");

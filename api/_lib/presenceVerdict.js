@@ -7,6 +7,8 @@ import { blockConcernsClass, periodAppliesToClass } from "./timetableValidationB
 
 /** 5.1 : verdict 40 minutes avant la fin du dernier cours. 5.2 et 3.2 : horaire inconnu, à partir de l'heure d'arrivée. */
 export const VERDICT_BEFORE_END = 40, VERDICT_AFTER_ARRIVAL = 4 * 60 + 20, ROLL_CALL_AFTER_ARRIVAL = 2 * 60 + 30;
+/** 29/12/2026 (Pacifique) : le personnel n'est jamais prévenu d'une panne avant « fin de la récréation + 30 minutes » ; récréation inconnue : début des cours + 3 h 30. */
+const ALERT_AFTER_RECESS = 30, RECESS_AFTER_START = 3 * 60 + 30;
 /** P5 : fin des cours, horaire inconnu : heure d'arrivée + 5 h (40 minutes après le verdict). */
 const END_AFTER_ARRIVAL = 5 * 60;
 
@@ -60,15 +62,16 @@ function firstRecessEnd({ schoolClass, periods, blocks, date }) {
 }
 
 /**
- * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, verdictAt, endAt }. arrival = « Limite de retard » du
+ * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, alertAt, verdictAt, endAt }. arrival = « Limite de retard » du
  * Directeur de discipline. Une heure null = pas réglée. Pause ou jour sans cours : works faux, aucune heure (7.1 à 7.3).
  */
 export function classTimeline({ schoolClass, classes, periods, settings, pauses, blocks, date }) {
   const day = classDay({ schoolClass, periods, settings, pauses, date });
-  if (!day.works) return { ...day, arrival: null, rollCallAt: null, verdictAt: null, endAt: null };
+  if (!day.works) return { ...day, arrival: null, rollCallAt: null, alertAt: null, verdictAt: null, endAt: null };
   const arrival = classLateLimit({ schoolClass, classes, periods, settings, date }).lateAfter;
+  const recess = firstRecessEnd({ schoolClass, periods, blocks, date });
   return { ...day, arrival,
-    rollCallAt: firstRecessEnd({ schoolClass, periods, blocks, date }) ?? shift(arrival, ROLL_CALL_AFTER_ARRIVAL),
+    rollCallAt: recess ?? shift(arrival, ROLL_CALL_AFTER_ARRIVAL), alertAt: shift(recess ?? shift(day.hours?.start ?? arrival, RECESS_AFTER_START), ALERT_AFTER_RECESS),
     verdictAt: day.hours ? shift(day.hours.end, -VERDICT_BEFORE_END) : shift(arrival, VERDICT_AFTER_ARRIVAL), endAt: classEnd(day.hours, arrival) };
 }
 

@@ -53,9 +53,10 @@ const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms 
  * premier terminal en panne et finit quand TOUS fonctionnent : une alerte et un retour, quel que soit le nombre de terminaux.
  */
 function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, recheck, force }) {
-  // 29/12/2026 (Pacifique) : UNE SEULE alerte par panne, même sur plusieurs jours.
-  const now = during(linesByDate.get(today), nowMs);
-  const work = { down: isDown && !outage ? now : [], back: Boolean(outage) && allBack(outage), lists: [], verdictDates: [], unset: [] };
+  // 29/12/2026 (Pacifique) : UNE SEULE alerte par panne et par personne, même sur plusieurs jours, jamais avant l'heure de sa section.
+  // sections : celles déjà prévenues ; une panne annoncée par une version plus ancienne n'en a pas, tout le monde l'a déjà été.
+  const now = during(linesByDate.get(today), nowMs), told = (line) => Boolean(outage) && (!outage.sections || outage.sections.includes(line.section));
+  const work = { down: isDown ? now.filter((line) => line.alertMs !== null && line.alertMs <= nowMs && !told(line)) : [], back: Boolean(outage) && allBack(outage), lists: [], verdictDates: [], unset: [] };
   for (const [date, lines] of linesByDate) {
     const done = days[date] ?? emptyDay();
     if (date === today) {
@@ -143,9 +144,9 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
       if (work.down.length) {
         // 2.1 à 2.7 : ceux dont une classe a cours en ce moment, avec le début de la panne.
         const from = Math.min(...downs), day = schoolToday(from, timeZone), body = terminalDownText({ time: clock(from, timeZone), date: day === today ? null : day });
-        const notices = staff.filter(({ covers }) => work.down.some((line) => covers(line.section))).map(({ userId }) => ({ userId, key: nowIso, title: "Terminal à vérifier", body }));
+        const notices = staff.filter(({ userId, covers }) => !outage?.userIds.includes(userId) && work.down.some((line) => covers(line.section))).map(({ userId }) => ({ userId, key: nowIso, title: "Terminal à vérifier", body }));
         await write("terminal_down", today, notices, new Date(Math.max(...work.down.map((line) => line.endMs))).toISOString());
-        if (notices.length) outage = { date: today, alertedAt: nowIso, silent, userIds: notices.map(({ userId }) => userId) };
+        if (notices.length || outage) outage = { date: today, alertedAt: nowIso, silent, ...outage, userIds: [...(outage?.userIds ?? []), ...notices.map(({ userId }) => userId)], sections: unique([...(outage?.sections ?? []), ...work.down.map((line) => line.section)]) };
       }
       if (work.back) {
         // 2.8 et 2.9 : aux personnes prévenues de la panne, seulement si le terminal est revenu pendant les heures de cours.
