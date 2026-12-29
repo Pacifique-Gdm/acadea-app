@@ -50,7 +50,7 @@ const gone: Meeting = { id: "3", title: "Réunion de section", date: "2027-01-16
 const LINE = "Une réunion annulée reste visible, avec la mention «\u00a0Annulée\u00a0».";
 const TABS = ["Nouvelle réunion", "Réunions"] as const;
 /** Petits onglets, comme « Vacances et congés » : sous le titre, au-dessus du formulaire. */
-const tabs = (active: typeof TABS[number]) => <div className="-my-3 sm:max-w-sm"><ButtonBar role="tablist" aria-label="Réunions" className="flex !gap-0">
+const tabs = (active: typeof TABS[number]) => <div className="-my-3 sm:max-w-sm"><ButtonBar role="tablist" aria-label="Réunions" className="grid grid-cols-2 !gap-0">
   {TABS.map((label) => <button key={label} type="button" role="tab" aria-selected={active === label} className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-4 py-2 text-center text-sm ${active === label ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{label}</button>)}
 </ButtonBar></div>;
 function Mark({ state }: { state?: Meeting["state"] }) {
@@ -64,13 +64,13 @@ function When({ meeting }: { meeting: Meeting }) {
     <span className="block whitespace-nowrap font-semibold" data-meeting-hour>{hoursText(meeting)}</span>{before?.startTime && old(<span className="whitespace-nowrap">{hoursText(before as Slot)}</span>)}
     <span className="block">{meeting.place}</span>{before?.place && old(before.place)}</p>;
 }
-const Traces = ({ lines }: { lines: string[] }) => <div className="min-w-0 break-words border-t border-slate-200 pt-2 text-xs text-slate-600">{lines.map((line) => <p key={line} data-texte-non data-meeting-trace>{line}</p>)}</div>;
+const Traces = ({ lines }: { lines: string[] }) => <div className="min-w-0 break-words border-t border-slate-200 pt-2 text-xs text-slate-600">{lines.map((line) => <p key={line} data-texte-non data-meeting-trace>{line.replace(/ à (\d+) h (\d+)$/, "\u00a0à\u00a0$1\u00a0h\u00a0$2")}</p>)}</div>;
 const ChangeButtons = () => <ButtonBar className="grid gap-2" style={{ gridTemplateColumns: "minmax(max-content, 1fr) minmax(max-content, 1fr)" }}>
   <button type="button" className="secondary-button justify-center px-2">Modifier</button>
   <button type="button" className="secondary-button justify-center px-2">Annuler la réunion</button>
 </ButtonBar>;
 const Confirm = ({ meeting }: { meeting: Meeting }) => <div className="grid gap-2" data-maquette-confirmation>
-  <p className="font-semibold">Annuler la réunion «&nbsp;{meeting.title}&nbsp;»&nbsp;? Les enseignants concernés seront prévenus. Elle restera visible.</p>
+  <p className="font-semibold">Annuler la réunion «&nbsp;{meeting.title}&nbsp;»&nbsp;? Les enseignants seront prévenus. Elle restera visible.</p>
   <ButtonBar className="grid gap-2" style={{ gridTemplateColumns: "minmax(max-content, 1fr) minmax(max-content, 1fr)" }}>
     <button type="button" className="secondary-button justify-center px-2">Non</button>
     <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-2 py-2 text-sm font-semibold text-white">Annuler la réunion</button>
@@ -149,15 +149,15 @@ const menu = <section className="grid min-w-0 gap-3"><div className="min-w-0"><h
 // Accueil de l'enseignant : seulement ses réunions.
 const home = <section className="grid min-w-0 gap-4"><DashboardCard title="Mes réunions" icon={UsersRound}><div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">{[council, plain, gone].map((meeting) => <article key={meeting.id} className="grid min-w-0 content-start gap-1 rounded border border-slate-200 p-3 text-sm text-slate-600">
     <div className="flex min-w-0 items-start justify-between gap-2"><h3 className={`min-w-0 ${meeting.state === "cancelled" ? "line-through" : ""}`}>{meeting.title}</h3><Mark state={meeting.state} /></div>
-    <When meeting={meeting} />{meeting.id === "1" && <p data-maquette-avertissement className="break-words font-semibold text-amber-900">Vous avez cours à cette heure : Mathématiques, 3ème année primaire.</p>}</article>)}</div></DashboardCard>
+    <When meeting={meeting} />{meeting.id === "1" && <p data-maquette-avertissement className="break-words font-semibold text-amber-900">Vous avez cours à cette heure :<span className="block text-left">Mathématiques, 3ème année primaire.</span></p>}</article>)}</div></DashboardCard>
   <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2"><DashboardCard title="Cours aujourd'hui – Mardi" icon={CalendarDays}><p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p></DashboardCard><DashboardCard title="Prochain cours" icon={Clock3}><p className="text-sm text-slate-500">Vos cours de la journée sont terminés.</p></DashboardCard></div></section>;
 
-// Cloche : les vrais textes du serveur (date et heure seulement) ; le signe invisible après le tiret garde « 13 h 00 – 14 h 30 » sur une ligne. Administrateur et Secrétaire : rien de nouveau, seuls les invités sont prévenus.
+// Cloche : textes proposés, plus courts que ceux du serveur (date et heure seulement, sans grand vide à 320) ; le signe invisible après le tiret garde « 13 h 00 – 14 h 30 » sur une ligne. Administrateur et Secrétaire : rien de nouveau, seuls les invités sont prévenus.
 const notice = (id: string, title: string, body: string, createdAt: string, read = false) => ({ id, schoolId: "a", schoolYearId: "y", recipientUserId: "u", type: "staff_meeting", title, body: body.replace(/\u2013/g, "\u2013\u2060"), createdAt, read }) as unknown as AppNotification;
 const notifications = role !== "teacher" ? [] : [
-  notice("n1", "Réunion modifiée", `Votre réunion est modifiée. Elle est maintenant prévue : ${whenText(council)}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.`, "2027-01-05T08:10:00Z"),
-  notice("n2", "Réunion annulée", `La réunion prévue est annulée : ${whenText(gone)}.`, "2027-01-05T06:45:00Z"),
-  notice("n3", "Nouvelle réunion", `Une réunion est prévue pour vous : ${whenText(plain)}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.`, "2027-01-04T10:05:00Z", true)];
+  notice("n1", "Réunion modifiée", `Maintenant prévue le ${whenText(council)}. Détail dans «\u00a0Mes réunions\u00a0».`, "2027-01-05T08:10:00Z"),
+  notice("n2", "Réunion annulée", `La réunion du ${whenText(gone)} est annulée.`, "2027-01-05T06:45:00Z"),
+  notice("n3", "Nouvelle réunion", `Prévue le ${whenText(plain)}. Détail dans «\u00a0Mes réunions\u00a0».`, "2027-01-04T10:05:00Z", true)];
 const bell = <MessagingDrawerShell onClose={noop}><MessageDrawerContent user={user} data={data} yearData={{ ...data, notifications }} school={school} notifications={notifications} roleLabels={FUNCTIONS as Record<AppUser["role"], string>} /></MessagingDrawerShell>;
 
 const DRAWERS: Record<string, ReactNode> = { liste: list(), annulation: list(true), detail, cloche: bell,
