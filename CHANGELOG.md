@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.108.0] — 2026-12-29 — Fonctionnalité
+- Réunions : la Direction des études réunit les enseignants à une date et une heure ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
+
 ## [1.107.1] — 2026-12-29 — Correction
 - Panne du terminal : le personnel est prévenu une seule fois, après 40 minutes et jamais avant la fin de la récréation + 30 minutes, avec un texte prudent
 

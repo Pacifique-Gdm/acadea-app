@@ -9,7 +9,15 @@ import { StaffMeetingsDrawer } from "../../src/modules/meetings/StaffMeetingsDra
 import { dayKeyOf } from "../../src/modules/meetings/meetingView";
 import type { MyMeeting } from "../../src/services/staffMeetings";
 import type { School } from "../../src/types";
+// Les mêmes styles que src/main.tsx, dans le même ordre : sans eux, les titres ne sont pas en gras.
 import "../../src/styles.css";
+import "../../src/styles/lot2-fenetres.css";
+import "../../src/styles/lateral.css";
+import "../../src/styles/barreUneLigne.css";
+import "../../src/styles/textesJustifies.css";
+import "../../src/styles/titres.css";
+import "../../src/styles/barreDuHaut.css";
+import "../../src/styles/espaceGauche.css";
 
 const query = new URLSearchParams(location.search);
 if (query.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
