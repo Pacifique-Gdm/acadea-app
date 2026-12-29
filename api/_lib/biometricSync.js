@@ -972,7 +972,8 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
       countedLater: countedLater ? { byName: countedLater.byName ?? null, at: countedLater.at ?? null } : null, deletedTerminalSerial };
   };
   const passageRows = [];
-  for (const passage of passages.docs.map((doc) => doc.data())) {
+  // Ordre d'arrivée exact à heure égale : les tris par heure, plus bas, le gardent.
+  for (const passage of passages.docs.map((doc) => doc.data()).sort(byPassageTime)) {
     if (!(await visible(passage.personType, passage.personId))) continue;
     passageRows.push(passageRow(passage));
   }
@@ -981,7 +982,7 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
   const pendingRows = [];
   if (body?.withPending === true) {
     const pendingSnapshots = await Promise.all([...PENDING_OUTCOMES].map((outcome) => db.collection("biometricPassages").where("schoolId", "==", schoolId).where("outcome", "==", outcome).limit(PENDING_READ_LIMIT).get()));
-    for (const passage of pendingSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data()))) {
+    for (const passage of pendingSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data())).sort(byPassageTime)) {
       if (passage.resolution || passage.schoolId !== schoolId || !(await visible(passage.personType, passage.personId))) continue;
       pendingRows.push(passageRow(passage));
     }
@@ -1395,16 +1396,52 @@ async function readSchoolsById(db, schoolIds) {
   return schools;
 }
 
-/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, le premier comme les suivants. */
+const textOrder = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
+/** Heure du passage d'abord ; à heure égale, ordre exact d'arrivée : réception, puis numéro d'événement du terminal. */
+export function byPassageTime(left, right) {
+  return textOrder(String(left.occurredAt ?? ""), String(right.occurredAt ?? "")) || textOrder(String(left.receivedAt ?? ""), String(right.receivedAt ?? ""))
+    || (left.terminalId === right.terminalId ? Number(left.eventNo ?? 0) - Number(right.eventNo ?? 0) : 0) || textOrder(String(left.id ?? ""), String(right.id ?? ""));
+}
+
+/** Début et fin d'une date, en heure universelle, dans tous les fuseaux des écoles (Kinshasa et Lubumbashi toujours comptés). */
+function dayRange(date, timeZones) {
+  const [year, month, day] = date.split("-").map(Number);
+  const midnights = (shift) => [...new Set(["Africa/Kinshasa", "Africa/Lubumbashi", ...timeZones])].map((timeZone) => {
+    const wall = new Date(Date.UTC(year, month - 1, day + shift));
+    return wallTimeToInstant({ year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate(), hour: 0, minute: 0, second: 0 }, timeZone);
+  });
+  return { start: new Date(Math.min(...midnights(0))).toISOString(), end: new Date(Math.max(...midnights(1))).toISOString() };
+}
+
+/**
+ * Les passages les plus récents d'une date, toutes écoles mélangées. La base les donne déjà du plus récent au plus ancien (heure
+ * seule : aucun index à ajouter) ; on lit page par page jusqu'au plafond. Avant, 500 passages quelconques étaient lus, puis triés.
+ */
+async function newestPassagesOfDay(db, date, timeZones) {
+  const { start, end } = dayRange(date, timeZones);
+  const query = db.collection("biometricPassages").where("occurredAt", ">=", start).where("occurredAt", "<", end).orderBy("occurredAt", "desc");
+  const found = [];
+  let after = null;
+  for (;;) {
+    const page = (await (after ? query.startAfter(after) : query).limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs;
+    found.push(...page.map((doc) => doc.data()).filter((passage) => passage.localDate === date));
+    after = page.at(-1);
+    // Les passages de la même seconde que le dernier gardé sont tous lus : leur ordre d'arrivée reste juste au bord de la page.
+    if (page.length <= PLATFORM_PASSAGES_LIMIT || (found.length > PLATFORM_PASSAGES_LIMIT && String(after.data().occurredAt) < String(found[PLATFORM_PASSAGES_LIMIT - 1].occurredAt))) return found;
+  }
+}
+
+/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, du plus récent au plus ancien (29/12/2026). */
 export async function readPlatformPassages({ db, caller, body }) {
   requirePlatformSuperAdmin(caller);
   const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
   if (!date) throw refuse(400, "invalid-argument", "Date invalide.");
   const schoolId = safeSchoolId(body?.schoolId);
-  let query = db.collection("biometricPassages").where("localDate", "==", date);
-  if (schoolId) query = query.where("schoolId", "==", schoolId);
-  const docs = (await query.limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs.map((doc) => doc.data());
-  const kept = docs.slice(0, PLATFORM_PASSAGES_LIMIT);
+  // Une école : sa journée entière, comme sur ses propres écrans. Toutes : les plus récents d'abord, dans le fuseau de chacune.
+  const docs = schoolId
+    ? (await db.collection("biometricPassages").where("localDate", "==", date).where("schoolId", "==", schoolId).get()).docs.map((doc) => doc.data())
+    : await newestPassagesOfDay(db, date, (await db.collection("schools").get()).docs.map((doc) => resolveSchoolTimeZone(doc.data().timeZone)));
+  const kept = docs.sort((left, right) => byPassageTime(right, left)).slice(0, PLATFORM_PASSAGES_LIMIT);
   const schools = await readSchoolsById(db, kept.map((passage) => String(passage.schoolId ?? "")));
   // 23/12/2026 (demande de Pacifique) : « Terminaux et appareils » ne compte que les terminaux en service.
   // Les passages d'un terminal désactivé, remplacé ou supprimé sont comptés ici à part, pour que les deux écrans s'expliquent.
@@ -1425,7 +1462,7 @@ export async function readPlatformPassages({ db, caller, body }) {
     occurredAt: String(passage.occurredAt ?? ""),
     verification: platformVerification(passage.verification),
     result: platformPassageResult(passage.outcome),
-  })).sort((left, right) => left.schoolName.localeCompare(right.schoolName, "fr") || left.occurredAt.localeCompare(right.occurredAt));
+  }));
   return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, readAt: new Date().toISOString(), outOfServicePassages, passages };
 }
 
