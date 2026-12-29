@@ -69,9 +69,9 @@ describe("Heure du verdict (5)", () => {
   it("V5 — « Excusé » : aucun verdict annoncé", () => {
     expect(studentVerdict({ record: { status: "excused" }, state: "absent", works: true, passed: true } as never)).toBeNull();
   });
-  it("V4 — silence : 45 minutes de cours, jamais la nuit ; version sans état régulier : jamais", () => {
+  it("V4 — silence : 40 minutes de cours, jamais la nuit ; version sans état régulier : jamais", () => {
     const m = 60_000, silent = (contact: number, now: number, stateAt: string | null = "2026-12-15T06:00:00Z") => terminalSilent({ stateAt, contactMs: contact * m } as never, [{ from: 100 * m, to: 200 * m }, { from: 230 * m, to: 400 * m }], now * m);
-    expect([silent(110, 154), silent(110, 155), silent(1, 144), silent(1, 145), silent(190, 264), silent(190, 265), silent(1, 300, null)]).toEqual([false, true, false, true, false, true, false]);
+    expect([silent(110, 149), silent(110, 150), silent(1, 139), silent(1, 140), silent(190, 259), silent(190, 260), silent(1, 300, null)]).toEqual([false, true, false, true, false, true, false]);
   });
   it("V7 — seules les coupures d'au moins 15 minutes restent", () => { expect(longCuts([{ from: 0, to: 14 * 60_000 }, { from: 0, to: 15 * 60_000 }])).toEqual([{ from: 0, to: 15 * 60_000 }]); });
   it("V1 et V6 — textes de la correction et du rappel de l'heure", () => {
@@ -94,14 +94,14 @@ describe("Heure du verdict (5)", () => {
     const m = 60_000, ranges = [{ from: 100 * m, to: 200 * m }, { from: 230 * m, to: 400 * m }], iso = (minute: number) => new Date(minute * m).toISOString();
     const since = (state: string, down: number | null, contact: number, now: number) => outageSince({ state, downSince: down === null ? null : iso(down), stateAt: iso(1), contactMs: contact * m } as never, ranges as never, now * m);
     expect([since("unreachable", 110, 149, 149), since("unreachable", 110, 150, 150), since("unreachable", 20, 139, 139), since("unreachable", 20, 140, 140)]).toEqual([null, 110 * m, null, 20 * m]);
-    expect([since("unreachable", 190, 259, 259), since("unreachable", 190, 260, 260), since("ok", null, 110, 154), since("ok", null, 110, 155)]).toEqual([null, 190 * m, null, 110 * m]);
+    expect([since("unreachable", 190, 259, 259), since("unreachable", 190, 260, 260), since("ok", null, 110, 149), since("ok", null, 110, 150)]).toEqual([null, 190 * m, null, 110 * m]);
   });
 });
 
 describe("Textes", () => {
   it("panne du terminal : texte prudent, le même pour tous (Pacifique, 29/12/2026)", () => {
-    expect(terminalDownText({ time: "08:10" })).toBe("Aucun passage reçu du terminal depuis 8 h 10 : à vérifier (coupure de courant ou de connexion possible).");
-    expect(terminalDownText({ time: "17:30", date: "2026-12-14" } as never)).toBe("Aucun passage reçu du terminal depuis le 14/12/2026 à 17 h 30 : à vérifier (coupure de courant ou de connexion possible).");
+    expect(terminalDownText({ time: "08:10" })).toBe("Le terminal ne répond plus depuis 8 h 10 : à vérifier (coupure de courant ou de connexion possible).");
+    expect(terminalDownText({ time: "17:30", date: "2026-12-14" } as never)).toBe("Le terminal ne répond plus depuis le 14/12/2026 à 17 h 30 : à vérifier (coupure de courant ou de connexion possible).");
   });
   it("2.8 — retour du terminal, avec l'heure seulement si elle est sûre", () => {
     expect([terminalBackText("10:12"), terminalBackText(null)]).toEqual(["Le terminal fonctionne de nouveau depuis 10 h 12.", "Le terminal fonctionne de nouveau."]);
