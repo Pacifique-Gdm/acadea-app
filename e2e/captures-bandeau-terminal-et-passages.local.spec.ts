@@ -68,9 +68,9 @@ async function justified(page: Page, text: string | RegExp) {
 const SCREENS = [
   { ecran: "eleves", reading: READING, failure: /Terminal non vérifié/, good: /pas encore active/ },
   { ecran: "personnel", reading: READING, failure: /État non lu/, good: /Liste du jour/ },
-  { ecran: "empreintes-eleves", reading: READING, failure: /Passages non lus/, good: /Numéros/ },
-  { ecran: "empreintes-personnel", reading: READING, failure: /Passages non lus/, good: /Numéros/ },
-  { ecran: "passages-super-admin", reading: "Chargement des passages…", failure: /Passages non lus/, good: /5 passages/ },
+  { ecran: "empreintes-eleves", reading: READING, failure: /Liste non lue/, good: /Numéros/ },
+  { ecran: "empreintes-personnel", reading: READING, failure: /Liste non lue/, good: /Numéros/ },
+  { ecran: "passages-super-admin", reading: "Chargement des passages…", failure: /Liste non lue/, good: /5 passages/ },
   { ecran: "terminaux-super-admin", reading: "Chargement des terminaux…", failure: /Liste non lue/, good: /1 en vert/ },
 ] as const;
 

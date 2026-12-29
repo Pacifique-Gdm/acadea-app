@@ -115,7 +115,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
       <button type="button" className="secondary-button w-full justify-center" disabled={date >= schoolToday()} onClick={() => setDate(shiftDate(date, 1))}>Jour d'après<ChevronRight className="h-4 w-4" aria-hidden /></button>
     </BarGroup>
     </ButtonBar>
-    {error ? <ErrorNotice error={error} load="Passages non lus" onRetry={load} /> : null}
+    {error ? <ErrorNotice error={error} load="Liste non lue" onRetry={load} /> : null}
     {!shown && loading && !error ? <LoadingSkeleton label="Chargement des passages…" shape="cards" count={3} /> : null}
     {shown && <>
       <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{[`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}`, resultBreakdownText(passagesBreakdown(shown.passages)), schoolId ? "" : `${schoolCount} école${schoolCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>

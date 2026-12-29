@@ -253,7 +253,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!data?.titulars.length) return <section className="rounded bg-slate-50 p-4"><h3>Aucune classe titulaire</h3><p className="mt-2">Vous n'êtes actuellement titulaire d'aucune classe pour l'année scolaire en cours.</p><p className="mt-2">Pour toute information concernant l'attribution d'une classe titulaire, veuillez contacter l'administration de votre établissement.</p></section>;
     const className = data.classes.find((item) => item.id === titular?.classId)?.name ?? titular?.classId;
     return <section className="grid gap-3">
-      <Notice tone="info">Fiche consolidée automatique en lecture seule. Les cotations restent modifiables uniquement par leur enseignant propriétaire.</Notice>
+      <Notice tone="info">Fiche en lecture seule. Seul l’enseignant du cours modifie ses cotes.</Notice>
       {data.titulars.length > 1 && <label className="grid gap-1 text-sm font-semibold">Classe titulaire<select className="input" value={titular?.classId} onChange={(event) => { setTitularClassId(event.target.value); setShowConsolidated(false); }}>{data.titulars.map((item) => <option key={item.id} value={item.classId}>{data.classes.find((candidate) => candidate.id === item.classId)?.name ?? item.classId}</option>)}</select></label>}
       <article className="rounded border bg-white p-3">
         <b>{className}</b>

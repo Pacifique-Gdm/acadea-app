@@ -208,7 +208,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
     <StatusLoading label={notActive ? "Chargement des numéros…" : TERMINAL_READING} className="text-sm text-slate-600" />
   </div>;
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
-  if (!overview) return <ErrorNotice error={loadError} load="Passages non lus" onRetry={load} />;
+  if (!overview) return <ErrorNotice error={loadError} load="Liste non lue" onRetry={load} />;
 
   const active: TabKey = chosen ?? (pendingCount > 0 ? "pending" : "numbers");
   // Onglets (23/12/2026) : une rangée de petits onglets fixes en haut ; chacun n'affiche que son contenu.
@@ -238,7 +238,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
     {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
-    {loadError ? <ErrorNotice error={loadError} load="Passages non relus" onRetry={load} /> : null}
+    {loadError ? <ErrorNotice error={loadError} load="Liste non relue" onRetry={load} /> : null}
 
     {active === "pending" && <div className="grid min-w-0 gap-4 lg:grid-cols-2" data-tab-panel="pending">
       <Card title="À vérifier : heure du terminal" description={students ? "L'horloge du terminal était fausse : aucune présence n'a été écrite toute seule." : "L'horloge du terminal était fausse : rien n'a été compté tout seul."}>

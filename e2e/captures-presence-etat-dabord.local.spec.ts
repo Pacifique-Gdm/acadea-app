@@ -110,7 +110,7 @@ for (const [width, height] of SIZES) {
     await open(page, "eleves", "non-connectee", width, height, 5000);
     await expect(page.getByText(MESSAGE)).toBeVisible({ timeout: 4000 });
     await open(page, "eleves", "panne", width, height, 300);
-    await expect(page.getByText(/n'a pas pu être vérifiée/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/Terminal non vérifié/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/pas encore active/)).toHaveCount(0);
   });
   // 26/12/2026 (Pacifique) : même vérification dans « Empreintes et Cartes » (Administrateur et Secrétaire ; Directeur de discipline).
@@ -144,7 +144,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `${ecran}-non-active-${width}-3-deuxieme-ouverture`);
     expect(await seen(page)).not.toContain("cartes grises");
     await open(page, ecran, "panne", width, height, 300);
-    await expect(page.getByText(/n'ont pas pu être chargés/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/Liste non lue/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/pas encore active/)).toHaveCount(0);
     await open(page, ecran, "connectee", width, height, 300);
     await expect(page.locator("[data-presence-tabs]")).toBeVisible({ timeout: 60_000 });

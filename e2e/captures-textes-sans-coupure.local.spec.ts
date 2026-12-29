@@ -15,6 +15,8 @@ type Vue = { justifies: number; defauts: DefautTexte[]; vides: { texte: string; 
 async function parcourir(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
   await page.setViewportSize({ width: 320, height: 720 });
+  // Police proche de celle des téléphones : celle des machines de GitHub, plus large, grossit les espaces.
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { const x = document.createElement("style"); x.textContent = "*, ::before, ::after { font-family: 'Liberation Sans', Arial, sans-serif !important; }"; document.head.append(x); }));
   await page.addInitScript(`(${outilTextes.toString()})();`);
   const defauts = new Set<string>(), vides = new Map<string, number>(); let ecrans = 0, justifies = 0, plus = 0;
   const stable = { calme: async () => undefined, releve: async () => undefined, controle: async (etape: string) => {
