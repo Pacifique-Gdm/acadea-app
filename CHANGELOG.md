@@ -3,11 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.107.1] — 2026-12-29 — Correction
-- Panne du terminal : le personnel est prévenu une seule fois, après 40 minutes et jamais avant la fin de la récréation + 30 minutes, avec un texte prudent
-
 ## [1.107.0] — 2026-12-29 — Fonctionnalité
 - Enseignant : un message dans la cloche quand une fiche de visite lui est envoyée ; le toucher ouvre la fiche
+- Panne du terminal : « Le terminal ne répond plus depuis… : à vérifier », une seule fois, après 40 minutes sans lecture et jamais avant la fin de la récréation + 30 minutes ; une heure sans passage n'est pas une panne
 
 ## [1.106.2] — 2026-12-29 — Correction
 - Enseignants : rappels du premier cours 31 et 16 minutes avant (cours à 7 h 30 : 6 h 59 et 7 h 14) ; un passage manqué est rattrapé, 26 et 11 minutes avant au plus tard

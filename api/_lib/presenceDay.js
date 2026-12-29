@@ -71,7 +71,7 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
     settings: settings.exists ? settings.data() : undefined,
     unreliable: doubtful.filter((passage) => !sureTime(passage) && !passage.resolution && passage.personId),
   };
-  // Terminal en panne en ce moment : 15 minutes sans réponse, ou 45 minutes de silence complet pendant les cours (V4).
+  // Terminal en panne en ce moment : 15 minutes sans réponse, ou 40 minutes de silence complet pendant les cours (V4).
   const live = coverage.filter((terminal) => !terminal.retired && terminal.since), ranges = live.some((terminal) => terminal.stateAt) ? openRanges(classLines({ ...context, date: context.today })) : [];
   context.terminalDownNow = live.some((terminal) => terminalDown(terminal, nowMs) || terminalSilent(terminal, ranges, nowMs));
   if (!staff) return context;

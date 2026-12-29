@@ -15,8 +15,11 @@ const END_AFTER_ARRIVAL = 5 * 60;
 /** 2.6 : pour le VERDICT, un terminal qui ne répond pas depuis 15 minutes met les élèves « À vérifier », jamais « Absent ». */
 const OUTAGE_MS = 15 * 60_000;
 export const terminalDown = (terminal, nowMs) => terminal.state === "unreachable" && Boolean(terminal.downSince) && nowMs - Date.parse(terminal.downSince) >= OUTAGE_MS;
-/** V4 : plus rien reçu du tout (PC éteint, sans connexion) depuis 45 minutes. Acadéa Sync écrit au moins toutes les 30 minutes. */
-export const SILENCE_MS = 45 * 60_000;
+/**
+ * V4 : Acadéa Sync ne donne plus aucune nouvelle (PC éteint, sans connexion) depuis 40 minutes. Il donne l'état du terminal au moins toutes
+ * les 30 minutes, même sans aucun passage : une heure où personne n'arrive n'est jamais une panne (Pacifique, 29/12/2026).
+ */
+export const SILENCE_MS = 40 * 60_000;
 /** Temps de cours écoulé entre deux instants. ranges : heures de cours du jour. */
 const openMs = (ranges, fromMs, nowMs) => mergeRanges(ranges).reduce((total, { from, to }) => total + Math.max(0, Math.min(to, nowMs) - Math.max(from, fromMs)), 0);
 /**
@@ -104,8 +107,8 @@ export function familyVerdictText(children, past = null) {
 /** V1 : une présence manuelle a changé un verdict déjà annoncé. */
 export const correctionText = (children, past = null) => `Correction — ${familyVerdictText(children, past)}`;
 
-/** Texte prudent (Pacifique, 29/12/2026) : ni cause affirmée, ni ordre. date : seulement si la panne a commencé un autre jour. */
-export const terminalDownText = ({ time, date = null }) => `Aucun passage reçu du terminal depuis ${date ? `le ${dayText(date)} à ` : ""}${hourText(time)} : à vérifier (coupure de courant ou de connexion possible).`;
+/** Texte prudent (Pacifique, 29/12/2026) : la LECTURE du terminal, jamais l'absence de passages ; ni cause affirmée, ni ordre. date : seulement si la panne a commencé un autre jour. */
+export const terminalDownText = ({ time, date = null }) => `Le terminal ne répond plus depuis ${date ? `le ${dayText(date)} à ` : ""}${hourText(time)} : à vérifier (coupure de courant ou de connexion possible).`;
 
 /** 2.8 : time = première lecture réussie, à l'heure de l'école ; null = heure pas sûre, donc pas dite. */
 export const terminalBackText = (time) => `Le terminal fonctionne de nouveau${time ? ` depuis ${hourText(time)}` : ""}.`;
