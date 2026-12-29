@@ -108,8 +108,8 @@ const dispatchIds = (row) => [`personal__${row.id}`, `attendance__student_late__
 async function enseignant() {
   schoolDay();
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
-  // Cours à une dizaine de minutes ronde : le programme passe à :00, :10, :20…, donc 40 puis 20 minutes avant.
-  const startMs = Math.ceil((now + 43 * 60_000) / 600_000) * 600_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
+  // Cours à une minute finissant en 0 ou 5 : le programme passe aux minutes 4 et 9, donc 31 puis 16 minutes avant.
+  const startMs = Math.ceil((now + 34 * 60_000) / 300_000) * 300_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
   if (schoolToday(startMs + 45 * 60_000, timeZone) !== today) throw Error('Trop tard ce soir : le cours tomberait après minuit.');
   const period = { id: id.teacherPeriod, ...scope, startTime: start, endTime: end, type: 'course', active: true, vacation: 'afternoon', dayScope };
   const entry = { id: id.entry, ...scope, scheduleId: id.timetable, teacherId: `${m.tag}-fiche-enseignant`, classId: id.teacherClass, periodId: id.teacherPeriod, subjectId: id.subject, dayOfWeek: weekDay, active: true };
@@ -117,10 +117,12 @@ async function enseignant() {
   // Même calcul que le serveur : si le cours n'est pas vu ici, il ne le serait pas là-bas non plus.
   assert.equal(firstCourse({ entries: [entry], classes: [schoolClass], periods: [period], settings: { schoolDays: DAYS }, pauses: [], sections: ['Primaire'], date: today })?.start, start);
   await forget(m, 'first_course');
+  const donePath = `${TERMINAL_COVERAGE}/first-course__${id.school}`;
+  await s.db.doc(donePath).delete();
   await s.db.doc(`schedulePeriods/${id.teacherPeriod}`).set(period); await s.db.doc(`timetableEntries/${id.entry}`).set(entry);
   await s.db.doc(`timetables/${id.timetable}`).set({ status: 'PUBLISHED', activePublished: true }, { merge: true });
-  save({ ...m, documents: [...new Set([...m.documents, `schedulePeriods/${id.teacherPeriod}`, `timetableEntries/${id.entry}`])] });
-  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 40 * 60_000)} puis à ${clock(startMs - 20 * 60_000)}, dans la minute.`);
+  save({ ...m, documents: [...new Set([...m.documents, `schedulePeriods/${id.teacherPeriod}`, `timetableEntries/${id.entry}`, donePath])] });
+  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 31 * 60_000)} puis à ${clock(startMs - 16 * 60_000)}, dans la minute.`);
 }
 
 async function parent() {
