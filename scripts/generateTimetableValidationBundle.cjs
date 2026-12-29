@@ -11,7 +11,7 @@ const source = [
   'export { resolveAttendanceSchoolDays, resolveAllAttendanceSchoolDays, attendanceSettingsId } from "./src/utils/attendance.ts";',
   'export { getSchoolSections, schoolSectionOrder } from "./src/utils/schoolConfig.ts";',
   'export { getClassSection } from "./src/utils/studentClasses.ts";',
-  'export { timetableSection, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, activePublishedTimetables, composePublishedEntries, sectionTimetableProblem, scheduledTimetables, validateSectionTimetable, classSectionResolver } from "./src/modules/studies/sectionTimetable.ts";',
+  'export { timetableSection, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, activePublishedTimetables, composePublishedEntries, sectionTimetableProblem, scheduledTimetables, validateSectionTimetable, classSectionResolver, clashesWithoutChange, waitingClashText } from "./src/modules/studies/sectionTimetable.ts";',
   'export { blockConcernsClass, FREE_HOUR_LABEL, parseFreeHour, timetableHourPlan, withBlocks } from "./src/modules/studies/blockedHours.ts";',
   'export { applyNextHours, awaitsTimetable, keepPublishedHours, periodPublications, periodsForDraft, periodsForTimetable, periodsOnDay, plannedPeriod } from "./src/modules/studies/periodHours.ts";',
   'export { applyPlacements, buildSessions, changesForStudents, checkChange, classesTouched, momentText, placementsOf, readyToPublish, sessionEntries, sessionsToPlace, teachersTouched, timetableChanges } from "./src/modules/studies/publishedChange.ts";',

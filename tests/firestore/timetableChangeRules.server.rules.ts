@@ -8,7 +8,7 @@ import { blocksDocumentPath } from "../../api/_lib/timetableBlocks.js";
 import { applyDueTimetableChanges, executeTimetableChange } from "../../api/_lib/timetableChange.js";
 
 // PR 435, question de Pacifique (29/12/2026) : le SERVEUR refuse chaque règle dure du générateur, même si l'écran laissait passer.
-// Le dernier groupe montre les manques trouvés : il reste ROUGE tant que le code n'est pas corrigé, et ne doit jamais être adouci.
+// Le dernier essai (élèves, jour passé) reste ROUGE tant que la correction n'est pas décidée : il ne doit jamais être adouci.
 const projectId = `demo-timetable-rules-${randomUUID().slice(0, 8)}`;
 const app = initializeApp({ projectId }, projectId), db = getFirestore(app);
 const scope = { schoolId: "school", schoolYearId: "year" };
@@ -116,7 +116,7 @@ describe("le serveur refuse chaque règle dure, sans rien écrire", () => {
   });
 });
 
-describe("manques trouvés (rouges tant que le code n'est pas corrigé)", () => {
+describe("annuler ou reporter un changement prévu", () => {
   /** Le Primaire libère t1 le lundi à la 3e heure ; le CTEB prend cette heure. */
   async function bothPlanned() {
     const freed = [place("a5", "tuesday", "p2"), PRIMARY[1]], { changeId } = await publish("pri", freed);
@@ -136,6 +136,44 @@ describe("manques trouvés (rouges tant que le code n'est pas corrigé)", () => 
     await tick();
     expect(await teacherTwice()).toEqual([]);
   });
+  const cancel = (changeId: string, caller = primary) => executeTimetableChange({ db, caller, nowMs: NOW, body: { ...scope, action: "timetable-change-cancel", requestId: randomUUID(), changeId } });
+  it("le refus dit qui, quand et quelle section, jamais la classe ; rien n'est écrit", async () => {
+    const { changeId, freed } = await bothPlanned(), before = await read("timetables/pri");
+    const errors = [await cancel(changeId).catch((cause) => cause), await publish("pri", freed, { replaceChangeId: changeId, effectiveFrom: "2027-01-18" }).catch((cause) => cause)];
+    for (const error of errors) {
+      expect(error).toMatchObject({ status: 409, code: "other-section-depends" });
+      expect(error.message).toMatch(/Jean KABEYA aurait deux cours le lundi à 10\u00a0h\u00a000, à cause du changement prévu dans la section CTEB/);
+      expect(error.message).not.toMatch(/7ème|Mathématiques/);
+    }
+    expect(await read("timetables/pri")).toEqual(before);
+    expect((await db.collection("timetables").where("changeState", "==", "scheduled").get()).size).toBe(2);
+  });
+  it("permis quand l'autre section ne compte pas sur ce changement, ou a d'abord annulé le sien", async () => {
+    const { changeId } = await bothPlanned(), other = (await read("timetables/pub")).nextChange.changeId;
+    await cancel(other, cteb);
+    expect(await cancel(changeId)).toMatchObject({ ok: true });
+    const again = await publish("pri", [place("a5", "tuesday", "p2"), PRIMARY[1]]);
+    await publish("pub", move("a4", "tuesday", "p3"));
+    expect(await cancel(again.changeId)).toMatchObject({ ok: true });
+    await tick();
+    expect(await teacherTwice()).toEqual([]);
+  });
+  it("reporter reste permis sans autre changement prévu ; remplacer à la même date aussi", async () => {
+    const freed = [place("a5", "tuesday", "p2"), PRIMARY[1]], { changeId } = await publish("pri", freed);
+    const later = await publish("pri", freed, { replaceChangeId: changeId, effectiveFrom: "2027-01-18" });
+    await publish("pub", move("a4", "tuesday", "p3"));
+    expect(await publish("pri", [place("a5", "wednesday", "p2"), PRIMARY[1]], { replaceChangeId: later.changeId, effectiveFrom: "2027-01-18" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("règle souple : la place des heures libres avertit, le serveur publie quand même", () => {
+  it("heure libre au milieu alors que l'école a choisi la fin de journée", async () => {
+    await write({ [blocksDocumentPath("school", "year")]: { ...scope, blocks: [], freeHourPlacement: { school: "end", sections: {} } } });
+    expect(await publish("pub", move("a2", "monday", "p3"))).toMatchObject({ ok: true });
+  });
+});
+
+describe("manque trouvé, à décider (rouge tant que le code n'est pas corrigé)", () => {
   it("élèves : un jour passé garde ses anciennes heures de cours après un changement d'heure", async () => {
     const school = { id: "school", ...await read("schools/school") };
     // Même lecture que l'écran « Présence des élèves » et que les messages de présence : sans la date du jour jugé.

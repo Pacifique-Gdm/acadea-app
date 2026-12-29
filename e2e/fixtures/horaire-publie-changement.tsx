@@ -1,5 +1,5 @@
 // Page d'essai locale (F1, 26/12/2026) : modifier un horaire publié, et le message reçu. Écrans réels, données fictives.
-// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu&theme=clair|sombre
+// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu|bloque&theme=clair|sombre
 import { createRoot } from "react-dom/client";
 import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { MessageDrawerContent } from "../../src/components/messages/MessageDrawerContent";
@@ -11,7 +11,7 @@ import "../../src/styles/titres.css";
 import { startCoupureMots } from "../../src/utils/coupureMots";
 startCoupureMots();
 
-const params = new URLSearchParams(location.search), compte = params.get("compte") ?? "etudes", prevu = params.get("etat") === "prevu";
+const params = new URLSearchParams(location.search), compte = params.get("compte") ?? "etudes", bloque = params.get("etat") === "bloque", prevu = bloque || params.get("etat") === "prevu";
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
 const scope = { schoolId: "s", schoolYearId: "y", createdAt: "n", updatedAt: "n" };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
@@ -38,11 +38,15 @@ if (params.get("ecran") === "message") {
   const nextChange = { changeId: "ch", scheduleIds: ["v5-c", "v5-s"], version: 5, effectiveFrom: "2027-01-11", startsAt: "2027-01-10T23:00:00.000Z", noticesPending: false };
   const version = (id: string, sectionId: string, number: number, extra = {}) => ({ ...scope, id, version: number, sectionId, sectionGroup: "CTEB+Secondaire", status: "PUBLISHED", activeDraft: false, activePublished: true, persistenceState: "COMPLETE", generationMetadata: { sourceFingerprint: "essai" }, publishedBy: "d", publishedAt: "2026-12-01T08:00:00.000Z", ...extra });
   const planned = { status: "VALID", activePublished: false, changeId: "ch", changeState: "scheduled", effectiveFrom: "2027-01-11", plannedHours: {}, changeNotices: { teachers: 1, parents: 23 }, validatedBy: "d", validatedAt: "2027-01-06T09:00:00.000Z" };
+  // « bloque » : le Primaire a prévu de prendre l'heure que ce changement libère (lundi 07 h 30), donc on ne peut plus l'annuler.
+  const primaire = { ...scope, id: "p5", name: "5ème Primaire", section: "Primaire", active: true, vacation: "morning" };
   const data = {
-    teachers, classes, sourceClasses: classes, students: [], subjects, rooms: [], assignments, titulars: [], availabilities: [], periods,
+    teachers, classes, sourceClasses: bloque ? [...classes, primaire] : classes, students: [], subjects, rooms: [], assignments, titulars: [], availabilities: [], periods,
     timetables: [version("v3-c", "CTEB", 3, { activePublished: false }), version("v3-s", "Secondaire", 3, { activePublished: false }), version("v4-c", "CTEB", 4, prevu ? { nextChange } : {}), version("v4-s", "Secondaire", 4, prevu ? { nextChange } : {}),
-      ...(prevu ? [version("v5-c", "CTEB", 5, { ...planned, replaces: ["v4-c"] }), version("v5-s", "Secondaire", 5, { ...planned, replaces: ["v4-s"] })] : [])],
-    timetableEntries: [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : [])],
+      ...(prevu ? [version("v5-c", "CTEB", 5, { ...planned, replaces: ["v4-c"] }), version("v5-s", "Secondaire", 5, { ...planned, replaces: ["v4-s"] })] : []),
+      ...(bloque ? [version("w1", "Primaire", 1, { sectionGroup: undefined }), version("w2", "Primaire", 2, { ...planned, sectionGroup: undefined, changeId: "autre", replaces: ["w1"] })] : [])],
+    timetableEntries: [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : []),
+      ...(bloque ? [["w1", 1], ["w2", 0]].map(([id, day]) => ({ ...scope, id: `${id}-1`, scheduleId: id, assignmentId: "z", teacherId: "kab", classId: "p5", subjectId: "math", dayOfWeek: DAYS[Number(day)], periodId: day ? "p5" : "p1", roomId: null, active: true })) : [])],
     attendanceSettings: undefined, sectionScope: ["CTEB", "Secondaire"], error: "", studentsReady: true, generationReady: true, schedulesReady: true, workflowReady: true, titularsReady: true, retry: () => undefined,
   } as unknown as Parameters<typeof StudySchedulesModule>[0]["data"];
   createRoot(document.getElementById("root")!).render(<main className="min-h-screen bg-[#f6f8fb] px-3 py-5 sm:px-6"><StudySchedulesModule user={user} school={school} year={year} data={data} /></main>);

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import * as server from "../../../api/_lib/timetableValidationBundle.js";
 import { applyExchange, buildSessions, checkChange, conflictsOf, exchangeFor, placeAll, placementsOf, placesFor, placeSession, proposalsFor, readyToPublish, sameSlot, sessionEntries, type ChangeContext, type CourseSession, type Slot } from "./publishedChange";
 import type { ScheduleProblem } from "./scheduleValidation";
-import { sectionTimetableProblem } from "./sectionTimetable";
+import { newMisplacedHours } from "./changeFreeHours";
+import { clashesWithoutChange, sectionTimetableProblem } from "./sectionTimetable";
 import { DeterministicTimetableSolver } from "./timetableSolver";
 import type { BlockedHours, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyDay, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
 
@@ -235,6 +236,63 @@ describe("modifications au hasard sur des horaires du vrai générateur", () => 
     }
     console.info(`Places libres prises : ${moves}.`);
     expect(moves).toBeGreaterThan(200);
+  }, 240_000);
+
+  it("annuler ou reporter un changement prévu : refusé exactement quand un enseignant ou une salle serait pris deux fois avec l'autre section", () => {
+    let refused = 0, allowed = 0;
+    for (const { seed, context, others } of schools.filter((item) => item.others.length)) {
+      const { pick, int } = dice(seed + 4000), all = randomSchool(seed), classes = all.classes!, periods = all.periods;
+      const document = (id: string, sectionId: string, extra = {}) => ({ id, sectionId, status: "PUBLISHED", activePublished: true, ...extra });
+      const planned = (id: string, sectionId: string, effectiveFrom: string) => document(id, sectionId, { status: "VALID", activePublished: false, changeState: "scheduled", changeId: `ch-${id}`, effectiveFrom, replaces: [sectionId] });
+      const cteb = schools.find((item) => item.seed === seed)!.sessions, ctebNow = sessionEntries(context.problem, cteb).map((entry) => ({ ...entry, id: `now-${entry.id}`, scheduleId: "CTEB" }));
+      for (let round = 0; round < 6; round += 1) {
+        // 1. Le Primaire prévoit un changement le 11 ; 2. le CTEB en prévoit un le 11 ou le 18, avec les heures que le Primaire libère.
+        const later = ["2027-01-11", "2027-01-18"][int(2)], published = [document("Primaire", "Primaire"), document("CTEB", "CTEB")] as unknown as Timetable[];
+        const primary = sectionTimetableProblem({ problem: all, section: "Primaire", timetables: published, entries: [...others, ...ctebNow], classes, from: "2027-01-11" });
+        let moved = buildSessions(primary.problem, others).sessions;
+        for (let step = 0; step < 4; step += 1) { const session = pick(moved), free = placesFor(primary, moved, session).free; if (free.length) moved = placeSession(moved, session.id, pick(free).slot); }
+        const next = sessionEntries(primary.problem, moved).map((entry) => ({ ...entry, id: `p2-${entry.id}`, scheduleId: "P2" })), first = [...published, planned("P2", "Primaire", "2027-01-11")] as unknown as Timetable[];
+        const second = sectionTimetableProblem({ problem: all, section: "CTEB", timetables: first, entries: [...others, ...ctebNow, ...next], classes, from: later });
+        let changed = cteb;
+        for (const session of cteb) {
+          const freed = placesFor(second, changed, session).free.filter((place) => place.slot.periodIds.some((periodId) => others.some((entry) => entry.teacherId === second.problem.assignments.find((item) => item.id === session.assignmentId)!.teacherId && entry.dayOfWeek === place.slot.day && entry.periodId === periodId)));
+          if (freed.length && round % 2) { changed = placeSession(changed, session.id, pick(freed).slot); break; }
+        }
+        const taken = sessionEntries(second.problem, changed).map((entry) => ({ ...entry, id: `c2-${entry.id}`, scheduleId: "C2" }));
+        expect(judge(second.problem, taken, next), `école ${seed}, tour ${round}`).toEqual([]);
+        // 3. Le juge : l'ancien horaire du Primaire à côté du nouvel horaire du CTEB.
+        const twice = taken.some((entry) => others.some((other) => entry.dayOfWeek === other.dayOfWeek && cross(periods.find((item) => item.id === entry.periodId)!, periods.find((item) => item.id === other.periodId)!) && (entry.teacherId === other.teacherId || Boolean(entry.roomId) && entry.roomId === other.roomId)));
+        const input = { changeId: "ch-P2", timetables: [...first, planned("C2", "CTEB", later)] as unknown as Timetable[], entries: [...others, ...ctebNow, ...next, ...taken], classes, periods };
+        for (const check of [clashesWithoutChange, server.clashesWithoutChange as typeof clashesWithoutChange]) {
+          expect(check(input).length > 0, `annuler, école ${seed}, tour ${round}`).toBe(twice);
+          expect(check({ ...input, until: "2027-01-25" }).length > 0, `reporter, école ${seed}, tour ${round}`).toBe(twice);
+          // Le CTEB commence ce jour-là : l'ancien horaire du Primaire est déjà parti.
+          expect(check({ ...input, until: later })).toEqual([]);
+        }
+        if (twice) refused += 1; else allowed += 1;
+      }
+    }
+    console.info(`Annulations et reports : ${refused} refusés, ${allowed} permis.`);
+    expect(refused).toBeGreaterThan(20);
+    expect(allowed).toBeGreaterThan(20);
+  }, 240_000);
+
+  it("place des heures libres : l'avertissement ne change jamais la réponse, et l'horaire publié n'en a jamais", () => {
+    let warned = 0;
+    for (const { seed, context, sessions, others } of schools) {
+      const { pick } = dice(seed + 5000), { problem } = context, setting = { school: pick(["start", "middle", "end"] as const), sections: {} }, before = sessionEntries(problem, sessions);
+      expect(newMisplacedHours(problem, before, before, setting)).toEqual([]);
+      for (let step = 0; step < 6; step += 1) {
+        const session = pick(sessions), places = placesFor(context, sessions, session).free;
+        if (!places.length) continue;
+        const changed = placeSession(sessions, session.id, pick(places).slot), after = sessionEntries(problem, changed);
+        if (newMisplacedHours(problem, before, after, setting).length) warned += 1;
+        expect(readyToPublish(changed, checkChange(context, changed)), `école ${seed}`).toBe(true);
+        expect(judge(problem, after, others)).toEqual([]);
+      }
+    }
+    console.info(`Déplacements avertis et acceptés : ${warned}.`);
+    expect(warned).toBeGreaterThan(50);
   }, 240_000);
 
   it("« Tout placer », propositions et échange : jamais un télescopage", () => {

@@ -9,7 +9,7 @@ import { blocksDocumentPath } from "./timetableBlocks.js";
 import { departureError, shortDay } from "./timetableChangeDates.js";
 import { sendCancelNotices, sendChangeNotices } from "./timetableChangeNotices.js";
 import { digest, newHoursOf, readTimetableSources, requireStudyScope, requireTimetableAuthority, rows, sectionValidationContext, timetableAuthority, timetableProblem } from "./timetableWorkflow.js";
-import { activePublishedTimetables, applyNextHours, applyPlacements, buildSessions, checkChange, classSectionResolver, groupMembers, readyToPublish, scopeSections, sectionScheduleProblem, sessionEntries, sessionsToPlace, timetableGroup, timetableHourPlan, timetableSection } from "./timetableValidationBundle.js";
+import { activePublishedTimetables, applyNextHours, applyPlacements, buildSessions, checkChange, classSectionResolver, clashesWithoutChange, groupMembers, readyToPublish, scheduledTimetables, scopeSections, sectionScheduleProblem, sessionEntries, sessionsToPlace, timetableGroup, timetableHourPlan, timetableSection, waitingClashText } from "./timetableValidationBundle.js";
 
 const fail = (status, code, message, extra = {}) => { throw Object.assign(new GradingApiError(status, code, message), extra); };
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -46,6 +46,23 @@ function publishedBase(schedules, baseIds) {
   return { members, active, section, group, groupSections: group ? scopeSections(group) : section ? [section] : [] };
 }
 
+/**
+ * L'ancien horaire reste plus longtemps en place (changement annulé, ou reporté à `until`) : refus si une autre section a pris une heure
+ * qu'il devait libérer. Rien de plus n'est lu quand aucune autre section n'a de changement prévu.
+ */
+async function requireNoWaitingClash({ reader, schoolId, schoolYearId, schedules, changeId, classes, periods, until }) {
+  const scheduled = scheduledTimetables(schedules);
+  if (!scheduled.some((item) => item.changeId !== changeId)) return;
+  const scoped = (name) => reader.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
+  const inPlace = [...activePublishedTimetables(schedules), ...scheduled].map((item) => item.id).sort();
+  if (inPlace.length > 30) fail(409, "ambiguous-publication", "Trop de publications actives existent. Aucune publication n’a été modifiée.");
+  const [entries, allClasses, allPeriods] = await Promise.all([scoped("timetableEntries").where("scheduleId", "in", inPlace).get().then(rows), classes ?? scoped("classes").get().then(rows), periods ?? scoped("schedulePeriods").get().then(rows)]);
+  const clash = clashesWithoutChange({ changeId, timetables: schedules, entries: entries.filter((item) => item.active !== false), classes: allClasses, periods: allPeriods, until })[0];
+  if (!clash) return;
+  const named = (await reader.doc(`${clash.kind === "teacher" ? "teachers" : "rooms"}/${clash.id}`).get()).data();
+  fail(409, "other-section-depends", waitingClashText(clash, clash.kind === "teacher" ? named?.fullName ?? "un enseignant" : `la salle ${named?.name ?? ""}`.trim(), Boolean(until)));
+}
+
 async function publishChange({ db, caller, body, nowMs }) {
   const { schoolId, schoolYearId, requestId, baseIds, effectiveFrom, placements, expectedPublishedIds, expectedUpdatedAt, sourceFingerprint, restoreIds = [], replaceChangeId } = body;
   if (!ids(baseIds, 2) || !Array.isArray(placements) || !placements.length || placements.length > 1200
@@ -69,6 +86,7 @@ async function publishChange({ db, caller, body, nowMs }) {
     const timeZone = resolveSchoolTimeZone(school.timeZone), dateError = departureError(effectiveFrom, schoolToday(nowMs, timeZone), year.endsAt);
     if (dateError) fail(409, "invalid-date", dateError);
     if (previousChange && Date.parse(previousChange.startsAt) <= nowMs) fail(409, "publication-conflict", "Le changement prévu commence maintenant. Réessayez dans quelques minutes.");
+    if (previousChange) await requireNoWaitingClash({ reader, schoolId, schoolYearId, schedules, changeId: previousChange.changeId, classes, periods, until: effectiveFrom });
     // Version à reprendre : de cette école, de cette année et du même périmètre.
     const restored = restoreIds.map((item) => schedules.find((schedule) => schedule.id === item));
     if (restored.some((item) => !item || !groupSections.includes(timetableSection(item)) && (section || timetableSection(item)))) fail(409, "failed-precondition", "Cette ancienne version ne peut pas être reprise ici.");
@@ -137,6 +155,7 @@ async function cancelChange({ db, caller, body, nowMs }) {
     if (!canManageSections(timetableAuthority(actor, caller.uid, school), sections)) fail(403, "permission-denied", "Cet horaire concerne une section hors de votre périmètre.");
     if (planned.every((item) => item.changeState === "cancelled")) return { ok: true, replayed: true };
     if (!bases.length || planned.some((item) => item.changeState !== "scheduled") || Date.parse(bases[0].nextChange.startsAt) <= nowMs) fail(409, "change-started", "Le nouvel horaire a déjà commencé. Choisissez l’ancienne version, puis « Reprendre cet horaire ».");
+    await requireNoWaitingClash({ reader, schoolId, schoolYearId, schedules, changeId });
     const now = new Date(nowMs).toISOString();
     for (const item of planned) transaction.update(db.doc(`timetables/${item.id}`), cancelledVersion(caller, now));
     for (const item of bases) transaction.update(db.doc(`timetables/${item.id}`), { nextChange: null, cancelNotices: [...(item.cancelNotices ?? []), cancelledChange(item.nextChange)], updatedAt: now });

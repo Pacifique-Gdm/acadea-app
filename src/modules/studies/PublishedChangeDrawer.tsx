@@ -9,7 +9,9 @@ import { userFacingError } from "../../utils/userFacingError";
 import { dayBefore, departureError, departureOutsidePause, longDay, pauseAtDeparture, proposedDeparture, shortDay } from "../../../api/_lib/timetableChangeDates.js";
 import type { SchoolLeaveView } from "../../services/provisioning";
 import { timetableHourPlan } from "./blockedHours";
+import { freeHourNotes, placeFreeHourText } from "./changeFreeHours";
 import { leaveNotes } from "./changeNotes";
+import type { FreeHourPlacementSetting } from "./freeHourPlacement";
 import { scheduleHourRows } from "./hourPlanRows";
 import { MoveCourseDrawer } from "./MoveCourseDrawer";
 import { applyExchange, buildSessions, changedSessions, changesForStudents, checkChange, classesTouched, className, conflictsOf, exchangeFor, hoursToPlace, momentText, placeAll, placementsOf, placeSession, proposalsFor, readyToPublish, sameSlot, sessionEntries, sessionsToPlace, slotText, subjectName, teachersTouched, teacherName, timetableChanges, type ChangeContext, type CourseSession } from "./publishedChange";
@@ -37,7 +39,7 @@ const GoodNews = ({ children }: { children: ReactNode }) => <div role="status" c
  * Modifier l'horaire publié (F1, maquette acceptée le 26/12/2026) : changer, voir les conflits, replacer, résumer, publier à une date.
  * Tout reste dans cette fenêtre jusqu'à « Publier » : aucune écriture avant. Le serveur refait ensuite les mêmes contrôles.
  */
-export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries, basePeriods, contextFor, timetables, sourceFingerprint, classes, scheduleClasses, teachers, sections, leave, yearEnd, onClose, onPublished }: {
+export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries, basePeriods, contextFor, timetables, sourceFingerprint, classes, scheduleClasses, teachers, sections, leave, placement, postponeError, yearEnd, onClose, onPublished }: {
   /** Horaire publié actif (deux documents pour CTEB + Secondaire). */
   base: readonly Timetable[];
   /** Ancienne version à reprendre ; absente = on part de l'horaire publié. */
@@ -55,6 +57,10 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
   /** Sections de cet horaire (toutes celles de l'école pour un horaire d'établissement). */
   sections: readonly string[];
   leave: SchoolLeaveView;
+  /** Place choisie pour les heures libres : avertit seulement. */
+  placement?: FreeHourPlacementSetting;
+  /** Date qui laisserait trop longtemps l'ancien horaire en place, à cause d'une autre section. */
+  postponeError?: (from: string) => string | null;
   yearEnd?: string;
   onClose: () => void;
   onPublished: (result: ChangeResult, from: string) => void;
@@ -86,9 +92,10 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
   const waiting = sessionsToPlace(sessions), waitingHours = hoursToPlace(sessions), changed = changedSessions(sessions);
   const entries = useMemo(() => sessionEntries(problem, sessions), [problem, sessions]);
   const changes = useMemo(() => timetableChanges({ before: baseEntries, after: entries, beforePeriods: basePeriods, afterPeriods: problem.periods }), [baseEntries, entries, basePeriods, problem.periods]);
-  const notes = useMemo(() => leaveNotes({ leaves: leave.leaves, teachers, entries, periods: problem.periods, from }), [leave.leaves, teachers, entries, problem.periods, from]);
+  const publishedEntries = useMemo(() => sessionEntries(problem, sessions.map((item) => ({ ...item, slot: item.origin }))), [problem, sessions]);
+  const notes = useMemo(() => [...(waitingHours ? [] : freeHourNotes(problem, publishedEntries, entries, placement)), ...leaveNotes({ leaves: leave.leaves, teachers, entries, periods: problem.periods, from })], [problem, waitingHours, publishedEntries, placement, leave.leaves, teachers, entries, from]);
   const solution = useMemo(() => step === 3 && waiting.length ? placeAll(context, sessions) : sessions, [step, waiting.length, context, sessions]);
-  const dateError = validDate ? departureError(from, leave.today, yearEnd) : "Écrivez la date de départ.";
+  const dateError = validDate ? departureError(from, leave.today, yearEnd) ?? postponeError?.(from) ?? null : "Écrivez la date de départ.";
   const pause = dateError ? null : pauseAtDeparture(leave.pauses, sections, from), resume = pause ? departureOutsidePause(leave.pauses, sections, from) : from;
   const ready = readyToPublish(sessions, report) && !dateError && !stale && changes.length > 0;
   const moving = sessions.find((item) => item.id === movingId);
@@ -155,7 +162,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
       <BeforeAfter from={from} before={session.origin ? slotText(session.origin, basePeriods) : "Pas de cours"} after={session.slot ? slotText(session.slot, problem.periods) : "À replacer"} />
       <button type="button" className="secondary-button justify-center" onClick={() => put(session.id, session.origin)}>Remettre comme avant</button></CourseCard>; })}</div>;
 
-  const conflictStep = <>{conflicts.length ? <Notice tone="error" role="status"><p>{countLabel(conflicts.length, "conflit")} à régler avant de publier. Le nouvel horaire commence le {longDay(from)}.</p></Notice>
+  const conflictStep = <>{conflicts.length ? <Notice tone="error" role="status"><p>{countLabel(conflicts.length, "conflit")} à régler avant de publier.</p></Notice>
     : <GoodNews>Aucun conflit trouvé. {waiting.length ? "Il reste des cours à replacer." : "Vous pouvez passer au résumé."}</GoodNews>}
     {conflicts.length > 0 ? <div className={cards}>{conflicts.map(({ session, reasons }) => { const assignment = courseOf(session); return <CourseCard key={session.id} title={titleOf(assignment)} detail={`${teacherName(problem, assignment.teacherId)} · ${session.slot ? slotText(session.slot, problem.periods) : ""}`}>
       {reasons.map((reason) => <div key={reason.text} className="grid gap-1"><span className="block w-fit max-w-full break-words rounded bg-red-100 px-1.5 py-0.5 text-left text-xs font-semibold text-red-800">{reason.label}</span><p className="text-sm text-slate-600">{reason.text}</p></div>)}
@@ -167,7 +174,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
     <div className={cards}>{waiting.map((session) => { const assignment = courseOf(session), proposals = proposalsFor(context, sessions, session, solution), exchange = proposals.length ? undefined : exchangeFor(context, sessions, session);
       return <CourseCard key={session.id} title={titleOf(assignment)} detail={`${teacherName(problem, assignment.teacherId)} · ${countLabel(session.size, "heure")}`}>
         <div className="text-xs text-slate-500">{session.origin ? <>Place d’avant&nbsp;: {slotText(session.origin, basePeriods)}</> : "Nouvelle heure de l’attribution"}</div>
-        <div className="grid min-w-0 gap-2">{proposals.length > 0 ? <><div className="text-sm font-semibold">Propositions</div><div className="grid gap-2">{proposals.map((slot) => <button key={`${slot.day}|${slot.periodIds[0]}`} type="button" className="secondary-button justify-start text-left" onClick={() => put(session.id, slot)}>{slotText(slot, problem.periods)}</button>)}</div></>
+        <div className="grid min-w-0 gap-2">{proposals.length > 0 ? <><div className="text-sm font-semibold">Propositions</div><div className="grid gap-2">{proposals.map((slot) => { const warning = placeFreeHourText(problem, sessions, session, slot, placement); return <button key={`${slot.day}|${slot.periodIds[0]}`} type="button" className="secondary-button justify-start text-left" onClick={() => put(session.id, slot)}><span className="grid min-w-0"><span>{slotText(slot, problem.periods)}</span>{warning && <span className="text-xs font-normal text-amber-800 dark:text-amber-200">{warning}</span>}</span></button>; })}</div></>
           : exchange ? <><p className="text-sm text-slate-600">Aucune place libre pour la classe et l’enseignant ensemble. Un échange est possible&nbsp;:</p><button type="button" className="secondary-button justify-start text-left" onClick={() => setSessions(applyExchange(sessions, session, exchange))}><span className="grid min-w-0"><span>{slotText(exchange.slot, problem.periods)}</span><span className="text-xs font-normal">{titleOf(courseOf(exchange.moved))} ({teacherName(problem, courseOf(exchange.moved).teacherId)}) passe au {slotText(exchange.to, problem.periods).toLocaleLowerCase("fr")}.</span></span></button></>
             : <p className="text-sm text-slate-600">Aucune place libre et aucun échange simple. Déplacez d’abord un autre cours, ou changez les disponibilités de l’enseignant.</p>}
         <button type="button" className="secondary-button justify-center" onClick={() => setMovingId(session.id)}>Voir toutes les places</button></div></CourseCard>; })}</div></>;
@@ -180,7 +187,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
       {planned && <p className="text-sm text-slate-600">Il remplace le changement déjà prévu le {shortDay(planned.effectiveFrom)}.</p>}</Card>
       <Card><h3>Qui reçoit un message&nbsp;?</h3>{changes.length === 0 ? <p className="note-titre">Personne pour le moment.</p> : <><ul className="grid gap-1 text-sm"><li>{countLabel(touchedTeachers.length, "enseignant")}&nbsp;: {listed(touchedTeachers)}</li>{touchedClasses.length > 0 && <><li>{countLabel(touchedClasses.length, "classe")}&nbsp;: {listed(touchedClasses)}</li><li>Les parents de {touchedClasses.length > 1 ? "ces classes" : "cette classe"}</li></>}</ul><p className="text-sm text-slate-600">Les autres enseignants, classes et parents ne reçoivent rien.</p></>}</Card></div>
     {changes.length > 0 && <><div><h3>Cours qui changent ({changes.length})</h3><p className="note-titre">Tous les autres cours gardent leur place.</p></div>
-      <div className={cards}>{changes.map((change, index) => <CourseCard key={index} title={titleOf(change)} detail={change.teacherBefore && change.teacherAfter && change.teacherBefore !== change.teacherAfter ? `${nameOfTeacher(change.teacherBefore)}, puis ${nameOfTeacher(change.teacherAfter)}` : nameOfTeacher(change.teacherAfter ?? change.teacherBefore)}><BeforeAfter from={from} before={change.before ? momentText(change.before) : "Pas de cours"} after={change.after ? momentText(change.after) : "Cours retiré"} /></CourseCard>)}</div></>}
+      <div className={cards}>{changes.map((change, index) => <CourseCard key={index} title={titleOf(change)} detail={change.teacherBefore && change.teacherAfter && change.teacherBefore !== change.teacherAfter ? `${nameOfTeacher(change.teacherBefore)}, puis ${nameOfTeacher(change.teacherAfter)}` : nameOfTeacher(change.teacherAfter ?? change.teacherBefore)}><BeforeAfter from={from} before={change.before ? momentText(change.before) : "Pas de cours"} after={change.after ? momentText(change.after) : waiting.some((item) => { const own = courseOf(item); return own.classId === change.classId && own.subjectId === change.subjectId; }) ? "À replacer" : "Cours retiré"} /></CourseCard>)}</div></>}
     {changes.length > 0 && !changesForStudents(changes).length && <Notice tone="info"><p>Les heures ne changent pas pour les élèves&nbsp;: les parents ne reçoivent rien.</p></Notice>}
     {notes.map((note) => <Notice key={note.id} tone="info"><p>À savoir&nbsp;: {note.text}</p></Notice>)}
     {error && <Notice tone="error" role="alert"><p>{error}</p></Notice>}</>;
@@ -197,7 +204,7 @@ export function PublishedChangeDrawer({ base, source, sourceEntries, baseEntries
         {cells.length ? <TimetableWeekGrid cells={cells} days={(problem.days ?? []).filter((day) => cells.some((cell) => cell.dayOfWeek === day))} label={`Horaire de ${choices.find((item) => item.id === selected)?.name ?? studyDayLabel("monday")}`} /> : <p className="text-sm text-slate-600">Aucun cours dans cet horaire.</p>}</div>{changeCards}</div></>}
     {step === 2 && conflictStep}{step === 3 && placeStep}{step === 4 && summaryStep}
   </AdminDrawer>
-    {moving && <MoveCourseDrawer key={moving.id} context={context} sessions={sessions} session={moving} onClose={() => setMovingId("")} onPlace={(slot) => { put(moving.id, slot); setMovingId(""); }} />}
+    {moving && <MoveCourseDrawer placement={placement} key={moving.id} context={context} sessions={sessions} session={moving} onClose={() => setMovingId("")} onPlace={(slot) => { put(moving.id, slot); setMovingId(""); }} />}
     {confirmLeave && <AdminDrawer title="Abandonner les changements&nbsp;?" closeLabel="Fermer" onClose={() => setConfirmLeave(false)} footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setConfirmLeave(false)}>Continuer</button><button type="button" className="primary-button justify-center" onClick={onClose}>Abandonner</button></ButtonBar>}><p className="note-titre">L’horaire publié reste comme il est. Les cours déplacés dans cette fenêtre reviennent à leur place.</p></AdminDrawer>}
     {confirmReplace && planned && <AdminDrawer title="Remplacer le changement prévu&nbsp;?" closeLabel="Fermer" onClose={() => setConfirmReplace(false)} locked={busy} footer={<ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setConfirmReplace(false)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void publish(true)}><ButtonLoading busy={busy} label="Publication du changement…" shortLabel="Publication…">Remplacer</ButtonLoading></button></ButtonBar>}><p className="note-titre">Le changement prévu le {shortDay(planned.effectiveFrom)} ne commencera pas. Le nouveau commence le {longDay(from)}. Les personnes déjà prévenues reçoivent un message.</p></AdminDrawer>}
   </>;

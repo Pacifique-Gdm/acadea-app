@@ -5,8 +5,8 @@ import { sectionTimetableProblem, validateSectionTimetable } from "./sectionTime
 import type { Timetable, TimetableEntry } from "./studyTypes";
 
 /**
- * PR 435, question de Pacifique (29/12/2026) : manques trouvés en relisant le code. Ces essais sont ROUGES tant que le manque existe :
- * ils ne doivent jamais être adoucis. Les manques du serveur sont dans tests/firestore/timetableChangeRules.server.rules.ts.
+ * PR 435, question de Pacifique (29/12/2026) : manques trouvés en relisant le code, puis corrigés. Ces essais ne doivent jamais être adoucis.
+ * Ceux du serveur sont dans tests/firestore/timetableChangeRules.server.rules.ts.
  */
 const scope = { schoolId: "s", schoolYearId: "y", createdAt: "", updatedAt: "", createdBy: "u", updatedBy: "u" };
 const period = (id: string, startTime: string, endTime: string, order: number) => ({ ...scope, id, label: id, startTime, endTime, order, type: "course", active: true });
@@ -15,7 +15,7 @@ const problem = (extra: Partial<ScheduleProblem> = {}) => ({ schoolId: "s", scho
   assignments: [{ ...scope, id: "a", teacherId: "t1", classId: "c7", subjectId: "math", weeklyPeriods: 1, preferredRoomId: "labo", active: true }], periods: [period("h", "08:00", "08:50", 1), period("q", "10:00", "10:50", 2)], ...extra }) as unknown as ScheduleProblem;
 const entry = (id: string, scheduleId: string, classId: string, teacherId: string, periodId: string): TimetableEntry => ({ ...scope, id, scheduleId, classId, teacherId, subjectId: "math", assignmentId: scheduleId === "c" ? "a" : "z", dayOfWeek: "monday", periodId, roomId: "labo" });
 
-describe("manques de la modification (rouges tant que le code n'est pas corrigé)", () => {
+describe("manques de la modification, corrigés", () => {
   it("salle : la nouvelle heure d'un changement prévu dans une autre section compte", () => {
     // Le Primaire a un changement prévu : sa période « q » passera de 10:00 à 08:00, dans la même salle.
     const timetables = [{ id: "c", sectionId: "CTEB", status: "PUBLISHED", activePublished: true }, { id: "p", sectionId: "Primaire", status: "PUBLISHED", activePublished: true },

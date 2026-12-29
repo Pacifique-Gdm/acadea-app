@@ -3,7 +3,7 @@ import type { ScheduleProblem } from "./scheduleValidation";
 import { arePeriodsPedagogicallyConsecutive, getActiveCoursePeriods, overlaps, sortTimetableEntriesForDisplay, STUDY_DAYS, studyDayLabel } from "./studySchedule";
 import { assignmentsShareStudents } from "./studyCourseGroups";
 import { assignmentUsesDistinctBlockDays, canonicalAssignmentBlockSizes } from "./assignmentSessionPattern";
-import { classSectionResolver, validateSectionTimetable } from "./sectionTimetable";
+import { classSectionResolver, validateSectionTimetable, type ForeignEntry } from "./sectionTimetable";
 import { operationalClassLabel, periodAppliesToAssignment } from "./studyScope";
 import { hourIsBlockedForAssignment } from "./blockedHours";
 import type { PedagogicalAssignment, SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyDay, TimetableEntry } from "./studyTypes";
@@ -16,7 +16,7 @@ import type { PedagogicalAssignment, SchedulePeriod, ScheduleValidationIssue, Sc
 export interface Slot { day: StudyDay; periodIds: string[] }
 export interface CourseSession { id: string; assignmentId: string; size: number; /** Place dans l'horaire publié. */ origin?: Slot; /** Place dans le nouvel horaire ; absente = à replacer. */ slot?: Slot }
 /** Horaire en préparation : problème limité au périmètre, et cours publiés des autres sections. */
-export interface ChangeContext { problem: ScheduleProblem; foreignEntries: readonly TimetableEntry[] }
+export interface ChangeContext { problem: ScheduleProblem; foreignEntries: readonly ForeignEntry[] }
 
 export const sameSlot = (left?: Slot, right?: Slot) => left?.day === right?.day && (left?.periodIds ?? []).join("|") === (right?.periodIds ?? []).join("|");
 const nameOf = <T extends { id: string }>(items: readonly T[] | undefined, id: string, read: (item: T) => string, missing: string) => { const found = items?.find((item) => item.id === id); return found ? read(found) : missing; };
@@ -139,6 +139,7 @@ function reasonOf(context: ChangeContext, issue: ScheduleValidationIssue, sessio
     case "INVALID_ROOM": return reason("Salle indisponible", "La salle de ce cours n’est plus active. Changez-la dans l’attribution.");
     case "DAILY_ASSIGNMENT_LIMIT": return reason("Trop d’heures le même jour", "Ce cours a déjà deux heures ce jour-là.");
     case "SESSION_PATTERN_BROKEN": case "DOUBLE_PERIOD_BROKEN": return reason("Cours double à revoir", "Un cours double reste ensemble, et ses séances sont sur des jours différents.");
+    case "WEEKLY_VOLUME_MISMATCH": return reason("Attribution à revoir", "Les séances de ce cours ne font pas son nombre d’heures par semaine. Corrigez l’attribution dans « Enseignants », puis revenez ici.");
     default: return reason("Attribution à revoir", "L’attribution de ce cours n’est plus correcte. Corrigez-la dans « Enseignants », puis revenez ici.");
   }
 }
@@ -164,7 +165,8 @@ export function conflictsOf(context: ChangeContext, sessions: readonly CourseSes
     if (!reasons.some((item) => item.text === next.text)) found.set(session.id, [...reasons, next]);
   };
   for (const issue of report.errors) {
-    if (issue.code === "EMPTY_TIMETABLE" || issue.code === "WEEKLY_VOLUME_MISMATCH") continue;
+    // Heures sans place : c'est « À replacer ». Tout est placé et le compte n'y est pas : l'attribution elle-même est à corriger.
+    if (issue.code === "EMPTY_TIMETABLE" || issue.code === "WEEKLY_VOLUME_MISMATCH" && waiting.has(issue.entityId ?? "")) continue;
     const session = byId.get(sessionOfEntry(issue.entityId ?? ""));
     if (session) {
       const other = byId.get(sessionOfEntry(String(issue.metadata?.conflictingEntryId ?? "")));
