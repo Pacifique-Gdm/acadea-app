@@ -7,6 +7,8 @@ import { parentNotice, teacherNotice } from "../api/_lib/timetableChangeNotices.
 // les messages viennent du VRAI code du serveur.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/horaire-publie";
+// Une étape bloquée échoue vite, sans attendre la fin du délai général.
+test.use({ actionTimeout: 15_000 });
 const TAILLES = [[320, 720], [390, 844], [1440, 900]] as const;
 
 /** Les vrais fichiers sont gardés ; seuls le jeton de connexion et les réponses du serveur sont remplacés. */
@@ -55,7 +57,7 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
     const sent = await connect(page);
     await open(page, "libre");
-    await expect(button(page, "Modifier")).toBeEnabled({ timeout: 90_000 });
+    await expect(button(page, "Modifier")).toBeEnabled({ timeout: 45_000 });
     await shot(page, nom("0-page"));
     await button(page, "Modifier").click();
     // Réponse 1 : le lundi suivant est déjà écrit.
@@ -102,7 +104,7 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
     const sent = await connect(page);
     await open(page, "prevu");
-    await expect(page.getByText(/Un changement est prévu à partir du lundi 11\/01\/2027/)).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText(/Un changement est prévu à partir du lundi 11\/01\/2027/)).toBeVisible({ timeout: 45_000 });
     await shot(page, nom("5-prevu-page"));
     await button(page, "Voir le changement").click();
     await expect(page.getByText(/1 enseignant et 23 parents ont reçu le message/)).toBeVisible();
@@ -131,7 +133,7 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
   const rows = [{ ...base, id: "n1", event: "timetable_changed", title, body, timetableChange: { blocks, closing, signature } }, { ...base, id: "n2", event: "timetable_change_cancelled", createdAt: "2027-01-05T09:00:00.000Z", read: true, title: "Changement d’horaire annulé", body: "Le changement d’horaire prévu le 11/01/2027 est annulé. L’horaire actuel reste le même." }];
   await page.addInitScript((items) => { (window as unknown as { __messages: unknown }).__messages = items; }, rows);
   await page.goto(`/e2e/fixtures/horaire-publie-changement.html?ecran=message&compte=${compte}&theme=${theme}`);
-  await expect(page.getByText(String(title), { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(String(title), { exact: true })).toBeVisible({ timeout: 45_000 });
   // Réponse 4 : le parent ne lit jamais le nom d'un enseignant.
   if (compte === "parent") { expect(await page.locator("body").innerText()).not.toMatch(/KABEYA/); await expect(button(page, "Ouvrir mon horaire")).toHaveCount(0); }
   else await expect(button(page, "Ouvrir mon horaire")).toBeVisible();
