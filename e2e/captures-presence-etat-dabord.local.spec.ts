@@ -24,7 +24,7 @@ async function open(page: Page, ecran: Ecran, reponse: Reponse, width: number, h
   const overview = { scope: ecran === "empreintes-eleves" ? "students" : "teachers", numbers: [], teachers: [], people: shownPeople, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection, presence: reponse === "connectee" ? { states, terminal: null } : undefined };
   await page.unrouteAll();
   await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 3 });
     const body = (await response.text())
       .replace(/export (async )?function requestBiometricOverview\b/, "$1function requestBiometricOverviewServeur")
       .replace(/export (async )?function requestBiometricConnection\b/, "$1function requestBiometricConnectionServeur");
