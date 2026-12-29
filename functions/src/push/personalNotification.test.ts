@@ -67,6 +67,12 @@ describe("lot 24 : push personnels", () => {
     expect(Number(payload.webpush.headers.TTL)).toBeLessThanOrEqual(600);
   });
 
+  it("26/12/2026, V6 : « Heure d'arrivée à régler » dit au téléphone d'ouvrir le réglage ; les autres messages des présences, non", async () => {
+    const db = memoryDatabase(seed()), fcm = messaging();
+    for (const event of ["arrival_time_missing", "roll_call_list"]) await handlePersonalNotification(event, { type: "attendance", event, recipientUserId: "parent-a", schoolId: "school-a", title: "T", body: "B" }, db as never, fcm as never);
+    expect(fcm.sendEachForMulticast.mock.calls.map(([input]) => (input as unknown as { data: Record<string, string> }).data.open)).toEqual(["arrival-time", undefined]);
+  });
+
   it("envoie au seul destinataire, sur tous ses appareils actifs, avec nom et rôle de l'expéditeur et le badge", async () => {
     const db = memoryDatabase(seed()), fcm = messaging();
     expect(await handlePersonalNotification("n1", message, db as never, fcm as never)).toMatchObject({ status: "completed", successCount: 2 });

@@ -40,6 +40,12 @@ export function classShift(schoolClass, { periods, settings, date }) {
   return { works: day.works, vacation: dayVacation(schoolClass, weekDayOf(date)), start: day.hours?.start ?? null, end: day.hours?.end ?? null };
 }
 
+/** Limite de retard d'une classe ce jour-là, avec sa vacation : { shift, lateAfter, source, ignored }. */
+export function classLateLimit({ schoolClass, classes, periods, settings, date }) {
+  const base = (classes ?? []).find((item) => item.id === schoolClass.parentClassId) ?? schoolClass, shift = classShift(schoolClass, { periods, settings, date });
+  return { shift, ...pickLateLimit(settings, { className: base.name, option: schoolClass.option ?? base.option, section: studyClassSection(schoolClass), day: weekDayOf(date), shift }) };
+}
+
 const hourText = (time) => time.replace(":", "\u00a0h\u00a0");
 /** Même texte pour les deux directeurs. discipline / studies : à qui de régler ; une contradiction concerne les deux. */
 const ISSUES = {
@@ -58,9 +64,8 @@ export function lateLimitReport({ classes, periods, settings, reminders = false 
     const base = byId.get(schoolClass.parentClassId) ?? schoolClass, section = studyClassSection(schoolClass);
     const days = {};
     for (const [day, date] of WEEK) {
-      const shift = classShift(schoolClass, { periods, settings, date });
+      const { shift, lateAfter, source, ignored } = classLateLimit({ schoolClass, classes, periods, settings, date });
       if (!shift.works) continue;
-      const { lateAfter, source, ignored } = pickLateLimit(settings, { className: base.name, option: schoolClass.option ?? base.option, section, day, shift });
       days[day] = { vacation: shift.vacation, start: shift.start, end: shift.end, limit: lateAfter, source, ignored };
     }
     return { id: schoolClass.id, name: schoolClass.name, className: base.name, option: schoolClass.option ?? base.option ?? null, section, days };

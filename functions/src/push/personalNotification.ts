@@ -16,7 +16,9 @@ import { deactivateInvalidToken, isInvalidTokenError } from "./cleanupInvalidTok
 // Quatre semaines : le téléphone reçoit la notification dès qu'il retrouve la connexion.
 const TTL_SECONDS = 28 * 24 * 60 * 60;
 
-export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled";
+export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled" | "presence";
+/** 26/12/2026 : messages du tour des présences et du départ anticipé, écrits par le serveur seulement (un compte précis, jamais un rôle). */
+const PRESENCE_EVENTS = ["attendance_verdict", "arrival_time_missing", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure"];
 type NotificationValue = Record<string, unknown>;
 type UserRecord = { id: string; role?: string; status?: string; active?: boolean; archivedAt?: unknown; schoolId?: string; coordinationId?: string };
 type TokenRecord = { id: string; token?: string; userId?: string; active?: boolean };
@@ -34,6 +36,7 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "first_course") return "first_course";
   // F1 : nouvel horaire prévu ou annulé, pour l'enseignant ou le parent touché.
   if (value.type === "timetable_change" && (value.event === "timetable_changed" || value.event === "timetable_change_cancelled")) return value.event;
+  if (value.type === "attendance" && PRESENCE_EVENTS.includes(String(value.event))) return "presence";
   // Personnel dont l'enfant est pris en charge : paiement enregistré (le parent a sa propre fonction,
   // destinataire « parent », jamais celle-ci) et nouvelle prise en charge.
   if (value.type === "payment" && value.event === "payment_recorded" && value.recipientRole === undefined) return "payment_recorded";
@@ -59,6 +62,8 @@ export function personalText(event: PersonalEvent, message?: { senderName?: unkn
     title: typeof value.pushTitle === "string" ? value.pushTitle : "Changement d’horaire",
     body: typeof value.pushBody === "string" ? value.pushBody : "Ouvrez Acadéa pour voir le changement d’horaire.",
   };
+  // Liste d'élèves : « pushBody », sans aucun nom, est le seul texte de l'écran verrouillé.
+  if (event === "presence") return { title: `${context.schoolName || "Acadéa"} — ${typeof value.title === "string" ? value.title : "Présence"}`, body: [value.pushBody, value.body].find((text): text is string => typeof text === "string") ?? "Ouvrez Acadéa pour le détail." };
   if (event === "message_received") return messagePushText(message);
   // Sans montant sur l'écran verrouillé : le détail est dans la notification ouverte dans Acadéa.
   if (event === "allocation_alert") return { title: "Acadéa — Répartition des frais", body: "Une alerte de répartition demande votre attention. Ouvrez Acadéa pour le détail." };
@@ -68,8 +73,10 @@ export function personalText(event: PersonalEvent, message?: { senderName?: unkn
 export async function handlePersonalNotification(notificationId: string, value: NotificationValue, database: Firestore = getFirestore(), messaging: Messaging = getMessaging()) {
   const event = personalEvent(value);
   if (!event) return { status: "ignored" as const };
-  // Rappel du premier cours : jamais livré après « sendBefore » (30 minutes avant le cours), même à un téléphone qui était éteint.
-  const secondsLeft = event === "first_course" ? Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000) : TTL_SECONDS;
+  // Jamais livré après « sendBefore », même à un téléphone qui était éteint : rappel du premier cours (24 ou 9 minutes avant), présence
+  // (« aujourd'hui » serait faux le lendemain).
+  const limited = event === "first_course" || (event === "presence" && typeof value.sendBefore === "string");
+  const secondsLeft = limited ? Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000) : TTL_SECONDS;
   if (!(secondsLeft > 0)) return { status: "ignored" as const };
   const userId = value.recipientUserId as string;
   const userSnapshot = await database.doc(`users/${userId}`).get();
@@ -113,8 +120,10 @@ export async function handlePersonalNotification(notificationId: string, value: 
         data: {
           module: "personal", event, destination: "/dashboard", notificationId, badge: String(unread),
           ...(typeof value.messageId === "string" ? { messageId: value.messageId } : {}),
+          // Rappel « Heure d'arrivée à régler » : l'alerte ouvre directement le réglage.
+          ...(value.event === "arrival_time_missing" ? { open: "arrival-time" } : {}),
         },
-        webpush: { headers: { TTL: String(event === "first_course" ? Math.max(0, Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000)) : TTL_SECONDS), Urgency: "high" } },
+        webpush: { headers: { TTL: String(limited ? Math.max(0, Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000)) : TTL_SECONDS), Urgency: "high" } },
       });
       successCount += response.successCount; failureCount += response.failureCount;
       await Promise.all(response.responses.map((item, index) => (!item.success && (isInvalidTokenError(item.error?.code) || item.error?.code === "messaging/invalid-argument") && batch[index]) ? deactivateInvalidToken(database, userId, batch[index]!.id) : Promise.resolve()));

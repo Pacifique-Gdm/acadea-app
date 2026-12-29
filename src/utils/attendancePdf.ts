@@ -137,7 +137,7 @@ const redStatus = (status: AttendanceStatus, text: string) => status === "absent
  * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Le départ
  * est reporté à 2027. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
  * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout : l'état du
- * serveur (« Absent » en rouge seulement à la fin de sa vacation), sinon « — ».
+ * serveur (« Absent » en rouge seulement à l'heure du verdict), sinon « — ».
  */
 export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState, gender?: string | null) {
   const record = recordInPause(saved, state);
@@ -148,7 +148,7 @@ export function weeklyCellText(saved: AttendanceRecord | undefined, passages: Bi
   return state === "absent" ? redText(outcomeLabel("absent", gender)) : emptyDayLabel(state);
 }
 
-export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage à la fin de ses cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal injoignable ou sans passage ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
+export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = ni passage ni présence manuelle 40 minutes avant la fin des cours ; « En attente » = données du terminal attendues ; « À vérifier » = terminal en panne ou sans passage, présence manuelle à faire ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
 
 /** 24/12/2026 : semaine sans aucun jour où les absences comptent (école sans terminal connecté, ou avant le premier envoi). */
 export const weeklyLegendWithoutAbsence = "« Retard » en rouge ; « — » = aucune présence enregistrée ; (M) = présence saisie à la main.";

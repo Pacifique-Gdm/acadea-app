@@ -98,6 +98,10 @@ export type OperationalNotificationRecord = {
   parentId?: string;
   studentId?: string;
   attendanceId?: string;
+  /** Jour d'un retard : l'alerte reçue le lendemain dit la bonne date. */
+  attendanceDate?: string;
+  /** Heure d'arrivée d'un élève en retard, à l'heure de l'école (« 07:52 »). */
+  arrivalTime?: string;
   disciplineSanctionId?: string;
   announcementId?: string;
   audienceRoles?: string[];
