@@ -1067,7 +1067,7 @@ export function MenuModule({
         <div className="grid min-w-0 gap-4">
           {yearManagementLocked && (
             <Notice tone="info">
-              La gestion des années scolaires est assurée par votre Coordination. La consultation reste disponible.
+              L’année est gérée par votre Coordination. Vous pouvez la consulter.
             </Notice>
           )}
           {isArchivedContext && (

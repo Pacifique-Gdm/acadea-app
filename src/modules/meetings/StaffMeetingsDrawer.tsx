@@ -30,13 +30,13 @@ function MeetingTraces({ meeting, timeZone }: Pick<CardProps, "meeting" | "timeZ
 function MeetingActions({ meeting, busy, onEdit, onCancelMeeting }: CardProps) {
   const [confirming, setConfirming] = useState(false);
   if (confirming) return <div className="grid gap-2" data-meeting-confirm><BackLevel close={() => setConfirming(false)} />
-    <p className="sans-coupure font-semibold">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants seront prévenus et elle restera visible.`)}</p>
+    <p className="font-semibold">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants seront prévenus et elle restera visible.`)}</p>
     <ButtonBar className="grid gap-2" style={TWO_BUTTONS}>
       <button type="button" className="secondary-button justify-center px-2" disabled={busy} onClick={() => setConfirming(false)}>Non</button>
       <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-2 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={onCancelMeeting}><ButtonLoading busy={busy} label="Annulation…" shortLabel="Annulation…">Annuler la réunion</ButtonLoading></button>
     </ButtonBar>
   </div>;
-  if (!meeting.canEdit) return meeting.over || meeting.status === "cancelled" ? null : <p className="sans-coupure text-xs text-slate-600">Lecture seule : cette réunion touche aussi une section qui n'est pas dans votre compte.</p>;
+  if (!meeting.canEdit) return meeting.over || meeting.status === "cancelled" ? null : <p className="text-xs text-slate-600">Lecture seule : cette réunion touche aussi une section qui n'est pas dans votre compte.</p>;
   return <ButtonBar className="grid gap-2" style={TWO_BUTTONS}>
     <button type="button" className="secondary-button justify-center px-2" onClick={onEdit}>Modifier</button>
     <button type="button" className="secondary-button justify-center px-2" onClick={() => setConfirming(true)}>Annuler la réunion</button>
@@ -130,7 +130,7 @@ export function StaffMeetingsDrawer({ school, onClose }: { school: School; onClo
         {!canAdd && <Notice tone="info">Aucune section n'est attribuée à votre compte. Demandez à l'Administrateur de la régler.</Notice>}
         <ErrorNotice error={error} />
         {loadError ? <ErrorNotice error={loadError} load="Les réunions n'ont pas pu être rechargées" onRetry={load} /> : null}
-        {upcoming.some((item) => item.status === "cancelled") && <p className="note-titre sans-coupure" data-meeting-note>{espacesInsecables("Une réunion annulée reste visible, avec la mention « Annulée ».")}</p>}
+        {upcoming.some((item) => item.status === "cancelled") && <p className="note-titre" data-meeting-note>{espacesInsecables("Une réunion annulée reste visible, avec la mention « Annulée ».")}</p>}
         {upcoming.length ? cards(upcoming) : <p className="text-sm text-slate-600">Aucune réunion prévue.</p>}
         {over.length > 0 && <button type="button" className="secondary-button w-full justify-center sm:w-auto sm:justify-self-start" aria-expanded={showOver} onClick={() => setShowOver(!showOver)}>{showOver ? "Cacher les réunions passées" : `Voir les réunions passées (${over.length})`}</button>}
         {showOver && over.length > 0 && cards(over)}

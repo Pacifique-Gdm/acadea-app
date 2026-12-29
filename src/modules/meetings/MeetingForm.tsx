@@ -14,7 +14,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu,
 /** Il informe et ne bloque rien (Pacifique, 29/12/2026) : « Enregistrer » enregistre dès le premier appui. */
 export function MeetingWarning({ warning }: { warning: MeetingCourses }) {
   return <div className="grid min-w-0 gap-3" data-meeting-warning>
-    <Notice tone="wait" role="status" className="sans-coupure">{busyText(warning.teachers)}</Notice>
+    <Notice tone="wait" role="status">{busyText(warning.teachers)}</Notice>
     <section className="min-w-0 rounded border border-slate-300 p-3"><h3>Cours à la même heure</h3>
       <ul className="mt-2 grid min-w-0 gap-x-6 sm:grid-cols-2">{warning.courses.map((course) => <li key={course.id} className="min-w-0 break-words border-t border-slate-100 py-2 text-sm text-slate-600"><b className="block text-ink">{course.teacherName}</b>{[course.subject, course.className].filter(Boolean).join(", ")}<span className="block whitespace-nowrap" data-meeting-hour>{hoursText(course)}</span></li>)}</ul>
     </section>
@@ -101,7 +101,7 @@ export function MeetingForm({ meeting, view, busy, error, hidden = false, onCanc
       </div>}
     </fieldset>
     <div ref={feedback} className="grid min-w-0 gap-4">
-    {warning ? <MeetingWarning warning={warning} /> : unchecked && <Notice tone="info" className="sans-coupure">Les cours à cette heure n'ont pas pu être vérifiés. Vous pouvez quand même enregistrer.</Notice>}
+    {warning ? <MeetingWarning warning={warning} /> : unchecked && <Notice tone="info">Les cours à cette heure n'ont pas pu être vérifiés. Vous pouvez quand même enregistrer.</Notice>}
     {problem ? <Notice tone="error" role="alert">{problem}</Notice> : <ErrorNotice error={error} />}
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onCancel}>Retour</button>

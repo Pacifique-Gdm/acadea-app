@@ -3,17 +3,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
-const mocks = vi.hoisted(() => ({ caller: { uid: "super-1", role: "super_admin" } as Record<string, unknown>, rows: new Map<string, Record<string, unknown>>(), writes: [] as string[] }));
+const mocks = vi.hoisted(() => ({ caller: { uid: "super-1", role: "super_admin" } as Record<string, unknown>, rows: new Map<string, Record<string, unknown>>(), writes: [] as string[], read: 0 }));
 
 function snap(path: string) {
   return { exists: mocks.rows.has(path), id: path.split("/").pop(), data: () => structuredClone(mocks.rows.get(path)) };
 }
-function query(name: string, filters: Array<[string, unknown]>, max = Infinity): Record<string, unknown> {
-  const docs = () => [...mocks.rows.keys()].filter((key) => key.startsWith(`${name}/`) && key.split("/").length === 2)
-    .filter((key) => filters.every(([field, value]) => mocks.rows.get(key)?.[field] === value)).slice(0, max).map(snap);
+type Filter = [string, string, unknown];
+/** Base fictive : égalités, bornes (« >= » et « < »), ordre et reprise après un passage, comme la vraie. */
+function query(name: string, filters: Filter[], max = Infinity, order?: [string, string], after?: string): Record<string, unknown> {
+  const holds = (value: unknown, [, op, wanted]: Filter) => (op === ">=" ? String(value) >= String(wanted) : op === "<" ? String(value) < String(wanted) : value === wanted);
+  const docs = () => {
+    const keys = [...mocks.rows.keys()].filter((key) => key.startsWith(`${name}/`) && key.split("/").length === 2)
+      .filter((key) => filters.every((filter) => holds(mocks.rows.get(key)?.[filter[0]], filter)));
+    if (order) {
+      const value = (key: string) => String(mocks.rows.get(key)?.[order[0]]);
+      keys.sort((left, right) => (value(left) < value(right) ? -1 : value(left) > value(right) ? 1 : left < right ? -1 : 1) * (order[1] === "desc" ? -1 : 1));
+    }
+    const start = after ? keys.indexOf(after) + 1 : 0;
+    mocks.read += Math.min(max, keys.length - start);
+    return keys.slice(start, start + max).map((key) => ({ ...snap(key), key }));
+  };
   return {
-    where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]], max),
-    limit: (count: number) => query(name, filters, count),
+    where: (field: string, op: string, value: unknown) => query(name, [...filters, [field, op, value]], max, order, after),
+    orderBy: (field: string, direction = "asc") => {
+      // La vraie base refuse un ordre sur un autre champ que la borne sans index ajouté : aucun index n'est permis ici.
+      if (filters.some(([filtered]) => filtered !== field)) throw new Error("index composé nécessaire");
+      return query(name, filters, max, [field, direction], after);
+    },
+    startAfter: (doc: { key: string }) => query(name, filters, max, order, doc.key),
+    limit: (count: number) => query(name, filters, count, order, after),
     get: async () => ({ docs: docs() }),
     count: () => ({ get: async () => ({ data: () => ({ count: docs().length }) }) }),
     doc: (id: string) => docRef(`${name}/${id}`),
@@ -100,9 +118,9 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     expect(all.status).toBe(200);
     expect(all.body).toMatchObject({ date: "2026-12-22", schoolId: null, truncated: false, limit: PLATFORM_PASSAGES_LIMIT });
     expect(all.body.passages).toEqual([
-      { schoolId: "school-a", schoolName: "École Fictive A", number: "CS1A0001", localDate: "2026-12-22", localTime: "07:10", occurredAt: "2026-12-22T06:10:00.000Z", verification: "fingerprint", result: "received" },
-      { schoolId: "school-a", schoolName: "École Fictive A", number: "999", localDate: "2026-12-22", localTime: "07:20", occurredAt: "2026-12-22T06:20:00.000Z", verification: "card_and_fingerprint", result: "unknown_number" },
       { schoolId: "school-a", schoolName: "École Fictive A", number: "CS1A0001", localDate: "2026-12-22", localTime: "15:40", occurredAt: "2026-12-22T14:40:00.000Z", verification: "card", result: "received" },
+      { schoolId: "school-a", schoolName: "École Fictive A", number: "999", localDate: "2026-12-22", localTime: "07:20", occurredAt: "2026-12-22T06:20:00.000Z", verification: "card_and_fingerprint", result: "unknown_number" },
+      { schoolId: "school-a", schoolName: "École Fictive A", number: "CS1A0001", localDate: "2026-12-22", localTime: "07:10", occurredAt: "2026-12-22T06:10:00.000Z", verification: "fingerprint", result: "received" },
       { schoolId: "school-b", schoolName: "École Fictive B", number: "PER000002", localDate: "2026-12-22", localTime: "06:55", occurredAt: "2026-12-22T04:55:00.000Z", verification: "fingerprint", result: "to_check" },
     ]);
     const onlyB = await request({ action: "platform-biometric-passages", date: "2026-12-22", schoolId: "school-b" });
@@ -125,6 +143,37 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     const response = await request({ action: "platform-biometric-passages", date: "2026-12-23" });
     expect(response.body.truncated).toBe(true);
     expect(response.body.passages).toHaveLength(PLATFORM_PASSAGES_LIMIT);
+  });
+
+  it("29/12/2026 : du plus récent au plus ancien, toutes écoles mélangées ; à heure égale, l'ordre exact d'arrivée", async () => {
+    const add = (id: string, extra: Row) => mocks.rows.set(`biometricPassages/${id}`, { id, schoolId: "school-a", terminalId: "term-a", localDate: "2026-12-24", localTime: "08:00", personNumber: id, outcome: "present", ...extra });
+    add("a-tot", { occurredAt: "2026-12-24T07:00:01.000Z", receivedAt: "2026-12-24T09:00:00.000Z" });
+    add("b-tard", { schoolId: "school-b", terminalId: "term-b", localTime: "09:00", occurredAt: "2026-12-24T07:00:02.000Z", receivedAt: "2026-12-24T07:00:05.000Z" });
+    // Même seconde : reçu plus tard = plus haut ; même envoi : dernier numéro d'événement du terminal plus haut.
+    add("z-egal-1", { occurredAt: "2026-12-24T07:00:03.000Z", receivedAt: "2026-12-24T07:00:10.000Z", eventNo: 9 });
+    add("y-egal-2", { occurredAt: "2026-12-24T07:00:03.000Z", receivedAt: "2026-12-24T07:00:10.000Z", eventNo: 10 });
+    add("x-egal-3", { schoolId: "school-b", terminalId: "term-b", occurredAt: "2026-12-24T07:00:03.000Z", receivedAt: "2026-12-24T07:00:20.000Z" });
+    // Bords du jour : 23 h 30 à Kinshasa et 0 h 10 à Lubumbashi sont bien du 24 ; le 25 n'entre pas.
+    add("fin", { localTime: "23:30", occurredAt: "2026-12-24T22:30:00.000Z" });
+    add("debut", { schoolId: "school-b", localTime: "00:10", occurredAt: "2026-12-23T22:10:00.000Z" });
+    add("demain", { schoolId: "school-b", localDate: "2026-12-25", localTime: "00:10", occurredAt: "2026-12-24T22:10:00.000Z" });
+    const numbers = async (body: Row) => ((await request({ action: "platform-biometric-passages", date: "2026-12-24", ...body })).body.passages as Row[]).map((row) => row.number);
+    expect(await numbers({})).toEqual(["fin", "x-egal-3", "y-egal-2", "z-egal-1", "b-tard", "a-tot", "debut"]);
+    expect(await numbers({ schoolId: "school-b" })).toEqual(["x-egal-3", "b-tard", "debut"]);
+  });
+
+  it("29/12/2026 : au-delà de 500, ce sont les PLUS RÉCENTS, dans l'ordre, sans lire toute la journée", async () => {
+    // Identifiants dans l'ordre inverse des heures : l'ancien plafond gardait les 500 premiers identifiants, donc de mauvais passages.
+    const total = 1300;
+    for (let index = 0; index < total; index += 1) mocks.rows.set(`biometricPassages/n-${String(total - index).padStart(5, "0")}`, { schoolId: index % 2 ? "school-a" : "school-b", localDate: "2026-12-23", localTime: "07:00", occurredAt: new Date(Date.parse("2026-12-23T05:00:00Z") + index * 1000).toISOString(), personNumber: String(index), outcome: "present" });
+    mocks.read = 0;
+    const rows = (await request({ action: "platform-biometric-passages", date: "2026-12-23" })).body.passages as Row[];
+    expect(rows.map((row) => row.number)).toEqual(Array.from({ length: PLATFORM_PASSAGES_LIMIT }, (_, index) => String(total - 1 - index)));
+    expect(mocks.read, "une seule page de passages et la liste des écoles").toBeLessThanOrEqual(PLATFORM_PASSAGES_LIMIT + 3);
+    // Tout un paquet à la même seconde, au bord de la page : le dernier reçu reste en haut.
+    for (const [key, value] of mocks.rows) if (key.startsWith("biometricPassages/n-")) mocks.rows.set(key, { ...value, occurredAt: "2026-12-23T05:00:00.000Z", receivedAt: new Date(Date.parse("2026-12-23T06:00:00Z") + Number(value.personNumber) * 1000).toISOString() });
+    const same = (await request({ action: "platform-biometric-passages", date: "2026-12-23" })).body.passages as Row[];
+    expect(same.map((row) => row.number)).toEqual(rows.map((row) => row.number));
   });
 
   it("terminaux : une ligne par école et par appareil actif, couleur, version de Sync vide, aucun nom de personne ni argent", async () => {
