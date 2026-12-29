@@ -54,6 +54,7 @@ type HeaderProps = {
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
   messagingEnabled?: boolean;
+  onOpenClassVisit?: (visitId: string) => void;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
   onOpenArrivalTime?: () => void;
   onOpenUnregisteredStudents?: () => void;
@@ -79,6 +80,7 @@ export function Header({
   roleLabels,
   focusedMessageId,
   messagingEnabled = true,
+  onOpenClassVisit,
   onOpenAvailabilityRequests,
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
@@ -290,6 +292,10 @@ export function Header({
             loading={notificationHistory.isInitialLoading}
             roleLabels={roleLabels}
             focusedMessageId={focusedMessageId}
+            onOpenClassVisit={onOpenClassVisit ? (visitId) => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenClassVisit(visitId);
+            } : undefined}
             onOpenAvailabilityRequests={onOpenAvailabilityRequests ? (requestId) => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenAvailabilityRequests(requestId);

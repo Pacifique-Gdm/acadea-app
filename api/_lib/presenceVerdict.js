@@ -7,21 +7,36 @@ import { blockConcernsClass, periodAppliesToClass } from "./timetableValidationB
 
 /** 5.1 : verdict 40 minutes avant la fin du dernier cours. 5.2 et 3.2 : horaire inconnu, à partir de l'heure d'arrivée. */
 export const VERDICT_BEFORE_END = 40, VERDICT_AFTER_ARRIVAL = 4 * 60 + 20, ROLL_CALL_AFTER_ARRIVAL = 2 * 60 + 30;
+/** 29/12/2026 (Pacifique) : le personnel n'est jamais prévenu d'une panne avant « fin de la récréation + 30 minutes » ; récréation inconnue : début des cours + 3 h 30. */
+const ALERT_AFTER_RECESS = 30, RECESS_AFTER_START = 3 * 60 + 30;
 /** P5 : fin des cours, horaire inconnu : heure d'arrivée + 5 h (40 minutes après le verdict). */
 const END_AFTER_ARRIVAL = 5 * 60;
 
-/** 2.6 : panne = le terminal ne répond pas depuis 15 minutes de suite. */
+/** 2.6 : pour le VERDICT, un terminal qui ne répond pas depuis 15 minutes met les élèves « À vérifier », jamais « Absent ». */
 const OUTAGE_MS = 15 * 60_000;
 export const terminalDown = (terminal, nowMs) => terminal.state === "unreachable" && Boolean(terminal.downSince) && nowMs - Date.parse(terminal.downSince) >= OUTAGE_MS;
-/** V4 : plus rien reçu du tout (PC éteint, sans connexion) depuis 45 minutes. Acadéa Sync écrit au moins toutes les 30 minutes. */
-export const SILENCE_MS = 45 * 60_000;
+/**
+ * V4 : Acadéa Sync ne donne plus aucune nouvelle (PC éteint, sans connexion) depuis 40 minutes. Il donne l'état du terminal au moins toutes
+ * les 30 minutes, même sans aucun passage : une heure où personne n'arrive n'est jamais une panne (Pacifique, 29/12/2026).
+ */
+export const SILENCE_MS = 40 * 60_000;
+/** Temps de cours écoulé entre deux instants. ranges : heures de cours du jour. */
+const openMs = (ranges, fromMs, nowMs) => mergeRanges(ranges).reduce((total, { from, to }) => total + Math.max(0, Math.min(to, nowMs) - Math.max(from, fromMs)), 0);
 /**
  * Silence complet, compté seulement pendant les heures de cours : ranges = [{ from, to }] du jour, jamais la nuit. Une version d'Acadéa
  * Sync qui n'a jamais donné l'état du terminal (stateAt vide) se tait normalement : jamais une panne.
  */
 export function terminalSilent({ stateAt, contactMs }, ranges, nowMs) {
   if (!stateAt || !contactMs) return false;
-  return mergeRanges(ranges).reduce((total, { from, to }) => total + Math.max(0, Math.min(to, nowMs) - Math.max(from, contactMs)), 0) >= SILENCE_MS;
+  return openMs(ranges, contactMs, nowMs) >= SILENCE_MS;
+}
+/** Règle de Pacifique, 29/12/2026 : une coupure de courant ou de connexion est courante ; aucun MESSAGE avant 40 minutes de cours. */
+export const ALERT_MS = 40 * 60_000;
+/** Début de la panne à annoncer (terminal sans réponse pendant 40 minutes de cours, ou silence complet) ; null = pas de message. */
+export function outageSince(terminal, ranges, nowMs) {
+  const downMs = terminal.state === "unreachable" && terminal.downSince ? Date.parse(terminal.downSince) : NaN;
+  if (openMs(ranges, downMs, nowMs) >= ALERT_MS) return downMs;
+  return terminalSilent(terminal, ranges, nowMs) ? terminal.contactMs : null;
 }
 /** V7 : coupures d'au moins 15 minutes ; une plus courte ne compte pas quand toutes les données ont ensuite été reçues. */
 export const longCuts = (cuts) => (cuts ?? []).filter((cut) => cut.to - cut.from >= OUTAGE_MS);
@@ -50,15 +65,16 @@ function firstRecessEnd({ schoolClass, periods, blocks, date }) {
 }
 
 /**
- * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, verdictAt, endAt }. arrival = « Limite de retard » du
+ * Heures d'une classe ce jour-là : { works, paused?, hours, arrival, rollCallAt, alertAt, verdictAt, endAt }. arrival = « Limite de retard » du
  * Directeur de discipline. Une heure null = pas réglée. Pause ou jour sans cours : works faux, aucune heure (7.1 à 7.3).
  */
 export function classTimeline({ schoolClass, classes, periods, settings, pauses, blocks, date }) {
   const day = classDay({ schoolClass, periods, settings, pauses, date });
-  if (!day.works) return { ...day, arrival: null, rollCallAt: null, verdictAt: null, endAt: null };
+  if (!day.works) return { ...day, arrival: null, rollCallAt: null, alertAt: null, verdictAt: null, endAt: null };
   const arrival = classLateLimit({ schoolClass, classes, periods, settings, date }).lateAfter;
+  const recess = firstRecessEnd({ schoolClass, periods, blocks, date });
   return { ...day, arrival,
-    rollCallAt: firstRecessEnd({ schoolClass, periods, blocks, date }) ?? shift(arrival, ROLL_CALL_AFTER_ARRIVAL),
+    rollCallAt: recess ?? shift(arrival, ROLL_CALL_AFTER_ARRIVAL), alertAt: shift(recess ?? shift(day.hours?.start ?? arrival, RECESS_AFTER_START), ALERT_AFTER_RECESS),
     verdictAt: day.hours ? shift(day.hours.end, -VERDICT_BEFORE_END) : shift(arrival, VERDICT_AFTER_ARRIVAL), endAt: classEnd(day.hours, arrival) };
 }
 
@@ -91,11 +107,8 @@ export function familyVerdictText(children, past = null) {
 /** V1 : une présence manuelle a changé un verdict déjà annoncé. */
 export const correctionText = (children, past = null) => `Correction — ${familyVerdictText(children, past)}`;
 
-/** 2.1 à 2.5. hours : heures de la présence manuelle encore à venir ; late : elles sont toutes passées. */
-export function terminalDownText({ role, hours, late = false }) {
-  const when = late ? "maintenant" : `juste après la récréation${hours.length ? ` (vers ${hours.map(hourText).join(" et ")})` : ""}`;
-  return `Le terminal ne fonctionne pas. ${role === "discipline_director" ? "Faites" : "Que le Directeur de discipline fasse"} la présence manuelle ${when}.`;
-}
+/** Texte prudent (Pacifique, 29/12/2026) : la LECTURE du terminal, jamais l'absence de passages ; ni cause affirmée, ni ordre. date : seulement si la panne a commencé un autre jour. */
+export const terminalDownText = ({ time, date = null }) => `Le terminal ne répond plus depuis ${date ? `le ${dayText(date)} à ` : ""}${hourText(time)} : à vérifier (coupure de courant ou de connexion possible).`;
 
 /** 2.8 : time = première lecture réussie, à l'heure de l'école ; null = heure pas sûre, donc pas dite. */
 export const terminalBackText = (time) => `Le terminal fonctionne de nouveau${time ? ` depuis ${hourText(time)}` : ""}.`;
