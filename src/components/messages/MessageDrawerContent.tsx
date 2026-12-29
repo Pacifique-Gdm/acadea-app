@@ -336,7 +336,7 @@ export function MessageDrawerContent({
     return (
       <article className={`rounded border p-3 text-sm ${notificationItemClassName(item)}`}>
         <div className="flex items-start justify-between gap-3">
-          <p className="break-words font-semibold text-slate-700">{item.title}</p>
+          <div className="break-words font-semibold text-slate-700">{item.title}</div>
           <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${item.unread ? "bg-blue-600 text-white" : "bg-white text-slate-500"}`}>
             {item.unread ? "Non lu" : "Lu"}
           </span>
