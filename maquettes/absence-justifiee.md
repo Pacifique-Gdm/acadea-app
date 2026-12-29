@@ -30,8 +30,8 @@ Changement de `firestore.rules` : aucun. Nouvel espace de données : aucun. Nouv
 | 11 | Absence apportée en personne | Enregistrée par le directeur, validée tout de suite |
 | 12 | Directeur des études | Ses sections, lecture seule, trois filtres égaux |
 | 13 | Enseignant | « Absence justifiée », sans motif |
-| 14 | Fiche de présence de la classe | Nom figé, PDF en icône, totaux séparés (image « glissee » : la fiche glissée vers les jours) |
-| 15 | Aperçu du PDF | Télécharger et ✕ de même taille |
+| 14 | Fiche de présence de la classe | Nom figé, bouton « PDF » avec son texte, totaux séparés (image « glissee » : la fiche glissée vers les jours) |
+| 15 | Aperçu du PDF | Titre, bouton « PDF » et ✕ de même taille |
 | 16 | Demandes refusées | La raison et le nom de celui qui a refusé |
 | 17 | PDF A4 de la classe | Totaux, sans motif |
 | 18 | Parent, fiche de présence | La semaine de son enfant, motif à l'écran seulement |
@@ -46,8 +46,8 @@ Changement de `firestore.rules` : aucun. Nouvel espace de données : aucun. Nouv
 - **Tiroir en pleine largeur au téléphone :** aujourd'hui, le tiroir commun garde une marge de 12 points de chaque côté (`src/components/ui/AdminDrawer.tsx`).
 - **Colonne des noms :** aujourd'hui, elle disparaît déjà quand on fait défiler (`src/components/discipline/DisciplineAttendanceDrawer.tsx`, lignes 572 à 595). Correctif proposé : la figer, comme dans la fiche consolidée des cotes (`src/modules/teacher/ConsolidatedGradesView.tsx`, ligne 69).
 - **« Présente / Absente » :** le tableau actuel fait déjà l'accord (`weekStatusLabel`, `src/utils/attendancePdf.ts`).
-- **PDF en icône seule :** à « Élèves », c'est l'icône seule sur ordinateur, mais « PDF » est écrit au téléphone depuis le 24/12/2026. La maquette met l'icône seule partout.
-- **Ancien test concerné :** `src/components/ui/toutesLesRangees.test.ts`, ligne 363, « aucun téléchargement en icône seule : « PDF » est écrit ». Au moment du code : ajouter la fiche de présence à la liste des exceptions (`ICON_ONLY`, ligne 329). Rien n'est changé maintenant.
+- **Bouton « PDF » :** petite icône et mot « PDF », jamais « Télécharger », dans la ligne de filtres de Présence, la fiche du parent et l'aperçu (règle du 29/12/2026, qui annule l'icône seule).
+- **Ancien test :** `src/components/ui/toutesLesRangees.test.ts`, ligne 363, « aucun téléchargement en icône seule : « PDF » est écrit », n'a plus besoin de changer pour la fiche de présence.
 
 ## Fiche de présence du parent : étude
 
@@ -59,6 +59,6 @@ Changement de `firestore.rules` : aucun. Nouvel espace de données : aucun. Nouv
 ## Choix à confirmer
 
 1. **Tiroirs en pleine largeur au téléphone :** seulement ces écrans, ou tous les tiroirs d'Acadéa ?
-2. **Aperçu du PDF :** il est commun à tous les PDF d'Acadéa (`src/utils/pdf.ts`, lignes 1896 à 1904) et contient aussi « Ouvrir le PDF », « Imprimer », « - » et « + ». Changer « Télécharger » et « Fermer » le changerait partout.
+2. **Aperçu du PDF :** il est commun à tous les PDF d'Acadéa (`src/utils/pdf.ts`, lignes 1896 à 1904). « Télécharger » devient « PDF », « Fermer » devient ✕, partout. « Ouvrir le PDF », « Imprimer », « - » et « + » existent aussi et ne sont pas dessinés ici : leur sort n'est pas décidé.
 
 Le code attend le oui de Pacifique et la mise en ligne des PR 429, 431 et 430.
