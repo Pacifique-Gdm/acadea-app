@@ -6,6 +6,7 @@ export function barItems(bar: Element): Element[] {
   return [...bar.children].flatMap((child) => child.hasAttribute("data-bar-group") ? barItems(child) : [child]);
 }
 
+const PDF_BOX = ["--pdf-place", "--pdf-largeur", "--pdf-hauteur", "--pdf-haut"];
 /** Bouton « PDF » d'une barre, s'il la termine : il reste à droite pendant que les filtres défilent (Pacifique, 29/12/2026). */
 export function pdfAtEnd(items: Element[]) {
   const last = items.at(-1);
@@ -82,7 +83,10 @@ export function followBar(bar: HTMLElement): () => void {
     pinned = bar.scrollWidth > bar.clientWidth + 1 ? pdfAtEnd(barItems(bar).filter((child) => child.getBoundingClientRect().width > 1)) : undefined;
     room = pinned ? pinned.getBoundingClientRect().width + root() / 2 : 0;
     bar.toggleAttribute("data-pdf-fixe", Boolean(pinned));
-    if (pinned) bar.style.setProperty("--pdf-place", `${room}px`); else bar.style.removeProperty("--pdf-place");
+    if (!pinned) { for (const name of PDF_BOX) bar.style.removeProperty(name); return; }
+    // La zone du bouton, exactement : un libellé plus haut (« Date fin ») ne se voit pas au-dessus de lui.
+    const box = pinned.getBoundingClientRect();
+    [room, box.width, box.height, box.top - bar.getBoundingClientRect().top].forEach((size, index) => bar.style.setProperty(PDF_BOX[index], `${size}px`));
   };
   const filters = () => barItems(bar).filter((child) => child !== pinned);
   const edgesOf = () => { const { left, right } = bar.getBoundingClientRect(); return { left, right: right - room }; };
@@ -137,6 +141,6 @@ export function followBar(bar: HTMLElement): () => void {
     cancelAnimationFrame(frame); sizes?.disconnect(); changes?.disconnect();
     removeEventListener("keydown", key, true); removeEventListener("pointerdown", touch, true);
     bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused);
-    bar.style.removeProperty("--bar-room"); bar.style.removeProperty("--pdf-place"); bar.removeAttribute("data-more"); bar.removeAttribute("data-pdf-fixe");
+    bar.style.removeProperty("--bar-room"); for (const name of PDF_BOX) bar.style.removeProperty(name); bar.removeAttribute("data-more"); bar.removeAttribute("data-pdf-fixe");
   };
 }

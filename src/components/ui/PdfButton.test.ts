@@ -12,7 +12,7 @@ const ecrans = (readdirSync("src", { recursive: true }) as string[]).map((path) 
 describe("un seul bouton « PDF »", () => {
   it("icône et mot « PDF », jamais « Télécharger »", () => {
     const html = renderToStaticMarkup(createElement(PdfButton));
-    expect(html).toMatch(/^<button[^>]*class="pdf-export-button" type="button" data-pdf-a-droite=""><svg[^]*<\/svg> PDF<\/button>$/);
+    expect(html).toMatch(/^<button[^>]*class="pdf-export-button" type="button"><svg[^]*<\/svg> PDF<\/button>$/);
     expect(html).not.toContain("Télécharger");
   });
   it("pendant la préparation : bloqué, avec le chargement officiel", () => {
@@ -31,8 +31,9 @@ describe("un seul bouton « PDF »", () => {
     expect(pdfAtEnd([filtre, pdf])).toBe(pdf);
     expect(pdfAtEnd([pdf, filtre])).toBeUndefined();
     expect(pdfAtEnd([])).toBeUndefined();
+    expect(renderToStaticMarkup(createElement(PdfButton))).toContain('data-pdf-a-droite=""');
     expect(renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }))).not.toContain("data-pdf-a-droite");
-    expect(readFileSync("src/styles.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
+    expect(readFileSync("src/styles/pdfADroite.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
   });
   it("icône seule à deux endroits seulement : filtres d'Élèves et fiche d'élève de Contrôle", () => {
     expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx", "modules/students/StudentsModule.tsx"]);

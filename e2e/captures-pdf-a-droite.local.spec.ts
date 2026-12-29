@@ -21,11 +21,13 @@ async function photo(page: Page, nom: string) {
     const etat = () => bouton.evaluate((el) => {
       const bar = el.closest<HTMLElement>("[data-button-bar]"), r = el.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(el); const texte = t.getBoundingClientRect();
       const voisins = bar ? [...bar.querySelectorAll<HTMLElement>("button, select, input, a, label")].filter((x) => x !== el && !el.contains(x) && x.getBoundingClientRect().width > 1).map((x) => x.getBoundingClientRect().right) : [];
-      const cadre = bar?.getBoundingClientRect();
+      const cadre = bar && getComputedStyle(bar).display !== "contents" ? bar.getBoundingClientRect() : undefined;
       return { glisse: bar?.scrollLeft ?? 0, defile: bar ? bar.scrollWidth > bar.clientWidth + 1 : false, fixe: bar?.hasAttribute("data-pdf-fixe") ?? false, entier: texte.left >= r.left && texte.right <= r.right && r.right <= Math.min(innerWidth, cadre?.right ?? innerWidth) + 1 && r.left >= 0, cache: Math.round(Math.max(0, ...voisins) - r.left), debord: document.documentElement.scrollWidth - innerWidth };
     });
     const debut = await etat();
     await page.screenshot({ path: `${OUT}/${nom}-${width}.png` });
+    // « Élèves » : icône seule, exception voulue par Pacifique, comme avant.
+    if (nom === "eleves-exception") { expect.soft(debut.fixe).toBe(false); continue; }
     expect.soft(debut, `${nom} à ${width}, sans glisser`).toMatchObject({ glisse: 0, entier: true });
     expect.soft(debut.debord, `${nom} à ${width} : rien ne dépasse`).toBeLessThanOrEqual(1);
     if (width < 640) expect.soft(debut.fixe, `${nom} à ${width} : fixé seulement si la barre défile`).toBe(debut.defile);
@@ -50,7 +52,7 @@ test("PDF toujours visible à droite, sans glisser la barre", async ({ browser }
     for (let essai = 1; ; essai += 1) {
       const s = await f.session(browser, key, {}, undefined, (target) => serveApi(target)).catch((error) => { if (essai === 3) throw error; return null; });
       if (!s) continue;
-      for (const [nom, ouvrir] of ecrans) {
+      for (const [nom, ouvrir] of ecrans.filter(([nom]) => !process.env.ACADEA_ECRANS || process.env.ACADEA_ECRANS.split(",").includes(nom))) {
         try { await ouvrir(s.page); await boutons(s.page).first().waitFor({ timeout: 40_000 }); await expect(boutons(s.page).first()).toBeEnabled({ timeout: 40_000 }).catch(() => undefined); await photo(s.page, nom); }
         catch (error) { erreurs.push(`${nom} : ${String(error).slice(0, 300)}`); await s.page.screenshot({ path: `${OUT}/echec-${nom}.png` }).catch(() => undefined); }
         await s.page.setViewportSize({ width: 1440, height: 900 }); await s.page.goto("/").catch(() => undefined);
