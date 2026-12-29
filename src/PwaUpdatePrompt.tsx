@@ -11,8 +11,8 @@ import { ButtonBar } from "./components/ui/ButtonBar";
 
 export const VERSION_NOTICES = Object.freeze({
   outdated: "Nouvelle version d'Acadéa disponible.",
-  unverifiable: `Cet appareil ne peut pas vérifier sa version : impossible de joindre Acadéa. La version ouverte (${appVersion}) est peut-être ancienne. Essayez un autre réseau (Wi-Fi ou autre opérateur).`,
-  stillUnverifiable: "Toujours impossible de joindre Acadéa depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur).",
+  unverifiable: `Cet appareil ne peut pas vérifier sa version : impossible de joindre Acadéa. La version ouverte (${appVersion}) est peut-être ancienne. Essayez un autre réseau.`,
+  stillUnverifiable: "Toujours impossible de joindre Acadéa depuis cet appareil. Essayez un autre réseau.",
   failed: "La nouvelle version n'a pas pu être téléchargée. Vous gardez la version actuelle. Essayez un autre réseau, puis recommencez.",
   ready: "La nouvelle version est prête. Terminez votre saisie, puis mettez à jour.",
   saving: "Un enregistrement est en cours. Attendez la fin, puis mettez à jour.",

@@ -537,13 +537,13 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           ))}
         </select>
         {success && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint" role="status" data-presence-manuelle-message>{success}</p>}
-        <p className="text-xs font-semibold text-slate-500" data-texte-gauche>Source enregistrée : manuel. Aucune empreinte biométrique brute n'est stockée.</p>
+        <p className="text-xs font-semibold text-slate-500">Source : manuel. Aucune empreinte n'est stockée.</p>
       </section>
       <ErrorNotice error={error} />
       {/* 29/12/2026 (Pacifique) : lire d'abord. Rien de rouge pendant la lecture ni les nouvelles tentatives ; texte à gauche. */}
-      {connectionError ? <div data-texte-gauche><ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} /></div> : null}
-      {!connection && !notActive && !connectionError && <div data-presence-verification data-texte-gauche><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
-      {notActive && <Notice tone="info" data-presence-non-active data-texte-gauche>{NOT_CONNECTED_MESSAGE}</Notice>}
+      {connectionError ? <ErrorNotice error={connectionError} load="Terminal non vérifié" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
+      {!connection && !notActive && !connectionError && <div data-presence-verification><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
+      {notActive && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       {presenceError ? <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}

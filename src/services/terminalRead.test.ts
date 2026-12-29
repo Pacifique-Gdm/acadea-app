@@ -68,10 +68,3 @@ describe("passages : du plus récent au plus ancien", () => {
     expect(newestFirst(rows).map((row) => row.id)).toEqual(["apres", "egal-2", "egal-1", "hier"]);
   });
 });
-
-it("exception « à gauche » : dans la règle commune, jamais écran par écran", () => {
-  const css = code("styles/textesJustifies.css");
-  expect(css).toMatch(/\[data-texte-gauche\], \[data-texte-gauche\] \*\n?\r?\n?\) \{ text-align: justify;/);
-  expect(css).toContain("[data-coupe]:not(.acadea-pdf *, [data-texte-gauche], [data-texte-gauche] *) {");
-  expect(code("components/discipline/DisciplineAttendanceDrawer.tsx")).toContain("data-texte-gauche>Source enregistrée");
-});

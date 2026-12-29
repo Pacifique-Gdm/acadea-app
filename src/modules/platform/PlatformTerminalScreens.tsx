@@ -115,7 +115,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
       <button type="button" className="secondary-button w-full justify-center" disabled={date >= schoolToday()} onClick={() => setDate(shiftDate(date, 1))}>Jour d'après<ChevronRight className="h-4 w-4" aria-hidden /></button>
     </BarGroup>
     </ButtonBar>
-    {error ? <ErrorNotice error={error} load="Les passages des terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
+    {error ? <ErrorNotice error={error} load="Passages non lus" onRetry={load} /> : null}
     {!shown && loading && !error ? <LoadingSkeleton label="Chargement des passages…" shape="cards" count={3} /> : null}
     {shown && <>
       <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{[`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}`, resultBreakdownText(passagesBreakdown(shown.passages)), schoolId ? "" : `${schoolCount} école${schoolCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>
@@ -203,7 +203,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows, initialChec
 
   return <div className="grid min-w-0 gap-3" data-platform-terminals>
     <p className="note-titre">Lecture seule. Vert : tout va bien. Rouge : rien reçu depuis plus de 24 heures, clé ou mot de passe refusé, ou écart d'horloge. Une école fermée (nuit, week-end, vacances) ne passe pas en rouge.</p>
-    {error ? <ErrorNotice error={error} load="Les terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
+    {error ? <ErrorNotice error={error} load="Liste non lue" onRetry={load} /> : null}
     {!rows && loading && !error ? <LoadingSkeleton label="Chargement des terminaux…" shape="cards" count={3} /> : null}
     {rows && <>
       <div className="flex min-w-0 flex-wrap gap-2" data-platform-terminals-counts>

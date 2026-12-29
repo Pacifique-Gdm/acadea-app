@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const AVANT = process.env.ACADEA_CAPTURES_ETAPE === "avant";
 const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "presence-etat-dabord");
-const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
+const MESSAGE = "La présence par terminal n'est pas encore active. Elle s'activera dès le premier passage du terminal.";
 const people = Array.from({ length: 128 }, (_, index) => ({ personType: "teacher", personId: `p${index}`, name: `Enseignant Fictif ${index + 1}`, role: "teacher", gender: "M", terminalNumber: `PER${String(index + 1).padStart(6, "0")}` }));
 const states = people.map((person) => ({ personId: person.personId, state: "not_arrived", time: null, passageId: null, lateAfter: null, hours: { start: "07:30", end: "17:00" } }));
 type Ecran = "personnel" | "eleves" | "empreintes-personnel" | "empreintes-eleves";
@@ -64,7 +64,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `personnel-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message justifié (Pacifique, 29/12/2026)").toHaveCSS("text-align", "justify");
     expect(await seen(page), "rien d'autre n'a paru").toEqual(["message"]);
     // Deuxième ouverture : l'état gardé s'affiche tout de suite, sans attendre le serveur.
     await open(page, "personnel", "non-connectee", width, height, 5000);
@@ -72,7 +72,7 @@ for (const [width, height] of SIZES) {
     expect(await seen(page)).toEqual(["message"]);
     // Panne : l'état n'a pas pu être lu ; jamais « pas encore active ».
     await open(page, "personnel", "panne", width, height, 300);
-    await expect(page.getByText(/L'état de la présence par terminal n'a pas pu être lu/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/État non lu/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/pas encore active/)).toHaveCount(0);
     await shot(page, `personnel-panne-${width}`);
   });
@@ -104,7 +104,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `eleves-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message justifié (Pacifique, 29/12/2026)").toHaveCSS("text-align", "justify");
     // La présence manuelle des élèves reste permise sans terminal.
     await expect(page.getByLabel("Choisir une classe")).toBeEnabled();
     await open(page, "eleves", "non-connectee", width, height, 5000);
@@ -124,7 +124,7 @@ for (const [width, height] of SIZES) {
     await shot(page, `${ecran}-non-active-${width}-2-reponse`);
     if (AVANT) return;
     await expect(page.getByText(MESSAGE)).toBeVisible();
-    await expect(page.getByText(MESSAGE), "message à gauche (exception de Pacifique, 29/12/2026)").not.toHaveCSS("text-align", "justify");
+    await expect(page.getByText(MESSAGE), "message justifié (Pacifique, 29/12/2026)").toHaveCSS("text-align", "justify");
     expect(await seen(page), "jamais de cartes grises").not.toContain("cartes grises");
     const list = await page.evaluate(() => {
       const select = document.querySelector<HTMLSelectElement>('[data-tab-panel="numbers"] select')!, style = getComputedStyle(select), pen = document.createElement("canvas").getContext("2d")!;

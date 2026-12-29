@@ -58,23 +58,23 @@ async function open(page: Page, ecran: string, mode: Mode, width: number, height
 const alerts = (page: Page) => page.evaluate(() => (window as unknown as { alertes: number[] }).alertes);
 const FONT = "*, ::before, ::after { font-family: 'Liberation Sans', Arial, sans-serif !important; }";
 const shot = async (page: Page, name: string) => { await page.addStyleTag({ content: FONT }); await page.waitForTimeout(250); await page.screenshot({ path: join(OUT, `${name}.png`) }); };
-/** Texte à gauche, aucun mot coupé par un tiret. */
-async function left(page: Page, text: string | RegExp) {
+/** Texte justifié, aucun mot coupé automatiquement (Pacifique, 29/12/2026). */
+async function justified(page: Page, text: string | RegExp) {
   const style = await page.getByText(text).first().evaluate((element) => { const value = getComputedStyle(element); return { align: value.textAlign, hyphens: value.hyphens }; });
-  expect(["left", "start"], String(text)).toContain(style.align);
+  expect(style.align, String(text)).toBe("justify");
   expect(style.hyphens, String(text)).not.toBe("auto");
 }
 
 const SCREENS = [
-  { ecran: "eleves", reading: READING, failure: /La connexion du terminal n'a pas pu être vérifiée/, good: /pas encore active/, banner: true },
-  { ecran: "personnel", reading: READING, failure: /L'état de la présence par terminal n'a pas pu être lu/, good: /Liste du jour/, banner: true },
-  { ecran: "empreintes-eleves", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Numéros/, banner: true },
-  { ecran: "empreintes-personnel", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Numéros/, banner: true },
-  { ecran: "passages-super-admin", reading: "Chargement des passages…", failure: /Les passages des terminaux n'ont pas pu être chargés/, good: /5 passages/, banner: false },
-  { ecran: "terminaux-super-admin", reading: "Chargement des terminaux…", failure: /Les terminaux n'ont pas pu être chargés/, good: /1 en vert/, banner: false },
+  { ecran: "eleves", reading: READING, failure: /Terminal non vérifié/, good: /pas encore active/ },
+  { ecran: "personnel", reading: READING, failure: /État non lu/, good: /Liste du jour/ },
+  { ecran: "empreintes-eleves", reading: READING, failure: /Passages non lus/, good: /Numéros/ },
+  { ecran: "empreintes-personnel", reading: READING, failure: /Passages non lus/, good: /Numéros/ },
+  { ecran: "passages-super-admin", reading: "Chargement des passages…", failure: /Passages non lus/, good: /5 passages/ },
+  { ecran: "terminaux-super-admin", reading: "Chargement des terminaux…", failure: /Liste non lue/, good: /1 en vert/ },
 ] as const;
 
-for (const [width, height] of SIZES) for (const { ecran, reading, failure, good, banner } of SCREENS) {
+for (const [width, height] of SIZES) for (const { ecran, reading, failure, good } of SCREENS) {
   test(`${ecran}, lire d'abord, ${width}`, async ({ page, context }) => {
     test.setTimeout(180_000);
     await open(page, ecran, "lente", width, height);
@@ -82,7 +82,6 @@ for (const [width, height] of SIZES) for (const { ecran, reading, failure, good,
     if (ecran === "eleves") await page.getByText(reading).scrollIntoViewIfNeeded();
     await shot(page, `${ecran}-${width}-1-lecture`);
     expect(await alerts(page), "rien d'alarmant pendant la lecture").toEqual([]);
-    if (reading === READING) await left(page, READING);
 
     await open(page, ecran, "court", width, height);
     await expect(page.getByText(good).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
@@ -91,16 +90,16 @@ for (const [width, height] of SIZES) for (const { ecran, reading, failure, good,
     await open(page, ecran, "bonne", width, height);
     await expect(page.getByText(good).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
     expect(await alerts(page)).toEqual([]);
-    if (ecran === "eleves") { await left(page, good); await left(page, /Source enregistrée : manuel/); await page.getByText(good).scrollIntoViewIfNeeded(); }
+    if (ecran === "eleves") { await justified(page, good); await justified(page, /Source : manuel/); await page.getByText(good).scrollIntoViewIfNeeded(); }
     await shot(page, `${ecran}-${width}-2-lecture-bonne`);
 
     // Vrai échec, appareil connecté : dit après les nouvelles tentatives, sans jamais parler d'Internet.
     await open(page, ecran, "panne", width, height);
     await expect(page.getByText(failure)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText(/Impossible de joindre Acadéa depuis cet appareil/)).toBeVisible();
+    await expect(page.getByText(/Impossible de joindre Acadéa/)).toBeVisible();
     await expect(page.getByText(/Pas d'Internet/)).toHaveCount(0);
     expect(Math.min(...await alerts(page)), "au moins une nouvelle tentative avant l'alerte").toBeGreaterThanOrEqual(2);
-    if (banner) await left(page, failure);
+    await justified(page, failure);
     await page.getByText(failure).scrollIntoViewIfNeeded();
     await shot(page, `${ecran}-${width}-3-vrai-echec-avec-internet`);
 

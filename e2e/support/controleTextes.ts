@@ -1,5 +1,5 @@
 // Textes justifiés (règle permanente de Pacifique, 25/12/2026) : contrôle posé dans la page, sur l'écran affiché.
-export type DefautTexte = { sorte: "pas justifié" | "justifié à tort" | "nom coupé" | "centre perdu" | "dépasse"; texte: string; balise: string; fichier: string };
+export type DefautTexte = { sorte: "pas justifié" | "justifié à tort" | "nom coupé" | "mot coupé" | "centre perdu" | "dépasse"; texte: string; balise: string; fichier: string };
 
 export function outilTextes() {
   const INTERDIT = "table, button, a, summary, label, select, input, textarea, [role=button], [role=tab], [role=option], h1, h2, h3, h4, h5, h6, .sphere-block, .relief-case, .font-bold, .font-extrabold, .font-black, .uppercase, .text-right, .break-all, [data-etiquette], [data-ligne-info], .input, [data-texte-non], .acadea-splash, nav, svg";
@@ -42,7 +42,8 @@ export function outilTextes() {
         range.setStart(node, mot.index); range.setEnd(node, mot.index + mot[0].length);
         const bas = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.bottom);
         if (bas.length < 2 || Math.max(...bas) - Math.min(...bas) < 6) continue;
-        coupes++; if (/\p{N}|fictif|eleve|compte/iu.test(mot[0]) || (/^\p{Lu}/u.test(mot[0]) && !bloc.closest("[data-sans-nom]") && !/(^|[.!?…])\s*$/.test(node.data.slice(0, mot.index)) && !/^(Charger|Utilisez|Directeur|Directrice|Coordinateur|Direction|Maternelle|Enseignant|Administrateur|Coordination|Acadéa|Secrétaire|Secondaire|Primaire|Vendredi|Samedi|Mercredi|Dimanche|Statistiques|Messagerie|Configuration|Discipline|Contrôle)s?$/.test(mot[0])) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
+        coupes++; if ([...range.getClientRects()].reduce((somme, r) => somme + r.width, 0) <= bloc.clientWidth && style.wordBreak !== "break-all") noter("mot coupé", `${mot[0]} — ${texte}`);
+        if (/\p{N}|fictif|eleve|compte/iu.test(mot[0]) || (/^\p{Lu}/u.test(mot[0]) && !/(^|[.!?…])\s*$/.test(node.data.slice(0, mot.index)) && !/^(Charger|Utilisez|Directeur|Directrice|Coordinateur|Direction|Maternelle|Enseignant|Administrateur|Coordination|Acadéa|Secrétaire|Secondaire|Primaire|Vendredi|Samedi|Mercredi|Dimanche|Statistiques|Messagerie|Configuration|Discipline|Contrôle)s?$/.test(mot[0])) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
       }
       if (bloc.scrollWidth > bloc.clientWidth + 1 && style.overflowX === "visible") noter("dépasse");
     }
