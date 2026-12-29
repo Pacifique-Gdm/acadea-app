@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import { serveApi } from "./support/ecolesFictives";
@@ -26,7 +26,7 @@ async function shoot(page: Page, name: string, focus?: string) {
       const zone = [...document.querySelectorAll("[data-drawer-panel]")].filter(shown).at(-1) ?? document.querySelector("main")!;
       const line = (selector: string) => { const el = [...document.querySelectorAll(selector)].filter(shown).at(-1); return el ? el.getBoundingClientRect().bottom : null; };
       return { page: document.documentElement.scrollWidth - innerWidth, thin: [...zone.querySelectorAll("h1, h2, h3, h4")].filter((el) => shown(el) && Number(getComputedStyle(el).fontWeight) < 700).map((el) => el.textContent),
-        empty: [...document.querySelectorAll("[data-meeting-hour]")].filter((el) => shown(el) && el.parentElement!.getBoundingClientRect().bottom - el.parentElement!.lastElementChild!.getBoundingClientRect().bottom > 2).map((el) => el.textContent),
+        empty: [...document.querySelectorAll("[data-meeting-hour]")].filter((el) => shown(el) && el.parentElement!.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el.parentElement!).paddingBottom) - el.parentElement!.lastElementChild!.getBoundingClientRect().bottom > 2).map((el) => el.textContent),
         loose: [...document.querySelectorAll("[data-meeting-trace]")].filter((el) => getComputedStyle(el).textAlign === "justify").map((el) => el.textContent),
         brand: line("[data-nav-brand]"), head: line("[data-drawer-head]") ?? line("header.sticky, header.fixed") };
     });
@@ -35,6 +35,17 @@ async function shoot(page: Page, name: string, focus?: string) {
     expect.soft(seen.empty, `${name}, ${width} : aucune ligne vide sous l'heure`).toEqual([]);
     expect.soft(seen.loose, `${name}, ${width} : « Créée par… » à gauche`).toEqual([]);
     if (width === 1440) expect.soft(Math.abs(Number(seen.brand) - Number(seen.head)), `${name} : une seule ligne en haut (${seen.brand}, ${seen.head})`).toBeLessThanOrEqual(0.5);
+  }
+}
+
+/** Une planche par largeur : toutes les images côte à côte. */
+async function boards(page: Page) {
+  for (const [width, columns] of [[320, 5], [1440, 2]] as const) {
+    const pictures = await Promise.all(["directeur-liste", "directeur-formulaire", "directeur-cours-meme-heure", "enseignant-accueil", "enseignant-reunions"].map(async (name) => `<img style="width:100%;border:1px solid #94a3b8" src="data:image/png;base64,${(await readFile(`${OUT}/page-${name}-${width}.png`)).toString("base64")}">`));
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await page.setContent(`<body style="margin:0;padding:12px;background:#fff"><div style="display:grid;gap:12px;align-items:start;grid-template-columns:repeat(${columns},1fr)">${pictures.join("")}</div></body>`);
+    await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0));
+    await page.screenshot({ path: `${OUT}/planche-${width}.png`, fullPage: true });
   }
 }
 
@@ -112,6 +123,9 @@ test("Réunions dans la vraie page : Directeur des études et enseignant", async
       await page.locator("[data-my-meeting]").first().scrollIntoViewIfNeeded();
       await shoot(page, "enseignant-reunions", "[data-my-meeting]");
       await context.close();
+      const board = await browser.newPage();
+      await boards(board);
+      await board.close();
     }
   } finally {
     await f.cleanup();
