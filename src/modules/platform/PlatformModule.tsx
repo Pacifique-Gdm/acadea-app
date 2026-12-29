@@ -1366,7 +1366,7 @@ export function PlatformModule({
         {platformLogoMessage && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{platformLogoMessage}</p>}
         <ErrorNotice error={platformLogoError} />
         {platformLogoAction && <div role="group" aria-label="Confirmer la modification du logo" className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3">
-          <p className="text-sm font-semibold text-amber-900">Pour confirmer, saisissez exactement : {platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO"}</p>
+          <p className="text-sm font-semibold text-amber-900">Pour confirmer, saisissez exactement&nbsp;: {platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO"}</p>
           <input aria-label="Phrase de confirmation du logo" value={platformLogoConfirmation} onChange={(event) => setPlatformLogoConfirmation(event.target.value)} className="input" autoComplete="off" disabled={platformLogoSaving} />
           <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={platformLogoSaving} onClick={() => { setPlatformLogoAction(null); setPlatformLogoConfirmation(""); }}>Annuler</button>
@@ -1431,7 +1431,7 @@ export function PlatformModule({
                   </button>
                 </span>
                 {customOptionPending && <span className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
-                  <span>Pour enregistrer «&nbsp;{canonicalSchoolOption(customSchoolOption)}&nbsp;» dans le catalogue global, saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</span>
+                  <span>Pour enregistrer «&nbsp;{canonicalSchoolOption(customSchoolOption)}&nbsp;» dans le catalogue global, saisissez exactement&nbsp;: {SCHOOL_OPTION_ADD_CONFIRMATION}</span>
                   <input aria-label="Confirmation d'ajout au catalogue global" value={customOptionConfirmation} onChange={(event) => setCustomOptionConfirmation(event.target.value)} className="input" autoComplete="off" disabled={customOptionSaving} />
                   <ButtonBar as="span" className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setCustomOptionPending(false); setCustomOptionConfirmation(""); }} disabled={customOptionSaving}>Annuler</button>
@@ -2075,7 +2075,7 @@ export function PlatformModule({
                 : "Les utilisateurs du module Secrétaire ne pourront plus utiliser les fonctionnalités d'intelligence artificielle."}
             </Notice>
             <p className="text-sm text-slate-700">
-              Pour confirmer cette action, saisissez exactement :<br />
+              Pour confirmer cette action, saisissez exactement&nbsp;:<br />
               <strong className="text-ink">{aiAssistantConfirmationPhrase(aiAssistantChangeTarget.enabled)}</strong>
             </p>
             <label className="grid gap-1 text-sm font-medium text-slate-700">
@@ -2141,7 +2141,7 @@ export function PlatformModule({
         <AdminDrawer title={schoolStatusTarget.status === "active" ? "Suspendre l'école" : "Réactiver l'école"} onClose={closeSchoolStatusChange} closeLabel="Annuler le changement de statut">
           <div className="grid gap-3">
             <Notice tone="wait">
-              École concernée : <strong>{schoolStatusTarget.name}</strong>. Pour confirmer, saisissez exactement : <strong>{schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"}</strong>
+              École concernée : <strong>{schoolStatusTarget.name}</strong>. Pour confirmer, saisissez exactement&nbsp;: <strong>{schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"}</strong>
             </Notice>
             <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation
               <input aria-label="Phrase de confirmation du statut de l'école" value={schoolStatusConfirmation} onChange={(event) => setSchoolStatusConfirmation(event.target.value)} className="input" autoComplete="off" disabled={schoolStatusSaving} />
@@ -2222,7 +2222,7 @@ export function PlatformModule({
       {schoolDeleteTarget && (
         <AdminDrawer title="Supprimer l'école" onClose={closeDeleteSchoolDialog} closeLabel="Annuler la suppression de l'école">
           <Notice tone="error">
-            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ÉCOLE
+            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement&nbsp;: SUPPRIMER ÉCOLE
           </Notice>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
@@ -2295,7 +2295,7 @@ export function PlatformModule({
       {currencyChangeTarget && (
         <AdminDrawer title="Changer la devise monétaire" onClose={closeCurrencyChangeDialog} closeLabel="Annuler le changement de devise">
           <Notice tone="wait">
-            La devise de l'année {currencyChangeTarget.year.name} passera de {resolveSchoolYearCurrency(currencyChangeTarget.year, currencyChangeTarget.school)} à {currencyChangeTarget.currency}. Les montants historiques ne seront ni convertis ni réécrits. Pour confirmer, saisissez exactement : CHANGER LA DEVISE
+            La devise de l'année {currencyChangeTarget.year.name} passera de {resolveSchoolYearCurrency(currencyChangeTarget.year, currencyChangeTarget.school)} à {currencyChangeTarget.currency}. Les montants historiques ne seront ni convertis ni réécrits. Pour confirmer, saisissez exactement&nbsp;: CHANGER LA DEVISE
           </Notice>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
@@ -2337,7 +2337,7 @@ export function PlatformModule({
               <p><span className="font-semibold">Adresse e-mail :</span> {adminRemovalTarget.email}</p>
               <p><span className="font-semibold">École :</span> {data.schools.find((school) => school.id === adminRemovalTarget.schoolId)?.name ?? "-"}</p>
             </div>
-            <p className="text-sm text-slate-700">Pour confirmer, saisissez exactement : <strong>{ADMIN_REMOVAL_CONFIRMATION}</strong></p>
+            <p className="text-sm text-slate-700">Pour confirmer, saisissez exactement&nbsp;: <strong>{ADMIN_REMOVAL_CONFIRMATION}</strong></p>
             <label className="grid gap-1 text-sm font-medium text-slate-700">
               Phrase de confirmation
               <input

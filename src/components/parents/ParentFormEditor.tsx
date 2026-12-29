@@ -443,7 +443,7 @@ export function ParentFormEditor({
             {studentUnlinkTarget && (
               <div className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="dialog" aria-label="Confirmer la déliaison de l'élève">
                 <p>Vous êtes sur le point de délier cet élève du parent.</p>
-                <p>Pour confirmer, saisissez exactement : <strong>{PARENT_STUDENT_UNLINK_CONFIRMATION}</strong></p>
+                <p>Pour confirmer, saisissez exactement&nbsp;: <strong>{PARENT_STUDENT_UNLINK_CONFIRMATION}</strong></p>
                 <label className="grid gap-1 font-semibold">
                   Confirmation
                   <input className="input bg-white" value={studentUnlinkConfirmation} disabled={studentUnlinkBusy} placeholder={PARENT_STUDENT_UNLINK_CONFIRMATION} onChange={(event) => setStudentUnlinkConfirmation(event.target.value)} />

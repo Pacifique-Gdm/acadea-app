@@ -35,7 +35,7 @@ export function TemplateLine({ line, level, label, checked, onCheck, onChange, o
         <button type="button" className={toggle(fixed)} aria-pressed={fixed} disabled={Boolean(line.merged)} onClick={() => setMode(true)}>Fixe</button>
       </ButtonBar>
       {fixed
-        ? <div className="min-w-0 flex-1">{amountFields(label, line, (field, value) => onChange({ ...line, [field]: value }))}</div>
+        ? <div className="min-w-0 flex-1 basis-full sm:basis-0">{amountFields(label, line, (field, value) => onChange({ ...line, [field]: value }))}</div>
         : <label className="flex shrink-0 items-center gap-1"><input className="input w-20 text-right" inputMode="decimal" maxLength={20} aria-label={`${label} en pourcentage`} value={line.percent} disabled={Boolean(line.merged)}
           onChange={(event) => onChange({ ...line, percent: event.target.value })} placeholder="0" /> %</label>}
     </div>
