@@ -2,7 +2,8 @@
 //   node scripts/essai-notifications/essaiNotifications.mjs preparer     école, comptes enseignant et parent ; mots de passe dans le dossier privé
 //   … enseignant   premier cours dans 45 à 55 minutes : les deux rappels partent par le VRAI programme de 10 minutes
 //   … parent       passage en retard d'un élève, par le vrai chemin du terminal : l'avis part tout de suite
-//   … panne        le terminal fictif « ne répond plus » : alerte au Directeur de discipline après 15 minutes, par le VRAI programme
+//   … panne        le terminal fictif « ne répond plus » : école AVEC horaire ; alerte 40 minutes après, récréation finie depuis 30 minutes, par le VRAI programme
+//   … panne-sans-horaire   la même panne, école SANS horaire : début des cours (limite de retard) + 3 h 30, puis + 30 minutes
 //   … retour       le terminal fictif répond de nouveau : message de retour tout de suite
 //   … verdict      un parent, deux enfants (un présent, une absente) : UN seul message, à l'heure du verdict (3 minutes après)
 //   … etat         téléphones inscrits, notifications créées, envois acceptés (lecture seule)
@@ -22,7 +23,7 @@ import { TERMINAL_COVERAGE } from '../../api/_lib/terminalCoverage.js';
 import { guard, projectId, services } from '../socialFinanceStagingFixture.mjs';
 import { fixtureLeftovers, purgeStagingFixture } from '../stagingFixturePurge.mjs';
 
-const phase = process.argv[2], PHASES = ['preparer', 'enseignant', 'parent', 'panne', 'retour', 'verdict', 'etat', 'effacer'];
+const phase = process.argv[2], PHASES = ['preparer', 'enseignant', 'parent', 'panne', 'panne-sans-horaire', 'retour', 'verdict', 'etat', 'effacer'];
 if (!PHASES.includes(phase)) throw Error(`Usage : essaiNotifications.mjs ${PHASES.join(' | ')}`);
 guard();
 const folder = resolve(process.env.ACADEA_ESSAI_DOSSIER || (() => { throw Error('ACADEA_ESSAI_DOSSIER manquant : dossier privé, hors du dépôt.'); })());
@@ -48,7 +49,7 @@ const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: 
 const dayScope = weekDay === 'saturday' ? 'saturday' : 'weekdays';
 
 const s = services();
-try { await { preparer, enseignant, parent, panne, retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
+try { await { preparer, enseignant, parent, panne, 'panne-sans-horaire': () => panne(false), retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
 
 async function preparer() {
   if (existsSync(manifestPath) && !manifest().retired) throw Error('Un essai est déjà préparé : lancez « effacer » avant d\'en créer un autre.');
@@ -97,13 +98,13 @@ async function preparer() {
   console.log(`École fictive prête. Comptes et mots de passe : ${accountsPath}`);
 }
 
-const schoolDay = () => { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); };
+function schoolDay() { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); }
 /** Notifications de l'essai déjà créées aujourd'hui, avec leur trace d'envoi : effacées pour pouvoir recommencer. */
 async function forget(m, type) {
   const rows = (await s.db.collection('notifications').where('schoolId', '==', ids(m.tag).school).where('type', '==', type).get()).docs;
   await Promise.all(rows.flatMap((row) => [...dispatchIds(row).map((id) => s.db.doc(`pushDispatches/${id}`).delete()), row.ref.delete()]));
 }
-const dispatchIds = (row) => [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`];
+function dispatchIds(row) { return [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`]; }
 
 async function enseignant() {
   schoolDay();
@@ -151,12 +152,14 @@ async function parent() {
   console.log(`Retard envoyé à ${clock(now)} : l'avis doit arriver dans la minute. Vérifier avec « etat ».`);
 }
 
-const roundPath = (id) => `${TERMINAL_COVERAGE}/presence-round__${id.school}`;
-const iso = (ms) => new Date(ms).toISOString();
+function roundPath(id) { return `${TERMINAL_COVERAGE}/presence-round__${id.school}`; }
+function iso(ms) { return new Date(ms).toISOString(); }
 /** Heures de cours des élèves fictifs ; l'état du terminal et le tour des présences de CETTE école repartent de zéro. */
+function recessId(id) { return `${id.studentPeriod}-recreation`; }
 async function studentHours(id, startMs, endMs) {
   if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Heure trop proche de minuit pour cet essai.');
-  await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs) }, { merge: true });
+  await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs), active: true }, { merge: true });
+  await s.db.doc(`schedulePeriods/${recessId(id)}`).delete();
   await Promise.all([`${TERMINAL_COVERAGE}/${id.terminal}`, roundPath(id)].map((path) => s.db.doc(path).delete()));
 }
 async function ready(id) {
@@ -164,13 +167,23 @@ async function ready(id) {
   if (!(await s.db.doc(`schedulePeriods/${id.studentPeriod}`).get()).exists) throw Error('Lancez d\'abord « parent ».');
 }
 
-async function panne() {
+/** Dans les deux cas, l'alerte devient possible exactement 40 minutes après le début de la panne. */
+async function panne(planned = true) {
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
   await ready(id);
   await studentHours(id, minute(now) - 60 * 60_000, minute(now) + 120 * 60_000);
+  const recessPath = `schedulePeriods/${recessId(id)}`;
+  save({ ...m, documents: [...new Set([...m.documents, recessPath])] });
+  if (planned) await s.db.doc(recessPath).set({ id: recessId(id), ...scope, startTime: clock(minute(now)), endTime: clock(minute(now) + 10 * 60_000), type: 'recess', active: true, vacation: 'morning', dayScope });
+  else {
+    const startMs = minute(now) - 200 * 60_000;
+    if (schoolToday(startMs, timeZone) !== today) throw Error('Trop tôt : lancez cet essai après 3 h 25.');
+    await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ active: false }, { merge: true });
+    await s.db.doc(`attendanceSettings/${attendanceSettingsId(id.school, id.year)}`).set({ defaultLateAfter: clock(startMs) }, { merge: true });
+  }
   const { send } = await terminal(m, id, scope);
   assert.equal((await send([], { 'x-acadea-terminal-state': 'unreachable' })).statusRecorded, true);
-  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 15 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
+  console.log(`Panne commencée à ${clock(now)}, école ${planned ? 'AVEC' : 'SANS'} horaire. Aucune alerte avant ${clock(minute(now) + 40 * 60_000)} ; elle part au passage suivant du programme. Ensuite : « retour ».`);
 }
 
 async function retour() {

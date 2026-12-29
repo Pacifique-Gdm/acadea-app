@@ -1,6 +1,6 @@
 // Verdict des présences (décisions définitives de Pacifique, 26/12/2026) : heures et textes. Le numéro de l'essai est celui du détail.
 import { describe, expect, it } from "vitest";
-import { arrivalTimeText, classTimeline, correctionText, familyVerdictText, longCuts, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText, terminalSilent } from "./presenceVerdict.js";
+import { arrivalTimeText, classTimeline, correctionText, familyVerdictText, longCuts, missingListText, outageSince, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText, terminalSilent } from "./presenceVerdict.js";
 
 type Row = Record<string, unknown>;
 const DAY = "2026-12-15", SATURDAY = "2026-12-19"; // mardi, samedi
@@ -26,6 +26,14 @@ describe("Heure de la présence manuelle (3)", () => {
     expect(line().rollCallAt).toBe("10:00");
     expect(line({ periods: [] }).rollCallAt).toBe("10:00");
     expect(line({ periods: [], settings: { defaultLateAfter: "07:45" } }).rollCallAt).toBe("10:15");
+  });
+});
+
+describe("Alerte de panne : jamais avant la récréation + 30 minutes (Pacifique, 29/12/2026)", () => {
+  it("récréation réglée ; sinon début des cours + 3 h 30 ; sans horaire, limite de retard + 3 h 30 ; rien de connu : jamais", () => {
+    expect(line({ periods: [...PERIODS, course("09:45", "10:05", { type: "recess" })] }).alertAt).toBe("10:35");
+    expect([line().alertAt, line({ periods: [] }).alertAt, line({ periods: [], settings: { defaultLateAfter: "07:45" } }).alertAt]).toEqual(["11:30", "11:30", "11:45"]);
+    expect([line({ periods: [], settings: undefined }).alertAt, line({ date: "2026-12-20" }).alertAt]).toEqual([null, null]);
   });
 });
 
@@ -82,15 +90,18 @@ describe("Heure du verdict (5)", () => {
     expect(["unreachable", "ok", "clock-wrong", null].map((state) => down(state, 20))).toEqual([true, false, false, false]);
     expect([down("unreachable", 14), down("unreachable", 15), down("unreachable", 60, null)]).toEqual([false, true, false]);
   });
+  it("message de panne : 40 minutes de cours sans réponse, ou 45 de silence complet ; sinon rien (29/12/2026)", () => {
+    const m = 60_000, ranges = [{ from: 100 * m, to: 200 * m }, { from: 230 * m, to: 400 * m }], iso = (minute: number) => new Date(minute * m).toISOString();
+    const since = (state: string, down: number | null, contact: number, now: number) => outageSince({ state, downSince: down === null ? null : iso(down), stateAt: iso(1), contactMs: contact * m } as never, ranges as never, now * m);
+    expect([since("unreachable", 110, 149, 149), since("unreachable", 110, 150, 150), since("unreachable", 20, 139, 139), since("unreachable", 20, 140, 140)]).toEqual([null, 110 * m, null, 20 * m]);
+    expect([since("unreachable", 190, 259, 259), since("unreachable", 190, 260, 260), since("ok", null, 110, 154), since("ok", null, 110, 155)]).toEqual([null, 190 * m, null, 110 * m]);
+  });
 });
 
 describe("Textes", () => {
-  it("2.1 à 2.5 — chacun son texte, avec l'heure calculée", () => {
-    expect(terminalDownText({ role: "discipline_director", hours: ["10:00"] })).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation (vers 10 h 00).");
-    for (const role of ["secretary", "school_admin", "study_director"]) expect(terminalDownText({ role, hours: ["09:45"] })).toBe("Le terminal ne fonctionne pas. Que le Directeur de discipline fasse la présence manuelle juste après la récréation (vers 9 h 45).");
-    expect(terminalDownText({ role: "discipline_director", hours: ["10:00", "15:15"] })).toContain("(vers 10 h 00 et 15 h 15)");
-    expect(terminalDownText({ role: "discipline_director", hours: [], late: true })).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle maintenant.");
-    expect(terminalDownText({ role: "discipline_director", hours: [] })).toBe("Le terminal ne fonctionne pas. Faites la présence manuelle juste après la récréation.");
+  it("panne du terminal : texte prudent, le même pour tous (Pacifique, 29/12/2026)", () => {
+    expect(terminalDownText({ time: "08:10" })).toBe("Aucun passage reçu du terminal depuis 8 h 10 : à vérifier (coupure de courant ou de connexion possible).");
+    expect(terminalDownText({ time: "17:30", date: "2026-12-14" } as never)).toBe("Aucun passage reçu du terminal depuis le 14/12/2026 à 17 h 30 : à vérifier (coupure de courant ou de connexion possible).");
   });
   it("2.8 — retour du terminal, avec l'heure seulement si elle est sûre", () => {
     expect([terminalBackText("10:12"), terminalBackText(null)]).toEqual(["Le terminal fonctionne de nouveau depuis 10 h 12.", "Le terminal fonctionne de nouveau."]);
