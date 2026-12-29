@@ -121,13 +121,13 @@ Après chaque mise en ligne, une ligne : version, heure, « plan B utilisé » o
 - Partout, pour tous les rôles : titres d'écran et notes sous les titres comme l'écran « Contrôle » ; titres de tiroir et de fenêtre d'un même style. Une seule règle, `src/styles/titres.css` ; PDF inchangés.
 - Un écran n'écrit jamais la taille ni la couleur d'un titre ou d'une note : `<h1>`, `<h2>`, `<h3>` suffisent, `class « titre-fenetre »` pour une petite fenêtre, `<p className="note-titre">` pour une note. L'essai `src/styles/titres.test.ts` refuse le reste.
 
-## Textes justifiés (règle permanente de Pacifique, 25/12/2026)
+## Textes justifiés (règle permanente de Pacifique, 25/12/2026, précisée le 29/12/2026)
 
-- Tout texte de DEUX LIGNES OU PLUS est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.
+- Tout texte de DEUX LIGNES OU PLUS est justifié, avertissements, bandeaux et petits textes d'explication compris : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.
 - Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
 - JAMAIS justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes (statuts, pastilles), champs de formulaire. Les PDF ne changent pas.
 - Exception (Pacifique, 25/12/2026) : les petites lignes d'information « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » ne sont pas justifiées : texte normal à gauche.
-- Mots coupés en français ; jamais un nom de personne, un matricule ou un numéro de série (`src/utils/coupureMots.ts` ne permet la coupure que dans un texte sans nom possible).
+- SANS coupure automatique des mots, sur aucun écran (Pacifique, 29/12/2026). Si l'espace entre les mots est laid à 320 px, raccourcir la phrase.
 - UNE SEULE règle : `src/styles/textesJustifies.css`. Un écran écrit ses textes dans un `<p>` (ou ajoute `data-texte` à un autre élément) et n'écrit jamais sa propre justification. Essai : `e2e/textes-justifies.local.spec.ts`.
 
 ## Anciens tests (règle permanente de Pacifique, 14/12/2026, pour tous les comptes et toutes les sessions)
