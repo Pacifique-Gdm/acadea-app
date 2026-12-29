@@ -11,6 +11,7 @@ import { Notice } from "../../components/ui/Notice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { cancelMeetingRequest, requestDirectionMeetings, saveMeetingRequest, type DirectionMeeting, type DirectionMeetings, type MeetingCourse, type MeetingInput } from "../../services/staffMeetings";
 import type { School } from "../../types";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 import { MeetingForm } from "./MeetingForm";
 import { MeetingMark } from "./MeetingMark";
 import { audienceText, meetingTrace } from "./meetingView";
@@ -27,7 +28,7 @@ function MeetingCard({ meeting, busy, timeZone, onEdit, onCancelMeeting }: { mee
     <p data-texte-non className="break-words"><b>{dayText(meeting.date)}</b><span className="block whitespace-nowrap" data-meeting-hour>{hoursText(meeting)}</span>{before && <span className="block text-slate-600">Avant : {before}</span>}</p>
     <p data-texte-non className="break-words text-slate-600">{meeting.place && <span className="block">{meeting.place}</span>}{audienceText(meeting)}</p>
     {confirming ? <div className="grid gap-2" data-meeting-confirm><BackLevel close={() => setConfirming(false)} />
-      <p className="font-semibold text-ink">Annuler la réunion « {meeting.title} » ? Les enseignants concernés seront prévenus.</p>
+      <p className="font-semibold text-ink">{espacesInsecables(`Annuler la réunion « ${meeting.title} » ? Les enseignants concernés seront prévenus.`)}</p>
       <ButtonBar className="grid grid-cols-2 gap-2">
         <button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setConfirming(false)}>Non</button>
         <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={onCancelMeeting}><ButtonLoading busy={busy} label="Annulation…" shortLabel="Annulation…">Oui, annuler</ButtonLoading></button>
@@ -85,7 +86,7 @@ export function StaffMeetingsDrawer({ school, onClose }: { school: School; onClo
         <ErrorNotice error={error} />
         {loadError ? <ErrorNotice error={loadError} load="Les réunions n'ont pas pu être rechargées" onRetry={load} /> : null}
         {upcoming.length ? cards(upcoming) : <p className="text-sm text-slate-600">Aucune réunion prévue.</p>}
-        {upcoming.some((item) => item.status === "cancelled") && <Notice tone="info">Une réunion annulée reste visible, avec la mention « Annulée », pour que les enseignants soient au courant.</Notice>}
+        {upcoming.some((item) => item.status === "cancelled") && <Notice tone="info">{espacesInsecables("Une réunion annulée reste visible, avec la mention « Annulée », pour que les enseignants soient au courant.")}</Notice>}
         {over.length > 0 && <button type="button" className="secondary-button w-full justify-center sm:w-auto sm:justify-self-start" aria-expanded={showOver} onClick={() => setShowOver(!showOver)}>{showOver ? "Cacher les réunions passées" : `Voir les réunions passées (${over.length})`}</button>}
         {showOver && over.length > 0 && cards(over)}
       </div>}

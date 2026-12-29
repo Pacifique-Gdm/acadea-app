@@ -166,8 +166,8 @@ function checkPrior(actor, prior, body, now) {
 }
 
 const NOTICES = {
-  created: { title: "Nouvelle réunion", body: (when) => `Une réunion est prévue pour vous : ${when}. Ouvrez « Mes réunions » pour le détail.` },
-  updated: { title: "Réunion modifiée", body: (when) => `Votre réunion est modifiée. Elle est maintenant prévue : ${when}. Ouvrez « Mes réunions » pour le détail.` },
+  created: { title: "Nouvelle réunion", body: (when) => `Une réunion est prévue pour vous : ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
+  updated: { title: "Réunion modifiée", body: (when) => `Votre réunion est modifiée. Elle est maintenant prévue : ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
   cancelled: { title: "Réunion annulée", body: (when) => `La réunion prévue est annulée : ${when}.` },
   removed: { title: "Réunion annulée pour vous", body: (when) => `Cette réunion ne vous concerne plus : ${when}.` },
 };

@@ -8,8 +8,8 @@ import { STAFF_MEETINGS, activeAccount, meetingNotice, schoolInstant, schoolNow 
 
 const KINDS = [
   // Rattrapage jusqu'à 22 h : jamais une alerte dans la nuit.
-  { key: "eve", day: (date) => addDays(date, -1), from: "18:00", until: () => "22:00", title: "Réunion demain", body: (when) => `Rappel : vous avez une réunion demain, ${when}. Ouvrez « Mes réunions » pour le détail.` },
-  { key: "morning", day: (date) => date, from: "06:30", until: (meeting) => meeting.startTime, title: "Réunion aujourd'hui", body: (when) => `Rappel : vous avez une réunion aujourd'hui, ${when}. Ouvrez « Mes réunions » pour le détail.` },
+  { key: "eve", day: (date) => addDays(date, -1), from: "18:00", until: () => "22:00", title: "Réunion demain", body: (when) => `Rappel : vous avez une réunion demain, ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
+  { key: "morning", day: (date) => date, from: "06:30", until: (meeting) => meeting.startTime, title: "Réunion aujourd'hui", body: (when) => `Rappel : vous avez une réunion aujourd'hui, ${when}. Ouvrez «\u00a0Mes réunions\u00a0» pour le détail.` },
 ];
 /** Le rappel à envoyer maintenant, ou undefined. Réunion ajoutée ou déplacée après l'heure du rappel : l'enseignant vient d'être prévenu, pas de rappel en plus. */
 export function reminderDue(meeting, nowMs, timeZone) {
