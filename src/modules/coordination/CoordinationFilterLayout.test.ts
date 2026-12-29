@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const control = readFileSync(new URL("./CoordinationControl.tsx", import.meta.url), "utf8");
 const students = readFileSync(new URL("./CoordinationStudents.tsx", import.meta.url), "utf8");
@@ -40,6 +41,6 @@ describe("disposition des filtres Coordination et Sous-coordination", () => {
     expect(control).toContain("if (pdfExportingRef.current) return;");
     expect(control).toContain("finally { pdfExportingRef.current = false; setPdfExporting(false); }");
     // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton PDF.
-    expect(control).toContain('<ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');
+    expect(control).toMatch(/<PdfButton [^\n]*disabled=\{pdfExporting \|\| loading \|\| Boolean\(loadError\)\}[^\n]*busy=\{pdfExporting\} \/>/);
   });
 });

@@ -120,7 +120,7 @@ test.describe("historique Salaire / Prime Coordination — navigateur local isol
           expect(end && exportBox && exportBox.x > end.x && Math.abs(exportBox.y - end.y) < 45).toBe(true);
           const line = history.getByRole("article").first();
           const lineBox = await line.boundingBox();
-          const pdfBox = await line.getByRole("button", { name: /Télécharger le bulletin PDF/ }).boundingBox();
+          const pdfBox = await line.getByRole("button", { name: /Bulletin PDF/ }).boundingBox();
           expect(lineBox && pdfBox && pdfBox.x > lineBox.x + lineBox.width / 2).toBe(true);
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
         }

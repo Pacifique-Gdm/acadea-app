@@ -380,7 +380,7 @@ export function StudentsModule({
             ))}
           </select>
           {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule sur ordinateur, dans la ligne des filtres ;
-              jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF » (pendant la génération, le nom lu
+              jamais seul sur sa ligne. Nom lu et info-bulle : « PDF » (pendant la génération, le nom lu
               est la description du chargement). Téléphone (24/12/2026) : le mot « PDF » écrit. Contenu du PDF inchangé. */}
           <PdfButton onClick={() => void printStudentsPdf()} disabled={isExporting} className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" iconOnly data-pdf-icone busy={isExporting} busyLabel="Génération du PDF des élèves…" />
           </ButtonBar>

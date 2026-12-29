@@ -1389,7 +1389,7 @@ export function ControlModule({
       <section className="grid min-w-0 gap-4">
         {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le PDF, alignés à droite.
             23/12/2026 (Pacifique) : le PDF n'est plus qu'une icône de téléchargement, dans un carré exactement de la
-            taille de la croix (32 px) ; nom lu et info-bulle « Télécharger le PDF », comme dans la liste des élèves. */}
+            taille de la croix (32 px) ; nom lu et info-bulle « PDF », comme dans la liste des élèves. */}
         <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0 flex-1">
             <h1>{studentFullName(selectedHistoryStudent)}</h1>

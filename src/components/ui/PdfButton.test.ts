@@ -1,0 +1,39 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { PdfButton } from "./PdfButton";
+
+// Décision de Pacifique du 29/12/2026 : tout bouton qui donne un PDF s'appelle « PDF », avec la petite icône de téléchargement.
+const ecrans = (readdirSync("src", { recursive: true }) as string[]).map((path) => path.replace(/\\/g, "/"))
+  .filter((path) => path.endsWith(".tsx") && !path.includes(".test.") && path !== "components/ui/PdfButton.tsx").map((path) => [path, readFileSync(`src/${path}`, "utf8")] as const);
+
+describe("un seul bouton « PDF »", () => {
+  it("icône et mot « PDF », jamais « Télécharger »", () => {
+    const html = renderToStaticMarkup(createElement(PdfButton));
+    expect(html).toMatch(/^<button[^>]*class="pdf-export-button" type="button"><svg[^]*<\/svg> PDF<\/button>$/);
+    expect(html).not.toContain("Télécharger");
+  });
+  it("pendant la préparation : bloqué, avec le chargement officiel", () => {
+    const html = renderToStaticMarkup(createElement(PdfButton, { busy: true }));
+    expect(html).toMatch(/^<button disabled=""/);
+    expect(html).toContain("Génération du PDF…");
+  });
+  it("icône seule : « PDF » lu par les lecteurs d'écran et dans l'info-bulle", () => {
+    const html = renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }));
+    expect(html).toContain('title="PDF" aria-label="PDF"');
+    expect(html).toContain('<span class="pdf-word">PDF</span>');
+  });
+  it("icône seule à deux endroits seulement : filtres d'Élèves et fiche d'élève de Contrôle", () => {
+    expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx", "modules/students/StudentsModule.tsx"]);
+  });
+  it("aucun écran ne dessine son propre bouton PDF ni n'écrit « Télécharger » pour un PDF", () => {
+    expect(ecrans.filter(([, code]) => /<button[^>]*pdf-export-button/.test(code)).map(([path]) => path)).toEqual([]);
+    expect(ecrans.filter(([, code]) => /Télécharger (le|les|la)[^"<{]*\b(PDF|bulletin|reçu)\b/.test(code)).map(([path]) => path)).toEqual([]);
+  });
+  it("aperçu : « PDF » et ✕, sans « Télécharger » ; ✕ garde son nom lu", () => {
+    const apercu = readFileSync("src/utils/pdf.ts", "utf8");
+    expect(apercu).not.toContain("Télécharger");
+    expect(apercu).toMatch(/data-pdf-close[^>]*aria-label="Fermer"|aria-label="Fermer"[^>]*data-pdf-close/);
+  });
+});

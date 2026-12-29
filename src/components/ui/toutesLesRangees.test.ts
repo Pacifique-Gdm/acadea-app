@@ -317,6 +317,11 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
     },
   },
   {
+    // 29/12/2026 (Pacifique) : ce bouton est maintenant le bouton « PDF » partagé ; la rangée, elle, n'a pas changé.
+    reason: "Deux boutons de même largeur, entiers à 320 ; le menu « Actions » s'ouvre par-dessus et serait coupé dans la barre qui défile.",
+    rows: { "modules/menu/PersonnelDrawerContent": ["bouton Actions · bouton Modifier · bouton Réactiver · bouton Archiver · pdf PDF"] },
+  },
+  {
     reason: "Composant qui n'est plus affiché par aucun écran.",
     rows: {
       "components/ArrearsFilterFields": [

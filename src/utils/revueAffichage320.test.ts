@@ -11,6 +11,7 @@ import type { AppData, AppUser, Message } from "../types";
 import { buildActivityHistoryItems } from "./activityHistory";
 import { auditDetailsText } from "./auditLabels";
 import { espacesInsecables } from "./espacesInsecables";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
@@ -74,7 +75,7 @@ describe("revue à 320 px : composants", () => {
   it("l'horaire publié ouvert dans une page a sa barre, et ses filtres sont dans la barre commune, sur une ligne (24/12/2026)", () => {
     const source = lire("../modules/studies/PublishedTimetableReadOnly.tsx");
     expect(source).toContain("<TimetableBar drawn={footerNode === undefined}>");
-    expect(source).toMatch(/<ButtonBar className="[^"]*">\s*<select[^>]*aria-label="Type de filtre"[^]*aria-label="Valeur du filtre"[^]*Réinitialiser<\/button>[^]* PDF<\/button>\s*<\/ButtonBar>/);
+    expect(source).toMatch(/<ButtonBar className="[^"]*">\s*<select[^>]*aria-label="Type de filtre"[^]*aria-label="Valeur du filtre"[^]*Réinitialiser<\/button>[^]*<PdfButton [^\n]*\/>\s*<\/ButtonBar>/);
     expect(source).not.toContain("max-[359px]:");
   });
 
@@ -97,7 +98,7 @@ describe("revue à 320 px : composants", () => {
     // sont empilés dans une colonne étroite à droite (16/12/2026), donc le nom n'est plus serré à 320.
     expect(fiche).toContain('<h1 className="min-w-0 flex-1 break-words');
     expect(fiche).toContain('<div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>');
-    expect(fiche).toMatch(/<Download className="h-4 w-4" \/>PDF<\/button>/);
+    expect(fiche).toMatch(/<PdfButton (?![^\n]*iconOnly)[^\n]*\/>/);
     expect(fiche).not.toContain("truncate");
     expect(fiche).toContain("value ? formatDateAtHour(value)");
     expect(lire("../modules/coordination/CoordinationMessage.tsx")).toContain('className="mt-1 shrink-0"');
