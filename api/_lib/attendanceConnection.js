@@ -1,5 +1,5 @@
 // 24/12/2026 (Pacifique) : présences et absences SEULEMENT pour une école réellement connectée à un terminal.
-// École connectée = au moins un terminal actif avec une clé active, ET au moins un envoi de ce terminal déjà reçu.
+// École connectée = au moins un terminal actif avec une clé active, ET au moins un VRAI passage (heure sûre) déjà reçu.
 // Sinon : aucune absence, nulle part. École connectée : absences comptées à partir du jour du premier envoi, jamais avant.
 // Règle unique, partagée par le serveur et les écrans (fichier sans accès direct à la base ni secret).
 
@@ -22,17 +22,25 @@ function localDay(iso, timeZone) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
 
-/** Premier envoi reçu de ce terminal pour SON école actuelle : noté sur sa fiche, sinon lu sur ses passages ; null = aucun. */
+/** Marques d'un passage dont l'heure n'est pas sûre : horloge pas à l'heure, écart à vérifier, heure future. */
+const UNSURE_TIME = ["clock_unreliable", "clock_drift", "future_time"];
+/** L'heure de ce passage est-elle sûre ? Seul un tel passage est un VRAI passage pour activer l'école (Pacifique, 26/12/2026). */
+export const sureTime = (passage) => !UNSURE_TIME.some((flag) => passage?.flags?.includes(flag));
+
+/**
+ * Premier VRAI passage reçu de ce terminal pour SON école actuelle ; null = aucun. « sure » sur la fiche : note vérifiée, aucune
+ * lecture de passages (at: null = seulement des passages douteux jusqu'ici). Note plus ancienne : elle a pu être écrite par un message
+ * d'état (T1, 25/12/2026) ou par un passage douteux ; on relit donc l'envoi noté, et tous les passages seulement s'il ne prouve rien.
+ */
 export async function firstSyncOf(db, terminal) {
-  if (terminal.firstSync?.schoolId === terminal.schoolId && terminal.firstSync.at) {
-    // T1 (Pacifique, 25/12/2026) : une note écrite par un simple message d'état ne suffit pas, il faut un VRAI passage reçu.
-    const real = await db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("schoolId", "==", terminal.schoolId).limit(1).get();
-    return real.docs.length ? terminal.firstSync.at : null;
-  }
-  if (!terminal.lastSyncAt) return null;
-  const passages = await db.collection("biometricPassages").where("terminalId", "==", terminal.id).get();
-  return passages.docs.map((doc) => doc.data()).filter((passage) => passage.schoolId === terminal.schoolId && typeof passage.receivedAt === "string")
-    .map((passage) => passage.receivedAt).sort()[0] ?? null;
+  const noted = terminal.firstSync?.schoolId === terminal.schoolId ? terminal.firstSync : null;
+  if (noted?.sure === true) return noted.at ?? null;
+  if (!noted?.at && !terminal.lastSyncAt) return null;
+  const passages = db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("schoolId", "==", terminal.schoolId);
+  const sureIn = async (query) => (await query.get()).docs.map((doc) => doc.data()).filter(sureTime);
+  if (noted?.at && (await sureIn(passages.where("receivedAt", "==", noted.at))).length) return noted.at;
+  const sure = await sureIn(passages);
+  return sure.map((passage) => passage.receivedAt).filter((at) => typeof at === "string").sort()[0] ?? (sure.length ? noted?.at ?? null : null);
 }
 
 /** { connected, since } : since = jour (AAAA-MM-JJ, heure de l'école) du premier envoi. */

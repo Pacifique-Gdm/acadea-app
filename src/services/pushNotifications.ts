@@ -277,7 +277,8 @@ async function registerPushNotifications(user: AppUser, requestPermission: boole
     const isPersonal = data.module === "personal";
     const isMessage = data.module === "messages" || (isPersonal && data.event === "message_received");
     const isPayment = data.module === "payments";
-    const destination = isPersonal ? `/dashboard?push=${data.event === "message_received" ? `message&messageId=${encodeURIComponent(String(data.messageId ?? ""))}` : data.event === "grades_published" ? "grades" : "payment"}`
+    // Premier cours et présences : l'Accueil, jamais un paiement.
+    const destination = isPersonal && ["first_course", "presence"].includes(String(data.event)) ? "/dashboard" : isPersonal ? `/dashboard?push=${data.event === "message_received" ? `message&messageId=${encodeURIComponent(String(data.messageId ?? ""))}` : data.event === "grades_published" ? "grades" : "payment"}`
       : isMessage ? resolveMessagePushDestination(user, data) : isPayment ? resolvePaymentRecordedDestination(user, data) : resolveOperationalPushDestination(user, data);
     if (!destination) return;
     const foregroundNotification = new Notification(payload.notification?.title || (isMessage ? "Nouveau message Acadéa" : "Paiement enregistré"), {
