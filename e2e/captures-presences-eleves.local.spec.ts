@@ -141,7 +141,7 @@ for (const [width, height, theme] of [[320, 780, "clair"], [390, 844, "clair"], 
 const many = [{ name: "1ère année primaire", total: 30, missing: Array.from({ length: 14 }, (_, index) => `Élève ${index}`) }], one = [{ name: "2ème année primaire", total: 3, missing: ["Ilunga Kabeya Merveille"] }];
 const note = (event: string, time: string, title: string, body: string, extra: Row = {}) => ({ id: event + time, ...year, type: "attendance", event, title, body, createdAt: at("2026-12-17", time), read: false, ...extra });
 const MESSAGES = {
-  discipline_director: [note("terminal_down", "08:15", "Terminal en panne", terminalDownText({ role: "discipline_director", hours: ["10:00"] } as never)), note("terminal_back", "10:12", "Terminal rétabli", terminalBackText("10:12")),
+  discipline_director: [note("terminal_down", "08:15", "Terminal à vérifier", terminalDownText({ time: "07:40" })), note("terminal_back", "10:12", "Terminal rétabli", terminalBackText("10:12")),
     note("roll_call_list", "10:00", "Élèves sans passage", missingListText(one, many as never).body, { unregistered: 14 }), note("roll_call_reminder", "11:50", "Présence manuelle à faire", reminderText(one).body), note("arrival_time_missing", "08:00", "Heure d'arrivée à régler", arrivalTimeText(["1ère Humanité Scientifique"]))],
   parent: [note("attendance_verdict", "11:50", "Présence", familyVerdictText([{ firstName: "Mireille", sex: "F", verdict: "present", time: "07:22" }])), note("attendance_verdict", "16:20", "Présence", familyVerdictText([{ firstName: "Jonathan", sex: "M", verdict: "absent" }])),
     note("attendance_verdict", "16:40", "Présence", correctionText([{ firstName: "Jonathan", sex: "M", verdict: "present" }]))],
