@@ -55,6 +55,8 @@ type HeaderProps = {
   focusedMessageId?: string;
   messagingEnabled?: boolean;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  onOpenArrivalTime?: () => void;
+  onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
 };
 
@@ -78,6 +80,8 @@ export function Header({
   focusedMessageId,
   messagingEnabled = true,
   onOpenAvailabilityRequests,
+  onOpenArrivalTime,
+  onOpenUnregisteredStudents,
   onOpenPublishedGrades,
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
@@ -289,6 +293,14 @@ export function Header({
             onOpenAvailabilityRequests={onOpenAvailabilityRequests ? (requestId) => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenAvailabilityRequests(requestId);
+            } : undefined}
+            onOpenArrivalTime={onOpenArrivalTime ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenArrivalTime();
+            } : undefined}
+            onOpenUnregisteredStudents={onOpenUnregisteredStudents ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenUnregisteredStudents();
             } : undefined}
             onOpenPublishedGrades={onOpenPublishedGrades ? (studentId, slot) => {
               (onCloseNotifications ?? onToggleNotifications)();

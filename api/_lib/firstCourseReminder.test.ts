@@ -1,4 +1,4 @@
-// Rappel du premier cours : 30 à 40 minutes avant, une fois par jour, jamais pendant une pause, un congé ou un jour sans cours.
+// Rappels du premier cours : 30 à 40 puis 15 à 25 minutes avant, une fois chacun par jour, jamais pendant une pause, un congé ou un jour sans cours.
 import { describe, expect, it } from "vitest";
 import { runFirstCourseReminders } from "./firstCourseReminder.js";
 
@@ -43,14 +43,46 @@ describe("Rappel avant le premier cours", () => {
     expect(note).toMatchObject({ recipientUserId: "mixte", type: "first_course", body: "Votre premier cours commence à 07:30 : 6e A, Mathématiques.", sendBefore: "2026-12-15T06:00:00.000Z" });
   });
   it("jamais à moins de 30 minutes, jamais trop tôt", async () => {
-    for (const time of ["07:00:00", "07:00:01", "07:10:00", "07:29:00", "07:31:00", "06:48:59", "06:40:00", "03:00:00"]) expect(await run({}, at(time))).toEqual([]);
+    for (const time of ["07:00:00", "07:00:01", "07:03:59", "07:14:31", "07:15:00", "07:29:00", "07:31:00", "06:48:59", "06:40:00", "03:00:00"]) expect(await run({}, at(time))).toEqual([]);
     for (const time of ["06:49:30", "06:55:00", "06:59:30"]) expect(await run({}, at(time))).toHaveLength(1);
   });
-  it("toute la journée, toutes les 10 minutes, quel que soit le décalage du programme : une seule fois chacun", async () => {
+  it("second rappel : texte exact, 15 minutes au moins avant le cours, avec sa propre limite d'envoi", async () => {
+    const [note, ...others] = await run({}, at("07:15:00") - 30_000);
+    expect(others).toEqual([]);
+    expect(note).toMatchObject({ recipientUserId: "mixte", type: "first_course", title: "Votre premier cours", body: "Votre premier cours commence dans moins de 16 minutes : 6e A, Mathématiques, 07:30.", sendBefore: "2026-12-15T06:15:00.000Z" });
+  });
+  it("minute par minute : 40 et 31 → premier rappel ; 25 et 16 → second ; 41, 30, 29, 26, 15 et 14 → rien", async () => {
+    const left = async (minutes: number) => (await run({}, at("07:30:00") - minutes * 60_000)).map((note) => (String(note.body).includes("dans moins de") ? 15 : 30));
+    for (const minutes of [40, 31]) expect(await left(minutes)).toEqual([30]);
+    for (const minutes of [25, 16]) expect(await left(minutes)).toEqual([15]);
+    // Pile 30 ou 15 minutes : le trajet jusqu'au téléphone ferait passer sous la limite.
+    for (const minutes of [41, 30, 29, 26, 15, 14]) expect(await left(minutes)).toEqual([]);
+  });
+  it("la minute écrite ne ment jamais : le temps restant est toujours inférieur ou égal, même reçu plus tard", async () => {
+    for (let seconds = 15 * 60 + 30; seconds < 26 * 60; seconds += 7) {
+      const [note] = await run({}, at("07:30:00") - seconds * 1000), written = Number(/moins de (\d+) minutes/.exec(String(note!.body))![1]);
+      expect(written * 60).toBeGreaterThanOrEqual(seconds);
+      expect(written * 60 - seconds).toBeLessThan(60);
+    }
+  });
+  it("le second rappel part même si le premier a manqué, et jamais deux fois", async () => {
+    expect(await run({}, at("07:10:00"), at("07:10:05"), at("07:12:00"))).toHaveLength(1);
+    expect(await run({}, at("06:50:00"), at("06:58:00"), at("07:06:00"), at("07:14:00"))).toHaveLength(2);
+  });
+  it("aucun des deux rappels : pause, congé, week-end ; cas mixte : les deux pour la section ouverte", async () => {
+    const both = [at("06:50:00"), at("07:10:00")];
+    expect(await run(closed(null), ...both)).toEqual([]);
+    expect(await run(closed("Primaire"), ...both)).toEqual([]);
+    expect(await run({ "staffLeaves/c": { schoolId: "a", personId: "mixte", type: "sickness", from: "2026-12-14", to: null } }, ...both)).toEqual([]);
+    expect(await run({}, at("06:50:00", "2026-12-20"), at("07:10:00", "2026-12-20"))).toEqual([]);
+    expect((await run(closed("Primaire"), at("12:20:00"), at("12:40:00"))).filter((note) => note.recipientUserId === "mixte").map((note) => note.body))
+      .toEqual(["Votre premier cours commence à 13:00 : 1ère Humanité, Français.", "Votre premier cours commence dans moins de 20 minutes : 1ère Humanité, Français, 13:00."]);
+  });
+  it("toute la journée, toutes les 10 minutes, quel que soit le décalage du programme : chaque rappel une seule fois", async () => {
     for (const offset of [0, 3, 7, 9.5]) {
       const moments = Array.from({ length: 144 }, (_, index) => at("00:00:00") + (index * 10 + offset) * 60_000);
       const sent = await run({}, ...moments, ...moments);
-      expect(sent.map((note) => note.recipientUserId).sort()).toEqual(["mixte", "soir"]);
+      expect(sent.map((note) => note.recipientUserId).sort()).toEqual(["mixte", "mixte", "soir", "soir"]);
       for (const note of sent) expect(Date.parse(String(note.sendBefore)) - Date.parse(String(note.createdAt))).toBeGreaterThanOrEqual(30_000);
     }
   });
@@ -77,26 +109,28 @@ describe("Rappel avant le premier cours", () => {
     const away = (extra: Row = {}) => ({ "teacherAvailabilityRequests/i": { ...year, teacherId: "tm", userId: "mixte", requestedDate: "2026-12-15", requestType: "TIME_RANGE", startTime: "07:00", endTime: "08:15", recurrence: "SINGLE_DATE", status: "APPROVED", ...extra } });
     const day = Array.from({ length: 144 }, (_, index) => at("00:00:00") + index * 10 * 60_000);
     const mine = async (extra: Record<string, Row>) => (await run(extra, ...day, ...day)).filter((note) => note.recipientUserId === "mixte").map((note) => note.body);
-    const first = "Votre premier cours commence à 07:30 : 6e A, Mathématiques.";
-    it("quelques heures : un seul rappel, pour le premier cours APRÈS, entre 30 et 40 minutes avant", async () => {
-      expect(await mine(away())).toEqual(["Votre premier cours commence à 08:15 : 6e A, Français."]);
-      expect(await run(away(), at("06:50:00"))).toEqual([]);
+    // Les deux rappels du même cours, 40 puis 20 minutes avant.
+    const both = (start: string, lesson: string) => [`Votre premier cours commence à ${start} : ${lesson}.`, `Votre premier cours commence dans moins de 20 minutes : ${lesson}, ${start}.`];
+    const first = both("07:30", "6e A, Mathématiques");
+    it("quelques heures : les rappels sont pour le premier cours APRÈS", async () => {
+      expect((await mine(away())).map((body) => String(body).replace("moins de 25", "moins de 20"))).toEqual(both("08:15", "6e A, Français"));
+      for (const time of ["06:50:00", "07:10:00"]) expect(await run(away(), at(time))).toEqual([]);
       expect(await run(away(), at("07:35:00"))).toHaveLength(1);
       expect(await run(away(), at("07:45:00"))).toEqual([]);
     });
     it("toute la matinée : rappel du cours de l'après-midi ; toute la journée : aucun rappel", async () => {
-      expect(await mine(away({ endTime: "12:00" }))).toEqual(["Votre premier cours commence à 13:00 : 1ère Humanité, Français."]);
+      expect(await mine(away({ endTime: "12:00" }))).toEqual(both("13:00", "1ère Humanité, Français"));
       expect(await mine(away({ requestType: "FULL_DAY" }))).toEqual([]);
     });
-    it("indisponible plus tard dans la journée : le premier cours garde son rappel", async () => {
-      expect(await mine(away({ startTime: "13:00", endTime: "14:00" }))).toEqual([first]);
+    it("indisponible plus tard dans la journée : le premier cours garde ses rappels", async () => {
+      expect(await mine(away({ startTime: "13:00", endTime: "14:00" }))).toEqual(first);
     });
     it("en attente, refusée, autre date, chaque semaine ou ancienne demande : rien ne change", async () => {
-      for (const extra of [{ status: "PENDING" }, { status: "REJECTED" }, { requestedDate: "2026-12-08" }, { recurrence: "WEEKLY" }, { recurrence: undefined }]) expect(await mine(away(extra))).toEqual([first]);
+      for (const extra of [{ status: "PENDING" }, { status: "REJECTED" }, { requestedDate: "2026-12-08" }, { recurrence: "WEEKLY" }, { recurrence: undefined }]) expect(await mine(away(extra))).toEqual(first);
     });
     it("les autres enseignants gardent leur rappel, une autre école n'est pas touchée", async () => {
-      expect((await run(away({ requestType: "FULL_DAY" }), ...day)).map((note) => note.recipientUserId)).toEqual(["soir"]);
-      expect(await mine(away({ schoolId: "b" }))).toEqual([first]);
+      expect((await run(away({ requestType: "FULL_DAY" }), ...day)).map((note) => note.recipientUserId)).toEqual(["soir", "soir"]);
+      expect(await mine(away({ schoolId: "b" }))).toEqual(first);
     });
   });
 });
