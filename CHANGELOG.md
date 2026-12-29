@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.107.3] — 2026-12-29 — Correction
+- Messagerie : les messages du terminal (fond bleu, icône d'empreinte) et de l'argent (fond vert, icône de pièces) se distinguent des messages ordinaires ; « Non lu » est le même partout
+
 ## [1.107.1] — 2026-12-29 — Correction
 - Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
 - Textes : avertissements, bandeaux et explications justifiés partout, sans mot coupé ; phrases des bandeaux d'échec raccourcies
