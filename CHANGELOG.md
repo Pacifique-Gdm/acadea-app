@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.108.0] — 2026-12-29 — Fonctionnalité
 - Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
 
+## [1.107.2] — 2026-12-29 — Correction
+- Messagerie : les messages du terminal (fond bleu, icône d'empreinte) et de l'argent (fond vert, icône de pièces) se distinguent des messages ordinaires ; « Non lu » est le même partout
+
 ## [1.107.1] — 2026-12-29 — Correction
 - Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
 - Textes : avertissements, bandeaux et explications justifiés partout, sans mot coupé ; phrases des bandeaux d'échec raccourcies
