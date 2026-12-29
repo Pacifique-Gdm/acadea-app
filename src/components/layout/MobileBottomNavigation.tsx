@@ -52,16 +52,30 @@ export function MobileBottomNavigation<T extends string>({
   const officialLogoUrl = useOfficialLogoUrl();
   // Ordinateur : le bloc du logo, au-dessus de la colonne, a la hauteur de l'en-tête : une seule barre en haut.
   const navRef = useRef<HTMLElement>(null);
+  // Hauteur commune dans styles/barreDuHaut.css ; la mesure sert à l'en-tête plus haut (publicité) et au téléphone couché.
+  // L'en-tête peut arriver après la colonne, ou être remplacé : il est alors mesuré à son arrivée.
   useLayoutEffect(() => {
     const nav = navRef.current;
-    const header = document.querySelector<HTMLElement>("header.sticky, header.fixed");
-    if (!nav || !header) return;
-    const apply = () => nav.style.setProperty("--acadea-top-bar-height", `${header.offsetHeight}px`);
-    apply();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(apply);
-    observer.observe(header);
-    return () => observer.disconnect();
+    if (!nav) return;
+    let header: HTMLElement | null = null;
+    const apply = () => {
+      if (header?.offsetHeight) nav.style.setProperty("--acadea-top-bar-height", `${header.offsetHeight}px`);
+      else nav.style.removeProperty("--acadea-top-bar-height");
+    };
+    const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);
+    const follow = () => {
+      if (header?.isConnected) return;
+      const next = document.querySelector<HTMLElement>("header.sticky, header.fixed");
+      if (next === header) return;
+      sizes?.disconnect();
+      header = next;
+      if (header) sizes?.observe(header);
+      apply();
+    };
+    follow();
+    const arrivals = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(follow);
+    arrivals?.observe(document.body, { childList: true, subtree: true });
+    return () => { sizes?.disconnect(); arrivals?.disconnect(); };
   }, []);
   useLayoutEffect(() => {
     if (previousActiveId.current === activeId) return;
