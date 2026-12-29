@@ -57,6 +57,15 @@ describe("écrans", () => {
     expect(html).not.toMatch(/Actualiser/);
   });
 
+  it("29/12/2026 : écoles de fuseaux différents : fuseau écrit à côté de l'heure et ordre expliqué ; rien si tout est à la même heure", () => {
+    const draw = (rows: PlatformPassages["passages"]) => renderToStaticMarkup(createElement(PlatformPassagesScreen, { schools: [], refreshToken: 0, initial: { ...passages, passages: rows } }));
+    const mixed = draw(passages.passages);
+    expect(mixed).toContain("La liste suit l&#x27;ordre réel des passages.");
+    expect(mixed.match(/>UTC\+1</g)).toHaveLength(4); // 2 passages × (liste téléphone + tableau)
+    expect(mixed.match(/>UTC\+2</g)).toHaveLength(4);
+    expect(draw(passages.passages.slice(0, 2))).not.toMatch(/UTC|ordre réel/);
+  });
+
   it("terminaux : couleurs, raisons en français, version de Sync « — » ; aucun bouton Actualiser", () => {
     const rows = [
       row({ schoolName: "École Fictive B", terminalName: "Portail", status: "red", reasons: ["key_refused", "nothing_7_days"], lastKeyRefusedAt: "2026-12-21T06:00:00.000Z", timeZone: "Africa/Lubumbashi", passagesToday: 0 }),

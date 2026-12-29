@@ -48,6 +48,7 @@ async function open(page: Page, ecran: string, mode: Mode, width: number, height
   });
   // Tout message d'erreur qui paraît, même un instant, est noté avec le nombre de lectures déjà faites.
   await page.addInitScript(() => {
+    localStorage.clear(); // jamais l'état gardé par l'ouverture d'avant : l'écran doit vraiment lire
     const seen: number[] = [];
     Object.assign(window, { alertes: seen });
     new MutationObserver(() => { if (document.querySelector('[data-tone="error"], [role="alert"]')) seen.push((window as unknown as { lectures?: number }).lectures ?? 0); }).observe(document, { childList: true, subtree: true });
@@ -67,8 +68,8 @@ async function left(page: Page, text: string | RegExp) {
 const SCREENS = [
   { ecran: "eleves", reading: READING, failure: /La connexion du terminal n'a pas pu être vérifiée/, good: /pas encore active/, banner: true },
   { ecran: "personnel", reading: READING, failure: /L'état de la présence par terminal n'a pas pu être lu/, good: /Liste du jour/, banner: true },
-  { ecran: "empreintes-eleves", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Rechercher|Numéros/, banner: false },
-  { ecran: "empreintes-personnel", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Rechercher|Numéros/, banner: false },
+  { ecran: "empreintes-eleves", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Numéros/, banner: true },
+  { ecran: "empreintes-personnel", reading: READING, failure: /Les passages du terminal n'ont pas pu être chargés/, good: /Numéros/, banner: true },
   { ecran: "passages-super-admin", reading: "Chargement des passages…", failure: /Les passages des terminaux n'ont pas pu être chargés/, good: /5 passages/, banner: false },
   { ecran: "terminaux-super-admin", reading: "Chargement des terminaux…", failure: /Les terminaux n'ont pas pu être chargés/, good: /1 en vert/, banner: false },
 ] as const;
@@ -123,6 +124,7 @@ for (const [width, height] of SIZES) {
     const texts = await list.allInnerTexts();
     ["08:45:12", "07:40:58", "07:40:07", "08:39:59", "07:10:03"].forEach((time, index) => expect(texts[index]).toContain(time));
     ["B", "A", "A", "B", "A"].forEach((school, index) => expect(texts[index]).toContain(`École Fictive ${school}`));
+    await expect(page.locator("[data-platform-passages-zones]")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await list.last().scrollIntoViewIfNeeded();
     await shot(page, `passages-super-admin-${width}-liste-triee`);

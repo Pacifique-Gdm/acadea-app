@@ -54,6 +54,14 @@ export function passagesBreakdown(rows: { result: PlatformPassageResult }[]) {
 /** « Chiffres lus le 23/12/2026 à 14 h 13 » : deux écrans ouverts à des moments différents ne montrent pas les mêmes chiffres. */
 export const readAtText = (iso: string | undefined | null) => (iso ? `Chiffres lus ${dateHourText(iso, "Africa/Kinshasa")} (heure de Kinshasa). La flèche ronde de l'en-tête les relit.` : "");
 
+/** Décalage de l'heure de l'école ce jour-là (« UTC+2 »), lu sur le passage lui-même. */
+function zoneOf(row: { localDate: string; localTime: string; occurredAt: string }) {
+  const minutes = Math.round((Date.parse(`${row.localDate}T${row.localTime}:00Z`) - Math.floor(Date.parse(row.occurredAt) / 60_000) * 60_000) / 60_000);
+  if (!Number.isFinite(minutes)) return "";
+  const rest = Math.abs(minutes) % 60;
+  return `UTC${minutes < 0 ? "-" : "+"}${Math.floor(Math.abs(minutes) / 60)}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
+}
+
 const outOfServiceText = (count: number) => `Dont ${passagesWord(count)} d'un terminal désactivé, remplacé ou supprimé : ${count > 1 ? "ils ne sont pas comptés" : "il n'est pas compté"} dans « Terminaux et appareils ».`;
 
 /** `initial` : données déjà lues (essais et captures) ; sans lui, l'écran lit le serveur. */
@@ -81,6 +89,9 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
   useEffect(() => { if (!initial) void load(); }, [load, refreshToken, initial]);
   const sortedSchools = useMemo(() => [...schools].sort((left, right) => left.name.localeCompare(right.name, "fr")), [schools]);
   const shown = data && data.date === date && (data.schoolId ?? "") === schoolId ? data : null;
+  // Kinshasa et Lubumbashi ont une heure d'écart : l'ordre suit l'heure réelle, le fuseau est alors écrit à côté de chaque heure.
+  const severalZones = shown ? new Set(shown.passages.map(zoneOf).filter(Boolean)).size > 1 : false;
+  const zoneMark = (row: PlatformPassages["passages"][number]) => severalZones && zoneOf(row) ? <small className="ml-1 text-xs font-normal text-slate-600">{zoneOf(row)}</small> : null;
   const schoolCount = shown ? new Set(shown.passages.map((row) => row.schoolId)).size : 0;
 
   return <div className="grid min-w-0 gap-3" data-platform-passages>
@@ -110,6 +121,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
       <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{[`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}`, resultBreakdownText(passagesBreakdown(shown.passages)), schoolId ? "" : `${schoolCount} école${schoolCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>
       {(shown.outOfServicePassages ?? 0) > 0 && <Notice tone="wait" data-platform-passages-out-of-service>{outOfServiceText(shown.outOfServicePassages ?? 0)}</Notice>}
       {shown.readAt && <p className="break-words text-xs text-slate-500" data-platform-passages-read-at>{readAtText(shown.readAt)}</p>}
+      {severalZones && <p className="break-words text-xs text-slate-500" data-platform-passages-zones>Les écoles n'ont pas toutes la même heure (Kinshasa : UTC+1, Lubumbashi : UTC+2). La liste suit l'ordre réel des passages.</p>}
       {shown.truncated && <Notice tone="wait" data-platform-passages-cap>{`Plus de ${shown.limit} passages ce jour-là : seuls les ${shown.limit} plus récents sont affichés.${schoolId ? "" : " Choisissez une école pour voir les siens."}`}</Notice>}
       {shown.passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu ce jour-là.</p>}
       <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-platform-passages-list>
@@ -118,7 +130,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
             <b className="block break-all font-mono text-sm text-ink">{row.number || "—"}</b>
             <p className="break-words text-xs text-slate-600">{`${row.schoolName || row.schoolId} · ${verificationLabel(row.verification).toLowerCase()}`}</p>
           </div>
-          <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{clockText(row.localTime, Date.parse(row.occurredAt))}</b><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></div>
+          <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{clockText(row.localTime, Date.parse(row.occurredAt))}{zoneMark(row)}</b><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></div>
         </div>)}
       </div>
       {shown.passages.length > 0 && <ReliefTable simple className="hidden min-[900px]:block"><div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-platform-passages-table>
@@ -127,7 +139,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
           <tbody>{shown.passages.map((row, index) => <tr key={`${row.schoolId}-${row.occurredAt}-${row.number}-${index}`} className="border-t border-slate-100">
             <td className="px-3 py-2">{row.schoolName || row.schoolId}</td>
             <td className="px-3 py-2 font-mono">{row.number || "—"}</td>
-            <td className="whitespace-nowrap px-3 py-2 font-semibold">{clockText(row.localTime, Date.parse(row.occurredAt))}</td>
+            <td className="whitespace-nowrap px-3 py-2 font-semibold">{clockText(row.localTime, Date.parse(row.occurredAt))}{zoneMark(row)}</td>
             <td className="px-3 py-2">{verificationLabel(row.verification)}</td>
             <td className="px-3 py-2"><Pill tone={RESULT[row.result].tone}>{RESULT[row.result].label}</Pill></td>
           </tr>)}</tbody>

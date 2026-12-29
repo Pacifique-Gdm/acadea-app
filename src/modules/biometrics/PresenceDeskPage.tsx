@@ -203,12 +203,12 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
   // cartes grises ; école pas encore active = le message tout de suite (numéros et préparation du terminal restent utilisables).
   const connection = overview ? overview.connection : remembered;
   const notActive = connection?.connected === false && <Notice tone="info" data-presence-non-active data-texte-gauche>{NOT_CONNECTED_MESSAGE}</Notice>;
-  if (!overview && !loadError && !connection?.connected) return <div className="grid min-w-0 gap-4" data-presence-verification>
+  if (!overview && !loadError && !connection?.connected) return <div className="grid min-w-0 gap-4" data-presence-verification data-texte-gauche>
     {notActive}
     <StatusLoading label={notActive ? "Chargement des numéros…" : TERMINAL_READING} className="text-sm text-slate-600" />
   </div>;
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
-  if (!overview) return <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} />;
+  if (!overview) return <div data-texte-gauche><ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} /></div>;
 
   const active: TabKey = chosen ?? (pendingCount > 0 ? "pending" : "numbers");
   // Onglets (23/12/2026) : une rangée de petits onglets fixes en haut ; chacun n'affiche que son contenu.
