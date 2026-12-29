@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Search } from "lucide-react";
 import { recordStaffManualAttendanceRequest, requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
+import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
@@ -51,7 +52,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     // Seule la dernière demande compte : une réponse lente d'un autre jour est laissée de côté.
     const request = ++lastRequest.current;
     setLoading(true); setLoadError(null);
-    try { const value = await requestBiometricOverview({ schoolId: school.id, date: day, withStates: true }); if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
+    try { const value = await readTerminal(() => requestBiometricOverview({ schoolId: school.id, date: day, withStates: true })); if (request !== lastRequest.current) return; setOverview(value); setOverviewDay(day); if (value.connection) rememberAttendanceConnection(school.id, value.connection); }
     catch (error) { if (request === lastRequest.current) setLoadError(error); }
     finally { if (request === lastRequest.current) setLoading(false); }
   }, [school.id, day]);
@@ -106,9 +107,9 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
 
   // L'état d'abord : ni recherche, ni boutons, ni cartes grises tant qu'on ne sait pas si la présence par terminal est active.
   if (!connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
-    {loadError ? <ErrorNotice error={loadError} load="L'état de la présence par terminal n'a pas pu être lu" onRetry={load} />
+    {loadError ? <ErrorNotice error={loadError} load="État non lu" onRetry={load} />
       : overview || remembered ? <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
-        : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
+        : <div data-presence-verification><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
   </div>;
 
   if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
@@ -134,7 +135,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     </div>
 
     {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
-    <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
+    {loadError ? <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} /> : null}
 
     {overview && <>
       {overview.presence?.terminal?.alerts?.map((alert) => <Notice key={`${alert.name}-${alert.kind}`} tone="wait" data-terminal-alerte>{terminalAlertText(alert, overview.timeZone)}</Notice>)}

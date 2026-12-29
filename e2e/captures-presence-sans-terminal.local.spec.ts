@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/presence-sans-terminal";
 const AVANT = process.env.ACADEA_CAPTURES_ETAPE === "avant";
-const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
+const MESSAGE = "La présence par terminal n'est pas encore active. Elle s'activera dès le premier passage du terminal.";
 const people = ["Mbuyi Jean", "Lukusa Marie", "Kalala Paul"].map((name, index) => ({ personType: "teacher", personId: `p${index}`, name, role: "teacher", gender: index === 1 ? "F" : "M", terminalNumber: `PER00000${index + 1}` }));
 const ETATS = { "non-connectee": { connected: false, since: null }, connectee: { connected: true, since: "2026-12-22" } } as const;
 
@@ -25,7 +25,7 @@ for (const etat of AVANT ? ["non-connectee"] as const : ["non-connectee", "conne
     const presence = { connection, timeZone: "Africa/Kinshasa", today: "2026-12-24", lastSyncAt: null, groups: [{ students: ["e0", "e1", "e2", "e3"], days: Object.fromEntries(["2026-12-21", "2026-12-22", "2026-12-23"].map((date) => [date, "absent"])) }] };
     // Le vrai fichier est gardé (d'autres écrans en utilisent le reste) ; seules ces deux réponses du serveur sont fictives.
     await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
-      const response = await route.fetch();
+      const response = await route.fetch({ maxRetries: 3 });
       const body = (await response.text())
         .replace(/export (async )?function requestBiometricOverview\b/, "$1function requestBiometricOverviewServeur")
         .replace(/export (async )?function requestStudentPresence\b/, "$1function requestStudentPresenceServeur")

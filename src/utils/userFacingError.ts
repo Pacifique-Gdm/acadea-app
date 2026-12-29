@@ -19,9 +19,9 @@ export const ERROR_MESSAGES = Object.freeze({
 /** Internet marche, mais Acadéa ne répond pas à cet appareil. */
 export const SERVER_MESSAGES = Object.freeze({
   /** Lecture, ou opération dont on ne sait rien de plus : ne dit rien de l'enregistrement. */
-  unreachable: "Impossible de joindre Acadéa depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  unreachable: "Impossible de joindre Acadéa. Essayez un autre réseau, puis réessayez.",
   /** Seulement quand il est CERTAIN que rien n'a été envoyé. */
-  notSaved: "Impossible de joindre Acadéa depuis cet appareil. Rien n'est enregistré. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  notSaved: "Impossible de joindre Acadéa. Rien n'est enregistré. Essayez un autre réseau, puis réessayez.",
   /** Envoi parti, réponse perdue : l'opération a pu être enregistrée. */
   unconfirmed: "La réponse d'Acadéa s'est perdue. L'opération est peut-être déjà enregistrée : vérifiez l'historique avant de recommencer.",
 });

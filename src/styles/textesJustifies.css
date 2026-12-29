@@ -2,10 +2,9 @@
    1. Un texte de deux lignes ou plus est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres.
    2. Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
    3. Jamais justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes, champs de formulaire, PDF.
-   4. Mots coupés en français (<html lang="fr">), jamais un nom de personne, un matricule ou un numéro de série : la coupure
-      n'est permise que dans les textes marqués « data-coupe » par utils/coupureMots.ts (aucun nom possible dedans).
+   4. Aucun mot coupé automatiquement (Pacifique, 29/12/2026) : si les espaces sont laids à 320 px, la phrase est raccourcie.
+      Avertissements, bandeaux et petits textes d'explication sont justifiés aussi, partout.
    Un écran n'écrit jamais sa propre justification : un <p> suffit ; pour un autre élément, ajouter « data-texte ».
-   « data-sans-nom » : texte fixe d'Acadéa (Bibliothèque), aucun nom de personne possible, donc coupure permise.
    « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte.
    5. Exception de Pacifique (25/12/2026) : « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (« data-ligne-info »,
       posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots. */
@@ -30,10 +29,6 @@
 /* Case à cocher et champs dans un message : jamais justifiés. */
 .acadea-notice__text label { text-align: left; }
 
-/* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
-[data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }
-[data-coupe] { hyphenate-limit-chars: 5 2 3; }
-/* Grands vides : le navigateur ne coupe jamais le DERNIER mot d'un texte (« Enregistrement        préparatoire / uniquement. »).
-   Cette marque invisible, sans largeur, fait qu'il n'est plus le dernier. */
-[data-coupe]:not(.acadea-pdf *, .flex, .inline-flex, .grid, .truncate, :has(> :is(p, div, ul, ol, button, label, table, h2, h3, h4)))::after { content: ""; display: inline-block; width: 0; }
-:is(p, .acadea-notice__text, [data-texte]):not([data-coupe]), .sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }
+/* Jamais de coupure automatique des mots, sur aucun écran ; un nom ou un matricule n'est jamais coupé, même par un tiret caché. */
+:root { -webkit-hyphens: manual; hyphens: manual; }
+.sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }

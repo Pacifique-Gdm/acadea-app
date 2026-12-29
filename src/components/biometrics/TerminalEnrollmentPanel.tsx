@@ -64,7 +64,7 @@ export function TerminalEnrollmentPanel({ schoolId, personType, personId, matric
         <p className="text-xs text-slate-600">Numéro pour le terminal</p>
         {number
           ? <p className="whitespace-nowrap font-mono text-lg font-bold text-ink" data-terminal-number>{number}</p>
-          : <p className="break-words text-sm font-semibold text-slate-600" data-terminal-number-missing>{personId ? "Sans matricule : le numéro apparaîtra dès que le matricule sera donné." : "Donné dès l’enregistrement (le matricule sans tirets)."}</p>}
+          : <p className="break-words text-sm font-semibold text-slate-600" data-terminal-number-missing>{personId ? "Sans matricule : le numéro apparaîtra dès que le matricule sera donné." : "Donné dès l’enregistrement."}</p>}
       </div>
       {number && <button type="button" className="secondary-button shrink-0" onClick={copy} data-copy-terminal-number>
         <Copy className="h-4 w-4 shrink-0" /> {copied ? "Copié" : "Copier"}

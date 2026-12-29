@@ -44,7 +44,7 @@ test("Teacher documents: loading, error, retry, download and archive locks", asy
   await expect(view.getByText("Aucun document pédagogique enregistré.")).toHaveCount(0);
   await settle(page, "list", undefined, "Lecture refusée (test)");
   // Aucun bouton dans un tiroir : la consigne est de le fermer puis de le rouvrir, et l'ouverture relit la liste.
-  await expect(view.getByRole("alert")).toContainText(/Les documents n'ont pas pu être chargés\..*Fermez puis rouvrez cette fenêtre/);
+  await expect(view.getByRole("alert")).toContainText(/Les documents n'ont pas pu être chargés\..*Fermez puis rouvrez la fenêtre/);
   await expect(view.getByRole("button", { name: "Réessayer" })).toHaveCount(0);
   view = await open();
   await settle(page, "list", { progress: [], observations: [], documents: [{ id: "old-12345678", title: "Document fictif", category: "RESOURCE", storagePath: "test", originalFileName: "test.pdf", archived: false }] });

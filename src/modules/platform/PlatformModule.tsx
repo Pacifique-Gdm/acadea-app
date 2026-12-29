@@ -1833,7 +1833,7 @@ export function PlatformModule({
                     <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
                   {aiQuotaLoading && <StatusLoading label="Actualisation du quota…" className="text-sm text-slate-600" />}
-                  {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} Fermez puis rouvrez cette fenêtre pour réessayer.</Notice>}
+                  {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} Fermez puis rouvrez la fenêtre.</Notice>}
                   {aiAssistantSaving && <StatusLoading label="Enregistrement de l'assistant…" className="text-sm text-slate-500" />}
                   {aiAssistantMessage && <Notice tone="info" role="status">{aiAssistantMessage}</Notice>}
                   <ErrorNotice error={aiAssistantError} />

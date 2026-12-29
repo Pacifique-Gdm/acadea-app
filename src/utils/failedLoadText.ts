@@ -1,7 +1,7 @@
 /** Consigne unique : la flèche ronde de l'en-tête est le seul moyen de réessayer un chargement. */
-export const RELOAD_HINT = "Appuyez sur ↻ en haut pour réessayer";
+export const RELOAD_HINT = "Appuyez sur ↻ en haut";
 /** Un tiroir couvre l'en-tête : sa réouverture relit ce qui a échoué (règle de Pacifique du 4/12). */
-export const REOPEN_HINT = "Fermez puis rouvrez cette fenêtre pour réessayer";
+export const REOPEN_HINT = "Fermez puis rouvrez la fenêtre";
 
 /** La phrase de la cause invite déjà à recommencer : la consigne « ↻ » prend sa place. */
 const RETRY_INVITATION = /(, puis )?(?:veuillez réessayer|réessayez)(?: dans (?:un instant|quelques (?:minutes|secondes)))?( ou )?/i;
