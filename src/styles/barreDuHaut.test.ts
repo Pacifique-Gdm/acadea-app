@@ -34,7 +34,8 @@ describe("Une seule ligne en haut sur ordinateur (29/12/2026)", () => {
   });
 
   it("tous les en-têtes de l'application sont reconnus par la règle commune", () => {
-    const headers = files(src).flatMap((path) => [...readFileSync(path, "utf8").matchAll(/<header\b[^\n]*/g)].map((m) => ({ path, tag: m[0] })));
+    const headers = files(src).flatMap((path) => [...readFileSync(path, "utf8").matchAll(/<header\b[^\n]*/g)].map((m) => ({ path, tag: m[0] })))
+      .filter(({ tag }) => !tag.includes("rounded border")); // la carte d'un élève (Coordination) est dans la page, pas en haut
     expect(headers.length).toBeGreaterThanOrEqual(3);
     for (const { path, tag } of headers) expect(tag, path).toMatch(/className=(?:"|\{`)(?:sticky|fixed)\b/);
   });

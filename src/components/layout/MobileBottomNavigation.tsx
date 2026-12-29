@@ -59,7 +59,9 @@ export function MobileBottomNavigation<T extends string>({
     if (!nav) return;
     let header: HTMLElement | null = null;
     const apply = () => {
-      if (header?.offsetHeight) nav.style.setProperty("--acadea-top-bar-height", `${header.offsetHeight}px`);
+      // Hauteur exacte : une publicité peut donner 208,75 px, et l'arrondi décalait les deux lignes d'un quart de pixel.
+      const height = header?.getBoundingClientRect().height;
+      if (height) nav.style.setProperty("--acadea-top-bar-height", `${height}px`);
       else nav.style.removeProperty("--acadea-top-bar-height");
     };
     const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(apply);

@@ -11,7 +11,7 @@ const TAILLES = [[1280, 800], [1440, 900], [1920, 1080]] as const;
 const chosen = (process.env.ACADEA_ENTETE_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
 
 type Bloc = { haut: number; bas: number; gauche: number; droite: number; hauteur: number; trait: string };
-type Mesure = { logo: Bloc | null; entete: Bloc | null; tiroir: (Bloc & { titre: string; pleinEcran: boolean }) | null; bande: number; pub: boolean; lateral: boolean; largeur: number };
+type Mesure = { logo: Bloc | null; entete: Bloc | null; tiroir: (Bloc & { titre: string; pleinEcran: boolean }) | null; bord: number; bande: number; pub: boolean; lateral: boolean; largeur: number };
 type Releve = Mesure & { etape: string; ecarts: string[] };
 
 /** Posée dans la page avant l'application : mesure à la demande, et note chaque changement de hauteur dès la première image. */
@@ -23,8 +23,14 @@ function outils() {
   };
   const mesurer = () => {
     const tete = [...document.querySelectorAll("[data-drawer-head]")].filter((el) => el.checkVisibility()).at(-1), tiroir = bloc(tete);
+    const entete = document.querySelector("header.sticky, header.fixed");
+    // Bord droit utile : la barre de défilement de la page (15 px) n'appartient pas à l'écran.
+    let page: Element = document.documentElement;
+    for (let up = entete?.parentElement; up && up !== document.body; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowY)) { page = up; break; }
+    const cadre = tete?.closest("[data-drawer-overlay]")?.getBoundingClientRect();
     return {
-      logo: bloc(document.querySelector("[data-nav-brand]")), entete: bloc(document.querySelector("header.sticky, header.fixed")),
+      bord: tiroir && cadre ? cadre.right : page.getBoundingClientRect().left + page.clientWidth,
+      logo: bloc(document.querySelector("[data-nav-brand]")), entete: bloc(entete),
       tiroir: tiroir && { ...tiroir, titre: (tete!.querySelector("h2")?.textContent ?? "").trim(), pleinEcran: Boolean(tete!.closest("[data-drawer-plein-ecran]")) },
       bande: Math.round(document.querySelector("[data-environment-banner]")?.getBoundingClientRect().bottom ?? 0),
       pub: Boolean(document.querySelector('[data-testid="header-ad-banner"]')), lateral: document.documentElement.classList.contains("acadea-lateral"), largeur: innerWidth,
@@ -48,18 +54,21 @@ function juger(m: Mesure): string[] {
   if (loin(m.logo.hauteur, m.entete.hauteur)) fautes.push(`logo ${m.logo.hauteur} px, en-tête ${m.entete.hauteur} px`);
   if (loin(m.logo.bas, m.entete.bas)) fautes.push(`ligne du logo à ${m.logo.bas}, ligne de l'en-tête à ${m.entete.bas}`);
   if (loin(m.logo.droite, m.entete.gauche)) fautes.push(`trou de ${m.entete.gauche - m.logo.droite} px entre les deux lignes`);
-  if (loin(m.entete.droite, m.largeur)) fautes.push(`ligne de l'en-tête arrêtée à ${m.entete.droite} sur ${m.largeur}`);
+  if (!m.tiroir && loin(m.entete.droite, m.bord)) fautes.push(`ligne de l'en-tête arrêtée à ${m.entete.droite} sur ${m.bord}`);
   if (m.logo.trait !== m.entete.trait) fautes.push(`traits différents : ${m.logo.trait} et ${m.entete.trait}`);
   if (m.tiroir && !m.pub && !m.lateral) {
     if (loin(m.tiroir.bas, m.logo.bas)) fautes.push(`tiroir « ${m.tiroir.titre} » : ligne à ${m.tiroir.bas}, logo à ${m.logo.bas}`);
     // Le bord gauche du tiroir (1 px) prolonge la fine ligne de la colonne.
     if (m.tiroir.gauche - (m.tiroir.pleinEcran ? 0 : m.logo.droite) > 1.01) fautes.push(`tiroir « ${m.tiroir.titre} » : ligne commencée à ${m.tiroir.gauche} au lieu de ${m.logo.droite}`);
-    if (loin(m.tiroir.droite, m.largeur)) fautes.push(`tiroir « ${m.tiroir.titre} » : ligne arrêtée à ${m.tiroir.droite} sur ${m.largeur}`);
+    if (loin(m.tiroir.droite, m.bord)) fautes.push(`tiroir « ${m.tiroir.titre} » : ligne arrêtée à ${m.tiroir.droite} sur ${m.bord}`);
     if (m.tiroir.trait !== m.logo.trait) fautes.push(`tiroir « ${m.tiroir.titre} » : trait ${m.tiroir.trait} au lieu de ${m.logo.trait}`);
   }
   return fautes;
 }
-const relever = async (page: Page, etape: string): Promise<Releve> => { const m = await page.evaluate(() => (window as unknown as Page_).__entete.mesurer()); return { etape, ...m, ecarts: juger(m) }; };
+const relever = async (page: Page, etape: string): Promise<Releve> => {
+  // Un onglet encore en chargement montre l'écran d'attente d'Acadéa, sans en-tête ni colonne.
+  await page.locator("[data-nav-brand]").first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+  const m = await page.evaluate(() => (window as unknown as Page_).__entete.mesurer()); return { etape, ...m, ecarts: juger(m) }; };
 const photo = (page: Page, nom: string) => page.screenshot({ path: `${OUT}/${nom}.png`, animations: "disabled" });
 const cases = (page: Page) => page.locator(".mobile-bottom-navigation__item:not([data-install-pwa])");
 const tiroir = (page: Page) => page.locator("[data-drawer-panel]");
@@ -159,20 +168,20 @@ async function noter(nom: string, run: () => Promise<string[]>) {
   particuliers.push(...await run().catch((error) => [`${nom} : ${String(error).slice(0, 600)}`]));
 }
 
-/** Bande « ENVIRONNEMENT DE TEST » : la vraie, allumée par le réglage du site d'essai dans les fichiers servis à cette page. */
-test("avec la bande du site d'essai", ({ browser }) => noter("bande", async () => {
+/** Les autres mesures ont la bande « ENVIRONNEMENT DE TEST » ; ici elle est éteinte dans les fichiers servis, comme sur le vrai site. */
+test("sans la bande du site d'essai", ({ browser }) => noter("sans bande", async () => {
   const f = await ecole, tout: string[] = [];
   for (const key of ["administrateur", "super-admin", "coordination", "secretaire", "parent"]) {
     const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
     await page.addInitScript(outils);
-    await page.route(/\/src\/(App|components\/layout\/EnvironmentBanner)\.tsx/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace("import.meta.env = {", 'import.meta.env = {"VITE_STAGING_BANNER": "true", ') }); });
+    await page.route(/\/src\/(App|components\/layout\/EnvironmentBanner)\.tsx/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/const showStagingBanner = [^;]+;/, "const showStagingBanner = false;") }); });
     await ouvrir(page); await page.waitForTimeout(2_000);
-    const r = await relever(page, `${key} · bande`); await photo(page, `bande-${key}-1440`); tout.push(...r.ecarts.map((e) => `${r.etape} : ${e}`));
-    if (key !== "coordination" && r.bande !== r.logo?.haut) tout.push(`${key} : bande finie à ${r.bande}, logo commencé à ${r.logo?.haut}`);
-    if (await ouvrirTiroir(page)) { const t = await relever(page, `${key} · bande, tiroir`); await photo(page, `bande-${key}-1440-tiroir`); tout.push(...t.ecarts.map((e) => `${t.etape} : ${e}`)); }
+    const r = await relever(page, `${key} · sans bande`); await photo(page, `sans-bande-${key}-1440`); tout.push(...r.ecarts.map((e) => `${r.etape} : ${e}`));
+    if (r.bande || r.logo?.haut !== 0) tout.push(`${key} : la bande est encore là (${r.bande}), logo à ${r.logo?.haut}`);
+    if (await ouvrirTiroir(page)) { const t = await relever(page, `${key} · sans bande, tiroir`); await photo(page, `sans-bande-${key}-1440-tiroir`); tout.push(...t.ecarts.map((e) => `${t.etape} : ${e}`)); }
     await context.close();
   }
-  await writeFile(`${OUT}/bande.json`, JSON.stringify(tout, null, 1)); return tout;
+  await writeFile(`${OUT}/sans-bande.json`, JSON.stringify(tout, null, 1)); return tout;
 }));
 
 test("avec une publicité dans l'en-tête : plus haut, et le logo suit", ({ browser }) => noter("publicité", async () => {
