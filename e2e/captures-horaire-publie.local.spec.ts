@@ -138,6 +138,6 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
   await expect(page.getByText(String(title), { exact: true })).toBeVisible({ timeout: 45_000 });
   // Réponse 4 : le parent ne lit jamais le nom d'un enseignant.
   if (compte === "parent") { expect(await page.locator("body").innerText()).not.toMatch(/KABEYA/); await expect(button(page, "Ouvrir mon horaire")).toHaveCount(0); }
-  else await expect(button(page, "Ouvrir mon horaire")).toBeVisible();
+  else await expect(button(page, "Ouvrir mon horaire").first()).toBeVisible();
   await shot(page, `message-${compte}-${theme}-${width}`);
 });
