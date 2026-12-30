@@ -1,4 +1,5 @@
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { countLabel } from "../../utils/plural";
 import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import type { ReactNode } from "react";
@@ -758,13 +759,10 @@ export function SocialSupportDrawer({
               onChange={(e) => setSearch(e.target.value)}
             />
             <ButtonBar phoneOnly className="col-span-3">
-            <button
-              className="secondary-button order-2 !px-2 sm:order-4"
+            <PdfButton
+              className="pdf-export-button order-2 !px-2 sm:order-4"
               disabled={loading || busy || !contextReady}
-              onClick={() => void exportPdf()}
-            >
-              PDF
-            </button>
+              onClick={() => void exportPdf()} />
             <select aria-label="Filtres" className="input order-3 min-w-0 !px-1 text-xs sm:order-2" value={filterCriterion} onChange={(event) => setFilterCriterion(event.target.value)}>
               {/* 01/12/2026 (maquette validée par Pacifique) : « Par classe »… pour qu'on comprenne que cette liste choisit le type de filtre. */}
               {tab === "Historique" && <option value="year">Par année scolaire</option>}<option value="class">Par classe</option><option value="fee">Par frais</option><option value="reason">Par motif</option><option value="status">Par statut</option>
@@ -866,7 +864,7 @@ export function SocialSupportDrawer({
           </div>
           {tab !== "Historique" && (
             <p className="min-w-0 break-words rounded bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="support-active-year">
-              Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet « Historique ».
+              Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet «&nbsp;Historique&nbsp;».
             </p>
           )}
           <ButtonBar className="flex flex-wrap gap-2 text-xs" aria-label="Filtres actifs">

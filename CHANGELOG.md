@@ -3,24 +3,59 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.108.0] — 2026-12-26 — Fonctionnalité
+## [1.110.0] — 2026-12-30 — Fonctionnalité
 - Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
 - Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
 - Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
 - Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
 - Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
 
-## [1.107.0] — 2026-12-26 — Fonctionnalité
+## [1.109.0] — 2026-12-29 — Fonctionnalité
+- Réunions : l'Administrateur, le Secrétaire et la Direction des études réunissent les enseignants à une date et une heure, modifient ou annulent une réunion ; un cours à la même heure avertit sans rien bloquer ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
+
+## [1.108.2] — 2026-12-30 — Correction
+- Présences : un jour passé garde l'horaire et les heures de ce jour-là, pour les élèves, le personnel et les messages, après une publication ordinaire ou une modification de l'horaire publié
+- Terminal : un passage reçu en retard est jugé avec les heures de cours de son jour, aussi pour « Accepter l'heure corrigée » et « Les compter aussi » ; les présences déjà enregistrées ne sont pas recalculées
+
+## [1.108.1] — 2026-12-30 — Correction
+- PDF : dans tout Acadéa, le bouton s'appelle « PDF », avec la petite icône de téléchargement ; plus jamais « Télécharger »
+- Aperçu d'un PDF : le titre, « PDF » et ✕ sur la même ligne, deux boutons de même taille, rien de coupé sur un petit téléphone
+- Au téléphone, « PDF » reste visible à droite quand les filtres défilent
+- « Élèves » et fiche d'élève : le bouton PDF en icône seule, au téléphone aussi
+- Fiche du personnel, au téléphone : tous les boutons dans la barre commune
+
+## [1.108.0] — 2026-12-29 — Fonctionnalité
+- Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
+
+## [1.107.2] — 2026-12-29 — Correction
+- Messagerie : les messages du terminal (fond bleu, icône d'empreinte) et de l'argent (fond vert, icône de pièces) se distinguent des messages ordinaires ; « Non lu » est le même partout
+
+## [1.107.1] — 2026-12-29 — Correction
+- Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
+- Textes : avertissements, bandeaux et explications justifiés partout, sans mot coupé ; phrases des bandeaux d'échec raccourcies
+
+## [1.107.0] — 2026-12-29 — Fonctionnalité
+- Enseignant : un message dans la cloche quand une fiche de visite lui est envoyée ; le toucher ouvre la fiche
+- Panne du terminal : « Le terminal ne répond plus depuis… : à vérifier », une seule fois, après 40 minutes sans lecture et jamais avant la fin de la récréation + 30 minutes ; une heure sans passage n'est pas une panne
+
+## [1.106.2] — 2026-12-29 — Correction
+- Enseignants : rappels du premier cours 31 et 16 minutes avant (cours à 7 h 30 : 6 h 59 et 7 h 14) ; un passage manqué est rattrapé, 26 et 11 minutes avant au plus tard
+
+## [1.106.1] — 2026-12-29 — Correction
+- Ordinateur : une seule ligne sous le logo, sous l'en-tête et sous le titre des tiroirs, à la même hauteur pour tous les utilisateurs
+
+## [1.106.0] — 2026-12-28 — Fonctionnalité
 - Présence : verdict 40 minutes avant la fin des cours, un seul message par parent, alerte de panne du terminal, liste après la récréation et relance.
-- Parents : un message de correction si la présence manuelle change le verdict ; un message à chaque verdict quand les heures des enfants sont différentes.
+- Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée ; un message de correction si la présence manuelle change le verdict ; un message à chaque verdict quand les heures des enfants sont différentes.
+- Enseignants : un second rappel, 15 minutes au moins avant le premier cours.
 - Directeur de discipline : liste des élèves pas encore enregistrés au terminal, rappel de l'heure d'arrivée à régler, alerte après 45 minutes de silence du terminal, une fois par jour de cours.
 - Présences : une école devient active après son premier passage à l'heure sûre ; un passage à l'heure douteuse ne compte plus, et l'élève est « À vérifier ».
 
-## [1.106.0] — 2026-12-26 — Fonctionnalité
-- Parents : prévenus d'un retard dès le passage au terminal, avec l'heure d'arrivée
+## [1.105.1] — 2026-12-26 — Correction
+- Petits défauts d'affichage : note de « Résultats » justifiée, titre « Message » identique partout, montants USD et FC sans chevauchement à 320, boutons sur une seule ligne, plus de « ? » ou « » » seul au bord d'une ligne
 
 ## [1.105.0] — 2026-12-26 — Fonctionnalité
-- Enseignants : un second rappel, 15 minutes au moins avant le premier cours
+- Périodes : l'heure d'une période déjà utilisée peut changer ; l'horaire publié, les présences et les rappels gardent l'ancienne heure jusqu'à la prochaine publication
 
 ## [1.104.6] — 2026-12-26 — Correction
 - Titres et notes : même taille, même police et même gris que « Contrôle » sur tous les écrans, tiroirs et fenêtres

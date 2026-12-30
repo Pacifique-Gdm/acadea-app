@@ -7,6 +7,8 @@ import { MessageAttachments } from "./MessageAttachments";
 import { DepartureReason } from "./DepartureReason";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { SenderNameAndFunction } from "./SenderNameAndFunction";
+import { NotificationCard } from "./NotificationCard";
+import { notificationCategory } from "./notificationCategory";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import "./messagerie.css";
 import { ButtonBar } from "../ui/ButtonBar";
@@ -28,7 +30,6 @@ type NotificationFeedItem = {
   preview: string;
   createdAt: string;
   unread?: boolean;
-  tone?: "warning" | "payment" | "attendance";
   notificationSenderLabel?: string;
 };
 
@@ -41,8 +42,16 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
-/** Une heure (« 7 h 22 ») n'est jamais coupée en deux lignes. */
-const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2");
+/** Changement d'horaire (F1) : chaque cours avec sa place d'avant et sa nouvelle place. */
+function TimetableChangeNotice({ change }: { change: NonNullable<AppNotification["timetableChange"]> }) {
+  return <div className="mt-1 grid min-w-0 gap-2 text-sm text-slate-600">{change.blocks.map((block) => <div key={block.intro} className="grid min-w-0 gap-2"><p>{block.intro}</p>
+    {block.items.map((item, index) => <div key={`${item.label}|${index}`} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-white p-2"><div className="break-words font-semibold text-ink">{item.label}</div>
+      <div className="break-words">Avant&nbsp;: {item.before}</div><div className="break-words font-semibold text-ink">Après&nbsp;: {item.after}</div></div>)}</div>)}
+    {change.closing && <p>{change.closing}</p>}{change.signature && <div>{change.signature}</div>}</div>;
+}
+
+/** Une heure (« 7 h 22 », « 13 h 00 – 14 h 30 ») n'est jamais coupée en deux lignes, même après le tiret. */
+const wholeHours = (text: string) => text?.replace(/(\d) h (\d{2})/g, "$1\u00a0h\u00a0$2").replace(/–\u00a0/g, "–\u2060\u00a0");
 
 export function MessageDrawerContent({
   user,
@@ -53,7 +62,9 @@ export function MessageDrawerContent({
   notificationPagination,
   loading = false,
   focusedMessageId,
+  onOpenClassVisit,
   onOpenAvailabilityRequests,
+  onOpenSchedule,
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
@@ -70,7 +81,10 @@ export function MessageDrawerContent({
   loading?: boolean;
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
+  onOpenClassVisit?: (visitId: string) => void;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  /** F1 : « Ouvrir mon horaire » de l'enseignant. */
+  onOpenSchedule?: () => void;
   onOpenArrivalTime?: () => void;
   onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
@@ -162,7 +176,6 @@ export function MessageDrawerContent({
   const notificationItems: NotificationFeedItem[] = notifications
     .filter((notification) => notification.type !== "message")
     .map((notification) => {
-      const tone = messageTextTone(notification.title, notification.body);
       return {
         key: `notification-${notification.id}`,
         type: "notification" as const,
@@ -172,8 +185,7 @@ export function MessageDrawerContent({
         createdAt: notification.createdAt,
         unread: !(notificationReadState.get(notification.id) ?? notification.read),
         direction: "received" as const,
-        tone,
-        notificationSenderLabel: tone === "warning" ? warningNotificationSenderLabel(notification) : undefined,
+        notificationSenderLabel: /avertissement de paiement/i.test(`${notification.title} ${notification.body}`) ? warningNotificationSenderLabel(notification) : undefined,
       };
     });
   const messages = Array.from(new Map<string, Message>([...yearData.messages, ...realtimeMessages].map((message) => [message.id, message])).values());
@@ -193,21 +205,6 @@ export function MessageDrawerContent({
     if (!focusedMessageId) return;
     focusedMessageRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [focusedMessageId, feedItems.length, loading]);
-
-  function messageTextTone(title?: string, preview?: string): NotificationFeedItem["tone"] {
-    const text = `${title ?? ""} ${preview ?? ""}`.toLowerCase();
-    if (text.includes("présence enregistrée")) return "attendance";
-    if (text.includes("avertissement de paiement")) return "warning";
-    if (text.includes("paiement enregistré")) return "payment";
-    return undefined;
-  }
-
-  function notificationItemClassName(item: NotificationFeedItem) {
-    if (item.tone === "warning") return "border-red-200 bg-red-50";
-    if (item.tone === "payment") return "border-emerald-200 bg-emerald-50";
-    if (item.tone === "attendance") return "border-blue-200 bg-blue-50";
-    return item.unread ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-slate-50";
-  }
 
   function warningNotificationSenderLabel(notification: AppNotification) {
     const notificationTime = messageTimestamp(notification.createdAt);
@@ -332,18 +329,18 @@ export function MessageDrawerContent({
   }
 
   function renderNotification(item: NotificationFeedItem) {
+    const { type, visitId } = item.notification;
+    const openVisit = type === "class_visit" && user.role === "teacher" && visitId && onOpenClassVisit ? () => onOpenClassVisit(visitId) : undefined;
     return (
-      <article className={`rounded border p-3 text-sm ${notificationItemClassName(item)}`}>
-        <div className="flex items-start justify-between gap-3">
-          <p className="break-words font-semibold text-slate-700">{item.title}</p>
-          <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${item.unread ? "bg-blue-600 text-white" : "bg-white text-slate-500"}`}>
-            {item.unread ? "Non lu" : "Lu"}
-          </span>
-        </div>
-        {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+      // Fiche de visite : toucher n'importe où sur le message l'ouvre ; le bouton (clavier, lecteur d'écran) passe par le même clic.
+      <NotificationCard category={notificationCategory(item.notification)} title={item.title} unread={item.unread} senderLabel={item.notificationSenderLabel}
+        body={item.notification.timetableChange ? <TimetableChangeNotice change={item.notification.timetableChange} /> : wholeHours(item.preview)} date={formatFeedDate(item.createdAt)} onOpen={openVisit}>
         {user.role === "parent" && item.notification.event === "student_early_departure" && Boolean(item.notification.departuresWithReason?.length) && <DepartureReason notification={item.notification} />}
         <ButtonBar phoneOnly className="mt-3">
+        {item.notification.type === "timetable_change" && user.role === "teacher" && onOpenSchedule && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenSchedule}>Ouvrir mon horaire</button>
+        )}
+        {openVisit && <button type="button" className="secondary-button mt-3">Ouvrir la fiche de visite</button>}
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité
@@ -362,8 +359,7 @@ export function MessageDrawerContent({
           <button type="button" className="secondary-button mt-3" onClick={onOpenDepartures}>Voir les départs</button>
         )}
         </ButtonBar>
-        <p className="mt-2 text-xs text-slate-500">{formatFeedDate(item.createdAt)}</p>
-      </article>
+      </NotificationCard>
     );
   }
 

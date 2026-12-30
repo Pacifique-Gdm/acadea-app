@@ -16,7 +16,7 @@ import { STAFF_SCHEDULES } from "./staffSchedule.js";
 import { schoolOpenBetween } from "./schoolClosed.js";
 import { studentMatchesAssignment } from "./teacherGrading.js";
 import { TERMINAL_COVERAGE, contactOf, coverageOf } from "./terminalCoverage.js";
-import { composePublishedEntries, getClassSection, studyClassSection } from "./timetableValidationBundle.js";
+import { composePublishedEntries, getClassSection, periodsOnDay, studyClassSection } from "./timetableValidationBundle.js";
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 export const attendanceSettingsPath = (schoolId, yearId) => `attendanceSettings/attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
@@ -41,16 +41,16 @@ const instantOf = (date, time, timeZone) => {
 export function classLines({ classes, sections, date, timeZone, ...rest }) {
   const open = classes.filter((item) => item.active !== false);
   const all = open.length ? open : sections.map((section) => ({ id: `sans:${section}`, name: section, section }));
-  return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rest }) })).filter((line) => line.works).map((line) => {
+  return all.map((schoolClass) => ({ schoolClass, ...classTimeline({ schoolClass, classes: open, date, ...rest, periods: periodsFor(rest, date) }) })).filter((line) => line.works).map((line) => {
     const ms = (time) => (time ? instantOf(date, time, timeZone) : null);
     // Panne pendant les heures de cours : heures inconnues, la journée de 8 h à 16 h (comme « terminal muet »).
-    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
+    return { ...line, section: studyClassSection(line.schoolClass), startMs: ms(line.hours?.start ?? line.arrival ?? "08:00"), rollCallMs: ms(line.rollCallAt), alertMs: ms(line.alertAt), verdictMs: ms(line.verdictAt), endMs: ms(line.endAt ?? "16:00") };
   });
 }
 export const openRanges = (lines) => (lines ?? []).map((line) => ({ from: line.startMs, to: line.endMs }));
 
 /** Tout ce qui sert aux règles, pour l'année active. `staff` : lit aussi l'horaire publié, les attributions et les congés. */
-export async function loadPresenceContext({ db, schoolId, school, staff = false, nowMs = Date.now(), yearId = school.activeSchoolYearId ?? "" }) {
+export async function loadPresenceContext({ db, schoolId, school, staff = false, nowMs = Date.now(), yearId = school.activeSchoolYearId ?? "", date }) {
   const timeZone = resolveSchoolTimeZone(school.timeZone);
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
   const [classes, periods, settings, pauses, connection, terminals, doubtful] = await Promise.all([
@@ -66,23 +66,72 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
     return { id: terminal.id, name: terminal.name ?? "", retired: Boolean(terminal.replacedByTerminalId) || terminal.status === "disabled", since: first ? schoolToday(Date.parse(first), timeZone) : null,
       lastSyncAt: terminal.lastSyncAt ?? null, contactMs: contactOf(terminal, state.stateAt), ...state };
   }));
+  const periodsOn = await readPeriodsOn({ db, schoolId, yearId, timeZone, classes, periods });
   const context = {
-    schoolId, yearId, timeZone, nowMs, today: schoolToday(nowMs, timeZone), sections: getSchoolSections(school), classes, periods, connection, pauses, terminals: coverage,
+    schoolId, yearId, timeZone, nowMs, today: schoolToday(nowMs, timeZone), sections: getSchoolSections(school), classes, periods, periodsOn, connection, pauses, terminals: coverage,
     settings: settings.exists ? settings.data() : undefined,
     unreliable: doubtful.filter((passage) => !sureTime(passage) && !passage.resolution && passage.personId),
   };
-  // Terminal en panne en ce moment : 15 minutes sans réponse, ou 45 minutes de silence complet pendant les cours (V4).
+  // Terminal en panne en ce moment : 15 minutes sans réponse, ou 40 minutes de silence complet pendant les cours (V4).
   const live = coverage.filter((terminal) => !terminal.retired && terminal.since), ranges = live.some((terminal) => terminal.stateAt) ? openRanges(classLines({ ...context, date: context.today })) : [];
   context.terminalDownNow = live.some((terminal) => terminalDown(terminal, nowMs) || terminalSilent(terminal, ranges, nowMs));
   if (!staff) return context;
-  const [leaves, unavailabilities, schedule, teachers, assignments, published] = await Promise.all([
+  const [leaves, unavailabilities, schedule, teachers, assignments, activeTimetables] = await Promise.all([
     readLeaves(db, schoolId), readUnavailabilities(db, schoolId), db.doc(`${STAFF_SCHEDULES}/${schoolId}`).get(), scoped("teachers").get().then(rowsOf), scoped("pedagogicalAssignments").get().then(rowsOf),
     scoped("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf),
   ]);
+  // Aucune lecture de plus pour aujourd'hui, ni pour un horaire déjà en place ce jour-là.
+  const before = date && activeTimetables.some((item) => (firstDayOf(item, timeZone) ?? date) > date);
+  const published = before ? timetablesOnDay(await readPublications(db, schoolId, yearId), date, timeZone).published : activeTimetables;
   const entries = published.length ? composePublishedEntries({ published, classes,
     entries: (await Promise.all(published.map((timetable) => scoped("timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf)))).flat() }) : [];
-  return { ...context, leaves, unavailabilities, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries };
+  return { ...context, leaves, unavailabilities, schedule: schedule.exists ? schedule.data() : null, teachers, assignments: assignments.filter((item) => item.active !== false), entries, ...(date ? { periods: periodsFor(context, date) } : {}) };
 }
+
+/** Premier jour d'un horaire publié : sa date de départ (« Modifier »), sinon le jour de sa publication. Inconnu : null, il n'est jamais remplacé. */
+function firstDayOf(item, timeZone) {
+  if (item.changeState === "applied" && item.effectiveFrom) return item.effectiveFrom;
+  const publishedMs = Date.parse(item.publishedAt ?? "");
+  return Number.isNaN(publishedMs) ? null : schoolToday(publishedMs, timeZone);
+}
+
+/**
+ * F1 (Pacifique, 26/12/2026), étendu le 30/12/2026 à la publication ordinaire et aux élèves : un jour passé se juge avec l'horaire de CE
+ * jour-là. On remonte d'un horaire à celui qu'il a remplacé : noté dans `replaces` (« Modifier »), sinon retiré au même instant que sa
+ * publication (« Publier » écrit la même heure sur les deux). Aucun horaire d'avant : rien n'est inventé, il reste.
+ * all : tous les horaires publiés de l'année, en place ou remplacés.
+ */
+function timetablesOnDay(all, date, timeZone) {
+  const later = (item) => { const first = firstDayOf(item, timeZone); return first !== null && first > date; };
+  const replaced = new Set(), seen = new Set(), found = new Map(), wait = all.filter((item) => item.activePublished === true);
+  while (wait.length) {
+    const item = wait.shift();
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const older = !later(item) ? [] : item.replaces?.length ? all.filter((row) => item.replaces.includes(row.id)) : all.filter((row) => row.activePublished === false && row.id !== item.id && row.updatedAt === item.publishedAt);
+    if (!older.length) found.set(item.id, item);
+    for (const row of older) { replaced.add(row.id); wait.push(row); }
+  }
+  // Première publication d'une section, après l'horaire de toute l'école : avant ce jour, ses classes suivaient l'horaire de toute l'école.
+  const wholeSchool = [...found.values()].find((item) => !item.sectionId && !later(item));
+  if (wholeSchool) for (const item of [...found.values()]) if (item.sectionId && later(item)) { found.delete(item.id); replaced.add(wholeSchool.id); }
+  return { published: [...found.values()], replaced };
+}
+
+const readPublications = (db, schoolId, yearId) => db.collection("timetables").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).where("status", "==", "PUBLISHED").get().then(rowsOf);
+/**
+ * Heures de cours de chaque jour, pour tous ceux qui jugent un jour passé (écran des élèves, fiche du personnel, tour des messages).
+ * Sans changement d'heure gardé : undefined, rien de plus n'est lu et les heures en vigueur servent partout.
+ */
+export async function readPeriodsOn({ db, schoolId, yearId, timeZone, classes, periods }) {
+  if (!periods.some((period) => Object.keys(period.publishedHours ?? {}).length)) return undefined;
+  const all = await readPublications(db, schoolId, yearId), days = new Map();
+  return (date) => {
+    if (!days.has(date)) { const { published, replaced } = timetablesOnDay(all, date, timeZone); days.set(date, replaced.size ? periodsOnDay(periods, classes, published, replaced) : periods); }
+    return days.get(date);
+  };
+}
+const periodsFor = ({ periods, periodsOn }, date) => periodsOn?.(date) ?? periods;
 
 /** Le terminal a-t-il tout envoyé pour ces heures ? Une seule réponse par horaire et par jour. */
 function proofFor(context, date, passagesByTerminal) {
@@ -114,7 +163,7 @@ function dayTools(context, date, passages) {
     proof: (hours, personId) => (personId && doubted.has(personId) ? "to_verify" : proof(hours)),
   };
 }
-const rules = (context, date) => ({ periods: context.periods, classes: context.classes.filter((item) => item.active !== false), settings: context.settings, pauses: context.pauses, sections: context.sections, blocks: context.blocks, date });
+const rules = (context, date) => ({ periods: periodsFor(context, date), classes: context.classes.filter((item) => item.active !== false), settings: context.settings, pauses: context.pauses, sections: context.sections, blocks: context.blocks, date });
 
 /** Heure d'un passage qui compte (jamais ignoré, incomplet, ou encore à vérifier). */
 export function countedTime(passage) {
@@ -200,7 +249,7 @@ export function studentClass(context, student) {
 /** Vacation et début des cours de l'élève ce jour-là, pour choisir SA limite de retard ; null = classe inconnue. */
 export function studentShift(context, student, date) {
   const schoolClass = student.className ? studentClass(context, { status: "ACTIVE", ...student }) : null;
-  return schoolClass ? classShift(schoolClass, { periods: context.periods, settings: context.settings, date }) : null;
+  return schoolClass ? classShift(schoolClass, { periods: periodsFor(context, date), settings: context.settings, date }) : null;
 }
 
 /**

@@ -13,6 +13,8 @@
 }
 :is(h1, .titre-ecran, [data-section-title] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.5rem; line-height: 2rem; }
 :is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.75rem; }
+/* Onglet dont le titre est dans sa carte (« Message ») : titre d'écran ; dans un tiroir, il reste un titre de partie. */
+[data-titre-carte] > aside > h2:not([data-drawer-panel] *, .acadea-pdf *) { font-size: 1.5rem; line-height: 2rem; }
 
 .note-titre:not(.acadea-pdf *) { font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: #64748b; overflow-wrap: break-word; }
 @media (min-width: 640px) {
@@ -35,6 +37,6 @@ html.dark :is(h1, h2, h3, h4, h5, h6):not([data-titre-libre], .sr-only, .acadea-
 html.dark .note-titre:not(.acadea-pdf *) { color: #94a3b8; }
 
 /* Téléphone ou tablette à l'horizontale (lateral.css) : mêmes tailles réduites que le titre de « Contrôle », partout. */
-html.acadea-lateral main :is(h1, .titre-ecran, [data-section-title] > h2):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.5rem; }
+html.acadea-lateral main :is(h1, .titre-ecran, [data-section-title] > h2, [data-titre-carte] > aside > h2:not([data-drawer-panel] *)):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.5rem; }
 html.acadea-lateral :is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *) { font-size: 1rem; line-height: 1.5rem; }
 html.acadea-lateral .note-titre:not(.acadea-pdf *, .acadea-pdf-viewer *) { font-size: 0.75rem; line-height: 1rem; }

@@ -15,7 +15,7 @@ import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCover
 import { pickLateLimit } from "./attendanceLimits.js";
 import { pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
-import { loadPresenceContext, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
+import { loadPresenceContext, readPeriodsOn, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
 import { sendTerminalDepartures } from "./departureNotices.js";
 import { runPresenceRound } from "./presenceRound.js";
@@ -410,6 +410,15 @@ function terminalModeMatchesRule(terminalVerifyMode, rule) {
 }
 
 /**
+ * 30/12/2026 (Pacifique) : un passage reçu en retard se juge avec les heures de cours de SON jour, même méthode que l'écran des
+ * présences (readPeriodsOn). Ancien horaire introuvable ou lecture en panne : heures actuelles, rien n'est inventé, rien n'est bloqué.
+ */
+async function withPastHours({ db, schoolId, schoolYearId, timeZone, hours }) {
+  try { return { ...hours, periodsOn: await readPeriodsOn({ db, schoolId, yearId: schoolYearId, timeZone, ...hours }) }; }
+  catch (error) { console.warn("Anciennes heures de cours illisibles : heures actuelles gardées.", error instanceof Error ? error.message : ""); return hours; }
+}
+
+/**
  * Reçoit un paquet de passages. Réponse : un résultat par passage (results), pour qu'Acadéa Sync
  * retire de sa file exactement les passages confirmés ; ceux de « notProcessed » sont à renvoyer.
  * @param {{ db: any, key: string, body: any, headers?: Record<string, unknown>, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
@@ -490,6 +499,11 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // Personnes de cet envoi : un second passage peut être un départ anticipé (26/12/2026).
   const passers = [];
 
+  const today = schoolToday(nowMs, timeZone);
+  let pastHours;
+  /** Heures de cours pour juger un passage : celles de son jour s'il est passé, celles en vigueur le jour même. */
+  const hoursFor = (date) => !hours || date >= today ? hours : pastHours ??= withPastHours({ db, schoolId, schoolYearId, timeZone, hours });
+
   async function resolvePerson(number) {
     if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
     return personCache.get(number);
@@ -528,7 +542,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      rule = resolveArrivalRule(settings, person.type === "student" ? { ...person, shift: hours && studentShift({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate) } : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
+      const dayHours = person.type === "student" ? await hoursFor(time.localDate) : null;
+      rule = resolveArrivalRule(settings, person.type === "student" ? { ...person, shift: dayHours && studentShift({ schoolId, yearId: schoolYearId, ...dayHours, settings }, person, time.localDate) } : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
       else {
         const computed = arrivalStatus(time.minutes, rule.lateAfter);
@@ -536,7 +551,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
         if (computed.ruleMissing) flags.push("late_rule_missing");
         outcome = status;
         // P5 : après la fin de ses cours, gardé dans l'historique seulement : ni présence, ni retard, ni message.
-        if (person.type === "student" && hours && studentAfterClasses({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate, time.localTime, rule.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
+        if (person.type === "student" && dayHours && studentAfterClasses({ schoolId, yearId: schoolYearId, ...dayHours, settings }, person, time.localDate, time.localTime, rule.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
 
@@ -980,7 +995,8 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
       countedLater: countedLater ? { byName: countedLater.byName ?? null, at: countedLater.at ?? null } : null, deletedTerminalSerial };
   };
   const passageRows = [];
-  for (const passage of passages.docs.map((doc) => doc.data())) {
+  // Ordre d'arrivée exact à heure égale : les tris par heure, plus bas, le gardent.
+  for (const passage of passages.docs.map((doc) => doc.data()).sort(byPassageTime)) {
     if (!(await visible(passage.personType, passage.personId))) continue;
     passageRows.push(passageRow(passage));
   }
@@ -989,7 +1005,7 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
   const pendingRows = [];
   if (body?.withPending === true) {
     const pendingSnapshots = await Promise.all([...PENDING_OUTCOMES].map((outcome) => db.collection("biometricPassages").where("schoolId", "==", schoolId).where("outcome", "==", outcome).limit(PENDING_READ_LIMIT).get()));
-    for (const passage of pendingSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data()))) {
+    for (const passage of pendingSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data())).sort(byPassageTime)) {
       if (passage.resolution || passage.schoolId !== schoolId || !(await visible(passage.personType, passage.personId))) continue;
       pendingRows.push(passageRow(passage));
     }
@@ -1015,7 +1031,7 @@ export async function readBiometricOverview({ db, caller, body, nowMs = Date.now
     const dayPassages = passages.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
     // Un jour d'une année passée se lit avec les classes, l'horaire et les réglages de cette année-là.
     const yearId = dayPassages.find((passage) => passage.schoolYearId)?.schoolYearId;
-    const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: true, nowMs, yearId });
+    const context = await loadPresenceContext({ db, schoolId, school: actor.school, staff: true, nowMs, yearId, date });
     // H5 : le personnel n'est jamais jugé avec l'heure limite des élèves. Calcul à la lecture, rien n'est réécrit dans la base.
     shownPassages = staffPassageRows(context, { date, people, passages: passageRows });
     if (body?.withStates === true) presence = { states: staffPresence(context, { date, people, passages: dayPassages, manual }), terminal: terminalNotice(context) };
@@ -1185,7 +1201,9 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
 
   const [pauses, stored] = await Promise.all([readPauses(db, schoolId), passageRef.get()]);
   const yearId = stored.exists ? stored.data().schoolYearId : "";
-  const hours = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+  const current = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+  const past = stored.exists && stored.data().schoolId === schoolId && stored.data().correctedLocalDate < schoolToday(nowMs, timeZone);
+  const hours = past ? await withPastHours({ db, schoolId, schoolYearId: yearId, timeZone, hours: current }) : current;
 
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(passageRef);
@@ -1293,6 +1311,14 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
   const pending = found.docs.map((doc) => doc.data()).filter((passage) => passage.outcome === "unknown_person" && !passage.resolution).slice(0, 500);
   const summary = { counted: 0, attendanceWritten: 0, manualKept: 0, skipped: 0 };
   const settingsCache = new Map(), pauses = pending.length ? await readPauses(db, schoolId) : [];
+  const timeZone = resolveSchoolTimeZone(actor.school.timeZone), today = schoolToday(nowMs, timeZone), pastHours = new Map();
+  /** Comme à la réception : heures du jour du passage s'il est passé, heures en vigueur le jour même. */
+  const hoursFor = async (yearId, date) => {
+    const current = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+    if (date >= today) return current;
+    if (!pastHours.has(yearId)) pastHours.set(yearId, await withPastHours({ db, schoolId, schoolYearId: yearId, timeZone, hours: current }));
+    return pastHours.get(yearId);
+  };
   const countedLater = { by: caller.uid, byRole: caller.role, byName: actor.name, at: nowIso };
 
   for (const passage of pending) {
@@ -1309,15 +1335,16 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     let outcome; let status = null; let arrival = { schoolDay: true, lateAfter: null };
     if (!verificationOk) outcome = rule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
+      const hours = student ? await hoursFor(passage.schoolYearId, passage.localDate) : null;
       const teacher = person.type === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: person.id, settings: settingsCache.get(passage.schoolYearId) }) } : null;
-      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
+      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId: passage.schoolYearId, ...hours, settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
       if (!arrival.schoolDay) outcome = "not_school_day";
       else {
         const [h, m] = String(passage.localTime).split(":").map(Number);
         const computed = arrivalStatus(h * 60 + m, arrival.lateAfter);
         status = computed.status; outcome = status;
         if (computed.ruleMissing && !flags.includes("late_rule_missing")) flags.push("late_rule_missing");
-        if (student && studentAfterClasses({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate, passage.localTime, arrival.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
+        if (student && studentAfterClasses({ schoolId, yearId: passage.schoolYearId, ...hours, settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate, passage.localTime, arrival.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
     const passageRef = db.doc(`biometricPassages/${passage.id}`);
@@ -1403,16 +1430,52 @@ async function readSchoolsById(db, schoolIds) {
   return schools;
 }
 
-/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, le premier comme les suivants. */
+const textOrder = (left, right) => (left < right ? -1 : left > right ? 1 : 0);
+/** Heure du passage d'abord ; à heure égale, ordre exact d'arrivée : réception, puis numéro d'événement du terminal. */
+export function byPassageTime(left, right) {
+  return textOrder(String(left.occurredAt ?? ""), String(right.occurredAt ?? "")) || textOrder(String(left.receivedAt ?? ""), String(right.receivedAt ?? ""))
+    || (left.terminalId === right.terminalId ? Number(left.eventNo ?? 0) - Number(right.eventNo ?? 0) : 0) || textOrder(String(left.id ?? ""), String(right.id ?? ""));
+}
+
+/** Début et fin d'une date, en heure universelle, dans tous les fuseaux des écoles (Kinshasa et Lubumbashi toujours comptés). */
+function dayRange(date, timeZones) {
+  const [year, month, day] = date.split("-").map(Number);
+  const midnights = (shift) => [...new Set(["Africa/Kinshasa", "Africa/Lubumbashi", ...timeZones])].map((timeZone) => {
+    const wall = new Date(Date.UTC(year, month - 1, day + shift));
+    return wallTimeToInstant({ year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate(), hour: 0, minute: 0, second: 0 }, timeZone);
+  });
+  return { start: new Date(Math.min(...midnights(0))).toISOString(), end: new Date(Math.max(...midnights(1))).toISOString() };
+}
+
+/**
+ * Les passages les plus récents d'une date, toutes écoles mélangées. La base les donne déjà du plus récent au plus ancien (heure
+ * seule : aucun index à ajouter) ; on lit page par page jusqu'au plafond. Avant, 500 passages quelconques étaient lus, puis triés.
+ */
+async function newestPassagesOfDay(db, date, timeZones) {
+  const { start, end } = dayRange(date, timeZones);
+  const query = db.collection("biometricPassages").where("occurredAt", ">=", start).where("occurredAt", "<", end).orderBy("occurredAt", "desc");
+  const found = [];
+  let after = null;
+  for (;;) {
+    const page = (await (after ? query.startAfter(after) : query).limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs;
+    found.push(...page.map((doc) => doc.data()).filter((passage) => passage.localDate === date));
+    after = page.at(-1);
+    // Les passages de la même seconde que le dernier gardé sont tous lus : leur ordre d'arrivée reste juste au bord de la page.
+    if (page.length <= PLATFORM_PASSAGES_LIMIT || (found.length > PLATFORM_PASSAGES_LIMIT && String(after.data().occurredAt) < String(found[PLATFORM_PASSAGES_LIMIT - 1].occurredAt))) return found;
+  }
+}
+
+/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, du plus récent au plus ancien (29/12/2026). */
 export async function readPlatformPassages({ db, caller, body }) {
   requirePlatformSuperAdmin(caller);
   const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
   if (!date) throw refuse(400, "invalid-argument", "Date invalide.");
   const schoolId = safeSchoolId(body?.schoolId);
-  let query = db.collection("biometricPassages").where("localDate", "==", date);
-  if (schoolId) query = query.where("schoolId", "==", schoolId);
-  const docs = (await query.limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs.map((doc) => doc.data());
-  const kept = docs.slice(0, PLATFORM_PASSAGES_LIMIT);
+  // Une école : sa journée entière, comme sur ses propres écrans. Toutes : les plus récents d'abord, dans le fuseau de chacune.
+  const docs = schoolId
+    ? (await db.collection("biometricPassages").where("localDate", "==", date).where("schoolId", "==", schoolId).get()).docs.map((doc) => doc.data())
+    : await newestPassagesOfDay(db, date, (await db.collection("schools").get()).docs.map((doc) => resolveSchoolTimeZone(doc.data().timeZone)));
+  const kept = docs.sort((left, right) => byPassageTime(right, left)).slice(0, PLATFORM_PASSAGES_LIMIT);
   const schools = await readSchoolsById(db, kept.map((passage) => String(passage.schoolId ?? "")));
   // 23/12/2026 (demande de Pacifique) : « Terminaux et appareils » ne compte que les terminaux en service.
   // Les passages d'un terminal désactivé, remplacé ou supprimé sont comptés ici à part, pour que les deux écrans s'expliquent.
@@ -1433,7 +1496,7 @@ export async function readPlatformPassages({ db, caller, body }) {
     occurredAt: String(passage.occurredAt ?? ""),
     verification: platformVerification(passage.verification),
     result: platformPassageResult(passage.outcome),
-  })).sort((left, right) => left.schoolName.localeCompare(right.schoolName, "fr") || left.occurredAt.localeCompare(right.occurredAt));
+  }));
   return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, readAt: new Date().toISOString(), outOfServicePassages, passages };
 }
 

@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
@@ -253,7 +253,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!data?.titulars.length) return <section className="rounded bg-slate-50 p-4"><h3>Aucune classe titulaire</h3><p className="mt-2">Vous n'êtes actuellement titulaire d'aucune classe pour l'année scolaire en cours.</p><p className="mt-2">Pour toute information concernant l'attribution d'une classe titulaire, veuillez contacter l'administration de votre établissement.</p></section>;
     const className = data.classes.find((item) => item.id === titular?.classId)?.name ?? titular?.classId;
     return <section className="grid gap-3">
-      <Notice tone="info">Fiche consolidée automatique en lecture seule. Les cotations restent modifiables uniquement par leur enseignant propriétaire.</Notice>
+      <Notice tone="info">Fiche en lecture seule. Seul l’enseignant du cours modifie ses cotes.</Notice>
       {data.titulars.length > 1 && <label className="grid gap-1 text-sm font-semibold">Classe titulaire<select className="input" value={titular?.classId} onChange={(event) => { setTitularClassId(event.target.value); setShowConsolidated(false); }}>{data.titulars.map((item) => <option key={item.id} value={item.classId}>{data.classes.find((candidate) => candidate.id === item.classId)?.name ?? item.classId}</option>)}</select></label>}
       <article className="rounded border bg-white p-3">
         <b>{className}</b>
@@ -288,7 +288,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
         {!config ? <Notice tone="wait">Définissez la cote maximale de ce cours avant de commencer la cotation.</Notice> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
           const value = drafts[student.id] ?? { score: "", status: "not_graded" as const };
           return <article key={student.id} className="grid gap-2 rounded border bg-white p-3 sm:grid-cols-[minmax(0,1fr)_120px_130px] sm:items-center"><span className="font-semibold">{student.nom} {student.postnom} {student.prenom}</span><input aria-label={`Cote de ${student.nom}`} className="input" type="number" min="0" max={config.maxScore} step="0.01" value={value.score} disabled={saving || confirmation === "grade" || value.status === "absent"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { ...value, score: event.target.value, status: event.target.value === "" ? "not_graded" : "graded" } }))} /><select aria-label={`Statut de ${student.nom}`} className="input" value={value.status} disabled={saving || confirmation === "grade"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { score: event.target.value === "graded" ? value.score : "", status: event.target.value === "graded" && value.score === "" ? "not_graded" : event.target.value as GradeEntry["status"] } }))}>{value.status === "absent" && <option value="absent" disabled>Absent (historique)</option>}<option value="not_graded">Non coté</option><option value="graded" disabled={value.score === ""}>Coté</option></select></article>;
-        })}<div><ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void saveEntries()}><ButtonLoading busy={saving} label="Enregistrement des cotes…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button><button type="button" className="pdf-export-button justify-center" disabled={saving || exportingPdf} aria-busy={exportingPdf} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> <ButtonLoading busy={exportingPdf} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button></ButtonBar>{confirmationPanel("grade")}</div></div>}
+        })}<div><ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void saveEntries()}><ButtonLoading busy={saving} label="Enregistrement des cotes…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button><PdfButton className="pdf-export-button justify-center" disabled={saving || exportingPdf} aria-busy={exportingPdf} onClick={() => void exportPdf()} busy={exportingPdf} /></ButtonBar>{confirmationPanel("grade")}</div></div>}
       </>}
     </div>}
   </AdminDrawer>}

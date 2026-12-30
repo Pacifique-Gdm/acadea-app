@@ -2,10 +2,12 @@
 // Outil du Menu de l'Administrateur et du Secrétaire : TOUT le personnel de l'école (enseignants, caissier,
 // secrétaire, sentinelle, personnel de service…), un état par personne et par jour, chiffres justes :
 // Présents + En retard + À vérifier + Absents (+ jour sans classe) = Membres. Lecture seule, par le serveur.
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
-import { Download, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { cancelManualDepartureRequest, recordManualDepartureRequest, recordStaffManualAttendanceRequest, requestBiometricOverview, requestDepartures, type BiometricOverview } from "../../services/provisioning";
+import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import type { School } from "../../types";
 import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
@@ -31,8 +33,8 @@ const OriginText = ({ row }: { row: DaySheetRow }) => <small className="block br
 
 /** États du jour et départs anticipés (26/12/2026), lus ensemble. Départs illisibles : la fiche reste, avec un message. */
 async function readStaffDay(schoolId: string, day: string) {
-  const [value, left] = await Promise.all([requestBiometricOverview({ schoolId, date: day, withStates: true }),
-    requestDepartures({ schoolId, dates: [day] }).then((answer) => ({ list: answer.departures?.[day], missed: null as unknown }), (missed: unknown) => ({ list: undefined, missed }))]);
+  const [value, left] = await Promise.all([readTerminal(() => requestBiometricOverview({ schoolId, date: day, withStates: true })),
+    readTerminal(() => requestDepartures({ schoolId, dates: [day] })).then((answer) => ({ list: answer.departures?.[day], missed: null as unknown }), (missed: unknown) => ({ list: undefined, missed }))]);
   return { value: value.presence ? { ...value, presence: { ...value.presence, departures: left.list } } : value, missed: left.missed };
 }
 
@@ -123,9 +125,9 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
 
   // L'état d'abord : ni recherche, ni boutons, ni cartes grises tant qu'on ne sait pas si la présence par terminal est active.
   if (!connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
-    {loadError ? <ErrorNotice error={loadError} load="L'état de la présence par terminal n'a pas pu être lu" onRetry={load} />
+    {loadError ? <ErrorNotice error={loadError} load="État non lu" onRetry={load} />
       : overview || remembered ? <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
-        : <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
+        : <div data-presence-verification><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
   </div>;
 
   if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} onSaveDeparture={absencesCounted ? (value) => void saveDeparture(value) : undefined} />;
@@ -151,7 +153,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     </div>
 
     {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
-    <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
+    {loadError ? <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} /> : null}
     <ErrorNotice error={departuresError} load="Les départs anticipés n'ont pas pu être lus" onRetry={load} />
 
     {overview && <>
@@ -191,9 +193,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         </div></ReliefTable>}
         <ErrorNotice error={pdfError} onRetry={() => void exportPdf()} />
         {/* Demande de Pacifique : « PDF du jour » sur toute la largeur, à 320 comme sur ordinateur. */}
-        <button type="button" className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()}>
-          <ButtonLoading busy={pdfBusy} label="Préparation du PDF…" shortLabel="PDF…"><Download className="h-4 w-4" /> PDF du jour</ButtonLoading>
-        </button>
+        <PdfButton className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()} busy={pdfBusy} busyLabel="Préparation du PDF…" />
       </Card>
     </>}
   </div>;

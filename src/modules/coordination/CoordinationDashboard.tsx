@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { resolveApplicableArrearsCurrencies } from "../../utils/arrearsCurrencies";
-import { Download } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
@@ -312,7 +312,7 @@ export function CoordinationDashboard({
         <input value={typedStartDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
         <input value={typedEndDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />
         <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint lg:w-auto">Réinitialiser</button>
-        <button onClick={() => void exportPdf()} type="button" disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full lg:w-auto"><Download className="h-4 w-4" /> PDF</button>
+        <PdfButton onClick={() => void exportPdf()} disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full lg:w-auto" />
         </ButtonBar>
         <ErrorNotice error={dateFilterError} />
         <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />

@@ -1,6 +1,7 @@
 // « Vacances et congés » (oui de Pacifique, 25/12/2026) : pauses de l'école et congés du personnel.
 // Administrateur et Secrétaire : mêmes droits. Autres rôles : lecture seule ; le serveur choisit ce que chacun reçoit (administratifs :
 // « En congé » et les dates ; enseignant : ses propres congés ; parent : seulement les pauses de ses enfants, sans onglets).
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -138,7 +139,7 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
       : <div className={`grid min-w-0 gap-3 ${tabs ? "pt-2.5" : ""}`} data-school-leave>
         <ButtonBar className={`grid gap-2 ${view.canEdit ? "grid-cols-2" : ""}`}>
           {view.canEdit && <button type="button" className="primary-button justify-center" onClick={() => open({ tab })}>+ Ajouter</button>}
-          <button type="button" className="secondary-button justify-center" disabled={busy === "pdf"} onClick={() => void exportPdf()}><ButtonLoading busy={busy === "pdf"} label="Préparation du PDF…" shortLabel="PDF…">PDF</ButtonLoading></button>
+          <PdfButton className="pdf-export-button" disabled={busy === "pdf"} onClick={() => void exportPdf()} busy={busy === "pdf"} busyLabel="Préparation du PDF…" />
         </ButtonBar>
         <ErrorNotice error={error} />
         {loadError ? <ErrorNotice error={loadError} load="Les vacances et congés n'ont pas pu être rechargés" onRetry={load} /> : null}

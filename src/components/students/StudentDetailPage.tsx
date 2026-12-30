@@ -1,6 +1,7 @@
 import { useAdSuppression } from "../../services/adSuppression";
+import { PdfButton } from "../ui/PdfButton";
 import { useMemo, useState, type ReactNode } from "react";
-import { Download, Plus, Search, UserMinus, X } from "lucide-react";
+import { Plus, Search, UserMinus, X } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
@@ -333,9 +334,7 @@ export function StudentDetailPage({
                 <div key={payment.id} className="min-w-0 rounded border border-slate-100 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
-                    <button type="button" onClick={() => void generatePaymentReceipt(payment)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`}>
-                      <Download className="h-4 w-4" /><span className="pdf-word">PDF</span>
-                    </button>
+                    <PdfButton onClick={() => void generatePaymentReceipt(payment)} className="pdf-export-button shrink-0 px-3" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} />
                   </div>
                   <p className="break-words text-slate-500">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))} | {historyDay(payment.paidAt)} | {payment.cashierName}</p>
                 </div>
@@ -379,7 +378,7 @@ export function StudentDetailPage({
             {parentLinkTarget && (
               <div className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="dialog" aria-label="Confirmer la liaison du parent">
                 <p>Vous êtes sur le point de lier <strong>{parentLinkTarget.fullName}</strong> à cet élève.</p>
-                <p>Pour confirmer, saisissez exactement : <strong>{PARENT_LINK_CONFIRMATION}</strong></p>
+                <p>Pour confirmer, saisissez exactement&nbsp;: <strong>{PARENT_LINK_CONFIRMATION}</strong></p>
                 <label className="grid gap-1 font-semibold">
                   Confirmation
                   <input
@@ -418,7 +417,7 @@ export function StudentDetailPage({
             <div className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-900">
               <p>Vous êtes sur le point de délier <strong>{parent.fullName}</strong> de l’élève <strong>{student.nom} {student.postnom} {student.prenom}</strong>.</p>
               <p className="mt-2">Cette action supprimera uniquement leur relation. Le compte Parent et ses liens avec d’autres enfants seront conservés.</p>
-              <p className="mt-2">Pour confirmer, saisissez exactement : <strong>{PARENT_UNLINK_CONFIRMATION}</strong></p>
+              <p className="mt-2">Pour confirmer, saisissez exactement&nbsp;: <strong>{PARENT_UNLINK_CONFIRMATION}</strong></p>
             </div>
             <label className="grid gap-1 text-sm font-semibold">
               Confirmation

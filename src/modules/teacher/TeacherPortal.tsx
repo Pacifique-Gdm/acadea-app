@@ -22,6 +22,10 @@ import { schoolWeekDate } from "../../../api/_lib/teacherAway.js";
 import { schoolCivilDate } from "../../utils/schoolCivilDate";
 import { useSchoolLeave } from "../leave/useSchoolLeave";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { MyMeetingsCard } from "../meetings/MyMeetingsCard";
+import { dayKeyOf } from "../meetings/meetingView";
+import { overlaps } from "../../../api/_lib/meetingRules.js";
+import type { MyMeeting } from "../../services/staffMeetings";
 import { studyClassSection } from "../studies/teacherAssignmentScope";
 import { teacherDashboardYear } from "./teacherDashboardYear";
 import { useTeacherSchoolYears } from "./useTeacherSchoolYears";
@@ -34,7 +38,7 @@ import { useAdvisorData, type TeacherVisits } from "../advisors/advisorService";
 import { TeacherVisitsDrawer, teacherVisitsBadge } from "./TeacherVisitsDrawer";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 
-export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void; retryFailed: () => unknown }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
+export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void; onOpenSchedule?: () => void; onOpenClassVisit: (visitId: string) => void; retryFailed: () => unknown }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<TeacherTab>("dashboard");
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -53,6 +57,8 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const [archiveOpen, setArchiveOpen] = useState(false);
   // 15/12/2026 : « Mes fiches de visite » ; lues par le serveur seulement quand le Menu est ouvert (nombre rouge).
   const [visitsOpen, setVisitsOpen] = useState(false);
+  // 28/12/2026 (F5) : fiche à ouvrir directement, touchée dans la cloche.
+  const [focusedVisitId, setFocusedVisitId] = useState<string>();
   const visitsData = useAdvisorData<TeacherVisits>("teacher-visits-list", { uid: user.id, schoolId: school.id, schoolYearId: year.id }, activeTab === "menu" || visitsOpen);
   const unreadVisits = teacherVisitsBadge(visitsData.value);
   const schoolYears = useTeacherSchoolYears(user, school.id);
@@ -89,9 +95,11 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const courseDetails = (entry: (typeof data.entries)[number], suspended = "") => <div key={entry.id} className="border-t border-slate-100 py-2 first:border-t-0 first:pt-0 last:pb-0"><p className="font-bold text-ink">{label(data.subjects, entry.subjectId, "Matière non renseignée")}{suspended && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{suspended}</span>}</p><p className="mt-1 text-sm text-slate-600">{classLabel(entry.classId, entry.assignmentId)} · {periodLabel(entry.periodId)}</p>{data.rooms.find((room) => room.id === entry.roomId)?.name && <p className="mt-1 text-xs font-semibold text-blue-700">Salle : {label(data.rooms, entry.roomId ?? "", "")}</p>}</div>;
   // Vacances de la section, congé ou indisponibilité validée : le cours reste dans l'horaire, avec la mention.
   const suspensionOn = (entry: (typeof data.entries)[number], date: string | null | undefined) => { const studyClass = data.classes.find((item) => item.id === entry.classId); return date ? courseSuspension(away, date, studyClass ? studyClassSection(studyClass, data.classes) : undefined, periods.find((item) => item.id === entry.periodId)) : ""; };
+  // Réunion pendant un cours (R4) : une simple mention, l'horaire ne change pas.
+  const coursesDuring = (meeting: MyMeeting) => { const day = dayKeyOf(meeting.date); return canShowCourses && day !== "sunday" ? teacherEntriesForDay(data.entries, periods, day).filter((entry) => { const period = periods.find((item) => item.id === entry.periodId); return Boolean(period && overlaps(period, meeting)) && !suspensionOn(entry, meeting.date); }).map((entry) => `${label(data.subjects, entry.subjectId, "Matière non renseignée")}, ${classLabel(entry.classId, entry.assignmentId)}`) : []; };
   const courseCard = (entry: (typeof data.entries)[number]) => <article key={entry.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">{courseDetails(entry, suspensionOn(entry, civilDate && schoolWeekDate(civilDate, entry.dayOfWeek)))}</article>;
 
-  return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); }, retryFailed: data.retry })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+  return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); }, onOpenSchedule: () => setActiveTab("schedule"), onOpenClassVisit: (visitId) => { setFocusedVisitId(visitId); setActiveTab("menu"); setVisitsOpen(true); visitsData.reload(); }, retryFailed: data.retry })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {/* Menu : l'attente s'affiche dessous, les boutons ne descendent pas (25/12/2026). */}
     {data.loading && activeTab !== "menu" && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}
     <ErrorNotice error={data.error} onRetry={data.retry} load="Vos cours et vos classes n'ont pas pu être chargés" />
@@ -103,6 +111,8 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         { label: "Charge hebdomadaire", value: figuresLoading ? undefined : weeklyWorkload(data.assignments), unit: "périodes", tone: "ambre" },
         { label: "Affectations actives", value: figuresLoading ? undefined : data.assignments.length, tone: "vert" },
       ]} memory={`enseignant|${user.id}|${school.id}|${school.activeSchoolYearId ?? ""}|${currentSchoolDay?.weekday ?? ""}`} />
+      {/* Sur toute la largeur : aucun vide sous « Prochain cours » (Pacifique, 15/12/2026). */}
+      <MyMeetingsCard schoolId={school.id} refreshToken={refreshToken} courses={coursesDuring} />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <DashboardCard title={currentSchoolDay?.weekday ? `Cours aujourd'hui – ${currentSchoolDay.weekday}` : "Cours aujourd'hui"} icon={CalendarDays}>{dashboardMessage ? dashboardNotice : !canShowCourses ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : today.length ? <div className="grid gap-2">{today.map((entry) => courseDetails(entry, suspensionOn(entry, civilDate)))}</div> : <p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p>}</DashboardCard>
         <DashboardCard title="Prochain cours" icon={Clock3} tone="bg-violet-50 text-violet-700">{dashboardMessage ? dashboardNotice : next.status === "before" || next.status === "during" || next.status === "between" || next.status === "future" ? <><p className="mb-2 text-sm font-semibold text-violet-700">{next.status === "during" ? "Cours en cours" : next.status === "future" ? `Prochain cours le : ${schoolCivilDateLabel(next.date)?.weekday} – ${schoolCivilDateLabel(next.date)?.date}` : next.status === "before" ? `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}` : `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}`}</p>{courseDetails(next.entry)}</> : <p className="text-sm text-slate-500">{next.status === "finished" ? "Vos cours de la journée sont terminés." : next.status === "no-courses" ? "Aucun prochain cours disponible." : next.status === "unpublished" ? "Aucun horaire publié pour cette année scolaire." : next.status === "overlap" ? "Des cours se chevauchent dans l’horaire publié. Contactez la Direction des études." : next.status === "incomplete" ? "Certaines périodes de l’horaire publié sont indisponibles." : "Fuseau horaire de l’établissement non configuré ou invalide."}</p>}</DashboardCard>
@@ -138,7 +148,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
     {validationOpen&&<AdminDrawer title="Validation des cotes" closeLabel="Fermer la validation des cotes" onClose={()=>setValidationOpen(false)}><GradeValidationContent school={school} year={year} /></AdminDrawer>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}
-    {visitsOpen&&<TeacherVisitsDrawer school={school} year={year} data={visitsData} onClose={()=>setVisitsOpen(false)}/>}
+    {visitsOpen&&<TeacherVisitsDrawer school={school} year={year} data={visitsData} focusVisitId={focusedVisitId} onClose={()=>{setVisitsOpen(false);setFocusedVisitId(undefined)}}/>}
     {libraryOpen&&<LibraryDrawer audience="teacher" onClose={()=>setLibraryOpen(false)}/>}
     {historyOpen&&<AdminDrawer title="Historique" closeLabel="Fermer l’historique" onClose={()=>setHistoryOpen(false)}><ActivityHistoryContent user={user} data={appData} yearData={appData} role="teacher" schoolYearId={year.id} /></AdminDrawer>}
   </main><TeacherBottomNavigation activeTab={activeTab} onTab={setActiveTab}/></div>;

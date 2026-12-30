@@ -1441,3 +1441,114 @@ describe("avis de retard au parent, dès le passage au terminal (26/12/2026)", (
     expect(notices(base.rows)).toHaveLength(1);
   });
 });
+
+// 30/12/2026 (Pacifique) : un passage reçu en retard se juge avec les heures de cours de SON jour. Lundi 14 : 07:30-12:30.
+// Un horaire publié le mardi 15 met les mêmes cours de 10:00 à 16:00. À 13:00 le lundi, les cours étaient finis.
+describe("passage reçu en retard, pour un jour passé", () => {
+  const OLD = { startTime: "07:30", endTime: "12:30" }, NEW = { startTime: "10:00", endTime: "16:00" }, scope = { schoolId: "school-a", schoolYearId: "year-a" };
+  const MONDAY = Date.parse("2026-12-14T12:10:00Z"), TUESDAY = Date.parse("2026-12-15T09:00:00Z"), STAMP = "2026-12-15T06:00:00.000Z";
+  const course = { ...scope, type: "course", active: true, vacation: "morning", dayScope: "weekdays" };
+  const base = (hours: Row): Record<string, Row> => ({ ...seed(), "classes/c": { ...scope, name: "1ère année primaire", vacation: "morning", active: true }, "schedulePeriods/m": { ...course, ...hours },
+    "users/dd": { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["Primaire"] } });
+  const timetables: Record<string, Row> = {
+    "timetables/v1": { ...scope, status: "PUBLISHED", activePublished: false, updatedAt: STAMP },
+    "timetables/v2": { ...scope, status: "PUBLISHED", activePublished: true, publishedAt: STAMP, updatedAt: STAMP },
+  };
+  const changed = (): Record<string, Row> => ({ ...base({ ...NEW, publishedHours: { v1: OLD } }), ...timetables });
+  const withoutOld = () => { const data = changed(); delete data["timetables/v1"]; return data; };
+  const at13 = (extra: Row = {}) => event("1", "2026-12-14T13:00:00+01:00", extra);
+  const read = async (data: Record<string, Row>, nowMs: number, passage = at13()) => { const { db, rows } = fakeDb(data); await receive(db, KEY_A, body([passage]), nowMs); return { db, rows, outcome: byNo(rows, "1")?.outcome, record: rows.get(attendancePath) }; };
+
+  it("lu le lendemain : jugé comme s'il avait été lu le jour même", async () => {
+    const sameDay = await read(base(OLD), MONDAY), nextDay = await read(base(OLD), TUESDAY);
+    expect([sameDay.outcome, sameDay.record]).toEqual(["after_classes", undefined]);
+    expect([nextDay.outcome, nextDay.record]).toEqual(["after_classes", undefined]);
+  });
+  it("horaire changé entre-temps : les heures du jour de l'élève, pas les nouvelles", async () => {
+    const late = await read(changed(), TUESDAY);
+    expect([late.outcome, late.record]).toEqual(["after_classes", undefined]);
+  });
+  it("ancien horaire introuvable, ou lecture en panne : les heures actuelles, rien n'est inventé, le passage est reçu", async () => {
+    const usual = await read(base(NEW), TUESDAY);
+    expect(usual.outcome).toBe("late");
+    for (const data of [withoutOld(), { ...changed(), "timetables/v2": { ...timetables["timetables/v2"], publishedAt: null } }]) expect((await read(data, TUESDAY)).record).toEqual(usual.record);
+    const broken = fakeDb(changed()), collection = broken.db.collection;
+    broken.db.collection = ((name: string) => { if (name === "timetables") throw new Error("lecture impossible"); return collection(name); }) as typeof collection;
+    await expect(receive(broken.db, KEY_A, body([at13()]), TUESDAY)).resolves.toMatchObject({ saved: 1, attendanceWritten: 1 });
+    expect(broken.rows.get(attendancePath)).toEqual(usual.record);
+  });
+  it("le jour même est identique, et l'ancien horaire n'est même pas lu", async () => {
+    for (const time of ["07:10", "07:45", "09:50", "13:00", "16:10"]) {
+      const today = () => event("1", `2026-12-15T${time}:00+01:00`), now = Date.parse(`2026-12-15T${time}:00+01:00`) + 60_000, asked: string[] = [];
+      const kept = fakeDb(changed()), usual = fakeDb({ ...base(NEW), ...timetables }), collection = kept.db.collection;
+      // Seule la réception est regardée : le tour des présences lit aussi les horaires, mais seulement sur un envoi vide.
+      kept.db.collection = ((name: string) => { asked.push(name); return collection(name); }) as typeof collection;
+      for (const { db } of [kept, usual]) await receive(db, KEY_A, body([today()]), now);
+      expect(byNo(kept.rows, "1"), time).toEqual(byNo(usual.rows, "1"));
+      expect(kept.rows.get(attendancePath.replace("12-14", "12-15")), time).toEqual(usual.rows.get(attendancePath.replace("12-14", "12-15")));
+      expect(asked).not.toContain("timetables");
+    }
+  });
+  it("une présence déjà enregistrée n'est pas touchée : passage renvoyé, passage plus tard dans la journée, saisie à la main", async () => {
+    const terminal = { ...scope, status: "present", source: "biometric", recordedAt: "2026-12-14T06:20:00.000Z", biometricPassageId: "ancien" };
+    const manual = { ...scope, status: "absent", source: "manual", recordedAt: "2026-12-14T15:00:00.000Z" };
+    for (const record of [terminal, manual]) for (const passage of [at13(), event("1", "2026-12-14T08:30:00+01:00")]) {
+      const { db, rows } = fakeDb({ ...changed(), [attendancePath]: record });
+      await receive(db, KEY_A, body([passage]), TUESDAY); await receive(db, KEY_A, body([passage]), TUESDAY);
+      expect(rows.get(attendancePath)).toEqual(record);
+    }
+    // Déjà reçu et enregistré « en retard » avant le changement d'horaire : le même passage renvoyé ensuite ne change rien.
+    const first = await read(base(NEW), MONDAY), known = structuredClone(first.record);
+    for (const [key, row] of Object.entries(changed())) if (/^(schedulePeriods|timetables)\//.test(key)) first.rows.set(key, row);
+    await receive(first.db, KEY_A, body([at13()]), TUESDAY);
+    expect(known).toMatchObject({ status: "late" }); expect(first.rows.get(attendancePath)).toEqual(known);
+  });
+  it("« Accepter l'heure corrigée » : mêmes heures du jour concerné ; introuvables, les heures actuelles", async () => {
+    // Terminal en avance de 10 minutes : 13:10 affiché, 13:00 en vrai.
+    const accept = async (data: Record<string, Row>) => {
+      const { db, rows } = await read(data, TUESDAY, event("1", "2026-12-14T13:10:00+01:00", { clockDriftSeconds: 600 }));
+      const { outcome } = await acceptPassageTime({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "school-a" }, body: { schoolId: "school-a", passageId: byNo(rows, "1")!.id }, nowMs: TUESDAY });
+      return [outcome, rows.has(attendancePath)];
+    };
+    expect(await accept(changed())).toEqual(["after_classes", false]);
+    expect(await accept(withoutOld())).toEqual(["late", true]);
+  });
+  describe("« Les compter aussi »", () => {
+    // Numéro 12 encore inconnu à la réception, puis attribué à l'élève et compté le mardi.
+    const count = async (data: Record<string, Row>, time = "2026-12-14T13:00:00+01:00", nowMs = TUESDAY, extra: Record<string, Row> = {}, fail = false) => {
+      const { "biometricPersonNumbers/school-a__12": number, ...unknown } = data;
+      const { db, rows } = fakeDb({ ...unknown, ...extra }), collection = db.collection, asked: string[] = [];
+      await receive(db, KEY_A, body([event("1", time)]), nowMs);
+      expect(byNo(rows, "1")?.outcome).toBe("unknown_person");
+      rows.set("biometricPersonNumbers/school-a__12", number);
+      db.collection = ((name: string) => { asked.push(name); if (fail && name === "timetables") throw new Error("lecture impossible"); return collection(name); }) as typeof collection;
+      const summary = await countPastPassages({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "school-a" }, body: { schoolId: "school-a", number: "12" }, nowMs });
+      return { asked, summary, passage: byNo(rows, "1"), outcome: byNo(rows, "1")?.outcome, record: rows.get(`attendance/attendance__school-a__year-a__stu-1__${time.slice(0, 10)}`) };
+    };
+    it("jour passé, horaire inchangé : jugé avec les heures de ce jour", async () => {
+      const { outcome, record } = await count(base(OLD));
+      expect([outcome, record]).toEqual(["after_classes", undefined]);
+    });
+    it("horaire changé entre-temps : les heures du jour du passage, pas les nouvelles", async () => {
+      const { outcome, record } = await count(changed());
+      expect([outcome, record]).toEqual(["after_classes", undefined]);
+    });
+    it("ancien horaire introuvable, ou lecture en panne : les heures actuelles", async () => {
+      const usual = await count(base(NEW));
+      expect(usual.record).toMatchObject({ status: "late" });
+      for (const result of [await count(withoutOld()), await count(changed(), undefined, undefined, {}, true)]) expect([result.outcome, result.record]).toEqual(["late", usual.record]);
+    });
+    it("le jour même est identique, et l'ancien horaire n'est pas lu", async () => {
+      for (const time of ["07:10", "09:50", "13:00", "16:10"]) {
+        const today = `2026-12-15T${time}:00+01:00`, now = Date.parse(today) + 60_000;
+        const kept = await count(changed(), today, now), usual = await count({ ...base(NEW), ...timetables }, today, now);
+        expect([kept.passage, kept.record], time).toEqual([usual.passage, usual.record]);
+        expect(kept.asked).not.toContain("timetables");
+      }
+    });
+    it("une présence déjà enregistrée n'est pas touchée", async () => {
+      for (const record of [{ ...scope, status: "present", source: "biometric", recordedAt: "2026-12-14T06:20:00.000Z" }, { ...scope, status: "absent", source: "manual", recordedAt: "2026-12-14T15:00:00.000Z" }])
+        for (const time of ["08:30", "13:00"]) expect((await count(changed(), `2026-12-14T${time}:00+01:00`, TUESDAY, { [attendancePath]: record })).record).toEqual(record);
+    });
+  });
+});

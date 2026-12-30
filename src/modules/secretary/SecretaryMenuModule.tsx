@@ -26,6 +26,7 @@ import { orderSchoolYears } from "../../utils/schoolYears";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { BiometricStudentsPage } from "../biometrics/BiometricStudentsPage";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { staffMeetingsTool } from "../meetings/staffMeetingsTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { SocialSupportDrawer } from "../menu/SocialSupportDrawer";
@@ -145,13 +146,14 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       { key: "years", title: "Année scolaire", description: "Changer d’année et consulter les archives.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveDrawerOpen(true) },
       { key: "archivedImport", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, puis consulter ce qui a été fait.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage", onOpen: () => setImportDrawerOpen(true) },
     ] },
-    { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+    { id: "personnes", title: "Personnes", subtitle: "Familles, personnel, réunions et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
       ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
       ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
       { key: "parentsDirectory", title: "Parents / Tuteurs", description: "Annuaire interne des parents liés aux élèves.", icon: UsersRound, onOpen: () => setParentsDrawerOpen(true) },
       // Lot 2 présence (maquette P3 validée par Pacifique) : même fiche que l'Administrateur, tout le personnel.
       { key: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint, onOpen: () => setStaffAttendanceOpen(true) },
       schoolLeaveTool(school),
+      staffMeetingsTool(school),
       ...(year.status === "active" ? [{ key: "servicePersonnel", title: "Créer un personnel", description: "Ajouter un membre du personnel de l’école.", icon: UserPlus, onOpen: () => setServicePersonnelOpen(true) }] : []),
       { key: "medicalRecords", title: "Fiches médicales", description: "Création, consultation et suivi des fiches médicales des élèves.", icon: HeartPulse, onOpen: () => setMedicalDrawerOpen(true) },
     ] },

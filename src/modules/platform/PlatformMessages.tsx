@@ -169,7 +169,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
 
   return <section className="grid min-w-0 gap-4">
     {section === "compose" && <div className="grid min-w-0 gap-3 rounded border bg-white p-5 shadow-sm">
-      <h2>Nouveau message</h2>
+      <h1>Nouveau message</h1>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">{SEND_TO_LABEL}
         <select className="input" aria-label={SEND_TO_LABEL} value={role} onChange={(event) => { setRole(event.target.value as PlatformRecipientRole); setSearch(""); setSelected([]); }}>
           {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

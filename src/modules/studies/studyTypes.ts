@@ -100,7 +100,9 @@ export type StudyDay = "monday" | "tuesday" | "wednesday" | "thursday" | "friday
 export type AvailabilityStatus = "available" | "unavailable" | "rest";
 export interface TeacherAvailability { id:string; schoolId:string; schoolYearId:string; teacherId:string; dayOfWeek:StudyDay; status:AvailabilityStatus; startTime?:string; endTime?:string; active:boolean; createdBy:string; createdAt:string; updatedAt:string; }
 export type SchedulePeriodType = "course" | "break" | "recess";
-export interface SchedulePeriod { id:string; schoolId:string; schoolYearId:string; label:string; startTime:string; endTime:string; order:number; type:SchedulePeriodType; active:boolean; createdBy:string; createdAt:string; updatedAt:string; vacation?:StudyVacation; dayScope?:"weekdays"|"saturday"; /** Explicit operational-class/day pairs; absent on legacy shared periods. */ targetPairs?:string[]; }
+/** Heure d'une période : « 07:30 », « 08:20 ». */
+export interface PeriodHours { startTime: string; endTime: string }
+export interface SchedulePeriod { id:string; schoolId:string; schoolYearId:string; label:string; startTime:string; endTime:string; order:number; type:SchedulePeriodType; active:boolean; createdBy:string; createdAt:string; updatedAt:string; vacation?:StudyVacation; dayScope?:"weekdays"|"saturday"; /** Explicit operational-class/day pairs; absent on legacy shared periods. */ targetPairs?:string[]; /** Nouvelle heure en attente du prochain horaire (voir periodHours.ts) ; écrite par le serveur. */ nextHours?:PeriodHours; /** Heure d'avant, gardée pour chaque horaire déjà publié ; écrite par le serveur. */ publishedHours?:Record<string,PeriodHours>; }
 
 /** Heures réservées sans cours ; sans `section`, pour toute l'école. Écrites par le serveur seulement. */
 export interface BlockedHours { id: string; label: string; section?: SchoolSection; vacation?: StudyVacation; days: StudyDay[]; ranges: Array<{ startTime: string; endTime: string }>; updatedAt?: string; updatedBy?: string; }
@@ -108,6 +110,9 @@ export interface BlockedHours { id: string; label: string; section?: SchoolSecti
 export interface TimetableHourPlan { blocks: BlockedHours[]; free: string[]; }
 
 export type TimetableStatus = "DRAFT" | "VALID" | "PUBLISHED";
+
+/** Repère porté par l'horaire publié : il sera remplacé à cette date (F1, 26/12/2026). Écrit par le serveur. */
+export interface TimetableNextChange { changeId: string; scheduleIds: string[]; version: number; effectiveFrom: string; /** Minuit, heure de l'école. */ startsAt: string; }
 
 export interface Timetable {
   id: string;
@@ -132,6 +137,17 @@ export interface Timetable {
   validationDigest?: string;
   workflowVersion?: number;
   hourPlan?: TimetableHourPlan;
+  /** F1 : changement d'un horaire déjà publié, avec sa date de départ (AAAA-MM-JJ). Absents des autres horaires. */
+  effectiveFrom?: string;
+  changeId?: string;
+  changeState?: "scheduled" | "applied" | "cancelled";
+  /** Horaires publiés que cette version remplace. */
+  replaces?: string[];
+  /** Nouvelles heures de périodes, en vigueur seulement à la date de départ. */
+  plannedHours?: Record<string, PeriodHours>;
+  /** Nombre de messages envoyés, écrit par le serveur. */
+  changeNotices?: { teachers: number; parents: number };
+  nextChange?: TimetableNextChange;
   generationMetadata: {
     algorithm: "deterministic-backtracking";
     exploredBranches: number;

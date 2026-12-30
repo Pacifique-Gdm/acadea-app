@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../ui/PdfButton";
 import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Edit3, Mail, Phone, Plus, Search, Trash2, UsersRound } from "lucide-react";
+import { Edit3, Mail, Phone, Plus, Search, Trash2, UsersRound } from "lucide-react";
 import type { ParentProfile, School, SchoolYear, Student } from "../../types";
 import {
   buildParentsDirectory,
@@ -15,7 +16,6 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { activeParentCount } from "../../utils/dashboardPopulationStats";
 import { formatCount } from "../../utils/numberFormat";
-import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
 
 /** Lot 2 (16/12/2026) : toute la fenêtre défile ; on garde la position de la zone qui défile autour de la liste. */
@@ -227,15 +227,12 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
               ))}
             </select>
           </label>
-          <button
+          <PdfButton
             onClick={printDirectory}
             data-line="button"
             disabled={printing || filteredEntries.length === 0}
-            type="button"
-            className="primary-button button-text w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…"><span className="pdf-word pdf-word-tous">PDF</span></ButtonLoading>
-          </button>
+           
+            className="pdf-export-button button-text w-full justify-center self-end sm:w-auto" busy={printing} busyLabel="Génération du PDF des parents…" />
         </ButtonBar>
         </div>
 

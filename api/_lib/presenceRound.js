@@ -5,8 +5,8 @@ import { resolveDeskActor, resolveSchoolTimeZone, wallTimeToInstant } from "./bi
 import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { familiesOf, firstNameOf, writePresenceNotices } from "./familyNotices.js";
 import { addDays, schoolToday } from "./leaveRules.js";
-import { attendanceSettingsPath, classLines, loadPresenceContext, openRanges, studentSection } from "./presenceDay.js";
-import { arrivalTimeText, correctionText, familyVerdictText, missingListText, reminderText, studentVerdict, terminalBackText, terminalDown, terminalDownText, terminalSilent } from "./presenceVerdict.js";
+import { attendanceSettingsPath, classLines, loadPresenceContext, openRanges, readPeriodsOn, studentSection } from "./presenceDay.js";
+import { arrivalTimeText, correctionText, familyVerdictText, missingListText, outageSince, reminderText, studentVerdict, terminalBackText, terminalDownText, terminalSilent } from "./presenceVerdict.js";
 import { readClassHours } from "./schoolClosed.js";
 import { readPauses } from "./schoolLeave.js";
 import { getSchoolSections, resolveSectionAuthority } from "./sectionAuthority.js";
@@ -39,6 +39,7 @@ const instantOf = (date, time, timeZone) => {
 };
 const className = (item) => (item.subClassLabel && !String(item.name).trim().endsWith(item.subClassLabel) ? `${item.name} ${item.subClassLabel}` : item.name);
 const fullName = (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ");
+const clock = (ms, timeZone) => new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
 const unique = (values) => [...new Set(values)].sort();
 
 /** Présences faites hors connexion puis reçues : le tour suivant relit ces jours (écrit par offlineAttendance.js). */
@@ -52,9 +53,10 @@ const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms 
  * premier terminal en panne et finit quand TOUS fonctionnent : une alerte et un retour, quel que soit le nombre de terminaux.
  */
 function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, recheck, force }) {
-  // V8 : une panne de plusieurs jours est annoncée une fois par jour de cours.
-  const told = outage?.date === today, now = during(linesByDate.get(today), nowMs);
-  const work = { down: isDown && !told ? now : [], back: Boolean(outage) && allBack(outage), lists: [], verdictDates: [], unset: [] };
+  // 29/12/2026 (Pacifique) : UNE SEULE alerte par panne et par personne, même sur plusieurs jours, jamais avant l'heure de sa section.
+  // sections : celles déjà prévenues ; une panne annoncée par une version plus ancienne n'en a pas, tout le monde l'a déjà été.
+  const now = during(linesByDate.get(today), nowMs), told = (line) => Boolean(outage) && (!outage.sections || outage.sections.includes(line.section));
+  const work = { down: isDown ? now.filter((line) => line.alertMs !== null && line.alertMs <= nowMs && !told(line)) : [], back: Boolean(outage) && allBack(outage), lists: [], verdictDates: [], unset: [] };
   for (const [date, lines] of linesByDate) {
     const done = days[date] ?? emptyDay();
     if (date === today) {
@@ -114,15 +116,18 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   const states = await Promise.all(inService.map(async (terminal) => { const found = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(); const state = coverageOf(found.exists ? found.data() : null, schoolId); return { ...state, id: terminal.id, contactMs: contactOf(terminal, state.stateAt) }; }));
   const rules = { classes: hours.classes, periods: hours.periods, settings: settingsSnapshot.exists ? settingsSnapshot.data() : undefined, pauses, sections: getSchoolSections(school), blocks: storedBlocks(blocksSnapshot, schoolId, yearId), timeZone };
 
+  // Un jour passé garde ses heures : une nouvelle heure ne crée jamais un nouveau verdict pour ce jour-là.
+  rules.periodsOn = await readPeriodsOn({ db, schoolId, yearId, ...rules });
   const prior = stateSnapshot.exists ? stateSnapshot.data() : null, since = prior?.since ?? today;
   const dates = Array.from({ length: DAYS_BACK + 1 }, (_, index) => addDays(today, index - DAYS_BACK)).filter((date) => date >= since && absenceCountedOn(connection, date));
   const linesByDate = new Map(dates.map((date) => [date, classLines({ ...rules, date })]));
   // Premier tour de l'école : ce qui est déjà passé aujourd'hui ne part pas, jamais de vieux messages.
   const old = (linesByDate.get(today) ?? []).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs - 2 * RETRY_MS);
   const skipped = unique(old.map((line) => line.verdictAt)), first = { schoolId, since: today, days: { [today]: { ...emptyDay(), verdicts: skipped, skipped, triedAt: new Date(nowMs).toISOString() } } };
-  // Panne : ne répond plus depuis 15 minutes (un état écrit un autre jour ne dit rien d'aujourd'hui), ou silence complet (V4).
+  // Panne à annoncer : 40 minutes de cours sans réponse (un état écrit un autre jour ne dit rien d'aujourd'hui), ou silence complet (V4).
   const ranges = openRanges(linesByDate.get(today) ?? classLines({ ...rules, date: today })), silent = states.filter((state) => terminalSilent(state, ranges, nowMs)).map(({ id }) => id);
-  const isDown = silent.length > 0 || states.some((state) => terminalDown(state, nowMs) && state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today);
+  const downs = states.filter((state) => silent.includes(state.id) || (state.stateAt && schoolToday(Date.parse(state.stateAt), timeZone) === today)).map((state) => outageSince(state, ranges, nowMs)).filter((ms) => ms !== null);
+  const isDown = downs.length > 0;
   // Après un silence, le terminal est revenu quand il a de nouveau donné son état.
   const allBack = (told) => states.every((state) => !state.downSince && !silent.includes(state.id) && (!told.silent?.includes(state.id) || state.stateAt >= told.alertedAt));
   const recheck = recheckSnapshot.exists && recheckSnapshot.data().schoolId === schoolId ? recheckSnapshot.data().dates ?? {} : {};
@@ -139,23 +144,18 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
       const staff = await staffOf(db, schoolId, school, work.down.length || work.back ? STAFF_ROLES : ["discipline_director"]);
       const directors = staff.filter((person) => person.role === "discipline_director");
       if (work.down.length) {
-        // 2.1 à 2.7 : chacun, avec l'heure calculée de SES classes.
-        const notices = staff.flatMap(({ userId, role, covers }) => {
-          const own = work.down.filter((line) => covers(line.section));
-          if (!own.length) return [];
-          const ahead = own.filter((line) => line.rollCallMs === null || line.rollCallMs > nowMs);
-          const text = terminalDownText({ role, hours: unique(ahead.map((line) => line.rollCallAt).filter(Boolean)), late: !ahead.length });
-          return [{ userId, key: nowIso, title: "Terminal en panne", body: text }];
-        });
+        // 2.1 à 2.7 : ceux dont une classe a cours en ce moment, avec le début de la panne.
+        const from = Math.min(...downs), day = schoolToday(from, timeZone), body = terminalDownText({ time: clock(from, timeZone), date: day === today ? null : day });
+        const notices = staff.filter(({ userId, covers }) => !outage?.userIds.includes(userId) && work.down.some((line) => covers(line.section))).map(({ userId }) => ({ userId, key: nowIso, title: "Terminal à vérifier", body }));
         await write("terminal_down", today, notices, new Date(Math.max(...work.down.map((line) => line.endMs))).toISOString());
-        if (notices.length) outage = { date: today, alertedAt: nowIso, silent, userIds: notices.map(({ userId }) => userId) };
+        if (notices.length || outage) outage = { date: today, alertedAt: nowIso, silent, ...outage, userIds: [...(outage?.userIds ?? []), ...notices.map(({ userId }) => userId)], sections: unique([...(outage?.sections ?? []), ...work.down.map((line) => line.section)]) };
       }
       if (work.back) {
         // 2.8 et 2.9 : aux personnes prévenues de la panne, seulement si le terminal est revenu pendant les heures de cours.
         const last = states.map((state) => state.back).filter((back) => back && back.seenAt >= outage.alertedAt).sort((left, right) => left.seenAt.localeCompare(right.seenAt)).at(-1);
         const open = during(linesByDate.get(today), nowMs);
         if (last && open.length && during(open, Date.parse(last.seenAt)).length) {
-          const time = last.at ? new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(last.at)) : null;
+          const time = last.at ? clock(Date.parse(last.at), timeZone) : null;
           await write("terminal_back", today, staff.filter(({ userId }) => outage.userIds.includes(userId)).map(({ userId }) => ({ userId, key: outage.alertedAt, title: "Terminal rétabli", body: terminalBackText(time) })), new Date(Math.max(...open.map((line) => line.endMs))).toISOString());
         }
         outage = null;

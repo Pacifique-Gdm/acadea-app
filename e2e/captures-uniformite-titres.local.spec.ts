@@ -8,6 +8,8 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // onglets, tiroirs et fenêtres, mesure les styles RÉELS de chaque titre et de chaque note à 320 et 1440 px, en clair et en sombre,
 // et les compare à ceux de l'écran « Contrôle ». Émulateurs et données fictives uniquement.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/uniformite-titres";
+/** Images seulement sur demande : 1 100 fichiers ralentissent le téléchargement ; la mesure, elle, est toujours complète. */
+const IMAGES = process.env.ACADEA_TITRES_IMAGES === "1";
 const BUDGET = Number(process.env.ACADEA_TITRES_MS || 400_000);
 const chosen = (process.env.ACADEA_TITRES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
 
@@ -39,7 +41,7 @@ function lireTitres(): Mesure[] {
   // Une petite phrase grise juste sous un titre, écrite hors de la règle.
   const restes = titres.map((el) => el.nextElementSibling).filter((el): el is Element => Boolean(el?.matches("p:not(.note-titre)")) && visible(el!) && /\btext-(xs|sm|\[1\dpx\])/.test(el!.className) && /\btext-slate-(400|500|600)/.test(el!.className) && !/\b(rounded|border|font-semibold)/.test(el!.className)
     && !/^Aucune?\s/.test((el!.textContent ?? "").trim())); // « Aucun montant » : un état, pas une note
-  return [...titres.map((el) => lire(el, el.matches("h1, .titre-ecran, [data-section-title] > h2") ? "ecran" : el.matches(".titre-fenetre, [data-drawer-head] > h2") ? "tiroir" : "partie")),
+  return [...titres.map((el) => lire(el, el.matches("h1, .titre-ecran, [data-section-title] > h2, [data-titre-carte] > aside > h2:not([data-drawer-panel] *)") ? "ecran" : el.matches(".titre-fenetre, [data-drawer-head] > h2") ? "tiroir" : "partie")),
     ...notes.map((el) => lire(el, "note")), ...restes.map((el) => lire(el, "reste"))];
 }
 
@@ -52,7 +54,7 @@ async function relever(page: Page, etape: string, nom: string) {
     for (const t of ["clair", "sombre"] as const) {
       await theme(page, t === "sombre"); await page.waitForTimeout(60);
       releves.push(...(await page.evaluate(lireTitres)).map((item) => ({ etape, largeur, theme: t, ...item })));
-      if (t === "clair") await page.screenshot({ path: `${OUT}/${nom}-${largeur}.png` });
+      if (t === "clair" && IMAGES) await page.screenshot({ path: `${OUT}/${nom}-${largeur}.png` });
     }
   }
   await theme(page, false); await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(120);

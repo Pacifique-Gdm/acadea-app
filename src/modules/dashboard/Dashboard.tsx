@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { Download, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import "./accueilTelephone.css";
 import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
@@ -41,6 +42,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 
 type DashboardData = {
   students: Student[];
@@ -83,7 +85,7 @@ export function FinancialFeeShareChart({ amounts, formatAmount }: { amounts: Fin
     <section className="relief-camemberts" aria-label="Répartition des montants">
       {buildFinancialPies(amounts).map((pie) => (
         <div key={pie.title} className="relief-bloc flex flex-col gap-4">
-          <h3>{pie.title}</h3>
+          <h3>{espacesInsecables(pie.title)}</h3>
           {pie.message ? <p className="my-auto py-4 text-center text-sm text-slate-600">{financialPieMessage(pie.message, amounts, formatAmount)}</p> : <>
             <svg viewBox={`0 0 ${PIE_WIDTH} ${PIE_HEIGHT}`} className="mx-auto w-full max-w-[312px] text-ink" role="img" aria-label={financialPieAriaLabel(pie, formatAmount)}>
               {pie.slices.map((slice) => <path key={slice.color} d={slice.path} fill={slice.color} />)}
@@ -595,9 +597,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           {/* « Réinitialiser » — téléphone (16/12/2026) : l'icône seule, pour tenir sur une ligne avec les 2 dates et « PDF ».
               Même bouton que le Contrôle (components/ui/ResetFiltersButton). */}
           <ResetFiltersButton onClick={resetDashboardDateFilter} accueil />
-          <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
-            <Download className="h-4 w-4" /> PDF
-          </button>
+          <PdfButton onClick={exportDashboardPdf} disabled={pdfExportBlocked} className="pdf-export-button w-full sm:w-auto" />
           </ButtonBar>
           <ErrorNotice error={dateFilterError} />
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />

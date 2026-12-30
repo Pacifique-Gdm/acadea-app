@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 describe("outils administratifs Élèves partagés", () => {
   const tools = readFileSync(new URL("./StudentAdministrativeTools.tsx", import.meta.url), "utf8");
@@ -12,11 +13,11 @@ describe("outils administratifs Élèves partagés", () => {
     expect(studentsModule).not.toContain("Importer les élèves d'une année archivée");
     expect(studentsModule).not.toContain("Tableau d'homogénéité d'âge");
     expect(studentsModule).toContain("Inscrire un élève");
-    // Petit lot n° 5 (Pacifique) : PDF en icône seule dans la ligne des filtres, nom lu « Télécharger le PDF » ; au téléphone, « PDF » écrit (24/12/2026).
-    expect(studentsModule).toContain('aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone');
+    // Petit lot n° 5 (Pacifique) : PDF en icône seule dans la ligne des filtres, nom lu « PDF » (29/12/2026) ; au téléphone, « PDF » écrit (24/12/2026).
+    expect(studentsModule).toContain('className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" iconOnly data-pdf-icone');
     // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton, avec sa description.
-    expect(studentsModule).toContain('<ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="pdf-word">{"PDF"}</span></ButtonLoading>');
-    expect(studentsModule).toContain('<Download className="h-4 w-4" />');
+    expect(studentsModule).toContain('busy={isExporting} busyLabel="Génération du PDF des élèves…" />');
+    expect(studentsModule).toContain("<PdfButton");
     expect(studentsModule).toContain("lg:flex-1 lg:basis-0");
     expect(studentsModule).toContain("grid-cols-1 items-stretch");
     expect(studentsModule).toContain("sm:grid-cols-2 lg:flex");

@@ -298,6 +298,19 @@ export async function listClassVisits({ db, caller, body }) {
   return { visits: visibleVisits({ role: caller.role, uid: caller.uid, sections, visits }).map(visitView) };
 }
 
+/**
+ * 28/12/2026 (chantier F5) : message dans la cloche de l'enseignant quand une fiche lui est envoyée.
+ * Un seul par fiche (l'identifiant vient de la fiche). Aucun contenu, classe ni nom d'auteur dans le texte :
+ * le détail se lit dans la fiche, que le serveur ne donne qu'à son enseignant.
+ */
+const visitNoticePath = (visitId) => `notifications/class_visit_sent_${visitId}`;
+const visitNotice = ({ visitId, schoolId, schoolYearId, recipientUserId, createdAt }) => ({
+  id: `class_visit_sent_${visitId}`, schoolId, schoolYearId, recipientUserId, visitId, type: "class_visit",
+  title: "Nouvelle fiche de visite",
+  body: "Une fiche de visite vous a été envoyée. Ouvrez-la pour la lire et y répondre.",
+  createdAt, read: false,
+});
+
 export async function saveClassVisit({ db, caller, body, now = () => new Date().toISOString() }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
   const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, VISIT_WRITER_ROLES, "Seuls le Conseiller pédagogique et la Direction écrivent les fiches de visite.");
@@ -342,7 +355,12 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
   if (!visitId) {
     const ref = db.collection("classVisits").doc();
     const visit = { ...content, ...sending, schoolId, schoolYearId, authorId: caller.uid, ...author, createdAt: stamp };
-    await ref.set(visit);
+    // Fiche et message écrits ensemble : jamais l'un sans l'autre.
+    if (send) await db.runTransaction(async (transaction) => {
+      transaction.set(ref, visit);
+      transaction.set(db.doc(visitNoticePath(ref.id)), visitNotice({ visitId: ref.id, schoolId, schoolYearId, recipientUserId: teacherUserId, createdAt: stamp }));
+    });
+    else await ref.set(visit);
     return { visit: visitView({ id: ref.id, ...visit }) };
   }
   const ref = db.doc(`classVisits/${visitId}`);
@@ -355,6 +373,8 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
     if (current.sentAt && (current.teacherId ?? "") !== content.teacherId) fail(409, "Cette fiche a déjà été envoyée : l'enseignant ne peut plus être changé.");
     const next = { ...current, ...content, ...(current.sentAt ? {} : sending) };
     transaction.set(ref, next);
+    // Seulement au premier envoi : corriger ou renvoyer une fiche déjà envoyée ne prévient pas une deuxième fois.
+    if (send && !current.sentAt) transaction.set(db.doc(visitNoticePath(visitId)), visitNotice({ visitId, schoolId, schoolYearId, recipientUserId: teacherUserId, createdAt: stamp }));
     return next;
   });
   return { visit: visitView({ id: visitId, ...saved }) };
@@ -390,6 +410,8 @@ export async function deleteClassVisit({ db, caller, body }) {
     if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId) fail(404, "Fiche de visite introuvable.");
     if (!SCHOOL_ADMIN_ROLES.includes(caller.role) && current.authorId !== caller.uid) fail(403, "Vous ne pouvez supprimer que vos propres fiches.");
     transaction.delete(ref);
+    // La fiche n'existe plus : son message dans la cloche s'en va avec elle (il n'ouvrirait plus rien).
+    transaction.delete(db.doc(visitNoticePath(visitId)));
     transaction.create(auditRef, { ...buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.CLASS_VISIT_DELETED, actor: { ...caller, name: textField(profile?.name) || undefined },
       schoolId, schoolYearId, resourceType: "classVisit", resourceId: visitId,
       metadata: { className: textField(current.className), subjectName: textField(current.subjectName), visitDate: textField(current.visitDate), teacherName: textField(current.teacherName), authorName: textField(current.authorName), withReply: Boolean(current.replySentAt) } }),

@@ -5,8 +5,9 @@
 // - 17/12/2026 (lot C) : la Direction (Préfet, Directeur des études, Directeur primaire, Directrice maternelle) crée
 //   aussi SES fiches pour SES sections ; chaque fiche dit « Créé par [nom, fonction] ».
 // 15/12/2026 : maquette acceptée par Pacifique (captures\maquettes-visites, A1 à A6, C1, C2).
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useState } from "react";
-import { Download, Pencil, Plus, Send, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
@@ -178,10 +179,10 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       <VisitBody visit={selected} />
       <VisitReply visit={selected} />
       {authorWrites
-        ? <TwoButtons>{pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>PDF</VisitButton>}<VisitButton icon={Pencil} onClick={() => startEdit(selected)}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
+        ? <TwoButtons>{pdf && <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => downloadPdf(selected)} />}<VisitButton icon={Pencil} onClick={() => startEdit(selected)}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
         : mayDelete(selected)
-          ? <TwoButtons>{pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>PDF</VisitButton>}<VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
-          : pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>Télécharger le PDF</VisitButton>}
+          ? <TwoButtons>{pdf && <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => downloadPdf(selected)} />}<VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
+          : pdf && <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => downloadPdf(selected)} />}
       {deleteQuestion}
     </div>;
   }
@@ -204,7 +205,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
         <Pill tone={status.tone}>{status.label}</Pill>
         <TwoButtons bottom>
           <VisitButton onClick={() => { setNotice(""); setSelectedId(visit.id); }}>Voir la fiche</VisitButton>
-          {pdf ? <VisitButton icon={Download} onClick={() => downloadPdf(visit)}>PDF</VisitButton> : <span />}
+          {pdf ? <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => downloadPdf(visit)} /> : <span />}
         </TwoButtons>
       </article>;
     })}</div>}

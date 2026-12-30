@@ -605,18 +605,23 @@ export interface AppNotification {
   announcementId?: string;
   requestId?: string;
   publicationId?: string;
+  /** Fiche de visite reçue par l'enseignant (type « class_visit »). */
+  visitId?: string;
   slot?: "period_1" | "period_2" | "semester_1_exam" | "period_3" | "period_4" | "semester_2_exam";
   audienceRoles?: Array<"parent" | "school_admin" | "cashier" | "discipline_director" | "study_director" | "secretary">;
   audienceParentIds?: string[];
   audienceSchoolWide?: boolean;
   schoolRecipient?: "admin" | "cashier" | "discipline" | "both";
-  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course";
+  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course" | "timetable_change" | "class_visit" | "staff_meeting";
   module?: "payments" | "attendance" | "discipline" | "announcements" | "grades";
-  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "attendance_verdict" | "terminal_down" | "terminal_back" | "arrival_time_missing" | "roll_call_list" | "roll_call_reminder" | "student_early_departure" | "staff_early_departure" | "discipline_incident_created" | "announcement_published" | "grades_published";
+  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "attendance_verdict" | "terminal_down" | "terminal_back" | "arrival_time_missing" | "roll_call_list" | "roll_call_reminder" | "student_early_departure" | "staff_early_departure" | "discipline_incident_created" | "announcement_published" | "grades_published" | "timetable_changed" | "timetable_change_cancelled";
   /** Départs anticipés de ce message qui ont un motif : le motif lui-même est lu par le serveur, jamais écrit ici. */
   departuresWithReason?: { studentId: string; time: string }[];
   /** Élèves pas encore enregistrés au terminal, dans la liste d'après la récréation. */
   unregistered?: number;
+  /** F1 : cours qui changent, écrits par le serveur (jamais le nom d'un enseignant pour un parent). */
+  timetableChange?: { blocks: { intro: string; items: { label: string; before: string; after: string }[] }[]; closing?: string; signature?: string };
+  effectiveFrom?: string;
   destination?: "/dashboard";
   title: string;
   body: string;

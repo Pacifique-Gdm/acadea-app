@@ -2,9 +2,11 @@
 //   node scripts/essai-notifications/essaiNotifications.mjs preparer     école, comptes enseignant et parent ; mots de passe dans le dossier privé
 //   … enseignant   premier cours dans 45 à 55 minutes : les deux rappels partent par le VRAI programme de 10 minutes
 //   … parent       passage en retard d'un élève, par le vrai chemin du terminal : l'avis part tout de suite
-//   … panne        le terminal fictif « ne répond plus » : alerte au Directeur de discipline après 15 minutes, par le VRAI programme
+//   … panne        le terminal fictif « ne répond plus » : école AVEC horaire ; alerte 40 minutes après, récréation finie depuis 30 minutes, par le VRAI programme
+//   … panne-sans-horaire   la même panne, école SANS horaire : début des cours (limite de retard) + 3 h 30, puis + 30 minutes
 //   … retour       le terminal fictif répond de nouveau : message de retour tout de suite
 //   … verdict      un parent, deux enfants (un présent, une absente) : UN seul message, à l'heure du verdict (3 minutes après)
+//   (réunions)     aucune commande : le compte « Directeur des études » les crée, change et annule à l'écran ; l'enseignant les reçoit
 //   … etat         téléphones inscrits, notifications créées, envois acceptés (lecture seule)
 //   … effacer      efface TOUT ce que l'essai a créé
 // Variables : ACADEA_SOCIAL_STAGING=YES GOOGLE_CLOUD_PROJECT=acadea-staging ACADEA_STAGING_ACCESS_TOKEN=(jeton gcloud)
@@ -22,7 +24,7 @@ import { TERMINAL_COVERAGE } from '../../api/_lib/terminalCoverage.js';
 import { guard, projectId, services } from '../socialFinanceStagingFixture.mjs';
 import { fixtureLeftovers, purgeStagingFixture } from '../stagingFixturePurge.mjs';
 
-const phase = process.argv[2], PHASES = ['preparer', 'enseignant', 'parent', 'panne', 'retour', 'verdict', 'etat', 'effacer'];
+const phase = process.argv[2], PHASES = ['preparer', 'enseignant', 'parent', 'panne', 'panne-sans-horaire', 'retour', 'verdict', 'etat', 'effacer'];
 if (!PHASES.includes(phase)) throw Error(`Usage : essaiNotifications.mjs ${PHASES.join(' | ')}`);
 guard();
 const folder = resolve(process.env.ACADEA_ESSAI_DOSSIER || (() => { throw Error('ACADEA_ESSAI_DOSSIER manquant : dossier privé, hors du dépôt.'); })());
@@ -42,13 +44,13 @@ function manifest() {
   assert.equal(m.projectId, 'acadea-staging'); assert.match(m.tag, /^e2e-notif-[a-f0-9]{32}$/);
   return m;
 }
-const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, directorUser: `${tag}-directeur`, parent: `${tag}-parent`,
+const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, directorUser: `${tag}-directeur`, studiesUser: `${tag}-directeur-etudes`, parent: `${tag}-parent`,
   late: `${tag}-eleve-retard`, absent: `${tag}-eleve-absente`, witness: `${tag}-eleve-temoin`, teacherClass: `${tag}-classe-enseignant`, studentClass: `${tag}-classe-eleves`,
   teacherPeriod: `${tag}-heure-enseignant`, studentPeriod: `${tag}-heure-eleves`, entry: `${tag}-cours`, timetable: `${tag}-horaire`, subject: `${tag}-matiere` });
 const dayScope = weekDay === 'saturday' ? 'saturday' : 'weekdays';
 
 const s = services();
-try { await { preparer, enseignant, parent, panne, retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
+try { await { preparer, enseignant, parent, panne, 'panne-sans-horaire': () => panne(false), retour, verdict, etat, effacer }[phase](); } finally { await s.close(); }
 
 async function preparer() {
   if (existsSync(manifestPath) && !manifest().retired) throw Error('Un essai est déjà préparé : lancez « effacer » avant d\'en créer un autre.');
@@ -57,7 +59,8 @@ async function preparer() {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789', password = () => `Essai-${Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join('')}`;
   const users = [{ uid: id.teacherUser, email: `prof.${short}@example.invalid`, label: 'Enseignant', claims: { role: 'teacher', schoolId: id.school } },
     { uid: id.parentUser, email: `parent.${short}@example.invalid`, label: 'Parent', claims: { role: 'parent', schoolId: id.school, parentId: id.parent } },
-    { uid: id.directorUser, email: `discipline.${short}@example.invalid`, label: 'Directeur de discipline', claims: { role: 'discipline_director', schoolId: id.school } }];
+    { uid: id.directorUser, email: `discipline.${short}@example.invalid`, label: 'Directeur de discipline', claims: { role: 'discipline_director', schoolId: id.school } },
+    { uid: id.studiesUser, email: `etudes.${short}@example.invalid`, label: 'Directeur des études', claims: { role: 'study_director', schoolId: id.school } }];
   const documents = [];
   const add = (collection, docId, data) => documents.push({ path: `${collection}/${docId}`, data: { id: docId, fixtureId: tag, ...data } });
   add('schools', id.school, { name: 'École fictive — essai notifications', status: 'active', active: true, currency: 'CDF', activeSchoolYearId: id.year, timeZone, schoolOptions: [], schoolType: 'Primaire uniquement', educationLevels: ['Primaire'], subscriptionStatus: 'active', subscriptionPlan: 'premium' });
@@ -66,6 +69,7 @@ async function preparer() {
   add('users', id.teacherUser, { ...account, role: 'teacher', name: 'Enseignant fictif', email: users[0].email, sectionIds: ['Primaire'] });
   add('users', id.parentUser, { ...account, role: 'parent', parentId: id.parent, name: 'Parent fictif', email: users[1].email });
   add('users', id.directorUser, { ...account, role: 'discipline_director', name: 'Directeur fictif', email: users[2].email, sectionIds: ['Primaire'] });
+  add('users', id.studiesUser, { ...account, role: 'study_director', studyFunction: 'director_of_studies', name: 'Directeur des études fictif', email: users[3].email, sectionIds: ['Primaire'] });
   add('teachers', `${tag}-fiche-enseignant`, { ...scope, userId: id.teacherUser, name: 'Enseignant fictif', status: 'active', active: true });
   add('parents', id.parent, { schoolId: id.school, fullName: 'Parent fictif', email: users[1].email, studentIds: [id.late, id.absent], status: 'active' });
   // Deux classes à part : les heures de l'essai « enseignant » ne changent jamais celles de l'essai « parent ».
@@ -97,19 +101,19 @@ async function preparer() {
   console.log(`École fictive prête. Comptes et mots de passe : ${accountsPath}`);
 }
 
-const schoolDay = () => { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); };
+function schoolDay() { if (weekDay === 'sunday') throw Error('Dimanche : aucune école n\'a cours, l\'essai doit se faire du lundi au samedi.'); }
 /** Notifications de l'essai déjà créées aujourd'hui, avec leur trace d'envoi : effacées pour pouvoir recommencer. */
 async function forget(m, type) {
   const rows = (await s.db.collection('notifications').where('schoolId', '==', ids(m.tag).school).where('type', '==', type).get()).docs;
   await Promise.all(rows.flatMap((row) => [...dispatchIds(row).map((id) => s.db.doc(`pushDispatches/${id}`).delete()), row.ref.delete()]));
 }
-const dispatchIds = (row) => [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`];
+function dispatchIds(row) { return [`personal__${row.id}`, `attendance__student_late__${row.id}`, `attendance__student_absent__${row.id}`]; }
 
 async function enseignant() {
   schoolDay();
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
-  // Cours à une dizaine de minutes ronde : le programme passe à :00, :10, :20…, donc 40 puis 20 minutes avant.
-  const startMs = Math.ceil((now + 43 * 60_000) / 600_000) * 600_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
+  // Cours à une minute finissant en 0 ou 5 : le programme passe aux minutes 4 et 9, donc 31 puis 16 minutes avant.
+  const startMs = Math.ceil((now + 34 * 60_000) / 300_000) * 300_000, start = clock(startMs), end = clock(startMs + 45 * 60_000);
   if (schoolToday(startMs + 45 * 60_000, timeZone) !== today) throw Error('Trop tard ce soir : le cours tomberait après minuit.');
   const period = { id: id.teacherPeriod, ...scope, startTime: start, endTime: end, type: 'course', active: true, vacation: 'afternoon', dayScope };
   const entry = { id: id.entry, ...scope, scheduleId: id.timetable, teacherId: `${m.tag}-fiche-enseignant`, classId: id.teacherClass, periodId: id.teacherPeriod, subjectId: id.subject, dayOfWeek: weekDay, active: true };
@@ -117,10 +121,12 @@ async function enseignant() {
   // Même calcul que le serveur : si le cours n'est pas vu ici, il ne le serait pas là-bas non plus.
   assert.equal(firstCourse({ entries: [entry], classes: [schoolClass], periods: [period], settings: { schoolDays: DAYS }, pauses: [], sections: ['Primaire'], date: today })?.start, start);
   await forget(m, 'first_course');
+  const donePath = `${TERMINAL_COVERAGE}/first-course__${id.school}`;
+  await s.db.doc(donePath).delete();
   await s.db.doc(`schedulePeriods/${id.teacherPeriod}`).set(period); await s.db.doc(`timetableEntries/${id.entry}`).set(entry);
   await s.db.doc(`timetables/${id.timetable}`).set({ status: 'PUBLISHED', activePublished: true }, { merge: true });
-  save({ ...m, documents: [...new Set([...m.documents, `schedulePeriods/${id.teacherPeriod}`, `timetableEntries/${id.entry}`])] });
-  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 40 * 60_000)} puis à ${clock(startMs - 20 * 60_000)}, dans la minute.`);
+  save({ ...m, documents: [...new Set([...m.documents, `schedulePeriods/${id.teacherPeriod}`, `timetableEntries/${id.entry}`, donePath])] });
+  console.log(`Premier cours fictif à ${start}. Rappels attendus à ${clock(startMs - 31 * 60_000)} puis à ${clock(startMs - 16 * 60_000)}, dans la minute.`);
 }
 
 async function parent() {
@@ -149,12 +155,14 @@ async function parent() {
   console.log(`Retard envoyé à ${clock(now)} : l'avis doit arriver dans la minute. Vérifier avec « etat ».`);
 }
 
-const roundPath = (id) => `${TERMINAL_COVERAGE}/presence-round__${id.school}`;
-const iso = (ms) => new Date(ms).toISOString();
+function roundPath(id) { return `${TERMINAL_COVERAGE}/presence-round__${id.school}`; }
+function iso(ms) { return new Date(ms).toISOString(); }
 /** Heures de cours des élèves fictifs ; l'état du terminal et le tour des présences de CETTE école repartent de zéro. */
+function recessId(id) { return `${id.studentPeriod}-recreation`; }
 async function studentHours(id, startMs, endMs) {
   if (schoolToday(startMs - 65 * 60_000, timeZone) !== today || schoolToday(endMs, timeZone) !== today) throw Error('Heure trop proche de minuit pour cet essai.');
-  await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs) }, { merge: true });
+  await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ startTime: clock(startMs), endTime: clock(endMs), active: true }, { merge: true });
+  await s.db.doc(`schedulePeriods/${recessId(id)}`).delete();
   await Promise.all([`${TERMINAL_COVERAGE}/${id.terminal}`, roundPath(id)].map((path) => s.db.doc(path).delete()));
 }
 async function ready(id) {
@@ -162,13 +170,23 @@ async function ready(id) {
   if (!(await s.db.doc(`schedulePeriods/${id.studentPeriod}`).get()).exists) throw Error('Lancez d\'abord « parent ».');
 }
 
-async function panne() {
+/** Dans les deux cas, l'alerte devient possible exactement 40 minutes après le début de la panne. */
+async function panne(planned = true) {
   const m = manifest(), id = ids(m.tag), scope = { schoolId: id.school, schoolYearId: id.year, fixtureId: m.tag };
   await ready(id);
   await studentHours(id, minute(now) - 60 * 60_000, minute(now) + 120 * 60_000);
+  const recessPath = `schedulePeriods/${recessId(id)}`;
+  save({ ...m, documents: [...new Set([...m.documents, recessPath])] });
+  if (planned) await s.db.doc(recessPath).set({ id: recessId(id), ...scope, startTime: clock(minute(now)), endTime: clock(minute(now) + 10 * 60_000), type: 'recess', active: true, vacation: 'morning', dayScope });
+  else {
+    const startMs = minute(now) - 200 * 60_000;
+    if (schoolToday(startMs, timeZone) !== today) throw Error('Trop tôt : lancez cet essai après 3 h 25.');
+    await s.db.doc(`schedulePeriods/${id.studentPeriod}`).set({ active: false }, { merge: true });
+    await s.db.doc(`attendanceSettings/${attendanceSettingsId(id.school, id.year)}`).set({ defaultLateAfter: clock(startMs) }, { merge: true });
+  }
   const { send } = await terminal(m, id, scope);
   assert.equal((await send([], { 'x-acadea-terminal-state': 'unreachable' })).statusRecorded, true);
-  console.log(`Panne commencée à ${clock(now)}. Alerte attendue à ${clock(Math.ceil((now + 15 * 60_000) / 600_000) * 600_000)}, dans la minute. Ensuite : « retour ».`);
+  console.log(`Panne commencée à ${clock(now)}, école ${planned ? 'AVEC' : 'SANS'} horaire. Aucune alerte avant ${clock(minute(now) + 40 * 60_000)} ; elle part au passage suivant du programme. Ensuite : « retour ».`);
 }
 
 async function retour() {
@@ -223,7 +241,7 @@ async function etat() {
 async function effacer() {
   const m = manifest(), id = ids(m.tag);
   if (m.retired) { console.log('Déjà effacé.'); return; }
-  for (const type of ['first_course', 'attendance']) await forget(m, type);
+  for (const type of ['first_course', 'attendance', 'staff_meeting']) await forget(m, type);
   for (const uid of m.users) await Promise.all((await s.db.collection(`users/${uid}/pushTokens`).get()).docs.map((row) => row.ref.delete()));
   await Promise.all(m.documents.map((path) => s.db.doc(path)).filter((ref) => !ref.path.startsWith('schools/') && !ref.path.startsWith('users/')).map((ref) => ref.delete()));
   const report = await purgeStagingFixture({ db: s.db, auth: s.auth, bucket: s.bucket, projectId, tag: m.tag, extraUids: m.users, knownSchoolIds: [id.school] });

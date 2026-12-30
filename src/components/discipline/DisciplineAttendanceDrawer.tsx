@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../ui/PdfButton";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { cancelManualDepartureRequest, recordManualDepartureRequest, requestBiometricConnection, requestBiometricOverview, requestDepartures, requestStudentPresence, type BiometricPassageRow, type DeparturesByDay, type ManualDepartureInput, type StudentPresenceWeek } from "../../services/provisioning";
 import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
@@ -18,6 +19,7 @@ import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttenda
 import { StatusLoading } from "../ui/ButtonLoading";
 import { DepartureText } from "./DepartureFields";
 import { EarlyDeparturesList, type DepartureItem } from "./EarlyDeparturesList";
+import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
 import { dateHourText } from "../../utils/schoolTime.js";
@@ -232,7 +234,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (initialConnection) return undefined;
     let active = true;
     setConnectionError(null);
-    loadConnection(school.id)
+    readTerminal(() => loadConnection(school.id))
       .then((value) => { if (!active) return; setConnection(value); rememberAttendanceConnection(school.id, value); })
       .catch((cause) => { if (active) setConnectionError(cause); });
     return () => { active = false; };
@@ -276,7 +278,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (initialPresence || !connection?.connected || !weekKey) return undefined;
     let active = true;
     setPresenceError(null);
-    loadPresence({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") })
+    readTerminal(() => loadPresence({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") }))
       .then((value) => { if (active) setPresence(value); })
       .catch((cause) => { if (active) setPresenceError(cause); });
     return () => { active = false; };
@@ -297,7 +299,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (initialDepartures || !connection?.connected || !weekKey) return undefined;
     let active = true;
     setDeparturesError(null);
-    loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") })
+    readTerminal(() => loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") }))
       .then((value) => { if (active) setDepartures({ week: weekKey, days: value.departures ?? noDepartures }); })
       .catch((cause) => { if (active) setDeparturesError(cause); });
     return () => { active = false; };
@@ -466,7 +468,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     // Départs pas encore reçus pour cette semaine : lus maintenant, jamais un PDF qui les oublie sans le dire.
     let left = departures.days;
     if (!initialDepartures && connection?.connected && departures.week !== weekKey) {
-      try { left = (await loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekDateKeys })).departures ?? noDepartures; }
+      try { left = (await readTerminal(() => loadDepartures({ schoolId: school.id, schoolYearId: year.id, dates: weekDateKeys }))).departures ?? noDepartures; }
       catch (loadError) { setDeparturesError(loadError); return; }
     }
     const sections = weeklyAttendancePdfSections({
@@ -560,9 +562,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               </select>
             )}
             {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
-            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0" type="button" aria-label="PDF" title="PDF">
-              <Download className="h-4 w-4" /> PDF
-            </button>
+            <PdfButton onClick={exportAttendancePdf} className="pdf-export-button shrink-0" title="PDF" />
           </ButtonBar>
         </div>
       </div>
@@ -581,14 +581,15 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           ))}
         </select>
         {success && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint" role="status" data-presence-manuelle-message>{success}</p>}
-        <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte biométrique brute n'est stockée.</p>
+        <p className="text-xs font-semibold text-slate-500">Source : manuel. Aucune empreinte n'est stockée.</p>
       </section>
       <ErrorNotice error={error} />
-      <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
-      {!connection && !remembered && !connectionError && <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
+      {/* 29/12/2026 (Pacifique) : lire d'abord. Rien de rouge pendant la lecture ni les nouvelles tentatives ; texte à gauche. */}
+      {connectionError ? <ErrorNotice error={connectionError} load="Terminal non vérifié" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
+      {!connection && !notActive && !connectionError && <div data-presence-verification><StatusLoading label={TERMINAL_READING} className="text-sm text-slate-600" /></div>}
       {notActive && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
-      <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
+      {presenceError ? <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} /> : null}
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}
       {toVerify > 0 && <Notice tone="wait" data-presence-a-verifier>{`${countLabel(toVerify, "élève")} « À vérifier » aujourd'hui : faites la présence manuelle.`}</Notice>}
       <LateLimitAlerts issues={limits?.issues} />

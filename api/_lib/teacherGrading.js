@@ -329,7 +329,7 @@ async function saveObservation(db, caller, teacher, assignment, schoolId, school
   return { ok: true, observation: payload, notificationCount, notificationWarning };
 }
 
-async function loadCourseRoster(db, assignment, schoolId, schoolYearId) {
+export async function loadCourseRoster(db, assignment, schoolId, schoolYearId) {
   const classSnapshot = await db.doc(`classes/${assignment.classId}`).get();
   const schoolClass = classSnapshot.exists ? { id: classSnapshot.id ?? assignment.classId, ...classSnapshot.data() } : undefined;
   if (!classSnapshot.exists || schoolClass?.schoolId !== schoolId || schoolClass?.schoolYearId !== schoolYearId) {

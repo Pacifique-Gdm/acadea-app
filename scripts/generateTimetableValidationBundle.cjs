@@ -6,13 +6,15 @@ const output = resolve(__dirname, "../api/_lib/timetableValidationBundle.js");
 const source = [
   'export { validateTimetable } from "./src/modules/studies/scheduleValidation.ts";',
   'export { logicalStudyClasses, baseStudyClassId, classOptionId, normalizedAssignmentScope } from "./src/modules/studies/studyCourseGroups.ts";',
-  'export { periodAppliesToClass, studyClassSection, studyClassSchoolDays, classesWithSectionSchoolDays } from "./src/modules/studies/studyScope.ts";',
+  'export { operationalClassLabel, periodAppliesToClass, studyClassSection, studyClassSchoolDays, classesWithSectionSchoolDays } from "./src/modules/studies/studyScope.ts";',
   'export { userSectionIds } from "./src/utils/userSections.ts";',
   'export { resolveAttendanceSchoolDays, resolveAllAttendanceSchoolDays, attendanceSettingsId } from "./src/utils/attendance.ts";',
   'export { getSchoolSections, schoolSectionOrder } from "./src/utils/schoolConfig.ts";',
   'export { getClassSection } from "./src/utils/studentClasses.ts";',
-  'export { timetableSection, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, activePublishedTimetables, composePublishedEntries, sectionTimetableProblem, validateSectionTimetable } from "./src/modules/studies/sectionTimetable.ts";',
+  'export { timetableSection, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem, activePublishedTimetables, composePublishedEntries, sectionTimetableProblem, scheduledTimetables, validateSectionTimetable, classSectionResolver, clashesWithoutChange, waitingClashText } from "./src/modules/studies/sectionTimetable.ts";',
   'export { blockConcernsClass, FREE_HOUR_LABEL, parseFreeHour, timetableHourPlan, withBlocks } from "./src/modules/studies/blockedHours.ts";',
+  'export { applyNextHours, awaitsTimetable, keepPublishedHours, periodPublications, periodsForDraft, periodsForTimetable, periodsOnDay, plannedPeriod } from "./src/modules/studies/periodHours.ts";',
+  'export { applyPlacements, buildSessions, changesForStudents, checkChange, classesTouched, momentText, placementsOf, readyToPublish, sessionEntries, sessionsToPlace, teachersTouched, timetableChanges } from "./src/modules/studies/publishedChange.ts";',
 ].join("\n");
 
 const result = buildSync({
