@@ -1,6 +1,6 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { PdfButton } from "../ui/PdfButton";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Plus, Search, UserMinus, X } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
@@ -25,6 +25,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { FinancialWaiting } from "../finance/FinancialReadiness";
 import { closeButtonClass } from "../ui/closeButton";
 import { usePhoneBack } from "../ui/phoneBack";
+import { openPageAtTop } from "../layout/tabScrollReset";
 import { hasTypedText } from "../ui/typedFields";
 import { sexLabel } from "../../utils/sexLabel";
 import { Matricule } from "../ui/Matricule";
@@ -45,7 +46,7 @@ export function StudentDetailPage({
   year,
   school,
   updateData,
-  onBack: leavePage,
+  onBack: showList,
   formatArchiveDate,
   canLinkParent = true,
   schoolsById,
@@ -88,6 +89,10 @@ export function StudentDetailPage({
 }) {
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
+  // La fiche s'ouvre tout en haut, même si la liste avait défilé ; au retour, la liste revient où elle était.
+  const restoreList = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => { if (!header) restoreList.current ??= openPageAtTop(); }, [header]);
+  const leavePage = () => { showList(); requestAnimationFrame(() => requestAnimationFrame(() => restoreList.current?.())); };
   // La croix et le retour du téléphone : même fonction, même question.
   const onBack = usePhoneBack(true, leavePage, "fiche", () => hasTypedText());
   const [parentLinkOpen, setParentLinkOpen] = useState(false);

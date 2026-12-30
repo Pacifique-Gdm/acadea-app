@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { StudentDetailPage } from "./StudentDetailPage";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { FicheTete } from "../ui/FicheTete";
+import { openPageAtTop } from "../layout/tabScrollReset";
 import { PersonnelProfileReadOnly } from "../personnel/PersonnelProfileReadOnly";
 import { personnelFiche } from "../personnel/personnelFiche";
 
@@ -91,7 +92,21 @@ describe("haut de fiche commun", () => {
   it("nom entier, jamais coupé ; la place de la croix (32) et 8 px sont réservés", () => {
     expect(html).toContain(`<h1 class="titre-fenetre">${LONG}</h1>`);
     expect(html).not.toMatch(/truncate|line-clamp|text-ellipsis/);
-    expect(html).toContain('<span class="float-right h-8 w-10" aria-hidden="true"></span><h1');
+    expect(html).toContain('<span class="float-right h-9 w-10" aria-hidden="true"></span><h1');
+  });
+  it("bloc de droite : toute la hauteur de la photo et du statut, dernière ligne en bas ; nom sur une ligne, une information par ligne", () => {
+    expect(html).toMatch(/<div class="group\/infos -mb-0\.5 -mt-1 flex min-w-0 flex-1 flex-col has-\[\[data-nom-long\]\]:-mt-0\.5" data-fiche-infos="true">/);
+    expect(html).not.toContain("self-center");
+    expect(html).toContain("mt-auto flex min-w-0 flex-col overflow-hidden");
+    expect(html).toContain("group-data-[nom-court]/infos:flex-col");
+    expect(html).toContain("group-data-[nom-court]/infos:justify-between");
+  });
+  it("la fiche s'ouvre tout en haut ; au retour, la liste revient où elle était", () => {
+    const main = { scrollTop: 420 }, fenetre = { scrollTop: 35 };
+    const remettre = openPageAtTop({ querySelectorAll: () => [main], scrollingElement: fenetre });
+    expect([main.scrollTop, fenetre.scrollTop]).toEqual([0, 0]);
+    remettre();
+    expect([main.scrollTop, fenetre.scrollTop]).toEqual([420, 35]);
   });
   it("nom de plus de deux lignes : 15 px, taille écrite dans la règle commune des titres", () => {
     expect(read("src/styles/titres.css")).toMatch(/\.titre-fenetre\[data-nom-long\][^{]*\{ font-size: 0\.9375rem; line-height: 1\.25rem; \}/);

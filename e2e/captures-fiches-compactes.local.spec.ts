@@ -31,11 +31,16 @@ function mesurer(page: Page, croixNom: string) {
     const lignes: DOMRect[] = [];
     for (const el of [titre, ...infos.querySelectorAll("p")]) { const range = document.createRange(); range.selectNodeContents(el); lignes.push(...range.getClientRects()); }
     const ecarts = lignes.filter((l) => l.width > 0 && l.bottom > croix.top && l.top < croix.bottom).map((l) => croix.left - l.right);
+    const texte = lignes.filter((l) => l.width > 0);
+    const main = document.querySelector("main");
     const css = getComputedStyle(titre), tiroir = document.querySelector<HTMLElement>("[data-drawer-head]");
     return {
       nom: titre.textContent, taille: css.fontSize, lignesDuNom: Math.round(titre.offsetHeight / parseFloat(css.lineHeight)),
       photo: [photo.width, photo.height], statutMemeLargeur: Math.abs(photo.width - statut.width) <= 0.5 && Math.abs(photo.left - statut.left) <= 0.5,
       statutDessous: statut.top - photo.bottom, statutEntier: statutEl.scrollWidth <= statutEl.clientWidth + 1, carteFinitAuStatut: Math.abs(r(tete).bottom - statut.bottom),
+      // Demande de Pacifique : le texte commence en haut de la photo et finit au bas du statut.
+      hautDuTexte: Math.min(...texte.map((l) => l.top)) - photo.top, basDuTexte: Math.max(...texte.map((l) => l.bottom)) - statut.bottom,
+      defilement: Math.max(main?.scrollTop ?? 0, scrollY),
       ecartCroix: ecarts.length ? Math.min(...ecarts) : null,
       coupes: [...tete.querySelectorAll<HTMLElement>("h1,h2,h3,p")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
       deborde: document.documentElement.scrollWidth - innerWidth, barreDuTitre: tiroir ? r(tiroir).height : null,
@@ -61,6 +66,9 @@ async function photographier(page: Page, nom: string, croix: string, attendu: st
       expect.soft(m.statutDessous, `${ou} : statut sans chevauchement`).toBeGreaterThanOrEqual(0);
       expect.soft(m.statutEntier, `${ou} : statut entier`).toBe(true);
       expect.soft(m.carteFinitAuStatut, `${ou} : la carte finit au bas du statut`).toBeLessThanOrEqual(1);
+      expect.soft(Math.abs(m.hautDuTexte), `${ou} : le nom commence en haut de la photo (${m.hautDuTexte})`).toBeLessThanOrEqual(3);
+      expect.soft(Math.abs(m.basDuTexte), `${ou} : la dernière ligne finit au bas du statut (${m.basDuTexte})`).toBeLessThanOrEqual(3);
+      if (nom.includes("eleve")) expect.soft(m.defilement, `${ou} : fiche ouverte tout en haut`).toBe(0);
       if (m.ecartCroix !== null) expect.soft(m.ecartCroix, `${ou} : 8 px avant la croix`).toBeGreaterThanOrEqual(8);
       expect.soft(m.coupes, `${ou} : texte coupé`).toEqual([]);
       expect.soft(m.deborde, `${ou} : défilement de côté`).toBeLessThanOrEqual(0);
