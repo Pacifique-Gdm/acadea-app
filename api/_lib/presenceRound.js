@@ -192,7 +192,8 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
         if (work.lists.length) {
           // 4.1 : une liste par groupe de classes qui a la même récréation.
           const { records, states: seen } = perDate.get(today);
-          const came = (id) => ["present", "late"].includes(seen.get(id).state);
+          // Absence justifiée : l'école sait où est l'élève, il n'est ni à chercher ni à enregistrer aujourd'hui.
+          const came = (id) => ["present", "late", "justified"].includes(seen.get(id).state);
           // V3 : pas encore enregistrés (ni empreinte ni carte), à part de ceux qui ne sont pas passés.
           const known = await readEnrollments({ db, schoolId, timeZone, ids: students.map(({ id }) => id).filter((id) => seen.get(id).line?.works && !came(id)) });
           for (const time of unique(work.lists.map((line) => line.rollCallAt))) {

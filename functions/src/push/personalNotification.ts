@@ -36,6 +36,8 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "first_course") return "first_course";
   // F1 : nouvel horaire prévu ou annulé, pour l'enseignant ou le parent touché.
   if (value.type === "timetable_change" && (value.event === "timetable_changed" || value.event === "timetable_change_cancelled")) return value.event;
+  // 29/12/2026 : réponse à une demande d'absence ; ni motif ni raison du refus dans le texte.
+  if (value.type === "student_absence") return "presence";
   if (value.type === "attendance" && PRESENCE_EVENTS.includes(String(value.event))) return "presence";
   // Personnel dont l'enfant est pris en charge : paiement enregistré (le parent a sa propre fonction,
   // destinataire « parent », jamais celle-ci) et nouvelle prise en charge.
