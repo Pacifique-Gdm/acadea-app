@@ -9,6 +9,8 @@ import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
 // 29/12/2026 (Pacifique) : « Absence justifiée ». Les écrans réels parlent au VRAI code du serveur, sur une base en mémoire fictive.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
+// Appareil réglé à l'heure de l'école, comme un vrai téléphone sur place : la cloche suit l'heure de l'appareil (règle commune).
+test.use({ timezoneId: "Africa/Kinshasa" });
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/absence-justifiee";
 const at = (day: string, time: string) => Date.parse(`${day}T${time}:00+01:00`), NOW = at("2027-01-13", "12:30");
 type Row = Record<string, unknown>;
@@ -144,6 +146,7 @@ for (const size of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { 
     test("Parent : messages", async ({ page }) => {
       await open(page, await seeded(), "parent", "vue=messages", size);
       await expect(button(page, "Voir mes demandes").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText("12/01/2027 à 07 h 02")).toBeVisible(); // La même heure que dans « Mes demandes ».
       await expect(page.getByText("voyage")).toHaveCount(0); await expect(page.getByText("interrogations")).toHaveCount(0);
       await check(page, `parent-${width}-4-messages`);
     });
@@ -151,7 +154,7 @@ for (const size of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { 
       const base = await seeded();
       await open(page, base, "dd", "vue=discipline", size);
       await expect(page.locator("[data-absence-card]")).toHaveCount(2, { timeout: 60_000 });
-      await expect(page.getByText("L'élève est comptée absente")).toBeVisible();
+      await expect(page.getByText("L'absence est déjà annoncée au parent.")).toBeVisible();
       await check(page, `discipline-${width}-1-en-attente`);
       await card(page, "Espoir").getByRole("button", { name: "Refuser" }).click(); await button(page, "Refuser la demande").click();
       await expect(page.getByText("Écrivez la raison du refus.")).toBeVisible();

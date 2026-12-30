@@ -40,7 +40,7 @@ function PendingActions({ item, busy, onValidate, onRefuse }: { item: StudentAbs
     </ButtonBar>
   </form>;
   return <>
-    {Boolean(item.toldAbsent?.length) && <Notice tone="wait">L'élève est compté{item.sex === "F" ? "e" : ""} absent{item.sex === "F" ? "e" : ""} et le parent a déjà reçu le message. Si vous validez, l'affichage est corrigé et le parent est prévenu.</Notice>}
+    {Boolean(item.toldAbsent?.length) && <Notice tone="wait">L'absence est déjà annoncée au parent. Si vous validez, l'affichage est corrigé et le parent est prévenu.</Notice>}
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRefusing(true)}>Refuser</button>
       <button type="button" className="primary-button justify-center" disabled={busy} onClick={onValidate}><ButtonLoading busy={busy} label="Validation…" shortLabel="Validation…">Valider</ButtonLoading></button>

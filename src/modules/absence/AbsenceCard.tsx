@@ -12,7 +12,7 @@ export function AbsenceCard({ item, parent = false, timeZone, children }: { item
       <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${PILL[item.status]}`}>{STATUS_LABEL[item.status]}</span>
     </div>
     <div className="min-w-0"><p className="font-bold">{datesLine(item)}</p><p>Motif : {reasonText(item)}</p></div>
-    {item.refusal && <p className={parent ? "rounded border border-red-200 bg-red-50 p-2 text-red-800" : "text-slate-600"}>Raison du refus : {item.refusal}</p>}
+    {item.refusal && <p className={parent ? "rounded border border-red-200 bg-red-50 p-2 text-red-800" : "text-slate-600"}><span className="block font-semibold">Raison du refus :</span>{item.refusal}</p>}
     {Boolean(item.presentDays?.length) && <p className="text-slate-600">L'élève a pointé {daysList(item.presentDays!)} : il est compté présent {item.presentDays!.length > 1 ? "ces jours-là" : "ce jour-là"}.</p>}
     {children}
     {/* Pacifique, 25/12/2026 : ces lignes restent à gauche, jamais justifiées. */}
