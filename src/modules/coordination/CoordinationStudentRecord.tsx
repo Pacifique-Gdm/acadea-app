@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, X } from "lucide-react";
+import { PdfButton } from "../../components/ui/PdfButton";
+import { X } from "lucide-react";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { StudentDetailPage } from "../../components/students/StudentDetailPage";
 import { loadCoordinationStudentArrears, loadCoordinationStudentParent } from "../../services/coordinationService";
@@ -101,7 +102,7 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
       {/* Croix en haut à droite, bouton « PDF » juste dessous, alignés à droite (16/12/2026). */}
       <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
         <button type="button" aria-label="Retour au contrôle" title="Retour au contrôle" className={closeButtonClass} onClick={onBack}><X className="h-4 w-4" /></button>
-        <button type="button" className="pdf-export-button shrink-0 px-3 text-xs sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()}><Download className="h-4 w-4" />PDF</button>
+        <PdfButton className="pdf-export-button shrink-0 px-3 text-xs sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()} />
       </div>
     </header> : undefined}/>
   </div>;

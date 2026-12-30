@@ -360,7 +360,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
       await expect(drawer).toBeHidden();
       await expect(page.getByRole("status").filter({ hasText: "Paiement du personnel enregistré :" })).toBeVisible();
       console.info("E2E paie : salaire soumis");
-      const pdfButton = page.getByRole("status").filter({ hasText: "Paiement du personnel enregistré :" }).getByRole("button", { name: "Télécharger le bulletin de paie" });
+      const pdfButton = page.getByRole("status").filter({ hasText: "Paiement du personnel enregistré :" }).getByRole("button", { name: "PDF", exact: true });
       await pdfButton.click();
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("aria-disabled", "false", { timeout: 30_000 });
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("download", /bulletin-paie/);
@@ -570,7 +570,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         await history.getByLabel("Type d'historique").selectOption("payroll");
         const line = history.getByRole("article").filter({ hasText: `PAY-E2E-${suffix}` });
         await expect(line).toBeVisible({ timeout: 20_000 });
-        await expect(line.getByRole("button", { name: /Télécharger le bulletin PDF/ })).toBeEnabled();
+        await expect(line.getByRole("button", { name: /Bulletin PDF/ })).toBeEnabled();
         await expect(line.getByRole("button", { name: /Modifier le salaire/ })).toHaveCount(account.role === "school_admin" ? 1 : 0);
         for (const width of [1440, 768, 390]) {
           await page.setViewportSize({ width, height: 900 });
@@ -583,7 +583,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
           await line.screenshot({ path: test.info().outputPath(account.role + "-historique-" + width + ".png") });
         }
-        await line.getByRole("button", { name: /Télécharger le bulletin PDF/ }).click();
+        await line.getByRole("button", { name: /Bulletin PDF/ }).click();
         await expect(page.locator("[data-pdf-download]")).toHaveAttribute("aria-disabled", "false", { timeout: 30_000 });
         const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-pdf-download]").click()]);
         expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe("%PDF-");
@@ -601,7 +601,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
           await expect(history.getByRole("status")).toContainText("Modification enregistrée");
           expect((await db.doc(`personnelPayments/${paymentId}`).get()).data()).toMatchObject({ amount: 110000, cnss: 10000, tax: 5000, netPaid: 95000 });
           expect((await db.doc(`expenses/${expenseId}`).get()).data()?.amount).toBe(95000);
-          await line.getByRole("button", { name: /Télécharger le bulletin PDF/ }).click();
+          await line.getByRole("button", { name: /Bulletin PDF/ }).click();
           await expect(page.locator("[data-pdf-download]")).toHaveAttribute("aria-disabled", "false", { timeout: 30_000 });
           const [updatedDownload] = await Promise.all([page.waitForEvent("download"), page.locator("[data-pdf-download]").click()]);
           await writeFile(test.info().outputPath("bulletin-corrige.pdf"), await readFile(await updatedDownload.path()));

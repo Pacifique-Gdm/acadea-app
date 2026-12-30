@@ -4,6 +4,7 @@
 // Jamais visibles par les enseignants ni par les parents (le serveur refuse).
 // 17/12/2026 (lot C) : le Préfet d'études et le Directeur des études écrivent aussi SES notes pour SES sections ;
 // chaque note dit « Créé par [nom, fonction] ».
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
@@ -14,7 +15,7 @@ import { deleteOrientationNote, filterAdvisorStudents, saveOrientationNote, useA
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import { Notice } from "../../components/ui/Notice";
-import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { createdByLabel, downloadOrientationNotePdf } from "./visitDisplay";
 import { DeleteQuestion, Pill, TwoButtons, VisitButton, visitArticle } from "./VisitUi";
@@ -138,11 +139,11 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
         <Pill tone="ambre">confidentielle</Pill>
         <p className="whitespace-pre-line break-words text-left text-sm">{note.content}</p>
         {ownWrite
-          ? <TwoButtons bottom>{pdf && <VisitButton icon={Download} onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
+          ? <TwoButtons bottom>{pdf && <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)} />}
             <VisitButton icon={Pencil} onClick={() => { setNotice(""); setEditing({ id: note.id, studentLabel: `${note.studentName} · ${note.className}`, input: { studentId: note.studentId, noteDate: note.noteDate, kind: note.kind, content: note.content } }); }}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
           : mayDelete(note)
-            ? <TwoButtons bottom>{pdf ? <VisitButton icon={Download} onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton> : <span />}<VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
-            : pdf && <VisitButton icon={Download} className="mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
+            ? <TwoButtons bottom>{pdf ? <PdfButton className="pdf-export-button w-full min-w-0 px-2" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)} /> : <span />}<VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
+            : pdf && <PdfButton className="pdf-export-button w-full min-w-0 px-2 mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)} />}
       </article>;
     })}</div>}
     {deleting && <DeleteQuestion title="Supprimer cette note de suivi ?" summary={`${deleting.studentName} · ${deleting.className}, ${kindLabel(deleting)} du ${formatDay(deleting.noteDate)}.`}

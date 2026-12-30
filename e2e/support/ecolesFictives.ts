@@ -153,6 +153,8 @@ export function pageTools() {
       let fiber = (node as unknown as Record<string, Fiber>)[key];
       const drawer = Boolean(el?.hasAttribute("data-drawer-panel"));
       for (let up: Fiber | undefined = fiber; drawer && up; up = up.return) if (up.type?.name === "AdminDrawer") { fiber = up; break; }
+      // Le bouton « PDF » commun compte pour l'écran qui l'utilise, comme avant (accord de Pacifique, 29/12/2026).
+      if (fiber.return?.type?.name === "PdfButton") fiber = fiber.return;
       const files = [...(fiber._debugStack?.stack ?? "").matchAll(/\/src\/([^?:\s)]+\.tsx)/g)].map((m) => m[1]).filter((f) => !f.startsWith("components/ui/AdminDrawer") && f !== "main.tsx");
       if (files.length) return files[0];
     }

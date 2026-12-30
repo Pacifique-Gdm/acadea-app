@@ -1,6 +1,7 @@
 // Bouton « PDF » (demande de Pacifique, 15/12/2026) : même nom sur tous les écrans, toujours à droite, même hauteur que ses voisins.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const screens = (readdirSync("src", { recursive: true }) as string[]).map((name) => `src/${name.replace(/\\/g, "/")}`).filter((name) => name.endsWith(".tsx"));
@@ -20,7 +21,7 @@ describe("bouton « PDF »", () => {
       const bar = source.slice(source.indexOf("data-page-line"));
       // 18/12/2026 : chargement officiel dans le bouton. Petit lot n° 5 (Pacifique) : Élèves, icône seule (« PDF » lu seulement).
       // 24/12/2026 : dans Contrôle et Élèves, les boutons sont dans la barre commune (ButtonBar) ; « PDF » en reste le dernier.
-      const end = path.endsWith("StudentsModule.tsx") ? /<span className="pdf-word">\{"PDF"\}<\/span><\/ButtonLoading>\n\s*<\/button>\n\s*<\/ButtonBar>$/ : /\{"PDF"\}<\/ButtonLoading>\n\s*<\/button>\n\s*<\/ButtonBar>$/;
+      const end = path.endsWith("StudentsModule.tsx") ? /<PdfButton [^\n]*iconOnly[^\n]*busy=\{isExporting\}[^\n]*\/>\n\s*<\/ButtonBar>$/ : /<PdfButton (?![^\n]*iconOnly)[^\n]*busy=\{pdfExporting\} \/>\n\s*<\/ButtonBar>$/;
       expect(bar.slice(0, bar.indexOf("</div>\n        </div>")).trimEnd(), path).toMatch(end);
     }
   });

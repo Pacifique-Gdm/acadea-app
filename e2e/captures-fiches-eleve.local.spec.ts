@@ -151,8 +151,8 @@ test("fiches d'élève : Contrôle (PDF, bande des totaux, mêmes montants) et �
             mesures[where] = m;
             expect.soft(m.montants, `${where} : mêmes montants au centime qu'avant`).toEqual(ATTENDU[devise]);
             expect.soft(m.pdf.texteVisible, `${where} : PDF en icône seule`).toBe("");
-            expect.soft(m.pdf.nomLu, `${where} : nom lu du PDF`).toBe("Télécharger le PDF");
-            expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("Télécharger le PDF");
+            expect.soft(m.pdf.nomLu, `${where} : nom lu du PDF`).toBe("PDF");
+            expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("PDF");
             expect.soft(m.memeTaille, `${where} : PDF de la taille exacte de la croix`).toBe(true);
             expect.soft(m.alignesADroite, `${where} : croix et PDF alignés à droite`).toBe(true);
             expect.soft(m.pdfSousLaCroix, `${where} : PDF sous la croix`).toBe(true);

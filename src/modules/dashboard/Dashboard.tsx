@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { Download, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import "./accueilTelephone.css";
 import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
@@ -596,9 +597,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           {/* « Réinitialiser » — téléphone (16/12/2026) : l'icône seule, pour tenir sur une ligne avec les 2 dates et « PDF ».
               Même bouton que le Contrôle (components/ui/ResetFiltersButton). */}
           <ResetFiltersButton onClick={resetDashboardDateFilter} accueil />
-          <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
-            <Download className="h-4 w-4" /> PDF
-          </button>
+          <PdfButton onClick={exportDashboardPdf} disabled={pdfExportBlocked} className="pdf-export-button w-full sm:w-auto" />
           </ButtonBar>
           <ErrorNotice error={dateFilterError} />
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />

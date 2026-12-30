@@ -6,6 +6,17 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.109.0] — 2026-12-29 — Fonctionnalité
 - Réunions : l'Administrateur, le Secrétaire et la Direction des études réunissent les enseignants à une date et une heure, modifient ou annulent une réunion ; un cours à la même heure avertit sans rien bloquer ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
 
+## [1.108.2] — 2026-12-30 — Correction
+- Présences : un jour passé garde l'horaire et les heures de ce jour-là, pour les élèves, le personnel et les messages, après une publication ordinaire ou une modification de l'horaire publié
+- Terminal : un passage reçu en retard est jugé avec les heures de cours de son jour, aussi pour « Accepter l'heure corrigée » et « Les compter aussi » ; les présences déjà enregistrées ne sont pas recalculées
+
+## [1.108.1] — 2026-12-30 — Correction
+- PDF : dans tout Acadéa, le bouton s'appelle « PDF », avec la petite icône de téléchargement ; plus jamais « Télécharger »
+- Aperçu d'un PDF : le titre, « PDF » et ✕ sur la même ligne, deux boutons de même taille, rien de coupé sur un petit téléphone
+- Au téléphone, « PDF » reste visible à droite quand les filtres défilent
+- « Élèves » et fiche d'élève : le bouton PDF en icône seule, au téléphone aussi
+- Fiche du personnel, au téléphone : tous les boutons dans la barre commune
+
 ## [1.108.0] — 2026-12-29 — Fonctionnalité
 - Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
 

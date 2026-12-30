@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 describe("module Courrier du Secrétaire", () => {
 const moduleSource = readFileSync(new URL("./SecretaryCorrespondenceModule.tsx", import.meta.url), "utf8");
@@ -29,7 +30,7 @@ const deleteDialogSource = readFileSync(new URL("./SecretaryDocumentDeleteDialog
     expect(moduleSource).toContain('label="Afficher le PDF"');
     expect(moduleSource).toContain("showCorrespondencePdf(item)");
     expect(moduleSource).toContain("exportCorrespondenceListPdf({ rows: filtered");
-    expect(moduleSource).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
+    expect(moduleSource).toMatch(/<PdfButton [^\n]*busy=\{exportBusy\}/); // 18/12/2026 : chargement officiel dans le bouton PDF
     expect(moduleSource).not.toContain("Tous les canaux");
   });
 

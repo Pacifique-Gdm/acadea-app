@@ -39,6 +39,7 @@ function wording(root: ts.Node, shown: boolean) {
 
 function kindOf(el: El): Kind | "" {
   const tag = tagOf(el), name = attr(el, "className");
+  if (tag === "PdfButton") return "pdf";
   if (/^(button|IconButton|IconHintButton)$/.test(tag) || /"(button|tab)"/.test(attr(el, "role"))) return isDownload(el) ? "pdf" : "bouton";
   if (tag === "select") return "liste";
   if (tag === "textarea") return "texte";
@@ -149,7 +150,7 @@ export function scan(sources: Record<string, string>) {
     return "suite";
   };
   const label = ({ kind, node }: Control) => {
-    let text = clean(attr(node, "aria-label") || attr(node, "placeholder") || "").replace(/^\{?["'`]|["'`]\}?$/g, "") || wording(node, false) || clean(attr(node, "title") || attr(node, "name") || attr(node, "value") || attr(node, "checked") || attr(node, "onClick"));
+    let text = clean(attr(node, "aria-label") || attr(node, "placeholder") || "").replace(/^\{?["'`]|["'`]\}?$/g, "") || (tagOf(node) === "PdfButton" ? "PDF" : wording(node, false)) || clean(attr(node, "title") || attr(node, "name") || attr(node, "value") || attr(node, "checked") || attr(node, "onClick"));
     if (kind === "liste" && !attr(node, "aria-label")) text = clean(attr(node, "value") || attr(node, "onChange"));
     return text.slice(0, 40).trim();
   };
@@ -160,7 +161,7 @@ export function scan(sources: Record<string, string>) {
       if (tabletOnly(node)) return;
       if (isEl(node)) {
         const tag = tagOf(node), kind = kindOf(node), line = tree.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-        if (kind === "pdf" && !/[A-Za-zÀ-ÿ…]/.test(wording(node, true))) silentPdf.push({ file, line, key: label({ kind, node, repeated: false }) });
+        if (kind === "pdf" && tag !== "PdfButton" && !/[A-Za-zÀ-ÿ…]/.test(wording(node, true))) silentPdf.push({ file, line, key: label({ kind, node, repeated: false }) });
         if (!kind && ts.isJsxSelfClosingElement(node) && attr(node, "icon") && !/PDF/.test(attr(node, "word")) && /\bPDF\b/.test(spoken(node))) silentPdf.push({ file, line, key: spoken(node).replace(/"/g, "") });
         if (/^(form|FormPanel)$/.test(tag)) inForm = true;
         const layout = layoutOf(node, file), bar = layout === "barre";

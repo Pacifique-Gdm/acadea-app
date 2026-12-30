@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { PdfButton } from "../ui/PdfButton";
 import { AdminDrawer, Metric } from "../ui";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
@@ -66,13 +66,11 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
         </ButtonBar>
         <Metric label="Élèves analysés" value={String(students.length)} />
         {students.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun élève ne correspond aux filtres sélectionnés.</p>}
-        <button type="button" disabled={!canView || students.length === 0} onClick={() => void exportAgeHomogeneityPdf(school, year, students, {
+        <PdfButton disabled={!canView || students.length === 0} onClick={() => void exportAgeHomogeneityPdf(school, year, students, {
           sectionLabel: section === "all" ? "Toutes les sections" : schoolSectionLabels[section],
           classLabel: classes.find((item) => item.id === className)?.name ?? "Toutes les classes",
           statusLabel: archiveStatus === "all" ? "Tous les statuts" : archiveStatus === "active" ? "Actifs" : "Archivés",
-        })} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50">
-          <Download className="h-4 w-4" /> <span className="pdf-word pdf-word-tous">PDF</span>
-        </button>
+        })} className="pdf-export-button justify-center" />
       </div>
     </AdminDrawer>
   );

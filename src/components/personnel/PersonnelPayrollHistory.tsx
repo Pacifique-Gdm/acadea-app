@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Edit3 } from "lucide-react";
+import { PdfButton } from "../ui/PdfButton";
+import { Edit3 } from "lucide-react";
 import { MoneyInput, LoadingSkeleton } from "../ui";
 import { listPayrollHistoryPage, updatePersonnelPayment, type PayrollHistoryCursor, type PayrollHistoryEntry } from "../../services/personnelPayroll";
 import { formatCurrencyMoney } from "../../utils/currency";
@@ -126,7 +127,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
       </div>
       <ButtonBar className="flex shrink-0 flex-nowrap items-center gap-2">
         {allowEdit && <button type="button" title="Modifier le paiement du personnel" aria-label={`Modifier ${payment.kind === "salary" ? "le salaire" : "la prime"} ${payment.reference}`} className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" disabled={Boolean(busyId)} onClick={() => openEdit(payment)}><Edit3 className="h-4 w-4" /></button>}
-        <button type="button" title="Télécharger le bulletin PDF" aria-label={`Télécharger le bulletin PDF ${payment.reference}`} className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" disabled={busyId === payment.id || !canPrint(payment)} onClick={() => void download(payment)}><Download className="h-4 w-4" /><span className="pdf-word">PDF</span></button>
+        <PdfButton title="Bulletin PDF" aria-label={`Bulletin PDF ${payment.reference}`} className="pdf-export-button shrink-0 px-3" disabled={busyId === payment.id || !canPrint(payment)} onClick={() => void download(payment)} />
       </ButtonBar>
     </article>)}
     {editTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
