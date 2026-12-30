@@ -73,3 +73,12 @@ export function applyNextHours(period: SchedulePeriod, timetables: readonly Pick
   const publishedHours = keepPublishedHours(period, timetables);
   return { ...plannedPeriod(period), ...(publishedHours ? { publishedHours } : {}) };
 }
+
+/**
+ * F1 : heures d'un jour passé, avant un changement d'horaire. `onDay` : horaires en place ce jour-là. Une période suit l'horaire de SES
+ * classes : l'ancienne heure ne revient que si cet horaire a été remplacé depuis.
+ */
+export function periodsOnDay(periods: SchedulePeriod[], classes: readonly StudyClass[], onDay: readonly Published[], replacedIds: ReadonlySet<string>): SchedulePeriod[] {
+  const active = onDay.map((item) => ({ ...item, status: "PUBLISHED" as const, activePublished: true }));
+  return periods.map((period) => withHours(period, periodPublications(period, classes, active).flat().filter((item) => replacedIds.has(item.id)).map((item) => period.publishedHours?.[item.id]).find(Boolean)));
+}

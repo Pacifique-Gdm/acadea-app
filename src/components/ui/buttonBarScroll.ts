@@ -119,6 +119,9 @@ export function followBar(bar: HTMLElement): () => void {
     mark();
   };
   place();
+  // Une seule fois, juste avant le premier affichage : les textes courts du téléphone (« Options » au lieu de « Toutes les options »)
+  // n'étaient pas encore écrits au premier calcul ; la marge restait fausse et rien ne montrait que la barre défile.
+  const opening = requestAnimationFrame(() => place(true));
   let frame = 0;
   const resized = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place()); };
   bar.addEventListener("scroll", mark, { passive: true });
@@ -139,7 +142,7 @@ export function followBar(bar: HTMLElement): () => void {
   addEventListener("pointerdown", touch, true);
   bar.addEventListener("focusin", focused);
   return () => {
-    cancelAnimationFrame(frame); sizes?.disconnect(); changes?.disconnect();
+    cancelAnimationFrame(opening); cancelAnimationFrame(frame); sizes?.disconnect(); changes?.disconnect();
     removeEventListener("keydown", key, true); removeEventListener("pointerdown", touch, true);
     bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused);
     bar.style.removeProperty("--bar-room"); for (const name of PDF_BOX) bar.style.removeProperty(name); bar.removeAttribute("data-more"); bar.removeAttribute("data-pdf-fixe");

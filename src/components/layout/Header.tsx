@@ -56,6 +56,7 @@ type HeaderProps = {
   messagingEnabled?: boolean;
   onOpenClassVisit?: (visitId: string) => void;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
+  onOpenSchedule?: () => void;
   onOpenArrivalTime?: () => void;
   onOpenUnregisteredStudents?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
@@ -82,6 +83,7 @@ export function Header({
   messagingEnabled = true,
   onOpenClassVisit,
   onOpenAvailabilityRequests,
+  onOpenSchedule,
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
@@ -300,6 +302,7 @@ export function Header({
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenAvailabilityRequests(requestId);
             } : undefined}
+            onOpenSchedule={onOpenSchedule ? () => { (onCloseNotifications ?? onToggleNotifications)(); onOpenSchedule(); } : undefined}
             onOpenArrivalTime={onOpenArrivalTime ? () => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenArrivalTime();

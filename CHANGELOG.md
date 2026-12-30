@@ -3,12 +3,18 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.107.2] — 2026-12-29 — Correction
+## [1.108.1] — 2026-12-30 — Correction
 - PDF : dans tout Acadéa, le bouton s'appelle « PDF », avec la petite icône de téléchargement ; plus jamais « Télécharger »
 - Aperçu d'un PDF : le titre, « PDF » et ✕ sur la même ligne, deux boutons de même taille, rien de coupé sur un petit téléphone
 - Au téléphone, « PDF » reste visible à droite quand les filtres défilent
 - « Élèves » et fiche d'élève : le bouton PDF en icône seule, au téléphone aussi
 - Fiche du personnel, au téléphone : tous les boutons dans la barre commune
+
+## [1.108.0] — 2026-12-29 — Fonctionnalité
+- Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
+
+## [1.107.2] — 2026-12-29 — Correction
+- Messagerie : les messages du terminal (fond bleu, icône d'empreinte) et de l'argent (fond vert, icône de pièces) se distinguent des messages ordinaires ; « Non lu » est le même partout
 
 ## [1.107.1] — 2026-12-29 — Correction
 - Présence et terminaux : l'écran lit d'abord et n'affiche une alerte qu'après un échec confirmé ; passages du plus récent au plus ancien, heure à la seconde
