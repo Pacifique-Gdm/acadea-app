@@ -95,11 +95,11 @@ describe("haut de fiche commun", () => {
     expect(html).toContain('<span class="float-right h-9 w-10" aria-hidden="true"></span><h1');
   });
   it("bloc de droite : toute la hauteur de la photo et du statut, dernière ligne en bas ; nom sur une ligne, une information par ligne", () => {
-    expect(html).toMatch(/<div class="group\/infos -mb-0\.5 -mt-1 flex min-w-0 flex-1 flex-col has-\[\[data-nom-long\]\]:-mt-0\.5" data-fiche-infos="true">/);
+    expect(html).toMatch(/<div class="-mb-0\.5 -mt-1 flex min-w-0 flex-1 flex-col has-\[\[data-nom-long\]\]:-mt-0\.5" data-fiche-infos="true">/);
     expect(html).not.toContain("self-center");
     expect(html).toContain("mt-auto flex min-w-0 flex-col overflow-hidden");
-    expect(html).toContain("group-data-[nom-court]/infos:flex-col");
-    expect(html).toContain("group-data-[nom-court]/infos:justify-between");
+    expect(html).toContain("group-data-[nom-court]/fiche:flex-col");
+    expect(html).toContain("group-data-[nom-court]/fiche:justify-between");
   });
   it("la fiche s'ouvre tout en haut ; au retour, la liste revient où elle était", () => {
     const main = { scrollTop: 420 }, fenetre = { scrollTop: 35 };
