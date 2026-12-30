@@ -1387,17 +1387,17 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite ; le PDF est à côté d'elle depuis le 30/12/2026.
+        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le PDF, alignés à droite.
             23/12/2026 (Pacifique) : le PDF n'est plus qu'une icône de téléchargement, dans un carré exactement de la
             taille de la croix (32 px) ; nom lu et info-bulle « PDF », comme dans la liste des élèves. */}
-        <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0 flex-1">
-            <h1 className="titre-fenetre">{studentFullName(selectedHistoryStudent)}</h1>
+            <h1>{studentFullName(selectedHistoryStudent)}</h1>
             <p className="note-titre">
               <Matricule value={selectedHistoryStudent.matricule} /> | {formatStudentClassName(selectedHistoryStudent)}
             </p>
           </div>
-          <div className="flex shrink-0 flex-row-reverse items-start gap-2" data-fiche-actions>
+          <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
             <button
               onClick={askCloseHistoryStudent}
               className={`${closeButtonClass} inline-flex h-8 w-8 shrink-0 items-center justify-center`}

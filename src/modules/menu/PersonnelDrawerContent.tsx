@@ -227,7 +227,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       </div>
       {!profileReady && <LoadingSkeleton label="Chargement de la fiche administrative…" shape="rows" count={3} />}
       {profileReady && (
-        <PersonnelProfileReadOnly personnel={selected} profile={profile}/>
+        <PersonnelProfileReadOnly personnel={selected} profile={profile} enTete/>
       )}
     </AdminDrawer>}
     {payrollOpen && selected && user.role === "school_admin" && <PersonnelPaymentHistory beneficiaryId={selected.id} school={school} onClose={() => setPayrollOpen(false)} />}

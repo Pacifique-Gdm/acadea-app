@@ -35,8 +35,9 @@ export function AdminDrawer({
   title: string;
   /** Titre court sous 640 px, pour que le titre tienne sur une ligne (« Empreintes et Cartes », 23/12/2026). */
   shortTitle?: string;
-  /** Fiche d'une personne (30/12/2026) : photo, nom, informations et statut dans l'en-tête ; « title » reste le nom lu. */
-  fiche?: { photo: ReactNode; nom: string; infos: ReactNode; statut: string; archive: boolean };
+  /** Fiche d'une personne (30/12/2026) : photo, nom, informations et statut. Au téléphone, dans l'en-tête ; sur ordinateur, la barre du
+   * titre garde sa hauteur commune (barreDuHaut.css) avec « titre », et la carte est juste en dessous. « title » reste le nom lu. */
+  fiche?: { titre: string; photo: ReactNode; nom: string; infos: ReactNode; statut: string; archive: boolean };
   children: ReactNode;
   toolbar?: ReactNode;
   footer?: ReactNode;
@@ -153,7 +154,7 @@ export function AdminDrawer({
   }, []);
 
   const croix = (
-          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}${fiche ? " absolute right-0 top-0" : ""}`} aria-label={closeLabel} type="button">
+          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}${fiche ? " absolute right-0 top-0 lg:static" : ""}`} aria-label={closeLabel} type="button">
             <X className="h-4 w-4" />
           </button>
   );
@@ -170,13 +171,13 @@ export function AdminDrawer({
         aria-labelledby={titleId}
       >
         {/* 1.75.0 : titre sur fond plein avec une limite nette ; le contenu défile jusqu'à cette limite (plus de bande à moitié coupée qui flotte sous le titre). */}
-        <div data-drawer-head className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
-          {fiche ? <div className="flex min-w-0 flex-1 lg:my-3"><FicheTete {...fiche} titre={<h2 id={titleId} aria-label={title} className="titre-fenetre">{fiche.nom}</h2>} croix={croix} /></div> : <>
-          <h2 id={titleId} className="min-w-0">{shortTitle ? <><span className="sm:hidden">{shortTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</h2>
-          {croix}</>}
+        <div data-drawer-head className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${fiche ? " relative lg:static" : ""}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
+          {fiche && <div className="flex min-w-0 flex-1 lg:hidden"><FicheTete {...fiche} titre={<h2 className="titre-fenetre">{fiche.nom}</h2>} /></div>}
+          {fiche ? <h2 id={titleId} aria-label={title} className="hidden min-w-0 lg:block">{fiche.titre}</h2> : <h2 id={titleId} className="min-w-0">{shortTitle ? <><span className="sm:hidden">{shortTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</h2>}
+          {croix}
         </div>
         {toolbar && <div data-drawer-toolbar className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
-        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{children}</DrawerLevelContext.Provider></div>
+        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{fiche && <div className="hidden rounded border border-slate-200 bg-white p-3 lg:block" data-fiche-carte><FicheTete {...fiche} titre={<h3 className="titre-fenetre">{fiche.nom}</h3>} /></div>}{children}</DrawerLevelContext.Provider></div>
         {footer && <div data-drawer-foot className="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">{footer}</div>}
         {pendingClose && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-4">
