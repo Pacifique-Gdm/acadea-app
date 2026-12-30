@@ -5,7 +5,7 @@ import { resolveDeskActor, resolveSchoolTimeZone, wallTimeToInstant } from "./bi
 import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnection.js";
 import { familiesOf, firstNameOf, writePresenceNotices } from "./familyNotices.js";
 import { addDays, schoolToday } from "./leaveRules.js";
-import { attendanceSettingsPath, classLines, loadPresenceContext, openRanges, studentSection } from "./presenceDay.js";
+import { attendanceSettingsPath, classLines, loadPresenceContext, openRanges, readPeriodsOn, studentSection } from "./presenceDay.js";
 import { arrivalTimeText, correctionText, familyVerdictText, missingListText, outageSince, reminderText, studentVerdict, terminalBackText, terminalDownText, terminalSilent } from "./presenceVerdict.js";
 import { readClassHours } from "./schoolClosed.js";
 import { readPauses } from "./schoolLeave.js";
@@ -116,6 +116,8 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   const states = await Promise.all(inService.map(async (terminal) => { const found = await db.doc(`${TERMINAL_COVERAGE}/${terminal.id}`).get(); const state = coverageOf(found.exists ? found.data() : null, schoolId); return { ...state, id: terminal.id, contactMs: contactOf(terminal, state.stateAt) }; }));
   const rules = { classes: hours.classes, periods: hours.periods, settings: settingsSnapshot.exists ? settingsSnapshot.data() : undefined, pauses, sections: getSchoolSections(school), blocks: storedBlocks(blocksSnapshot, schoolId, yearId), timeZone };
 
+  // Un jour passé garde ses heures : une nouvelle heure ne crée jamais un nouveau verdict pour ce jour-là.
+  rules.periodsOn = await readPeriodsOn({ db, schoolId, yearId, ...rules });
   const prior = stateSnapshot.exists ? stateSnapshot.data() : null, since = prior?.since ?? today;
   const dates = Array.from({ length: DAYS_BACK + 1 }, (_, index) => addDays(today, index - DAYS_BACK)).filter((date) => date >= since && absenceCountedOn(connection, date));
   const linesByDate = new Map(dates.map((date) => [date, classLines({ ...rules, date })]));

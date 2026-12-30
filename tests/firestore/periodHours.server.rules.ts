@@ -2,6 +2,8 @@ import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { addDays, schoolToday } from "../../api/_lib/leaveRules.js";
+import { classLines, loadPresenceContext, staffPresence } from "../../api/_lib/presenceDay.js";
 import { executeStudyPeriodMutation } from "../../api/_lib/studyPeriodMutations.js";
 import { executeTimetableWorkflow } from "../../api/_lib/timetableWorkflow.js";
 import { readPublishedTimetable } from "../../api/_lib/publishedTimetableRead.js";
@@ -107,5 +109,64 @@ describe("F3 : heure d'une période déjà utilisée, sur Firestore émulé", ()
     const row = await read("schedulePeriods/p8");
     expect(row).toMatchObject({ startTime: "08:10", publishedHours: { v1: { startTime: "08:00", endTime: "09:00" } } });
     expect(row.nextHours).toBeUndefined();
+  });
+});
+
+// 30/12/2026 (Pacifique) : un jour passé garde l'horaire et les heures de CE jour-là, aussi après une publication ordinaire.
+describe("jours passés après « Générer puis Publier »", () => {
+  const today = schoolToday(Date.now(), "Africa/Kinshasa"), weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const lastMonday = addDays(today, -(weekday || 7)), nextMonday = addDays(today, weekday ? 7 - weekday : 0);
+  const load = async (extra = {}) => loadPresenceContext({ db, schoolId: "school", school: { id: "school", ...await read("schools/school") }, yearId: "year", ...extra } as never) as Promise<Record<string, unknown>>;
+  /** Début des cours de chaque classe, lu comme l'écran « Présence des élèves » et le tour des messages : une lecture pour tous les jours. */
+  const pupils = async (date: string) => { const context = await load(); return Object.fromEntries(classLines({ ...context, date } as never).map((line) => [line.schoolClass.id, line.hours?.start])); };
+  /** Heures de l'enseignant sur la fiche du personnel. */
+  const staff = async (date: string) => staffPresence(await load({ staff: true, date }) as never, { date, people: [{ personId: "teacher", personType: "teacher" }], passages: [], manual: [] } as never)[0].hours;
+  const publishNewHour = async () => { await change({ startTime: "08:10" }); await step("timetable-validate", "v2"); await step("timetable-publish", "v2"); };
+  beforeEach(async () => { await db.doc("schools/school").update({ activeSchoolYearId: "year", timeZone: "Africa/Kinshasa" }); });
+
+  it("élèves : la semaine passée garde 08:00, le jour de la publication et la suite ont 08:10", async () => {
+    const before = await pupils(lastMonday);
+    expect(before.p1).toBe("08:00");
+    await publishNewHour();
+    expect(await pupils(lastMonday)).toEqual(before);
+    expect((await pupils(nextMonday)).p1).toBe("08:10");
+  });
+  it("personnel : la semaine passée garde l'horaire et les heures d'avant", async () => {
+    const before = await staff(lastMonday);
+    expect(before?.start).toBe("08:00");
+    await publishNewHour();
+    expect(await staff(lastMonday)).toEqual(before);
+    expect((await staff(nextMonday))?.start).toBe("08:10");
+  });
+  it("rien n'est écrit : lire un jour passé ne change aucun horaire, aucune période", async () => {
+    await publishNewHour();
+    const all = async () => Promise.all(["timetables", "timetableEntries", "schedulePeriods", "classes"].map(async (name) => (await db.collection(name).get()).docs.map((doc) => [doc.id, doc.updateTime.toMillis()])));
+    const before = await all(); await pupils(lastMonday); await staff(lastMonday);
+    expect(await all()).toEqual(before);
+  });
+  it("deux publications de suite : chaque jour retrouve l'heure de son horaire", async () => {
+    await publishNewHour();
+    // Les deux publications ont eu lieu à des jours différents : v2 il y a 10 jours, v3 aujourd'hui.
+    const stamp = `${addDays(lastMonday, -3)}T09:00:00.000Z`;
+    await db.doc("timetables/v2").update({ publishedAt: stamp }); await db.doc("timetables/v1").update({ updatedAt: stamp });
+    await db.doc("timetables/v3").set(draft("v3", { version: 3 })); await db.doc("timetableEntries/v3-p").set(entry("v3", "p1", "ap", "p8")); await db.doc("timetableEntries/v3-c").set(entry("v3", "c7", "ac", "p9"));
+    await change({ startTime: "08:20" }); await step("timetable-validate", "v3", ["v2"]); await step("timetable-publish", "v3", ["v2"]);
+    expect([(await pupils(addDays(lastMonday, -7))).p1, (await pupils(lastMonday)).p1, (await pupils(nextMonday)).p1]).toEqual(["08:00", "08:10", "08:20"]);
+  });
+  it("ancienne publication sans heure gardée : rien n'est inventé, l'heure connue reste affichée", async () => {
+    await publishNewHour();
+    await db.doc("schedulePeriods/p8").update({ publishedHours: {} });
+    expect((await pupils(lastMonday)).p1).toBe("08:10");
+  });
+  it("une section publiée après l'horaire de toute l'école : avant ce jour, l'horaire de toute l'école compte", async () => {
+    await change({ startTime: "09:10" }, p9);
+    await db.doc("timetables/v2").update({ sectionId: "CTEB" }); await db.doc("timetableEntries/v2-p").delete();
+    await db.doc("schedulePeriods/p9").update({ targetPairs: ["c7|monday"] }); await db.doc("schedulePeriods/p8").update({ targetPairs: ["p1|monday"] });
+    const before = await pupils(lastMonday);
+    expect(before.c7).toBe("09:00");
+    await step("timetable-validate", "v2"); await step("timetable-publish", "v2");
+    expect((await pupils(nextMonday)).c7).toBe("09:10");
+    expect(await pupils(lastMonday)).toEqual(before);
+    expect((await staff(lastMonday))?.start).toBe("08:00");
   });
 });

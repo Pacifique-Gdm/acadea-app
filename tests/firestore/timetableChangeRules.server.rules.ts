@@ -3,6 +3,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { blocksDocumentPath } from "../../api/_lib/timetableBlocks.js";
+import { classLines, loadPresenceContext } from "../../api/_lib/presenceDay.js";
+import { executeStudyPeriodMutation } from "../../api/_lib/studyPeriodMutations.js";
 import { applyDueTimetableChanges, executeTimetableChange } from "../../api/_lib/timetableChange.js";
 
 // PR 435, question de Pacifique (29/12/2026) : le SERVEUR refuse chaque règle dure du générateur, même si l'écran laissait passer.
@@ -167,5 +169,22 @@ describe("règle souple : la place des heures libres avertit, le serveur publie 
   it("heure libre au milieu alors que l'école a choisi la fin de journée", async () => {
     await write({ [blocksDocumentPath("school", "year")]: { ...scope, blocks: [], freeHourPlacement: { school: "end", sections: {} } } });
     expect(await publish("pub", move("a2", "monday", "p3"))).toMatchObject({ ok: true });
+  });
+});
+
+describe("jours passés des élèves (manque trouvé le 29/12/2026)", () => {
+  it("élèves : un jour passé garde ses anciennes heures de cours après un changement d'heure", async () => {
+    const school = { id: "school", ...await read("schools/school") };
+    // Même lecture que l'écran « Présence des élèves » et que les messages de présence : sans la date du jour jugé.
+    const lastWeek = async (nowMs: number) => { const context = await loadPresenceContext({ db, schoolId: "school", school, nowMs } as never); return classLines({ ...context, date: "2027-01-04" } as never).filter((line) => line.schoolClass.id === "c7").map((line) => [line.startMs, line.endMs]); };
+    const before = await lastWeek(NOW), p1 = await read("schedulePeriods/p1");
+    // Heure utilisée par le CTEB seulement, pour qu'elle puisse changer.
+    await write({ "schedulePeriods/p1": { targetPairs: ["c7|monday", "c8|monday"] } });
+    await executeStudyPeriodMutation({ db, caller: whole, body: { ...scope, action: "study-period-save", item: { ...p1, targetPairs: ["c7|monday", "c8|monday"], startTime: "08:10" }, expectedUpdatedAt: p1.updatedAt } });
+    await publish("pub", move("a1", "tuesday", "p2"));
+    await tick();
+    expect((await read("schedulePeriods/p1")).startTime).toBe("08:10");
+    expect(before).toHaveLength(1);
+    expect(await lastWeek(Date.parse("2027-01-12T09:00:00Z"))).toEqual(before);
   });
 });
