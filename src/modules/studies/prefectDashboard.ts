@@ -25,7 +25,7 @@ export interface PrefectDashboard {
   today: string;
   /** `classes` : classes ouvertes ; `emptyClasses` : parmi elles, celles sans élève (absent = aucune). */
   enrollment: { students: number; classes: number; emptyClasses?: number };
-  presence: { recorded: number; present: number; absent: number; rate: number | null };
+  presence: { recorded: number; present: number; absent: number; rate: number | null; /** Élèves en absence justifiée : à part, hors du taux ; absent = aucun. */ justified?: number };
   difficulty: { slot: string | null; slotLabel: string | null; threshold: number; evaluated: number; count: number };
   approvedAbsences: { count: number; items: Array<{ teacherName: string; requestType: "FULL_DAY" | "TIME_RANGE"; startTime?: string; endTime?: string }> };
 }

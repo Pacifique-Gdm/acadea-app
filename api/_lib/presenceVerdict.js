@@ -81,12 +81,12 @@ export function classTimeline({ schoolClass, classes, periods, settings, pauses,
 /**
  * Verdict d'un élève : « present » ou « absent » ; « pending » avant l'heure ; « to_verify » ou « waiting » (données du terminal
  * attendues) ; null = aucun verdict ce jour-là. record : présence enregistrée, à la main elle a le dernier mot (5.6). V5 : « Excusé »
- * reste à l'écran, sans message. V3 : un élève pas encore enregistré au terminal est « to_verify » (studentPresence.js).
+ * reste à l'écran, sans message. Absence justifiée (29/12/2026) : aucun message non plus, même si « Absent » est noté à la main. V3 : un élève pas encore enregistré au terminal est « to_verify » (studentPresence.js).
  */
 export function studentVerdict({ record, state, works, passed }) {
   if (!works) return null;
   if (!passed) return "pending";
-  if (record) return record.status === "excused" ? null : record.status === "absent" ? "absent" : "present";
+  if (record) return record.status === "excused" || (record.status === "absent" && state === "justified") ? null : record.status === "absent" ? "absent" : "present";
   if (state === "present" || state === "late") return "present";
   return ["absent", "to_verify", "waiting"].includes(state) ? state : null;
 }

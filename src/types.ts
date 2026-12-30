@@ -612,9 +612,9 @@ export interface AppNotification {
   audienceParentIds?: string[];
   audienceSchoolWide?: boolean;
   schoolRecipient?: "admin" | "cashier" | "discipline" | "both";
-  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course" | "timetable_change" | "class_visit" | "staff_meeting";
+  type: "payment" | "financial_correction" | "message" | "valve" | "attendance" | "availability" | "observation" | "grade_publication" | "first_course" | "timetable_change" | "class_visit" | "student_absence" | "staff_meeting";
   module?: "payments" | "attendance" | "discipline" | "announcements" | "grades";
-  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "attendance_verdict" | "terminal_down" | "terminal_back" | "arrival_time_missing" | "roll_call_list" | "roll_call_reminder" | "student_early_departure" | "discipline_incident_created" | "announcement_published" | "grades_published" | "timetable_changed" | "timetable_change_cancelled";
+  event?: "payment_recorded" | "support_recorded" | "payment_corrected" | "personnel_payment_corrected" | "student_absent" | "student_late" | "attendance_verdict" | "terminal_down" | "terminal_back" | "arrival_time_missing" | "roll_call_list" | "roll_call_reminder" | "student_early_departure" | "discipline_incident_created" | "announcement_published" | "grades_published" | "timetable_changed" | "timetable_change_cancelled" | "student_absence_validated" | "student_absence_refused" | "student_absence_recorded" | "student_absence_revoked";
   /** Élèves pas encore enregistrés au terminal, dans la liste d'après la récréation. */
   unregistered?: number;
   /** F1 : cours qui changent, écrits par le serveur (jamais le nom d'un enseignant pour un parent). */

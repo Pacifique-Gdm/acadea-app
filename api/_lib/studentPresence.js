@@ -6,6 +6,8 @@ import { absenceCountedOn, readAttendanceConnection } from "./attendanceConnecti
 import { addDays, schoolToday } from "./leaveRules.js";
 import { classPresence, countedTime, loadPresenceContext, studentClass, studentSection } from "./presenceDay.js";
 import { afterClasses } from "./presenceVerdict.js";
+import { justifiedStudents } from "./studentAbsence.js";
+import { justifiedState } from "./studentAbsenceRules.js";
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
 const chunks = (values, size) => Array.from({ length: Math.ceil(values.length / size) }, (_, index) => values.slice(index * size, index * size + size));
@@ -63,9 +65,12 @@ export async function readEnrollments({ db, schoolId, timeZone, ids }) {
 export async function studentStates({ db, context, students, days }) {
   const all = days.map((day) => studentDayStates(context, { ...day, students }));
   const ids = students.map(({ id }) => id).filter((id) => all.some((states) => states.get(id).state === "absent"));
-  if (!ids.length) return all;
-  const known = await readEnrollments({ db, schoolId: context.schoolId, timeZone: context.timeZone, ids });
-  return all.map((states, index) => new Map([...states].map(([id, value]) => [id, value.state === "absent" && !(known.has(id) && known.get(id) <= days[index].date) ? { ...value, state: "to_verify", unregistered: true } : value])));
+  const [known, justified] = await Promise.all([ids.length ? readEnrollments({ db, schoolId: context.schoolId, timeZone: context.timeZone, ids }) : new Map(), justifiedStudents({ db, schoolId: context.schoolId, dates: days.map(({ date }) => date) })]);
+  return all.map((states, index) => new Map([...states].map(([id, value]) => {
+    // Absence justifiée (29/12/2026) : elle remplace seulement « pas là » ; un élève qui a pointé reste présent, une pause reste une pause.
+    if (justified.get(days[index].date).has(id) && justifiedState(value.state) !== value.state) return [id, { ...value, state: "justified" }];
+    return [id, value.state === "absent" && !(known.has(id) && known.get(id) <= days[index].date) ? { ...value, state: "to_verify", unregistered: true } : value];
+  })));
 }
 
 const activeStudents = async (db, schoolId, yearId) => rowsOf(await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).get())
