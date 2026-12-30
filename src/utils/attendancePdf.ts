@@ -5,7 +5,7 @@
 import type { AttendanceRecord, AttendanceStatus, Student } from "../types";
 import { sexLabel } from "./sexLabel";
 import { departuresText, type EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
-import type { BiometricPassageRow, StaffPresenceState, StudentDayState } from "../services/provisioning";
+import type { BiometricPassageRow, StudentDayState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable, type PdfTableColumn } from "./pdf";
@@ -20,6 +20,12 @@ const RED_CLOSE = "\uE001";
 // Totaux en gras : même moyen que le rouge.
 const BOLD_OPEN = "\uE002";
 const BOLD_CLOSE = "\uE003";
+/**
+ * Règle de Pacifique (30/12/2026) : le motif d'une absence ou d'un départ anticipé n'est jamais dans un PDF ; il reste à l'écran.
+ * Seule l'heure est acceptée ici : le motif n'arrive même pas jusqu'au texte du PDF.
+ */
+export type PdfDeparture = Pick<EarlyDeparture, "time">;
+const departurePdfText = (departures: readonly PdfDeparture[] | null | undefined) => departuresText((departures ?? []).map(({ time }) => ({ time, reason: null })));
 /** Repère des lignes de totaux du PDF. */
 export const TOTAL_CLASS = "presence-pdf-total";
 export const redText = (text: string) => `${RED_OPEN}${text}${RED_CLOSE}`;
@@ -99,9 +105,10 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
 
 /** Statut : « En retard » et « Absent(e) » en rouge. */
 export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual" | "departures">) {
-  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? ` (manuelle : ${row.manual.reason})` : ""}`;
-  // D8.4 (26/12/2026) : le départ s'ajoute à l'état, heure et motif.
-  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departuresText(row.departures, row.person.gender)}` : ""}`;
+  // « Présent » noté à la main garde sa raison (oubli de pointer) ; « Absent » noté à la main : jamais son motif.
+  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? (row.state === "absent" ? " (manuelle)" : ` (manuelle : ${row.manual.reason})`) : ""}`;
+  // D8.4 (26/12/2026) : le départ s'ajoute à l'état, l'heure seulement.
+  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departurePdfText(row.departures)}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -197,8 +204,8 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
   studentName: (student: S) => string;
   records: Map<string, AttendanceRecord>;
   passages: Map<string, BiometricPassageRow[]>;
-  /** D8.3 (26/12/2026) : départs anticipés de l'élève ce jour-là, écrits sous son arrivée. */
-  departuresOf?: (studentId: string, date: string) => readonly EarlyDeparture[] | undefined;
+  /** D8.3 (26/12/2026) : départs anticipés de l'élève ce jour-là, écrits sous son arrivée, sans motif. */
+  departuresOf?: (studentId: string, date: string) => readonly PdfDeparture[] | undefined;
   legend?: string;
 }) {
   const { groups, days, studentName, records, passages, stateOf, departuresOf, legend = weeklyLegend } = options;
@@ -222,7 +229,7 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...days.map((day, dayIndex) => ({
               header: day.label,
               render: (row: S | TotalRow) => cell(row, (student) => {
-                const left = departuresText(departuresOf?.(student.id, day.key), student.sexe);
+                const left = departurePdfText(departuresOf?.(student.id, day.key));
                 return `${weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe)}${left ? `${LEFT_OPEN}${left}${LEFT_CLOSE}` : ""}`;
               }, ({ total }) => bold(totals[dayIndex]?.[total] ?? "—")),
               align: "center" as const,

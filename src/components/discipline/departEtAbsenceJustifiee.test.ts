@@ -3,8 +3,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AttendanceRecord, School, SchoolYear, Student } from "../../types";
-import type { DeparturesByDay, StudentDayState } from "../../services/provisioning";
-import { weeklyAttendancePdfSections } from "../../utils/attendancePdf";
+import type { BiometricDeskPerson, BiometricOverview, DeparturesByDay, StudentDayState } from "../../services/provisioning";
+import { DEPARTURE_REASONS, departuresText, OTHER_REASON, reasonText } from "../../../api/_lib/earlyDeparture.js";
+import { buildStaffDaySheet } from "../../modules/biometrics/presenceDesk";
+import { staffAttendancePdfSection, weeklyAttendancePdfSections } from "../../utils/attendancePdf";
 import { DisciplineAttendanceDrawer } from "./DisciplineAttendanceDrawer";
 
 const LUNDI = "2026-12-21", MARDI = "2026-12-22", DEPART = "Départ anticipé à 10\u00a0h\u00a040";
@@ -44,4 +46,20 @@ it("PDF : mêmes cases et mêmes totaux ; le départ garde son style et les tota
   expect(html).toContain('<strong class="presence-pdf-total">Présences</strong>'); expect(html).not.toMatch(/[\uE000-\uE005]/);
   expect([...html.matchAll(/<strong class="presence-pdf-total">(\d+)<\/strong>/g)].map(([, valeur]) => valeur)).toEqual(["1", "2", "1", "0", "1", "1"]);
   expect(texte(html)).toContain("Total de la semaine : présences 3 · absences 1 · absences justifiées 2.");
+});
+
+// Règle de Pacifique (30/12/2026) : « le motif d'une absence ou d'un départ anticipé n'est jamais dans un PDF ». Chaque motif de la liste et un texte libre.
+it.each([...DEPARTURE_REASONS.filter((reason) => reason !== OTHER_REASON), "Rendez-vous chez le dentiste"])("aucun PDF n'écrit le motif « %s » ; l'écran le garde", (reason) => {
+  const left = [{ time: "10:40", source: "manual" as const, reason }], mots = ["F", "M"].map((sexe) => reasonText(reason, sexe));
+  for (const [index, sexe] of ["F", "M"].entries()) {
+    expect(departuresText(left, sexe)).toBe(`${DEPART} (${mots[index]})`);
+    const semaine = weeklyAttendancePdfSections({ groups: [{ className: "1ère année primaire", option: "—", students: students.map((student) => ({ ...student, sexe })) as Student[] }], days: [{ key: LUNDI, label: "Lundi" }], studentName: (student) => String(student.prenom),
+      records: new Map([[`e2__${LUNDI}`, fiches[0]]]), passages: new Map(), stateOf: (id, date) => etats[id][date], departuresOf: (id) => (id === "e2" ? left : undefined) }).join("");
+    expect(semaine).toContain(`<span class="presence-pdf-depart">${DEPART}</span>`); expect(texte(semaine)).toContain("|Absence justifiée|");
+    const people = ["present", "absent"].map((id) => ({ personId: id, personType: "staff", name: `Fictif ${id}`, role: "cashier", gender: sexe })) as BiometricDeskPerson[];
+    const sheet = buildStaffDaySheet(people, [], { terminal: null, departures: { present: left }, states: people.map(({ personId }) => ({ personId, state: `manual_${personId}`, time: null, passageId: null, lateAfter: null, hours: null, reason: personId === "absent" ? reason : "Oubli de pointer" })) } as unknown as NonNullable<BiometricOverview["presence"]>);
+    const personnel = staffAttendancePdfSection(sheet.tiles, sheet.rows);
+    expect(personnel).toContain(`(manuelle : Oubli de pointer) · ${DEPART}`); expect(personnel).toContain("(manuelle)");
+    for (const html of [semaine, personnel]) for (const mot of mots) expect(html).not.toContain(mot);
+  }
 });

@@ -490,7 +490,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       studentName: studentFullName,
       records: recordsForPdf,
       passages: passagesForPdf,
-      departuresOf: (studentId, date) => left[date]?.[studentId],
+      // Le motif reste à l'écran : seule l'heure part vers le PDF.
+      departuresOf: (studentId, date) => left[date]?.[studentId]?.map(({ time }) => ({ time })),
     });
 
     await renderAcadPdfPreview({ vectorText: true,

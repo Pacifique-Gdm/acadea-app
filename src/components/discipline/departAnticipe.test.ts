@@ -53,18 +53,18 @@ describe("semaine des élèves", () => {
 describe("PDF", () => {
   const pdf = (left?: ReturnType<typeof parti>) => weeklyAttendancePdfSections({ groups: [{ className: "1ère année primaire", option: "—", students: [mireille] }], days: [{ key: JOUR, label: "Lundi 21/12" }],
     studentName: (student) => student.nom, records: new Map([[`e1__${JOUR}`, fiche("present")]]), passages: new Map(), departuresOf: left ? () => left : undefined }).join("");
-  it("D8.3 : la semaine des élèves écrit le départ sous la présence, avec le motif", () => {
-    expect(pdf(parti("Parent venu le chercher"))).toContain(`Présente<span class="presence-pdf-depart">${TEXTE} (Parent venu la chercher)</span>`);
+  it("D8.3 : la semaine des élèves écrit le départ sous la présence, l'heure sans le motif", () => {
+    expect(pdf(parti("Parent venu le chercher"))).toContain(`Présente<span class="presence-pdf-depart">${TEXTE}</span>`);
     expect(pdf()).toBe(pdf([]));
     expect(pdf()).not.toMatch(/départ/i);
   });
   const personne = { personId: "p1", personType: "staff", name: "Caissier Fictif", role: "cashier", gender: "M" } as BiometricDeskPerson;
   const etat = { states: [{ personId: "p1", state: "manual_present", time: null, passageId: null, lateAfter: null, hours: null, reason: "Oubli de pointer" }], terminal: null } as NonNullable<BiometricOverview["presence"]>;
-  it("D5.6, D8.4 : fiche du personnel, état inchangé, heure et motif ajoutés, nombre du jour en tête", () => {
+  it("D5.6, D8.4 : fiche du personnel, état inchangé, heure ajoutée sans le motif, nombre du jour en tête", () => {
     const avant = buildStaffDaySheet([personne], [] as BiometricPassageRow[], etat), apres = buildStaffDaySheet([personne], [] as BiometricPassageRow[], { ...etat, departures: { p1: parti("Autorisation") } });
     expect(apres.rows[0].state).toBe(avant.rows[0].state);
     expect(apres.tiles).toEqual([...avant.tiles, { label: "Départs anticipés", value: 1 }]);
-    expect(staffAttendancePdfSection(apres.tiles, apres.rows)).toContain(`${TEXTE} (Autorisation)`);
+    expect(staffAttendancePdfSection(apres.tiles, apres.rows)).toContain(`· ${TEXTE}</span>`);
     expect(staffAttendancePdfSection(avant.tiles, avant.rows)).not.toMatch(/départ/i);
   });
 });

@@ -1,6 +1,8 @@
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { createCanvas } from "@napi-rs/canvas";
 import { expect, test, type Page } from "@playwright/test";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
 import { readBiometricConnection, readBiometricOverview } from "../api/_lib/biometricSync.js";
 import { sendTerminalDepartures } from "../api/_lib/departureNotices.js";
@@ -196,8 +198,41 @@ test("D8.3, D8.4 — PDF de la semaine des élèves et fiche du personnel", asyn
       records: new Map(pupils.map((pupil) => [`${pupil.id}__${day}`, { status: "present", source: "manual" }])), passages: new Map(),
       departuresOf: (id: string, date: string) => date === day && id !== "p3" ? [{ time: "10:40", source: "manual", reason: id === "p1" ? "Parent venu le chercher" : null }] : undefined }).join("")}${staffAttendancePdfSection(sheet.tiles, sheet.rows)}</div>`;
   }, { pupils: students, day: DAY });
-  await expect(page.locator(".presence-pdf-depart")).toHaveText([A1040, `${A1040} (Parent venu le chercher)`, A1040]);
+  await expect(page.locator(".presence-pdf-depart")).toHaveText([A1040, A1040, A1040]);
   await expect(page.locator(".acadea-pdf")).toContainText(`· ${A1040}`);
   await page.screenshot({ path: join(OUT, "pdf-semaine-et-personnel.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Règle de Pacifique (30/12/2026) : le motif d'une absence ou d'un départ n'est dans aucun PDF. Vrais boutons « PDF », vrai fichier relu page par page.
+const FREE = "Rendez-vous hôpital avec sa tante";
+const departure = (personType: string, personId: string, reason: string) => ({ [`staffAttendance/departure__a__${DAY}__${personType}__${personId}`]: { kind: "departure", ...year, departureDate: DAY, personType, personId, time: "10:40", reason, source: "manual", recordedAt: `${DAY}T10:00:00Z` } });
+const REASONED: Record<string, Row> = {
+  ...departure("student", "p0", "Malade"), ...departure("student", "p1", FREE), ...departure("staff", "sec", FREE),
+  "staffAttendance/absence-p3": { kind: "student_absence", ...year, studentId: "p3", from: DAY, to: DAY, fromMonth: DAY.slice(0, 7), status: "validated", reason: "other", detail: "Consultation chez le cardiologue", source: "parent" },
+  [`staffAttendance/manuel-etudes`]: { ...year, date: DAY, personId: "etudes", personType: "staff", status: "absent", reason: "Paludisme", source: "manual", recordedAt: `${DAY}T08:00:00Z`, recordedByName: "Kasongo Mwamba Alice" },
+};
+for (const [role, ecran, label, left] of [["dd", "presences-eleves.html?ecran=semaine", "semaine-eleves", 2], ["admin", "presences-personnel.html?ecran=fiche", "fiche-personnel", 1]] as const)
+  test(`Aucun motif dans le PDF : ${label}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const rows = await open(page, role, ecran, 1440, 900, "clair");
+    for (const [path, row] of Object.entries(REASONED)) rows.set(path, row);
+    await page.reload();
+    // À l'écran de l'école, le motif reste.
+    await expect(page.locator("[data-depart-anticipe]").filter({ hasText: `${A1040} (${FREE})`, visible: true })).toHaveCount(1, { timeout: 60_000 });
+    await page.getByRole("button", { name: "PDF" }).first().click();
+    await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
+    const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
+    const pdf = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, standardFontDataUrl: `${resolve("node_modules/pdfjs-dist/standard_fonts")}/` }).promise;
+    let text = "";
+    for (let number = 1; number <= pdf.numPages; number += 1) {
+      const sheet = await pdf.getPage(number), viewport = sheet.getViewport({ scale: 1.5 }), canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      text += ` ${(await sheet.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ")}`;
+      await sheet.render({ canvasContext: canvas.getContext("2d") as never, viewport, canvas: canvas as never }).promise;
+      await writeFile(join(OUT, `pdf-${label}-page-${number}.png`), canvas.toBuffer("image/png"));
+    }
+    text = text.replace(/\s+/g, " ");
+    expect((text.match(/10 h 40/g) ?? []).length).toBeGreaterThanOrEqual(left);
+    if (role === "dd") expect(text).toMatch(/Absence justifiée/);
+    expect(text).not.toMatch(/Malade|Rendez-vous|hôpital|tante|cardiologue|Paludisme|Autre|Motif/i);
+  });
