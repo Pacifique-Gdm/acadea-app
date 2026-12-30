@@ -1454,7 +1454,8 @@ describe("passage reçu en retard, pour un jour passé", () => {
     "timetables/v1": { ...scope, status: "PUBLISHED", activePublished: false, updatedAt: STAMP },
     "timetables/v2": { ...scope, status: "PUBLISHED", activePublished: true, publishedAt: STAMP, updatedAt: STAMP },
   };
-  const changed = () => ({ ...base({ ...NEW, publishedHours: { v1: OLD } }), ...timetables });
+  const changed = (): Record<string, Row> => ({ ...base({ ...NEW, publishedHours: { v1: OLD } }), ...timetables });
+  const withoutOld = () => { const data = changed(); delete data["timetables/v1"]; return data; };
   const at13 = (extra: Row = {}) => event("1", "2026-12-14T13:00:00+01:00", extra);
   const read = async (data: Record<string, Row>, nowMs: number, passage = at13()) => { const { db, rows } = fakeDb(data); await receive(db, KEY_A, body([passage]), nowMs); return { db, rows, outcome: byNo(rows, "1")?.outcome, record: rows.get(attendancePath) }; };
 
@@ -1470,8 +1471,7 @@ describe("passage reçu en retard, pour un jour passé", () => {
   it("ancien horaire introuvable, ou lecture en panne : les heures actuelles, rien n'est inventé, le passage est reçu", async () => {
     const usual = await read(base(NEW), TUESDAY);
     expect(usual.outcome).toBe("late");
-    const { "timetables/v1": _gone, ...without } = changed();
-    for (const data of [without, { ...changed(), "timetables/v2": { ...timetables["timetables/v2"], publishedAt: null } }]) expect((await read(data, TUESDAY)).record).toEqual(usual.record);
+    for (const data of [withoutOld(), { ...changed(), "timetables/v2": { ...timetables["timetables/v2"], publishedAt: null } }]) expect((await read(data, TUESDAY)).record).toEqual(usual.record);
     const broken = fakeDb(changed()), collection = broken.db.collection;
     broken.db.collection = ((name: string) => { if (name === "timetables") throw new Error("lecture impossible"); return collection(name); }) as typeof collection;
     await expect(receive(broken.db, KEY_A, body([at13()]), TUESDAY)).resolves.toMatchObject({ saved: 1, attendanceWritten: 1 });
@@ -1511,8 +1511,7 @@ describe("passage reçu en retard, pour un jour passé", () => {
       return [outcome, rows.has(attendancePath)];
     };
     expect(await accept(changed())).toEqual(["after_classes", false]);
-    const { "timetables/v1": _gone, ...without } = changed();
-    expect(await accept(without)).toEqual(["late", true]);
+    expect(await accept(withoutOld())).toEqual(["late", true]);
   });
   describe("« Les compter aussi »", () => {
     // Numéro 12 encore inconnu à la réception, puis attribué à l'élève et compté le mardi.
@@ -1535,9 +1534,9 @@ describe("passage reçu en retard, pour un jour passé", () => {
       expect([outcome, record]).toEqual(["after_classes", undefined]);
     });
     it("ancien horaire introuvable, ou lecture en panne : les heures actuelles", async () => {
-      const usual = await count(base(NEW)), { "timetables/v1": _gone, ...without } = changed();
+      const usual = await count(base(NEW));
       expect(usual.record).toMatchObject({ status: "late" });
-      for (const result of [await count(without), await count(changed(), undefined, undefined, {}, true)]) expect([result.outcome, result.record]).toEqual(["late", usual.record]);
+      for (const result of [await count(withoutOld()), await count(changed(), undefined, undefined, {}, true)]) expect([result.outcome, result.record]).toEqual(["late", usual.record]);
     });
     it("le jour même est identique, et l'ancien horaire n'est pas lu", async () => {
       for (const time of ["07:10", "09:50", "13:00", "16:10"]) {
