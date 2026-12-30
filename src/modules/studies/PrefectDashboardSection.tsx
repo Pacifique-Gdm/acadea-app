@@ -50,5 +50,7 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
       { label: "Fiches de visite", value: visits.value?.visits.length, missing: visits.error ? "—" : undefined, tone: "turquoise", icon: ClipboardCheck, onClick: onOpenClassVisits },
       { label: "Notes de suivi (orientation)", value: notes.value?.notes.length, missing: notes.error ? "—" : undefined, tone: "rose", icon: NotebookPen, onClick: onOpenOrientationNotes },
     ]} memory={`prefet|${uid}|${schoolId}|${schoolYearId}`} />}
+    {/* 29/12/2026 : à part, hors du taux ; rien ne paraît s'il n'y en a pas. */}
+    {Boolean(presence?.justified) && <p className="text-sm text-slate-600" data-absences-justifiees>Absences justifiées aujourd'hui : <strong>{presence?.justified}</strong>, comptées à part.</p>}
   </section>;
 }

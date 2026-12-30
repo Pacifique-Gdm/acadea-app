@@ -13,11 +13,13 @@ const IMAGES = process.env.ACADEA_TITRES_IMAGES === "1";
 const BUDGET = Number(process.env.ACADEA_TITRES_MS || 400_000);
 const chosen = (process.env.ACADEA_TITRES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
 
-type Mesure = { sorte: "ecran" | "tiroir" | "partie" | "note" | "reste"; texte: string; style: string; coupe: boolean; ecart: number | null };
+type Mesure = { sorte: "ecran" | "tiroir" | "nomLong" | "partie" | "note" | "reste"; texte: string; style: string; coupe: boolean; ecart: number | null };
 /** Modèle : les valeurs de « Contrôle » (vérifiées plus bas sur l'écran lui-même), « taille/interligne graisse couleur ». */
 const ENCRE = { clair: "rgb(20, 33, 61)", sombre: "rgb(226, 232, 240)" }, GRIS = { clair: "rgb(100, 116, 139)", sombre: "rgb(148, 163, 184)" };
 const modele = (sorte: Mesure["sorte"], largeur: number, theme: "clair" | "sombre") => ({
   ecran: `24px/32px 700 ${ENCRE[theme]}`, tiroir: `18px/28px 700 ${ENCRE[theme]}`, partie: `16px/24px 700 ${ENCRE[theme]}`,
+  // 30/12/2026 : nom d'une fiche (élève, personnel) en titre de fenêtre ; sur plus de deux lignes, 15 px (FicheTete).
+  nomLong: `15px/20px 700 ${ENCRE[theme]}`,
   note: `${largeur < 640 ? "12px/16px" : "14px/20px"} 400 ${GRIS[theme]}`, reste: "aucun",
 })[sorte];
 
@@ -41,7 +43,7 @@ function lireTitres(): Mesure[] {
   // Une petite phrase grise juste sous un titre, écrite hors de la règle.
   const restes = titres.map((el) => el.nextElementSibling).filter((el): el is Element => Boolean(el?.matches("p:not(.note-titre)")) && visible(el!) && /\btext-(xs|sm|\[1\dpx\])/.test(el!.className) && /\btext-slate-(400|500|600)/.test(el!.className) && !/\b(rounded|border|font-semibold)/.test(el!.className)
     && !/^Aucune?\s/.test((el!.textContent ?? "").trim())); // « Aucun montant » : un état, pas une note
-  return [...titres.map((el) => lire(el, el.matches("h1, .titre-ecran, [data-section-title] > h2, [data-titre-carte] > aside > h2:not([data-drawer-panel] *)") ? "ecran" : el.matches(".titre-fenetre, [data-drawer-head] > h2") ? "tiroir" : "partie")),
+  return [...titres.map((el) => lire(el, el.matches("[data-nom-long]") ? "nomLong" : el.matches("h1:not(.titre-fenetre), .titre-ecran, [data-section-title] > h2, [data-titre-carte] > aside > h2:not([data-drawer-panel] *)") ? "ecran" : el.matches(".titre-fenetre, [data-drawer-head] > h2") ? "tiroir" : "partie")),
     ...notes.map((el) => lire(el, "note")), ...restes.map((el) => lire(el, "reste"))];
 }
 

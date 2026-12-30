@@ -1,6 +1,8 @@
 import { ParentPausesCard } from "../leave/LeaveNotices";
 import { PdfButton } from "../../components/ui/PdfButton";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { parentAbsenceTool } from "../absence/studentAbsencesTool";
+import { ParentAbsenceDrawer, type ParentAbsenceTab } from "../absence/ParentAbsenceDrawer";
 import { plural } from "../../utils/plural";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
@@ -74,6 +76,7 @@ type ParentHeaderRenderProps = {
   onCloseNotifications: () => void;
   onRealtimeNotifications: (notifications: AppNotification[]) => void;
   onRealtimeMessages: (messages: Message[]) => void;
+  onOpenStudentAbsences: () => void;
   onOpenPublishedGrades: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
 };
 
@@ -129,6 +132,7 @@ export function ParentPortal({
   const [messageRecipientSearch, setMessageRecipientSearch] = useState("");
   // Petit lot « Message » : destinataires gardés en mémoire pendant la session (comme les arriérés) ; relus seulement par ↻.
   const parentRecipientsKey = recipientsMemoryKey(user.id, school.id);
+  const [absenceTab, setAbsenceTab] = useState<ParentAbsenceTab | null>(null);
   const headerRefresh = useSyncExternalStore(subscribeHeaderRefresh, readHeaderRefresh, readHeaderRefresh);
   const [messageRecipients, setMessageRecipients] = useState<SchoolMessageRecipient[]>(() => peekSchoolMessageRecipients(parentRecipientsKey) ?? []);
   const [messageRecipientsLoading, setMessageRecipientsLoading] = useState(false);
@@ -408,6 +412,7 @@ export function ParentPortal({
           if (messages.length === 0) return;
           updateData({ messages: mergeMessagesById(data.messages, messages) }, { persist: false });
         },
+        onOpenStudentAbsences: () => { closeParentMessagesDrawer(); setAbsenceTab("mine"); },
         onOpenPublishedGrades: (studentId, slot) => {
           closeParentMessagesDrawer();
           setGradeNotificationTarget({ studentId, slot });
@@ -619,6 +624,7 @@ export function ParentPortal({
               { key: "years", title: "Année scolaire", description: "Archives de mes enfants en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setParentArchiveOpen(true) },
             ]),
             roleFamily("pedagogie", "Résultats, santé et ressources pour vos enfants.", [
+              ...(year.status === "active" ? [parentAbsenceTool(() => setAbsenceTab("new"))] : []),
               { key: "grades", title: "Cotes de mes enfants", description: "Consulter uniquement les résultats publiés par la Direction des études.", icon: GraduationCap, keywords: "cotes notes bulletin", onOpen: () => setParentGradesOpen(true) },
               { key: "medical", title: "Fiche médicale", description: "Consulter les informations médicales disponibles pour vos enfants.", icon: HeartPulse, keywords: "sante", onOpen: () => setParentMedicalOpen(true) },
               { key: "library", title: "Bibliothèque", description: "Ressources pour aider votre enfant à apprendre et à réviser.", icon: Library, onOpen: () => setParentLibraryOpen(true) },
@@ -634,6 +640,7 @@ export function ParentPortal({
         )}
       </main>
 
+      {absenceTab && <ParentAbsenceDrawer school={school} initialTab={absenceTab} onClose={() => setAbsenceTab(null)} />}
       {parentAccountOpen && (
         <AdminDrawer title="Compte parent" onClose={() => setParentAccountOpen(false)} closeLabel="Fermer le compte parent">
           <div className="rounded border border-slate-200 bg-white p-4">

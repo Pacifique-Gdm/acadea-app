@@ -109,7 +109,7 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
           if (qui !== "coordination") await etape(page, `${qui}-eleve-${taille}-${statut}`, async () => {
             await page.goto("/");
             await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click({ timeout: 60_000 });
-            if (statut === "archive") await page.locator("[data-eleves-barre] select[data-reserve]").selectOption("archived", { timeout: 60_000 });
+            if (statut === "archive") await page.locator("[data-eleves-barre] select:has(option[value='archived'])").selectOption("archived", { timeout: 60_000 });
             await page.getByRole("button", { name: new RegExp(complet) }).first().click({ timeout: 60_000 });
             await expect(page.locator("[data-fiche-eleve-carte]")).toBeVisible({ timeout: 60_000 });
             await photographier(page, `${qui}-eleve-${taille}-${statut}`, "Retour à la liste des élèves", complet);
