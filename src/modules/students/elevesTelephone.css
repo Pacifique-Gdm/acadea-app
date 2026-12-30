@@ -26,6 +26,10 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { 
    « Classes », coupés avant. */
 @media screen and (min-width: 1024px) and (max-width: 1279.98px) {
   div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { flex-basis: 8.5rem !important; }
+  /* 30/12/2026 : « PDF » écrit prend plus de place ; « Tous (318) » garde la sienne, les espaces se serrent un peu. */
+  div[data-page-line="eleves"][data-eleves-trois] { column-gap: 0.375rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > select:first-of-type { flex: 0 0 6rem !important; }
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { gap: 0.25rem; padding: 0 0.5rem; }
 }
 /* Téléphone à l'horizontale (classe acadea-lateral) : « Inscrire un élève » seul sur sa rangée, toute la largeur, au-dessus.
    Placé APRÈS le bloc « ordinateur », que postcss.affichageLateral.js recopie aussi sous html.acadea-lateral. */
