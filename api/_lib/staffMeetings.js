@@ -223,7 +223,8 @@ function audit(transaction, actor, meeting, event, text, nowIso) {
 
 const sameHours = (left, right) => left.startTime === right.startTime && left.endTime === right.endTime;
 const sameTime = (left, right) => left.date === right.date && sameHours(left, right);
-const samePeople = (left, right) => left.length === right.length && left.every((userId) => right.includes(userId));
+/** Mêmes enseignants, ou mêmes sections, quel que soit l'ordre. */
+const sameList = (left, right) => left.length === right.length && left.every((item) => right.includes(item));
 /** Contrôles communs à l'enregistrement et à l'avertissement : compte, sections, date, convoqués. */
 async function prepare({ db, caller, body, nowMs }) {
   const actor = await member(db, caller, body, MANAGERS);
@@ -236,7 +237,7 @@ async function prepare({ db, caller, body, nowMs }) {
   if (id) checkPrior(actor, known, body, now);
   const value = { ...step, ...audienceOf(actor, body, step.audience, people, known) };
   // Mêmes enseignants choisis : les sections touchées restent celles du départ, même si un compte plus large change l'heure.
-  if (known?.audience === "chosen" && value.audience === "chosen" && samePeople(known.teacherUserIds, value.teacherUserIds)) value.sections = known.sections;
+  if (known?.audience === "chosen" && value.audience === "chosen" && sameList(known.teacherUserIds, value.teacherUserIds)) value.sections = known.sections;
   return { actor, id, now, people, known, value };
 }
 
@@ -269,9 +270,10 @@ export async function saveStaffMeeting({ db, caller, body, nowMs = Date.now() })
       audit(transaction, actor, meeting, "created", `Réunion ajoutée : ${whenText(meeting)}`, nowIso);
       return { id: cardId, saved: true };
     }
-    const moved = !sameTime(prior, value), people = !samePeople(prior.teacherUserIds, value.teacherUserIds);
+    const moved = !sameTime(prior, value), people = !sameList(prior.teacherUserIds, value.teacherUserIds);
     const seen = moved || prior.title !== value.title || (prior.place ?? "") !== value.place;
-    if (!seen && !people && prior.audience === value.audience) return { id: cardId, saved: true };
+    // Changer seulement la section s'enregistre aussi (petite école : mêmes enseignants), sans message de plus.
+    if (!seen && !people && prior.audience === value.audience && sameList(prior.sections ?? [], value.sections)) return { id: cardId, saved: true };
     const meeting = { ...prior, ...value, version: prior.version + 1, updatedBy: by, updatedAt: nowIso, previous: previousOf(prior, value), ...(moved ? { scheduledAt: nowIso } : {}) };
     const kept = value.teacherUserIds.filter((userId) => prior.teacherUserIds.includes(userId));
     store(transaction, actor, ref, meeting, [

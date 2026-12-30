@@ -177,6 +177,37 @@ describe("modifier et annuler", () => {
     await call(cancelStaffMeeting, db, dir, { id, version: 4 });
     expect(await seen()).toEqual(["cancelled", {}]);
   });
+  it.each<[string, Row, Row]>([
+    ["le titre", { title: "Autre titre" }, { title: "Autre titre" }],
+    ["la date", { date: "2026-12-18" }, { date: "2026-12-18" }],
+    ["l'heure", { startTime: "15:00", endTime: "16:00" }, { startTime: "15:00", endTime: "16:00" }],
+    ["le lieu", { place: "Bibliothèque" }, { place: "Bibliothèque" }],
+    ["les enseignants", { audience: "chosen", teacherUserIds: ["daniel"] }, { audience: "chosen", teacherUserIds: ["daniel"] }],
+    ["la section", { section: "Secondaire" }, { audience: "section", sections: ["Secondaire"], teacherUserIds: ["deux", "joseph"] }],
+  ])("chaque élément se modifie seul et reste enregistré : %s (Pacifique, 29/12/2026)", async (_name, change, saved) => {
+    const { db, rows } = fakeDb(seed()), first = { ...council, audience: "section", section: "Primaire", teacherUserIds: undefined };
+    const { id } = await call(saveStaffMeeting, db, dir, first);
+    await call(saveStaffMeeting, db, dir, { ...first, ...change, id, version: 1 });
+    expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ ...saved, version: 2, updatedBy: { name: "Directeur Fictif" } });
+    expect(meetingMark((await list(db, dir))[0] as never)).toBe("changed");
+  });
+  it("seule la section change, avec exactement les mêmes enseignants : enregistrée, sans aucun message de plus", async () => {
+    // Petite école : un seul enseignant actif, dans les deux sections.
+    const small = seed();
+    for (const uid of ["daniel", "ruth", "joseph"]) small[`users/${uid}`] = { ...small[`users/${uid}`], status: "inactive" };
+    const { db, rows } = fakeDb(small), first = { ...council, audience: "section", section: "Primaire", teacherUserIds: undefined };
+    const { id } = await call(saveStaffMeeting, db, dir, first), sent = notes(rows).length;
+    await call(saveStaffMeeting, db, dir, { ...first, section: "Secondaire", id, version: 1 });
+    expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ sections: ["Secondaire"], teacherUserIds: ["deux"], version: 2 });
+    expect(notes(rows)).toHaveLength(sent);
+    // Renvoyer la même chose, ou les mêmes sections dans un autre ordre, ne compte pas comme un changement.
+    await call(saveStaffMeeting, db, dir, { ...first, section: "Secondaire", id, version: 2 });
+    expect(rows.get(`staffMeetings/${id}`)).toMatchObject({ version: 2 });
+    const all = await call(saveStaffMeeting, db, dir, { ...first, audience: "all" });
+    rows.set(`staffMeetings/${all.id}`, { ...rows.get(`staffMeetings/${all.id}`), sections: ["Secondaire", "Primaire"] });
+    await call(saveStaffMeeting, db, dir, { ...first, audience: "all", id: all.id, version: 1 });
+    expect(rows.get(`staffMeetings/${all.id}`)).toMatchObject({ version: 1 });
+  });
   it("deux personnes en même temps : la seconde est prévenue, rien n'est effacé en silence", async () => {
     const { db, rows } = fakeDb(seed());
     const { id } = await call(saveStaffMeeting, db, dir, council);
