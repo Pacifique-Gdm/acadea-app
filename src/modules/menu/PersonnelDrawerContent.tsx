@@ -20,6 +20,7 @@ import { personnelInSectionScope } from "./personnelSectionScope";
 import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
+import { personnelFiche } from "../../components/personnel/personnelFiche";
 import { TerminalEnrollmentPanel } from "../../components/biometrics/TerminalEnrollmentPanel";
 import { PersonnelPaymentHistory } from "../../components/personnel/PersonnelPaymentHistory";
 import { userFacingError } from "../../utils/userFacingError";
@@ -219,7 +220,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel n'a pas pu être chargé" /><ErrorNotice error={error} />{success && <Notice tone="info" role="status" aria-live="polite">{success}</Notice>}
     {loading || serviceLoading ? <LoadingSkeleton label="Chargement des personnels…" shape="rows" /> : <div className="grid gap-2">{visible.map((item) => <article key={item.id} className="grid gap-2 rounded border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><button type="button" className="break-words text-left font-semibold text-blue-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-600" onClick={() => { setSelected(item); setProfile(undefined); clearFeedback(); }}>{item.name}</button><p className="text-sm text-slate-600">{isServicePersonnel(item) ? item.jobTitle : studyFunctionLabel(item) ?? personnelRoleLabels[item.role as keyof typeof personnelRoleLabels]}</p><p className="break-all text-xs text-slate-500">{item.phone || "Non renseigné"}{!isServicePersonnel(item) && ` · ${item.email}`}</p><TerminalNumberLine matricule={item.matricule} /></div><span className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${isArchivedPersonnel(item) ? "bg-slate-200 text-slate-700" : "bg-green-100 text-green-800"}`}>{isArchivedPersonnel(item) ? "Archivé" : "Actif"}</span></article>)}{visible.length === 0 && <p className="rounded bg-slate-50 p-6 text-sm text-slate-500">{search.trim() ? "Aucun personnel ne correspond à cette recherche." : `Aucun personnel ${view === "active" ? "actif" : "archivé"}.`}</p>}</div>}
 
-    {selected && <AdminDrawer title={`Personnel — ${selected.name}`} closeLabel="Fermer la fiche Personnel" onClose={closeSelected}>
+    {selected && <AdminDrawer title={`Personnel — ${selected.name}`} fiche={personnelFiche(selected, profile, profileReady)} closeLabel="Fermer la fiche Personnel" onClose={closeSelected}>
       {/* Administrateur, sur ordinateur : les 3 boutons sur une seule ligne (data-drawer-line, styles.css). */}
       <div className="space-y-3" data-drawer-line={user.role === "school_admin" ? "" : undefined}>
       <div ref={onPhone ? actionsDropdownRef : undefined} className={onPhone ? "relative min-w-0" : "grid grid-cols-2 gap-2"} data-drawer-line-group><ButtonBar phoneOnly><div ref={onPhone ? undefined : actionsDropdownRef} className="relative min-w-0" data-line="button-wide"><button type="button" className="secondary-button w-full justify-center" aria-haspopup="menu" aria-expanded={actionsOpen} disabled={readOnly || busy || !profileReady || !isServicePersonnel(selected) && selected.role === "school_admin"} onClick={() => setActionsOpen((current) => !current)}>Actions <ChevronDown className="h-4 w-4"/></button>{!onPhone && actionsMenu}</div><PdfButton className="pdf-export-button w-full justify-center" data-line="button-wide" disabled={busy || !profileReady} onClick={() => void printPersonnelProfilePdf(school, selected, profile)} />{onPhone && user.role === "school_admin" && <button type="button" className="secondary-button w-full justify-center" data-line="button-wide" onClick={() => setPayrollOpen(true)}>Paiements du personnel — justificatifs</button>}</ButtonBar>{onPhone && actionsMenu}</div>
@@ -227,7 +228,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       </div>
       {!profileReady && <LoadingSkeleton label="Chargement de la fiche administrative…" shape="rows" count={3} />}
       {profileReady && (
-        <PersonnelProfileReadOnly personnel={selected} profile={profile}/>
+        <PersonnelProfileReadOnly personnel={selected} profile={profile} enTete/>
       )}
     </AdminDrawer>}
     {payrollOpen && selected && user.role === "school_admin" && <PersonnelPaymentHistory beneficiaryId={selected.id} school={school} onClose={() => setPayrollOpen(false)} />}
