@@ -45,6 +45,12 @@ describe("fiche d'un élève : mêmes informations qu'avant pour chaque rôle", 
     const archivee = textes(eleve(role, { status: "ARCHIVED", isDeleted: true, exitReason: "Départ fictif", deletedAt: "2026-12-30" }, props));
     for (const texte of ["Archivé", "Motif d'archivage|Départ fictif", "Date d'archivage|30/12/2026"]) expect(archivee).toContain(texte);
   });
+  it("fiche ouverte depuis le Contrôle de la Coordination (en-tête à elle) : aucune information ajoutée", () => {
+    const page = eleve("coordination_admin", {}, { header: createElement("header"), canLinkParent: false });
+    expect(page).not.toContain("Numéro pour le terminal");
+    expect(page).not.toContain("data-fiche-tete");
+    expect(textes(page)).toContain("Parent|Ilunga Marie");
+  });
   it("l'année n'est écrite que si ce n'est pas l'année en cours", () => {
     expect(eleve("school_admin")).not.toContain("data-fiche-eleve-annee");
     expect(eleve("school_admin", {}, { year: { id: "y", name: "2025-2026", status: "archived", currency: "USD" } })).toMatch(/data-fiche-eleve-annee[^>]*>2025-2026</);

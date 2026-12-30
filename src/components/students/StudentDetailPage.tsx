@@ -279,7 +279,7 @@ export function StudentDetailPage({
           <div className="-mx-1 -mb-1 -mt-1 grid min-w-0 grid-cols-2 gap-1.5" data-fiche-eleve-cases>
           <Metric compact label="Sexe" value={sexLabel(student.sexe)} />
           <Metric compact label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
-          {student.matricule && <p className="col-span-2 rounded bg-slate-50 px-2 py-1.5 text-xs text-slate-500" data-terminal-number data-texte-non>Numéro pour le terminal : <span className="whitespace-nowrap text-sm font-bold text-ink">{terminalNumber(student.matricule)}</span></p>}
+          {!header && student.matricule && <p className="col-span-2 rounded bg-slate-50 px-2 py-1.5 text-xs text-slate-500" data-terminal-number data-texte-non>Numéro pour le terminal : <span className="whitespace-nowrap text-sm font-bold text-ink">{terminalNumber(student.matricule)}</span></p>}
           <Metric compact wide label="Adresse" value={student.address?.trim() || "Non renseignée"} />
           {!showParent ? null : parentLoading ? <div className="col-span-2"><LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /></div> : parentError ? <div className="col-span-2"><ErrorNotice error={parentError} /></div> : parent && canManageParentLink ? (
             <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1.5" data-fiche-eleve-parent>

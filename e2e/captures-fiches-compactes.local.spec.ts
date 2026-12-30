@@ -1,9 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { seed, serveApi } from "./support/ecolesFictives";
 import { fixture } from "./support/emulatorRecipe";
 
 // Fiches compactes d'un élève et d'un membre du personnel (30/12/2026, « OUI, code les fiches »). Émulateurs locaux, données fictives.
-// Administrateur (deux fiches), Secrétaire (élève), Directeur des études (deux fiches) ; le Parent n'ouvre pas ces fiches.
+// Administrateur (deux fiches), Secrétaire (élève), Directeur des études (deux fiches), Coordination (personnel) ; le Parent n'ouvre pas ces fiches.
 // 320, 360, 390 et 1440 ; clair et sombre ; nom court avec photo et nom très long avec initiale ; actif et archivé.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/fiches-compactes";
 const now = "2026-12-30T07:00:00.000Z";
@@ -54,7 +55,7 @@ async function photographier(page: Page, nom: string, croix: string, attendu: st
       const m = await mesurer(page, croix);
       mesures[ou] = m;
       expect.soft(m.nom, `${ou} : nom complet`).toBe(attendu);
-      expect.soft(m.taille, `${ou} : 18 px, ou 15 px pour un nom de plus de deux lignes`).toBe(m.lignesDuNom > 2 ? "15px" : m.taille === "15px" ? "15px" : "18px");
+      expect.soft(m.lignesDuNom > 2 ? ["15px"] : ["15px", "18px"], `${ou} : 18 px, ou 15 px pour un nom de plus de deux lignes`).toContain(m.taille);
       expect.soft(m.statutMemeLargeur, `${ou} : statut de la largeur de la photo`).toBe(true);
       expect.soft(m.statutDessous, `${ou} : statut juste sous la photo`).toBeLessThanOrEqual(4);
       expect.soft(m.statutDessous, `${ou} : statut sans chevauchement`).toBeGreaterThanOrEqual(0);
@@ -74,10 +75,9 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
   test.setTimeout(1_800_000);
   await mkdir(OUT, { recursive: true });
   const f = fixture();
-  await f.seed(["school_admin", "secretary", "study_director"]);
   const base = { schoolId: f.school, schoolYearId: f.year }, classId = `c8-${f.tag}`;
   try {
-    await f.db.doc(`users/${f.tag}-study_director`).update({ studyFunction: "director_of_studies" });
+    await seed(f);
     await f.put(`classes/${classId}`, { ...base, id: classId, name: "8ème CTEB", section: "Secondaire", active: true, createdAt: now });
     let numero = 160;
     for (const [taille, statut] of CAS) {
@@ -85,18 +85,19 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
       const cle = `${taille}-${statut}-${f.tag}`, complet = `${nom} ${postnom} ${prenom}`;
       numero += 1;
       await f.put(`students/e-${cle}`, { ...base, id: `e-${cle}`, matricule: `ACD-27-0${numero}`, nom, postnom, prenom, sexe: "F", className: "8ème CTEB", classId, section: "Secondaire", birthDate: "2012-04-05", address: "12, avenue Fictive",
-        status: archive ? "ARCHIVED" : "ACTIVE", isDeleted: archive, ...(archive ? { exitReason: "Départ fictif", deletedAt: now } : {}), ...(taille === "court" ? { photoUrl: PHOTO } : {}), searchName: complet.toLowerCase(), createdAt: now, updatedAt: now });
+        status: archive ? "ARCHIVED" : "ACTIVE", isDeleted: archive, ...(archive ? { exitReason: "Départ fictif", deletedAt: now } : {}), ...(taille === "court" ? { photoUrl: PHOTO } : {}), searchArchived: archive, sortName: complet.toLowerCase(), createdAt: now, updatedAt: now });
       const uid = `p-${cle}`;
       await f.put(`users/${uid}`, { id: uid, role: "teacher", schoolId: f.school, name: complet, email: `${uid}@example.invalid`, phone: "+243 900 000 000", matricule: `PER-000${numero}`, status: archive ? "disabled" : "active", active: !archive, sectionIds: ["Secondaire"], section: "Secondaire", createdAt: now });
       await f.put(`personnelProfiles/${uid}`, { id: uid, personnelId: uid, schoolId: f.school, matricule: `PER-000${numero}`, gender: "F", birthDate: "1990-04-05", birthPlace: "Kinshasa", address: "128, avenue Kasa-Vubu, quartier Matonge, commune de Kalamu, Kinshasa", contractType: "Contrat fictif", ...(taille === "court" ? { photoUrl: PHOTO } : {}), createdAt: now });
     }
-    const personnelDe = { school_admin: /^Personnels/, study_director: /^Personnels enseignants/ } as const;
-    for (const [role, qui] of [["school_admin", "administrateur"], ["secretary", "secretaire"], ["study_director", "directeur-etudes"]] as const) {
-      const { page, context } = await f.session(browser, role, {});
+    const personnelDe = { administrateur: /^Personnels/, secretaire: null, "directeur-etudes": /^Personnels enseignants/, coordination: /^Personnels/ } as const;
+    for (const qui of ["administrateur", "secretaire", "directeur-etudes", "coordination"] as const) {
+      const outil = personnelDe[qui];
+      const { page, context } = await f.session(browser, qui, {}, undefined, (target) => serveApi(target));
       try {
         for (const [taille, statut] of CAS) {
           const complet = (taille === "long" ? LONG : COURT).join(" ");
-          await test.step(`${qui}, élève, ${taille}, ${statut}`, async () => {
+          if (qui !== "coordination") await test.step(`${qui}, élève, ${taille}, ${statut}`, async () => {
             await page.goto("/");
             await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click({ timeout: 60_000 });
             if (statut === "archive") {
@@ -107,16 +108,17 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
             await expect(page.locator("[data-fiche-eleve-carte]")).toBeVisible({ timeout: 60_000 });
             await photographier(page, `${qui}-eleve-${taille}-${statut}`, "Retour à la liste des élèves", complet);
           });
-          if (role === "secretary") continue;
+          if (!outil) continue;
           await test.step(`${qui}, personnel, ${taille}, ${statut}`, async () => {
             await page.goto("/");
             await page.getByRole("navigation").getByRole("button", { name: "Menu", exact: true }).first().click({ timeout: 60_000 });
             const famille = page.getByRole("button", { name: /^Personnes/ }).first();
             await famille.waitFor({ timeout: 60_000 });
             if (await famille.getAttribute("aria-expanded") !== "true") await famille.click();
-            await page.getByRole("button", { name: personnelDe[role] }).first().click();
-            const liste = page.getByRole("dialog", { name: personnelDe[role] });
-            if (statut === "archive") {
+            await page.getByRole("button", { name: outil }).first().click();
+            const liste = page.getByRole("dialog", { name: outil });
+            if (qui === "coordination") await liste.getByLabel("Filtrer par statut").selectOption(statut === "archive" ? "inactive" : "active");
+            else if (statut === "archive") {
               await liste.getByRole("button", { name: /^Statut : Actifs/ }).click();
               await liste.getByRole("option", { name: "Archivés", exact: true }).click();
             }
