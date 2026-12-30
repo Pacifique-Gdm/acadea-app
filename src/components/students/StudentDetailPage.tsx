@@ -1,6 +1,7 @@
 import { useAdSuppression } from "../../services/adSuppression";
+import { PdfButton } from "../ui/PdfButton";
 import { useMemo, useState, type ReactNode } from "react";
-import { Download, Plus, Search, UserMinus, X } from "lucide-react";
+import { Plus, Search, UserMinus, X } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
@@ -333,9 +334,7 @@ export function StudentDetailPage({
                 <div key={payment.id} className="min-w-0 rounded border border-slate-100 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
-                    <button type="button" onClick={() => void generatePaymentReceipt(payment)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`}>
-                      <Download className="h-4 w-4" /><span className="pdf-word">PDF</span>
-                    </button>
+                    <PdfButton onClick={() => void generatePaymentReceipt(payment)} className="pdf-export-button shrink-0 px-3" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} />
                   </div>
                   <p className="break-words text-slate-500">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))} | {historyDay(payment.paidAt)} | {payment.cashierName}</p>
                 </div>

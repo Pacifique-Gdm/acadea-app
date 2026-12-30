@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { mediaKind } from "../../postcss.affichageLateral.js";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 // Petit lot de Pacifique (18/12/2026) : à l'horizontale, la barre du haut tient sur UNE ligne ; un matricule ne se coupe jamais.
 const src = fileURLToPath(new URL("..", import.meta.url));
@@ -18,7 +19,7 @@ function tsxFiles(dir: string): string[] {
 }
 
 describe("Barre du haut sur une ligne à l'horizontale (18/12/2026)", () => {
-  it("à l'horizontale et sur tablette 1024-1279 : une seule ligne ; PDF écrit au téléphone tourné (24/12/2026), petit bouton à icône sur tablette", () => {
+  it("à l'horizontale et sur tablette 1024-1279 : une seule ligne ; « PDF » écrit au téléphone tourné (24/12/2026) et sur tablette (29/12/2026)", () => {
     const lateral = css.slice(0, css.indexOf("@media"));
     const tablet = css.slice(css.indexOf("@media"));
     for (const block of [lateral, tablet]) {
@@ -26,7 +27,8 @@ describe("Barre du haut sur une ligne à l'horizontale (18/12/2026)", () => {
       expect(block).toMatch(/\[data-compact-hide\] \{ display: none; \}/);
       expect(block).toMatch(/> select \{[^}]*text-overflow: ellipsis;/);
     }
-    expect(tablet).toMatch(/> \.pdf-export-button \{ flex: 0 0 2\.25rem !important; width: 2\.25rem;[^}]*font-size: 0; \}/);
+    expect(tablet).toContain("> .pdf-export-button { flex: 0 0 auto !important; width: auto; gap: 0.25rem; margin: 0; padding: 0 0.5rem; }");
+    expect(css).not.toMatch(/pdf-export-button[^}]*font-size: 0/);
     expect(lateral).toContain("> .pdf-export-button { flex: 0 0 auto !important; width: auto; margin: 0; }");
     expect(lateral).not.toContain("font-size: 0;");
     expect(tablet.startsWith("@media screen and (min-width: 1024px) and (max-width: 1279.98px) {")).toBe(true);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatCurrencyMoney, formatSchoolMoney } from "../../utils/currency";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 // Lot « Fiches d'élève » (23/12/2026, demande de Pacifique) : seul l'affichage change ; AUCUN montant ne change.
 // Les textes attendus ci-dessous ont été relevés avec la fonction de format de main (1.96.4), avant ce lot.
@@ -37,11 +38,11 @@ describe("Fiche de l'élève dans Contrôle : mêmes montants au centime, avant 
     expect(rules.slice(0, rules.indexOf("\n\n") > 0 ? rules.indexOf("\n\n") : undefined)).not.toMatch(/rgba|opacity|transparent/);
   });
 
-  it("PDF en icône seule, carré de la taille exacte de la croix, nom lu « Télécharger le PDF »", () => {
+  it("PDF en icône seule, carré de la taille exacte de la croix, nom lu « PDF » (29/12/2026)", () => {
     const actions = control.slice(control.indexOf("data-fiche-actions>"), control.indexOf("<ErrorNotice error={historyPdfError} />"));
     expect(actions).toContain("inline-flex h-8 w-8 shrink-0 items-center justify-center");
     expect(actions).toContain('className="pdf-export-button h-8 w-8 shrink-0 gap-0 p-0"');
-    expect(actions).toContain('aria-label={historyPdfLoading ? undefined : "Télécharger le PDF"} title="Télécharger le PDF"');
+    expect(actions).toMatch(/<PdfButton [^\n]*iconOnly data-pdf-icone busy=\{historyPdfLoading\}/);
     expect(actions).not.toContain('{historyPdfLoading ? "…" : "PDF"}');
   });
 });

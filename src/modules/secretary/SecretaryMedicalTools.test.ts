@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { emptyMedicalRecordInput, formatMedicalRecordValue, medicalRecordSections, normalizeMedicalRecordInput } from "./medicalRecordFields";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 describe("Drawers médicaux et statistiques du Secrétaire", () => {
   const source = readFileSync(new URL("./SecretaryMedicalTools.tsx", import.meta.url), "utf8");
@@ -47,7 +48,7 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
   it("place « PDF » à droite de Modifier et utilise le PDF Acadéa", () => {
     const actions = source.slice(source.indexOf('className="flex flex-wrap justify-end gap-2"'), source.indexOf('<MedicalRecordFields mode="view"'));
     expect(actions.indexOf("Modifier")).toBeGreaterThan(-1);
-    expect(actions.indexOf(">PDF</span></button>")).toBeGreaterThan(actions.indexOf("Modifier"));
+    expect(actions.indexOf("<PdfButton")).toBeGreaterThan(actions.indexOf("Modifier"));
     expect(actions).toContain("renderAcadPdfPreview");
     expect(actions).toContain('title: "FICHE MÉDICALE"');
     expect(actions).toContain("medicalRecordPdfSections(viewingStudent, viewingRecord)");
@@ -78,7 +79,7 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
     const sectionIndex = source.indexOf('<option value="section">Section</option>');
     const classIndex = source.indexOf('<option value="class">Classe précise</option>');
     const resetIndex = source.indexOf('aria-label="Réinitialiser le filtre"');
-    const exportIndex = source.indexOf("> PDF</button>");
+    const exportIndex = source.lastIndexOf("<PdfButton");
     expect(allIndex).toBeGreaterThan(-1);
     expect(sectionIndex).toBeGreaterThan(allIndex);
     expect(classIndex).toBeGreaterThan(sectionIndex);
@@ -87,7 +88,7 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
     expect(source).toContain('className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]"');
     expect(source).toContain('className="input h-10 min-w-0 w-full"');
     expect(source).toContain("pdf-export-button col-span-2 h-10 w-full sm:col-span-1");
-    expect(source).toContain('<Download className="h-4 w-4" /> PDF');
+    expect(source).toContain("<PdfButton");
     expect(source).toContain('<select aria-label="Type de filtre"');
     expect(source).toContain('value={filterType}');
     expect(source).toContain("selectFilterType(event.target.value as typeof filterType)");

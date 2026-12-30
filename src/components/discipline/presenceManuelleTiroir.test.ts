@@ -7,6 +7,7 @@ import type { AttendanceRecord, Student } from "../../types";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import { DisciplineStatus } from "./DisciplineStatus";
 import { MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedMessage } from "./manualAttendance";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const tiroirSource = lire("./ManualAttendanceClassDrawer.tsx");
@@ -112,7 +113,7 @@ describe("Sanctions : barre du haut", () => {
     expect(html).toMatch(/class="grid min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-\[minmax\(0,0\.9fr\)_minmax\(0,0\.85fr\)_minmax\(0,1\.25fr\)_auto\][^"]*md:grid-cols-\[minmax\(0,1fr\)_minmax\(0,12rem\)_minmax\(0,12rem\)_auto\]/);
     expect(html).toMatch(/class="pdf-export-button shrink-0" type="button" title="PDF"><svg[^]*?<\/svg> PDF<\/button>/);
     const source = lire("./DisciplineStatus.tsx");
-    expect(source).toMatch(/aria-label="Rechercher nom ou matricule"\s*\/>\s*<ButtonBar phoneOnly>[^]*aria-label="Statut de la sanction"[^]*aria-label="Classe"[^]*\{"PDF"\}<\/ButtonLoading>\s*<\/button>\s*<\/ButtonBar>\s*<\/div>/);
+    expect(source).toMatch(/aria-label="Rechercher nom ou matricule"\s*\/>\s*<ButtonBar phoneOnly>[^]*aria-label="Statut de la sanction"[^]*aria-label="Classe"(?:(?!<\/ButtonBar>)[^])*<PdfButton [^\n]*busy=\{pdf\.isPending\("export"\)\} \/>\s*<\/ButtonBar>\s*<\/div>/);
     expect(source).toContain(`{compact ? "Classes" : "Toutes les classes"}`);
     expect(source).toContain(`{compact ? "En cours" : "Sanction en cours"}`);
   });

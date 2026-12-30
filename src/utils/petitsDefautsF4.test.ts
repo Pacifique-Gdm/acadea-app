@@ -52,8 +52,9 @@ describe("petits défauts F4", () => {
       ["components/personnel/ServicePersonnelForm.tsx", '{"Créer le personnel sans compte"}</ButtonLoading>'],
       ["modules/studies/StudyPeriodsModule.tsx", '{"Enregistrer les vacations sélectionnées"}</ButtonLoading>'],
       ["modules/menu/PersonnelDrawerContent.tsx", "Paiements du personnel — justificatifs"],
-      ["components/personnel/OwnPayrollEntry.tsx", "Télécharger le bulletin PDF"],
       ["components/students/ImportStudentsDrawer.tsx", "Télécharger le modèle Excel"],
     ]) expect(source(path), path).toContain(`${texte}</button></ButtonBar>`);
+    // 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
+    expect(source("components/personnel/OwnPayrollEntry.tsx")).toMatch(/<ButtonBar phoneOnly><PdfButton className="pdf-export-button" [^\n]*\/><\/ButtonBar>/);
   });
 });

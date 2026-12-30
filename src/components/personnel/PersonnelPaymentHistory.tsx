@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PdfButton } from "../ui/PdfButton";
 import { AdminDrawer, LoadingSkeleton } from "../ui";
 import { listPersonnelPayments } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
@@ -26,7 +27,7 @@ export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { be
     <div className="grid gap-2">{payments.map((payment) => <article key={payment.id} className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
       <strong>{payment.kind === "advance" ? "Avance sur salaire" : payment.kind === "salary" ? "Salaire" : "Prime"} {payment.kind === "advance" ? "" : `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}`}</strong>
       <span>Payé le {historyDay(payment.paidAt)} · {payment.reference} · Net : {formatCurrencyMoney(payment.netPaid, payment.currency)}</span>
-      <button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(payment, school)}>{payment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin"}</button>
+      <PdfButton className="pdf-export-button" onClick={() => void printPersonnelPaymentPdf(payment, school)} />
     </article>)}</div>
   </AdminDrawer>;
 }

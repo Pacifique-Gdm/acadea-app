@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { PdfButton } from "../ui/PdfButton";
+import { Search, X } from "lucide-react";
 import { MoneyInput } from "../ui";
 import { createFormerStudentPaymentTransaction, listFormerStudents, type FormerStudentDebts } from "../../services/financialTransactions";
 import { formatCurrencyMoney } from "../../utils/currency";
@@ -142,7 +143,7 @@ export function FormerStudentPaymentForm({ userId, school, year, students, payme
     </div>}
     {recorded && <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">
       <span>Paiement enregistré : reçu {recorded.payment.receiptNumber}</span>
-      <button type="button" className="secondary-button" onClick={() => receipt(recorded)}><Download className="h-4 w-4" /> Reçu PDF</button>
+      <PdfButton className="pdf-export-button" onClick={() => receipt(recorded)} />
     </div>}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les anciens élèves n'ont pas pu être chargés" /><ErrorNotice error={error} onRetry={() => void submit()} />
   </div>;

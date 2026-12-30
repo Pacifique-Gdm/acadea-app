@@ -2,9 +2,10 @@
 // Outil du Menu de l'Administrateur et du Secrétaire : TOUT le personnel de l'école (enseignants, caissier,
 // secrétaire, sentinelle, personnel de service…), un état par personne et par jour, chiffres justes :
 // Présents + En retard + À vérifier + Absents (+ jour sans classe) = Membres. Lecture seule, par le serveur.
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
-import { Download, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { recordStaffManualAttendanceRequest, requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
 import { readTerminal, TERMINAL_READING } from "../../services/terminalRead";
 import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
@@ -171,9 +172,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         </div></ReliefTable>}
         <ErrorNotice error={pdfError} onRetry={() => void exportPdf()} />
         {/* Demande de Pacifique : « PDF du jour » sur toute la largeur, à 320 comme sur ordinateur. */}
-        <button type="button" className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()}>
-          <ButtonLoading busy={pdfBusy} label="Préparation du PDF…" shortLabel="PDF…"><Download className="h-4 w-4" /> PDF du jour</ButtonLoading>
-        </button>
+        <PdfButton className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()} busy={pdfBusy} busyLabel="Préparation du PDF…" />
       </Card>
     </>}
   </div>;
