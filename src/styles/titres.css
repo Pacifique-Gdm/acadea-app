@@ -13,6 +13,8 @@
 }
 :is(h1, .titre-ecran, [data-section-title] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.5rem; line-height: 2rem; }
 :is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.75rem; }
+/* Nom d'une fiche (élève, personnel) sur plus de deux lignes : 15 px (30/12/2026). FicheTete pose « data-nom-long ». */
+[data-fiche-tete] [data-fiche-infos] > .titre-fenetre[data-nom-long]:not(.acadea-pdf *) { font-size: 0.9375rem; line-height: 1.25rem; }
 /* Onglet dont le titre est dans sa carte (« Message ») : titre d'écran ; dans un tiroir, il reste un titre de partie. */
 [data-titre-carte] > aside > h2:not([data-drawer-panel] *, .acadea-pdf *) { font-size: 1.5rem; line-height: 2rem; }
 

@@ -259,7 +259,8 @@ export function StudentDetailPage({
       {header ?? <article className="min-w-0 rounded border border-slate-200 bg-white p-3 shadow-sm" data-fiche-eleve-carte>
         <FicheTete
           photo={<StudentPhoto student={student} className="absolute inset-0 h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />}
-          titre={<h1 className="titre-fenetre">{student.nom} {student.postnom} {student.prenom}</h1>}
+          balise="h1"
+          nom={[student.nom, student.postnom, student.prenom].filter(Boolean).join(" ")}
           infos={<>
             <p data-fiche-eleve-classe>{formatStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option })}</p>
             {student.matricule && <p><Matricule value={student.matricule} /></p>}

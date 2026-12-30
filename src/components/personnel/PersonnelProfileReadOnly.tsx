@@ -1,48 +1,17 @@
 import type { PersonnelProfile } from "../../types";
-import { isArchivedPersonnel, isServicePersonnel, personnelIdentity, personnelRoleLabels } from "../../services/personnel";
+import { isArchivedPersonnel, isServicePersonnel, personnelIdentity } from "../../services/personnel";
 import type { PersonnelRecord } from "../../services/personnel";
-import { studyFunctionLabel } from "../../utils/studyFunction";
-import type { AppUser } from "../../types";
 import { sexLabel } from "../../utils/sexLabel";
 import { personnelSectionsLabel } from "../../utils/personnelSections";
 import { terminalNumber } from "../../utils/terminalNumber";
-import { Matricule } from "../ui/Matricule";
+import { fonction, pleineLargeur } from "./personnelFiche";
 
-const shown = (value: unknown) => value === undefined || value === null || value === "" ? "Non renseigné" : String(value);
 const dateShown = (value: unknown) => {
   if (!value) return "Non renseigné";
   const timestamp = value as { toDate?: () => Date; toMillis?: () => number };
   const date = typeof timestamp.toDate === "function" ? timestamp.toDate() : typeof timestamp.toMillis === "function" ? new Date(timestamp.toMillis()) : new Date(value as string | number | Date);
   return Number.isNaN(date.getTime()) ? "Non renseigné" : date.toLocaleDateString("fr-FR");
 };
-
-/** Deux informations courtes par ligne ; une information longue, ou restée seule, prend toute la largeur. */
-export function pleineLargeur(rows: Array<[string, unknown]>): Array<[string, string, boolean]> {
-  const cells = rows.map(([label, value]) => [label, shown(value), label.length > 20 || shown(value).length > 16] as [string, string, boolean]);
-  for (let index = 0; index < cells.length; index += 1) {
-    if (cells[index][2]) continue;
-    if (cells[index + 1] && !cells[index + 1][2]) index += 1;
-    else cells[index][2] = true;
-  }
-  return cells;
-}
-
-const fonction = (personnel: PersonnelRecord, profile?: PersonnelProfile) => !isServicePersonnel(personnel) && personnel.role === "study_director" ? studyFunctionLabel(personnel as AppUser) : profile?.jobTitle ?? (isServicePersonnel(personnel) ? personnel.jobTitle : studyFunctionLabel(personnel as AppUser) ?? personnelRoleLabels[personnel.role as keyof typeof personnelRoleLabels]);
-
-/** En-tête de la fiche (AdminDrawer « fiche ») : photo ou initiale, nom, fonction, matricule et statut. */
-export function personnelFiche(personnel: PersonnelRecord, profile?: PersonnelProfile) {
-  const identity = personnelIdentity(personnel, profile);
-  const matricule = profile?.matricule || personnel.matricule;
-  const archive = isArchivedPersonnel(personnel);
-  return {
-    titre: "Personnel",
-    photo: profile?.photoUrl ? <img src={profile.photoUrl} alt={`Photo de ${personnel.name}`} className="absolute inset-0 h-full w-full object-cover" /> : <>{(identity.firstName || personnel.name).slice(0, 1) || "?"}</>,
-    nom: personnel.name,
-    infos: <><p>{shown(fonction(personnel, profile))}</p><p>{matricule ? <Matricule value={matricule} /> : "Matricule non renseigné"}</p></>,
-    statut: archive ? "Archivé" : "Actif",
-    archive,
-  };
-}
 
 /** « enTete » : photo, matricule, fonction et statut sont déjà dans l'en-tête (personnelFiche) ; sinon ils restent ici. */
 export function PersonnelProfileReadOnly({ personnel, profile, schoolName, enTete = false }: { personnel: PersonnelRecord; profile?: PersonnelProfile; schoolName?: string; enTete?: boolean }) {
