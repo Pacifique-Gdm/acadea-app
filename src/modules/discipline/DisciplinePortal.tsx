@@ -682,7 +682,7 @@ export function DisciplinePortal({
             [
               { header: "Élève", render: (sanction) => sanction.studentName },
               { header: "Matricule", render: (sanction) => studentsById.get(sanction.studentId)?.matricule ?? "—" },
-              { header: "Classe", render: (sanction) => savedClassLabel(sanction.className) },
+              { header: "Classe", render: (sanction) => savedClassLabel(sanction.className), oneLine: true },
               { header: "Motif", render: (sanction) => sanction.reason },
               { header: "Type", render: (sanction) => sanction.sanctionType },
               { header: "Description", render: (sanction) => sanction.description || "—" },

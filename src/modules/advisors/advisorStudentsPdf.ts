@@ -18,7 +18,7 @@ export function advisorStudentsPdfColumns(school: Pick<School, "schoolOptionDisp
     { header: "Nom complet", render: (student) => student.name || "-" },
     { header: "Matricule", render: (student) => student.matricule || "-" },
     { header: "Sexe", render: (student) => sexLabel(student.gender) || "-", align: "center" },
-    { header: "Classe", render: (student) => advisorStudentClassLabel(student, school) || "-" },
+    { header: "Classe", render: (student) => advisorStudentClassLabel(student, school) || "-", oneLine: true },
     { header: "Section", render: (student) => student.section || "-" },
   ];
 }

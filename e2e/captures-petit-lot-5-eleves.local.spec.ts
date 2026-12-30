@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixture } from "./support/emulatorRecipe";
 
 // Petit lot d'affichage n° 5, écran « Élèves » (demande de Pacifique) : captures, émulateur local et données fictives.
-// 1. Le bouton PDF n'est jamais seul sur sa ligne : il est dans la ligne des filtres, en icône seule (nom accessible
-//    « PDF », info-bulle). « Inscrire un élève » reste seul sur sa rangée (décision de Pacifique du 23/12).
+// 1. Le bouton PDF n'est jamais seul sur sa ligne : il est dans la ligne des filtres, icône et mot « PDF »,
+//    à la hauteur des filtres (Pacifique, 30/12/2026). « Inscrire un élève » reste seul sur sa rangée (décision de Pacifique du 23/12).
 // 3. Téléphone à l'horizontale : la barre de défilement du tableau ne cache aucune ligne, pas d'espace vide sous les titres.
 // Administrateur et Secrétaire ; téléphone en vertical (320 à 430), à l'horizontale, tablette/ordinateur ; clair et sombre.
 // Images dans ACADEA_CAPTURES_DIR (jamais dans Git) ; mesures-eleves.json vérifie tout par programme.
@@ -18,7 +18,7 @@ type Controle = { nom: string; bouton: boolean; rangee: number; largeur: number;
 type Mesure = {
   rangees: string[][];
   boutonsSeuls: string[];
-  pdf: { texteVisible: string; nomAccessible: string; infoBulle: string; largeur: number; rangee: number; avecFiltres: boolean } | null;
+  pdf: { texteVisible: string; nomAccessible: string; infoBulle: string; largeur: number; rangee: number; avecFiltres: boolean; hauteur: number; hauteurFiltre: number } | null;
   controles: Controle[];
   tableau: { videSousTitres: number; hauteurTitres: number; hauteurTableau: number; titresSurDeuxLignes: string[]; barreVisible: boolean; barreFixe: boolean; barreCouverte: boolean; lignesCachees: string[] } | null;
   debordementPage: number;
@@ -62,10 +62,12 @@ function measure(page: Page) {
     const pdfRow = pdfButton ? controles.find((item) => item.nom === (pdfButton.getAttribute("aria-label") || pdfButton.textContent || "").trim() && item.bouton)?.rangee ?? -1 : -1;
     const pdf = pdfButton && visible(pdfButton) ? {
       texteVisible: [...pdfButton.querySelectorAll("*"), pdfButton].flatMap((el) => [...el.childNodes].filter((node) => node.nodeType === 3 && node.textContent?.trim() && el instanceof HTMLElement && visible(el) && !el.closest(".sr-only")).map((node) => node.textContent!.trim())).join(" "),
-      nomAccessible: pdfButton.getAttribute("aria-label") ?? "",
+      nomAccessible: pdfButton.getAttribute("aria-label") ?? pdfButton.textContent?.trim() ?? "",
       infoBulle: pdfButton.getAttribute("title") ?? "",
       largeur: Math.round(pdfButton.getBoundingClientRect().width * 10) / 10,
       rangee: pdfRow,
+      hauteur: pdfButton.getBoundingClientRect().height,
+      hauteurFiltre: line!.querySelector("select")!.getBoundingClientRect().height,
       avecFiltres: controles.some((item) => item.rangee === pdfRow && !item.bouton),
     } : null;
 
@@ -164,9 +166,9 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
             expect.soft(m.pdf, `${where} : bouton PDF trouvé`).not.toBeNull();
             if (m.pdf) {
               expect.soft(m.pdf.avecFiltres, `${where} : PDF dans la ligne des filtres`).toBe(true);
-              expect.soft(m.pdf.texteVisible, `${where} : PDF en icône seule`).toBe("");
+              expect.soft(m.pdf.texteVisible, `${where} : icône et mot « PDF »`).toBe("PDF");
+              expect.soft(Math.abs(m.pdf.hauteur - m.pdf.hauteurFiltre), `${where} : PDF à la hauteur des filtres`).toBeLessThanOrEqual(1);
               expect.soft(m.pdf.nomAccessible, `${where} : nom accessible du PDF`).toBe("PDF");
-              expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("PDF");
             }
             // 1024 px : « Aucune option » était déjà coupé avant ce lot (noté pour le lot suivant).
             for (const item of m.controles) if (!(width === 1024 && item.nom === "Aucune option")) expect.soft(item.coupe, `${where} : « ${item.nom} » coupé`).toBe(false);

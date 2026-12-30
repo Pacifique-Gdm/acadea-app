@@ -187,7 +187,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       // pdfTable protège déjà chaque cellule : une seconde protection affichait « &amp; » au lieu de « & » (17/12/2026).
       { header: "Élève", render: (row) => `${row.student.nom} ${row.student.prenom}` },
       { header: "École", render: (row) => schoolName(row.student.schoolId) },
-      { header: "Classe", render: (row) => classLabel(row.student) || "—" },
+      { header: "Classe", render: (row) => classLabel(row.student) || "—", oneLine: true },
       { header: "Prévu", render: (row) => rowMoney(row.student, row.balance.expected), align: "right" },
       { header: "Payé", render: (row) => rowMoney(row.student, row.balance.paid), align: "right" },
       { header: "Solde", render: (row) => rowMoney(row.student, row.balance.remaining), align: "right" },

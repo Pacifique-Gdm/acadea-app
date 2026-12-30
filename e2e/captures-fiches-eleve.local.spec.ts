@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixture } from "./support/emulatorRecipe";
 
 // Lot « Fiches d'élève » (23/12/2026, demande de Pacifique) : captures sur émulateur local, données fictives.
-// 1. Contrôle, fiche d'un élève : PDF en icône seule, carré de la taille exacte de la croix, alignés dans le coin ;
+// 1. Contrôle, fiche d'un élève : PDF en icône seule, carré de la taille exacte de la croix : sous la croix au téléphone,
+//    à sa gauche sur la même ligne à l'ordinateur (Pacifique, 30/12/2026) ;
 //    bande « Total attendu / payé / restant » nette (trois cases égales, chiffres gras contrastés, sans transparence).
 //    AUCUN montant ne change : les montants affichés sont comparés au centime aux textes relevés avant ce lot.
 // 2. Élèves, fiche d'un élève : photo réduite, informations à droite, la classe une seule fois, croix en haut à droite,
@@ -63,6 +64,7 @@ function mesureControle(page: Page) {
       memeTaille: Math.abs(croix.width - pdf.width) <= 0.5 && Math.abs(croix.height - pdf.height) <= 0.5,
       alignesADroite: Math.abs(croix.right - pdf.right) <= 0.5,
       pdfSousLaCroix: pdf.top >= croix.bottom - 0.5,
+      pdfAGaucheDeLaCroix: pdf.right <= croix.left + 0.5 && Math.abs(pdf.top - croix.top) <= 0.5,
       casesEgales: cases.length === 3 && Math.max(...cases) - Math.min(...cases) <= 1.5,
       montants: montants.map((el) => el.textContent ?? ""),
       grasMontants: montants.map((el) => Number(getComputedStyle(el).fontWeight)),
@@ -154,8 +156,11 @@ test("fiches d'élève : Contrôle (PDF, bande des totaux, mêmes montants) et �
             expect.soft(m.pdf.nomLu, `${where} : nom lu du PDF`).toBe("PDF");
             expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("PDF");
             expect.soft(m.memeTaille, `${where} : PDF de la taille exacte de la croix`).toBe(true);
-            expect.soft(m.alignesADroite, `${where} : croix et PDF alignés à droite`).toBe(true);
-            expect.soft(m.pdfSousLaCroix, `${where} : PDF sous la croix`).toBe(true);
+            if (width >= 1024) expect.soft(m.pdfAGaucheDeLaCroix, `${where} : PDF à gauche de la croix, même ligne`).toBe(true);
+            else {
+              expect.soft(m.alignesADroite, `${where} : croix et PDF alignés à droite`).toBe(true);
+              expect.soft(m.pdfSousLaCroix, `${where} : PDF sous la croix`).toBe(true);
+            }
             expect.soft(m.casesEgales, `${where} : trois cases égales`).toBe(true);
             for (const gras of m.grasMontants) expect.soft(gras, `${where} : chiffres en gras`).toBeGreaterThanOrEqual(700);
             for (const value of m.contrasteMontants) expect.soft(value, `${where} : chiffres contrastés`).toBeGreaterThanOrEqual(7);

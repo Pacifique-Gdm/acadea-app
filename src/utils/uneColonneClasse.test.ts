@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { buildSecretaryStatistics } from "../modules/secretary/secretaryStatistics";
 import type { HistoricalDebt } from "../services/financialTransactions";
 import type { SchoolClass, SchoolClassRecord, Student } from "../types";
 import { schoolClassOptionKey, schoolClassRecordId } from "../services/schoolSubclasses";
@@ -159,5 +160,31 @@ describe("aperçu d'un PDF", () => {
     expect(shell).not.toMatch(/Imprimer|data-pdf-print|data-pdf-zoom/);
     const message = shell.slice(shell.indexOf("data-pdf-mobile-message>"), shell.indexOf("<iframe data-pdf-frame"));
     expect(message).toContain("Ouvrir le PDF</a>");
+  });
+});
+
+describe("statistiques du Secrétaire", () => {
+  const { classRows } = buildSecretaryStatistics(students, []);
+  const label = (row: { className?: string; option?: string }) => studentClassLabel({ className: row.className as SchoolClass, option: row.option === "—" ? undefined : row.option } as Student, school);
+  it("total égal au nombre d'élèves ; deux options d'un même niveau restent deux lignes", () => {
+    expect(classRows.reduce((sum, row) => sum + row.count, 0)).toBe(students.length);
+    expect(classRows.reduce((sum, row) => sum + row.percentage, 0)).toBeCloseTo(100, 0);
+    const second = classRows.filter((row) => row.className === "2ème Humanité");
+    expect(second.map(label).sort()).toEqual(["2ème Commerciale et Gestion", "2ème Coupe et Couture", "2ème Humanité", "2ème Sciences"]);
+    for (const row of second) expect(row.count).toBe(students.filter((student) => student.className === "2ème Humanité" && (student.option ?? "—") === row.option).length);
+    expect(new Set(classRows.map(label)).size).toBe(classRows.length);
+  });
+});
+
+describe("fiche de l'élève dans Contrôle (école et Coordination)", () => {
+  const css = readFileSync("src/styles/pdfADroite.css", "utf8").replace(/\r\n/g, "\n");
+  const desktop = css.slice(css.indexOf("@media only screen and (min-width: 1024px)"));
+  it("ordinateur : icône à gauche de la croix ; téléphone : rien ne change", () => {
+    expect(desktop).toContain("[data-fiche-actions] { flex-direction: row-reverse;");
+    expect(css.replace(desktop, "").replace(/\/\*[^]*?\*\//g, "")).not.toContain("data-fiche-actions");
+    for (const path of ["src/modules/control/ControlModule.tsx", "src/modules/coordination/CoordinationStudentRecord.tsx"])
+      expect(readFileSync(path, "utf8")).toContain('<div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>');
+    // Au téléphone, la Coordination garde le mot « PDF ».
+    expect(readFileSync("src/modules/coordination/CoordinationStudentRecord.tsx", "utf8")).toMatch(/<PdfButton (?![^\n]*iconOnly)[^\n]*\/>/);
   });
 });

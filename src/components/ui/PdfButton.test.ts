@@ -45,8 +45,8 @@ describe("un seul bouton « PDF »", () => {
     expect(styles).not.toContain("pdf-word");
     expect(ecrans.filter(([, code]) => code.includes("pdf-word")).map(([path]) => path)).toEqual([]);
   });
-  it("icône seule à deux endroits seulement : filtres d'Élèves et fiche d'élève de Contrôle", () => {
-    expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx", "modules/students/StudentsModule.tsx"]);
+  it("icône seule à un endroit seulement : fiche d'élève de Contrôle (les filtres d'Élèves écrivent « PDF », 30/12/2026)", () => {
+    expect(ecrans.flatMap(([path, code]) => (code.match(/<PdfButton\b[^\n]*\biconOnly\b/g) ?? []).map(() => path)).sort()).toEqual(["modules/control/ControlModule.tsx"]);
   });
   it("aucun écran ne dessine son propre bouton PDF ni n'écrit « Télécharger » pour un PDF", () => {
     expect(ecrans.filter(([, code]) => /<button[^>]*pdf-export-button/.test(code)).map(([path]) => path)).toEqual([]);

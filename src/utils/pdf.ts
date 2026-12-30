@@ -23,6 +23,8 @@ export type PdfTableColumn<T> = {
   align?: "left" | "right" | "center";
   /** Part fixe de la largeur ; utilisée seulement si toutes les colonnes en ont une. */
   weight?: number;
+  /** Nom de classe (30/12/2026) : gardé sur une ligne en « fitContent », la place vient des autres colonnes. */
+  oneLine?: boolean;
 };
 
 export type PdfMetric = {
@@ -101,6 +103,7 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
 /** Valeur courte gardée sur une ligne en mise en page « fitContent » (matricule, sexe, classe, date). */
 const PDF_FIT_NOWRAP_MAX = 18;
 const PDF_FIT_NAME_MAX = 26;
+const PDF_FIT_CLASS_MAX = 34;
 
 export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: {
   footerHtml?: string;
@@ -119,7 +122,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
   const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? pdfHyphenatedWordsHtml(String(value)) : escapePdfHtml(value);
   // Nombre, montant ou téléphone (« 450 000,50 FC », « +243 99 000 11 22 ») : jamais coupé, même pour un tableau large.
-  const keepLine = (value: string | number) => fit && String(value).length <= 26 && /^[+\u2212-]?[\d\s\u00a0\u202f.,/:]+\s?(?:\$|FC|USD|CDF|%)?$/.test(String(value).trim()) ? " pdf-keepline" : "";
+  const keepLine = (value: string | number, oneLine = false) => fit && oneLine && String(value).length <= PDF_FIT_CLASS_MAX || fit && String(value).length <= 26 && /^[+\u2212-]?[\d\s\u00a0\u202f.,/:]+\s?(?:\$|FC|USD|CDF|%)?$/.test(String(value).trim()) ? " pdf-keepline" : "";
   // Valeur courte, ou nom de personne (sans virgule ni chiffre, 26 signes au plus) : sur une ligne tant que le tableau tient dans la marge.
   const nowrap = (value: string | number) => {
     const text = String(value);
@@ -145,7 +148,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
                   (row, rowIndex) => `
                     <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
-                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}${keepLine(row[columnIndex])}"><span class="cell-inner">${cellHtml(row[columnIndex])}</span></td>`)
+                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}${keepLine(row[columnIndex], column.oneLine)}"><span class="cell-inner">${cellHtml(row[columnIndex])}</span></td>`)
                         .join("")}
                     </tr>
                   `,
@@ -1910,7 +1913,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         <strong>${escapePdfHtml(title)}</strong>
         <span>Aperçu PDF Acadéa</span>
       </div>
-      <div class="acadea-pdf-viewer__actions">
+      <div class="acadea-pdf-viewer__actions" data-button-bar>
         <a data-pdf-download href="#" download="${escapePdfHtml(filename)}" target="_blank" rel="noopener" aria-disabled="true">${pdfViewerIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>')}PDF</a>
         <button type="button" data-pdf-close aria-label="Fermer" title="Fermer">${pdfViewerIcon('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button>
       </div>

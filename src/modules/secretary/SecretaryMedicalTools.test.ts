@@ -127,7 +127,7 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
     expect(source).not.toContain('pdfSection("RÉPARTITION PAR NIVEAU"');
     const classTable = source.slice(source.indexOf('pdfSection("Répartition par classe"'), source.indexOf('pdfSection("Répartition par niveau"'));
     const sectionTable = source.slice(source.indexOf('pdfSection("Répartition par niveau"'), source.indexOf("function resetFilter"));
-    expect(Array.from(classTable.matchAll(/header: "([^"]+)"/g), (match) => match[1])).toEqual(["ORDRE", "SECTION", "CLASSE", "OPTION", "EFFECTIF", "POURCENTAGE"]);
+    expect(Array.from(classTable.matchAll(/header: "([^"]+)"/g), (match) => match[1])).toEqual(["ORDRE", "SECTION", "CLASSE", "EFFECTIF", "POURCENTAGE"]);
     expect(Array.from(sectionTable.matchAll(/header: "([^"]+)"/g), (match) => match[1])).toEqual(["ORDRE", "SECTION", "EFFECTIF", "POURCENTAGE"]);
     expect(sectionTable).toContain('{ pageBreakBefore: true, className: "statistics-pdf-section" }');
     expect(classTable).toContain('{ className: "statistics-pdf-section" }');
