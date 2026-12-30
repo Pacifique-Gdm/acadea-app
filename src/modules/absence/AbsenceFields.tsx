@@ -40,7 +40,7 @@ export function AbsenceFields({ today, reasonNote, submitLabel, busyLabel, busy,
         <FrenchDateField label="Au" value={value.to} onChange={(to) => set({ to })} />
       </div>
       {whole && <p data-texte-non className="text-sm font-semibold text-slate-600">{dayCount(daysBetween(value.from, value.to))}</p>}
-      <p className="text-xs text-slate-600">Une absence peut commencer 7 jours avant aujourd'hui, et durer 14 jours au plus, week-end compris.</p>
+      <p className="text-xs text-slate-600">Jusqu'à 7 jours avant aujourd'hui, et 14 jours au plus, week-end compris.</p>
     </div>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">Motif (obligatoire)<select className="input" value={value.reason} onChange={(event) => set({ reason: event.target.value })}>
       <option value="">Choisir le motif</option>{Object.entries(ABSENCE_REASONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}

@@ -32,7 +32,7 @@ function PendingActions({ item, busy, onValidate, onRefuse }: { item: StudentAbs
   if (refusing) return <form className="grid min-w-0 gap-2" noValidate onSubmit={(event) => { event.preventDefault(); if (refusal.trim()) onRefuse(refusal.trim()); else setProblem("Écrivez la raison du refus."); }}>
     <BackLevel close={() => setRefusing(false)} />
     <label className="grid min-w-0 gap-1 text-sm font-semibold">Raison du refus (obligatoire)<textarea className="input min-h-20" maxLength={REFUSAL_MAX} value={refusal} onChange={(event) => { setRefusal(event.target.value); setProblem(""); }} /></label>
-    <p className="text-xs text-slate-600">Le parent lit cette raison dans « Mes demandes ».</p>
+    <p className="text-xs text-slate-600">Le parent lira cette raison.</p>
     {problem && <Notice tone="error" role="alert">{problem}</Notice>}
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRefusing(false)}>Retour</button>

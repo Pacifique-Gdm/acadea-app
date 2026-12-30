@@ -459,6 +459,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     });
   }
 
+  // Totaux des classes affichées, jour par jour.
+  const classTotals = useMemo(() => new Map(groupedStudents.slice(0, shownGroups).map((group) => [group.key, weekDateKeys.map((day) => dayTotals(group.students, day, (id, date) => shownAttendanceRecord(attendanceByStudentDate.get(passageKey(id, date)), connection), stateOf))])), [attendanceByStudentDate, connection, groupedStudents, shownGroups, stateOf, weekDateKeys]);
   return (
     <div className="grid min-w-0 gap-4">
       <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
@@ -575,15 +577,14 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}
-        {groupedStudents.slice(0, shownGroups).map((group) => {
-          const totals = weekDateKeys.map((day) => dayTotals(group.students, day, (id, date) => shownAttendanceRecord(attendanceByStudentDate.get(passageKey(id, date)), connection), stateOf)), week = weekTotals(totals);
-          return <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
+        {groupedStudents.slice(0, shownGroups).map((group) => (
+          <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
             <div className="border-b border-slate-200 p-4">
               <h2>{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">{countLabel(group.students.length, "élève")}</p>
               {group.students.length > 0 && <>
                 <dl className="mt-3 grid grid-cols-3 gap-2" data-presence-totaux>{TOTAL_ROWS.map(({ key, label }) => <div key={key} className="min-w-0 rounded border border-slate-200 bg-slate-50 p-2 sm:p-3">
-                  <dt data-etiquette className="text-xs text-slate-600">{label}</dt><dd data-texte-non className={`text-lg font-bold ${TOTAL_COLORS[key]}`}>{week[key]}</dd></div>)}</dl>
+                  <dt data-etiquette className="text-xs text-slate-600">{label}</dt><dd data-texte-non className={`text-lg font-bold ${TOTAL_COLORS[key]}`}>{weekTotals(classTotals.get(group.key) ?? [])[key]}</dd></div>)}</dl>
                 <p className="mt-3 text-xs text-slate-600">{JUSTIFIED_NOTE}</p>
               </>}
             </div>
@@ -644,13 +645,13 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 {group.students.length > 0 && <tfoot className="border-t-2 border-slate-300 font-bold text-ink">
                   {TOTAL_ROWS.map(({ key, label }) => <tr key={key} className="border-b border-slate-200 bg-emerald-50" data-presence-total={key}>
                     <td /><th scope="row" className={`bg-emerald-50 px-3 py-2 text-center ${FIXED_NAME}`}>{label}</th><td />{mixedSubclasses.get(group.key) && <td />}
-                    {weekDateKeys.map((day, index) => <td key={day} className="px-3 py-2 text-center">{totals[index]?.[key] ?? "—"}</td>)}
+                    {weekDateKeys.map((day, index) => <td key={day} className="px-3 py-2 text-center">{classTotals.get(group.key)?.[index]?.[key] ?? "—"}</td>)}
                   </tr>)}
                 </tfoot>}
               </table>
             </div></ReliefTable>
-          </article>;
-        })}
+          </article>
+        ))}
       </section>
     </div>
   );

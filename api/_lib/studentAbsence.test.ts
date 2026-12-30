@@ -146,7 +146,7 @@ describe("Directeurs et Administrateur", () => {
     await expect(save("dp", { operation: "refuse", id, refusal: "  " })).rejects.toMatchObject({ statusCode: 400 });
     await save("dp", { operation: "refuse", id, refusal: "Il manque un certificat" });
     expect((await read("parent")).items[0]).toMatchObject({ status: "refused", refusal: "Il manque un certificat" });
-    expect(notes()).toMatchObject([{ recipientUserId: "parent", title: "Absence justifiée : demande refusée", body: "La demande d'absence de Mireille du 15/12/2026 est refusée. La raison est dans « Mes demandes »." }]);
+    expect(notes()).toMatchObject([{ recipientUserId: "parent", title: "Absence justifiée : demande refusée", body: "La demande de Mireille du 15/12/2026 est refusée. La raison est dans « Mes demandes »." }]);
   });
   it("en personne : validée tout de suite, nom gardé ; validation annulable, le parent est prévenu", async () => {
     const { save, slips, notes, db } = school();

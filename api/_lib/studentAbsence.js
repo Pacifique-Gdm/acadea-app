@@ -120,7 +120,7 @@ export async function readStudentAbsences({ db, caller, body, nowMs = Date.now()
   }
   const period = PERIODS.includes(body?.period) ? body.period : "month";
   const settled = (period === "year" ? await ofYear(absences(db, schoolId))
-    : (await Promise.all([...new Set([monthOf(today), monthOf(addDays(`${monthOf(today)}-01`, -1)), monthOf(addDays(today, 31))])].map((month) => ofYear(absences(db, schoolId).where("fromMonth", "==", month))))).flat()).filter((item) => item.status !== "pending");
+    : (await Promise.all([...new Set([monthOf(today), monthOf(addDays(`${monthOf(today)}-01`, -1)), monthOf(addDays(today, 31))])].map((month) => ofYear(absences(db, schoolId).where("fromMonth", "==", month))))).flat()).filter((item) => !["pending", "cancelled"].includes(item.status)); // Une demande retirée par le parent ne concerne plus l'école.
   const students = await docsById(db, "students", [...pendingRows, ...settled].map((item) => item.studentId));
   const visible = (rows) => rows.filter((item) => scope.covers(students.get(item.studentId) ?? item));
   const waiting = visible(pendingRows).sort((left, right) => left.from.localeCompare(right.from) || String(left.requestedAt).localeCompare(String(right.requestedAt)));
@@ -165,8 +165,8 @@ const FROM_PART = ({ from, to }) => (from === to ? `du ${absenceDatesText({ from
 const TEXTS = {
   student_absence_validated: ({ first, item, told, sex }) => (told.length
     ? { title: "Correction : absence justifiée", body: `${first} était ${agreed("absent", sex)} le ${daysText(told)} : cette absence est maintenant justifiée.` }
-    : { title: "Absence justifiée : demande validée", body: `La demande d'absence de ${first} ${FROM_PART(item)} est validée.` }),
-  student_absence_refused: ({ first, item }) => ({ title: "Absence justifiée : demande refusée", body: `La demande d'absence de ${first} ${FROM_PART(item)} est refusée. La raison est dans « Mes demandes ».` }),
+    : { title: "Absence justifiée : demande validée", body: `La demande de ${first} ${FROM_PART(item)} est validée.` }),
+  student_absence_refused: ({ first, item }) => ({ title: "Absence justifiée : demande refusée", body: `La demande de ${first} ${FROM_PART(item)} est refusée. La raison est dans « Mes demandes ».` }),
   student_absence_recorded: ({ first, item, told, sex }) => (told.length ? TEXTS.student_absence_validated({ first, item, told, sex })
     : { title: "Absence justifiée : enregistrée", body: `L'absence de ${first} ${FROM_PART(item)} est enregistrée et validée par l'école.` }),
   student_absence_revoked: ({ first, item }) => ({ title: "Correction : absence non justifiée", body: `La validation de l'absence de ${first} ${FROM_PART(item)} est annulée. Cette absence n'est plus justifiée.` }),

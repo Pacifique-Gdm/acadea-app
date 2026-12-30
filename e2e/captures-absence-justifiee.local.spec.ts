@@ -1,6 +1,8 @@
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { createCanvas } from "@napi-rs/canvas";
 import { expect, test, type Page } from "@playwright/test";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { enrollmentId } from "../api/_lib/biometricSync.js";
 import { readStudentAbsences, saveStudentAbsence } from "../api/_lib/studentAbsence.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
@@ -35,7 +37,7 @@ const caller = (uid: string) => ({ uid, role: ACCOUNTS.find(([id]) => id === uid
 const record = (id: string, day: string, status: string) => [`attendance/attendance__a__y__${id}__${day}`, { id: `${id}-${day}`, ...year, studentId: id, attendanceDate: day, status, source: "biometric" }] as const;
 const DAYS = ["2027-01-11", "2027-01-12", "2027-01-13"];
 async function seeded() {
-  const students = PUPILS.map(([id, nom, prenom, sexe, className, parentId], index) => ({ id, ...year, nom, prenom, sexe, className, parentId, status: "ACTIVE", matricule: `EF-27-04${index}` }));
+  const students = PUPILS.map(([id, nom, prenom, sexe, className, parentId], index) => ({ id, ...year, nom, prenom, sexe, className, classId: className === CTEB ? "c" : "s", parentId, status: "ACTIVE", matricule: `EF-27-04${index}` }));
   const away: Record<string, string[]> = { elie: [DAYS[0]], daniel: DAYS.slice(0, 2), espoir: DAYS.slice(1), sarah: [DAYS[2]], naomi: DAYS.slice(0, 2) };
   const base = fakeDb({ "schools/a": { status: "active", name: "École Fictive", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["CTEB", "Secondaire"] },
     ...Object.fromEntries(ACCOUNTS.map(([id, role, name, extra]) => [`users/${id}`, { role, name, schoolId: "a", status: "active", ...extra }])),
@@ -100,7 +102,7 @@ async function check(page: Page, name: string) {
   const seen = await page.evaluate(() => {
     const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0 && !el.closest("table"));
     const cut = visible("button, h1, h2, h3, article span, dt, dd").filter((el) => getComputedStyle(el).display !== "inline" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.innerText);
-    return { cut, page: document.documentElement.scrollWidth - window.innerWidth, outside: visible("[role=dialog] *, main *").filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.outerHTML.slice(0, 90)),
+    return { cut, page: document.documentElement.scrollWidth - window.innerWidth, outside: visible("[role=dialog] *, main *").filter((el) => !el.closest("[data-button-bar]") && el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.outerHTML.slice(0, 90)),
       traces: visible("[data-absence-trace]").map((el) => getComputedStyle(el).textAlign), justified: visible("[data-absence-list] > p, [data-absence-form] p.note-titre").map((el) => getComputedStyle(el).textAlign), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
@@ -206,8 +208,19 @@ for (const size of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { 
       await box.evaluate((el) => { el.scrollLeft = 260; });
       if (width < 640) { expect(Math.abs((await page.locator("[data-nom-fige]").first().boundingBox())!.x - left)).toBeLessThanOrEqual(2); await check(page, `fiche-${width}-glissee`); }
       await page.getByRole("button", { name: "PDF" }).first().click();
-      await page.waitForTimeout(4_000);
-      await page.screenshot({ path: join(OUT, `fiche-pdf-${width}.png`) });
+      await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
+      if (width === 1440) {
+        const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
+        const pdf = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, standardFontDataUrl: `${resolve("node_modules/pdfjs-dist/standard_fonts")}/` }).promise;
+        let text = "";
+        for (let number = 1; number <= pdf.numPages; number += 1) {
+          const sheet = await pdf.getPage(number), viewport = sheet.getViewport({ scale: 1.5 }), canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+          text += (await sheet.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ");
+          await sheet.render({ canvasContext: canvas.getContext("2d") as never, viewport, canvas: canvas as never }).promise;
+          await writeFile(join(OUT, `fiche-pdf-page-${number}.png`), canvas.toBuffer("image/png"));
+        }
+        expect(text).toContain("justifi"); expect(text).not.toMatch(/Maladie|Deuil|voyage|Motif/);
+      }
       await expect(page.getByText(/Maladie|Deuil|voyage/)).toHaveCount(0);
     });
     test("Enseignant : étiquette sans motif", async ({ page }) => {

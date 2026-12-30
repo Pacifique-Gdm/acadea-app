@@ -7,7 +7,7 @@ import { sexLabel } from "./sexLabel";
 import type { BiometricPassageRow, StudentDayState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
-import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable } from "./pdf";
+import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable, type PdfTableColumn } from "./pdf";
 
 export const PRESENCE_PDF_CLASS = "presence-pdf";
 
@@ -200,19 +200,19 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
       `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} · ${group.students.length} élève${group.students.length > 1 ? "s" : ""}`,
       [
         index === 0 ? presencePdfStyles : "",
-        pdfTable<S | TotalRow>(
+        pdfTable(
           [
-            { header: "N°", render: (row, studentIndex: number) => cell<string | number>(row, () => studentIndex + 1, () => ""), align: "center" as const },
-            { header: "Nom et post-nom", render: (row) => cell(row, studentName, ({ label }) => bold(label)) },
+            { header: "N°", render: (row: S | TotalRow, studentIndex: number) => cell<string | number>(row, () => studentIndex + 1, () => ""), align: "center" as const },
+            { header: "Nom et post-nom", render: (row: S | TotalRow) => cell(row, studentName, ({ label }) => bold(label)) },
             // 24/12/2026 (Pacifique) : « Sexe » à côté du nom, écrit comme dans la liste des élèves.
-            { header: "Sexe", render: (row) => cell(row, (student) => sexLabel(student.sexe) || "-", () => ""), align: "center" as const },
+            { header: "Sexe", render: (row: S | TotalRow) => cell(row, (student) => sexLabel(student.sexe) || "-", () => ""), align: "center" as const },
             ...(group.subclasses ? [{ header: "Sous-classe", render: (row: S | TotalRow) => cell(row, (student) => group.subclasses?.get(student.id) ?? "—", () => ""), align: "center" as const }] : []),
             ...days.map((day, dayIndex) => ({
               header: day.label,
               render: (row: S | TotalRow) => cell(row, (student) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe), ({ total }) => bold(totals[dayIndex]?.[total] ?? "—")),
               align: "center" as const,
             })),
-          ],
+          ] as PdfTableColumn<S | TotalRow>[],
           group.students.length ? [...group.students, ...TOTAL_ROWS.map(({ key, label }) => ({ total: key, label }))] : [],
           "Aucun élève pour cette sélection.", { fitContent: true }),
         group.students.length ? `<p class="presence-pdf-note">Total de la semaine : présences ${week.present} · absences ${week.absent} · absences justifiées ${week.justified}.${index === groups.length - 1 ? ` ${JUSTIFIED_NOTE}` : ""}</p>` : "",
