@@ -177,7 +177,7 @@ export function AdminDrawer({
           {croix}
         </div>
         {toolbar && <div data-drawer-toolbar className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
-        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{fiche && <div className="hidden rounded border border-slate-200 bg-white p-3 lg:block" data-fiche-carte><FicheTete {...fiche} titre={<h3 className="titre-fenetre">{fiche.nom}</h3>} /></div>}{children}</DrawerLevelContext.Provider></div>
+        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{fiche ? <div><div className="mb-3 hidden rounded border border-slate-200 bg-white p-3 lg:block" data-fiche-carte><FicheTete {...fiche} titre={<h3 className="titre-fenetre">{fiche.nom}</h3>} /></div><div className="space-y-3">{children}</div></div> : children}</DrawerLevelContext.Provider></div>
         {footer && <div data-drawer-foot className="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">{footer}</div>}
         {pendingClose && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-4">
