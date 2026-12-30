@@ -36,3 +36,9 @@ export async function loadReportClassContext(
   const classes = (await Promise.all(yearIds.map((yearId) => readers.readClasses(input.schoolId, yearId).catch(() => [])))).flat();
   return { classes, extraStudents };
 }
+
+/** Pour un PDF demandé avant l'arrivée des classes : une lecture ponctuelle, qui ne bloque jamais l'export. */
+export async function classesForPdf(loaded: readonly SchoolClassRecord[], schoolId: string, schoolYearId: string): Promise<readonly SchoolClassRecord[]> {
+  if (loaded.some((item) => item.schoolId === schoolId && item.schoolYearId === schoolYearId)) return loaded;
+  return (await loadReportClassContext({ schoolId, schoolYearId, students: [], payments: [] })).classes;
+}

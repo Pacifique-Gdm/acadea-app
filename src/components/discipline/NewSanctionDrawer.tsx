@@ -21,6 +21,7 @@ type NewSanctionInput = {
 };
 
 type NewSanctionDrawerProps = {
+  classLabel: (student: Student) => string;
   students: Student[];
   sanctions: DisciplineSanction[];
   onCancel: () => void;
@@ -63,13 +64,7 @@ function studentName(student: Student) {
   return `${student.nom} ${student.postnom} ${student.prenom}`.replace(/\s+/g, " ").trim();
 }
 
-function classLabel(student: Pick<Student, "className" | "option">) {
-  const option = student.option?.trim();
-  if (!option) return student.className;
-  return `${student.className} ${option}`;
-}
-
-export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: NewSanctionDrawerProps) {
+export function NewSanctionDrawer({ classLabel, students, sanctions, onCancel, onSave }: NewSanctionDrawerProps) {
   const today = new Date().toISOString().slice(0, 10);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [studentSearch, setStudentSearch] = useState("");

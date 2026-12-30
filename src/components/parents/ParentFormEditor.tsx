@@ -7,7 +7,8 @@ import { provisionParent, unlinkParentFromStudent, updateParentAccount } from ".
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
 import { emptyParent, parentEmailDomain } from "../../utils/parents";
 import { applyParentUnlinkResult, isExactParentStudentUnlinkConfirmation, PARENT_STUDENT_UNLINK_CONFIRMATION } from "../../utils/parentStudentLink";
-import { schoolOptionDisplayName } from "../../utils/schoolOptions";
+import { studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import type { AppData, AppUser, ParentProfile, School, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -58,6 +59,7 @@ export function ParentFormEditor({
   const [studentClassFilter, setStudentClassFilter] = useState("");
   const [saving, setSaving] = useState(false);
   const initializedRequestIdRef = useRef<number | null>(null);
+  const schoolClasses = useSchoolClasses(school.id, year.id);
   // Adresse : Prénom + Nom (sinon Post-nom + Nom) @ sigle de l'école ; chiffre ajouté si elle existe déjà.
   const generatedParentEmail = useMemo(() => autoLoginEmail(nameDraft, parentEmailDomain(school), [...data.users, ...data.parents].map((item) => item.email ?? "")), [data.parents, data.users, nameDraft, school]);
   function changeName(next: PersonNameDraft) {
@@ -89,7 +91,7 @@ export function ParentFormEditor({
   const normalizedStudentLinkSearch = studentLinkSearch.trim().toLocaleLowerCase("fr");
   const studentLinkSearchResults = useMemo(() => {
     return sortedLinkStudents.filter((student) => {
-      const classLabel = student.option?.trim() ? `${student.className} ${schoolOptionDisplayName(school, student.option)}` : student.className;
+      const classLabel = studentClassLabel(student, school, schoolClasses);
       const haystack = [
         student.nom,
         student.postnom,
@@ -393,7 +395,7 @@ export function ParentFormEditor({
             {studentLinkSearchResults.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun élève trouvé.</p>}
             {studentLinkSearchResults.map((student) => {
               const isSelected = form.studentIds.includes(student.id);
-              const classLabel = student.option?.trim() ? `${student.className} ${schoolOptionDisplayName(school, student.option)}` : student.className;
+              const classLabel = studentClassLabel(student, school, schoolClasses);
               return (
                 <button
                   key={student.id}
@@ -419,7 +421,7 @@ export function ParentFormEditor({
             <p className="font-semibold text-ink">{countLabel(selectedLinkedStudents.length, "élève lié", "élèves liés")}</p>
             <div className="grid gap-2">
               {selectedLinkedStudents.map((student) => {
-                const classLabel = student.option?.trim() ? `${student.className} ${schoolOptionDisplayName(school, student.option)}` : student.className;
+                const classLabel = studentClassLabel(student, school, schoolClasses);
                 const studentLabel = `${student.nom} ${student.postnom} ${student.prenom}`.replace(/\s+/g, " ").trim();
                 return (
                   <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2">

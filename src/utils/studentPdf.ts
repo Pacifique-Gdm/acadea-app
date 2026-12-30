@@ -2,11 +2,9 @@ import { countLabel } from "./plural";
 import type { School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../types";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 import type { PdfTableColumn } from "./pdf";
-import { formatStudentClassName, getClassSection } from "./studentClasses";
-import { formatOperationalStudentClassName, resolveStudentSubclass } from "../services/schoolSubclasses";
+import { sortByStudentClass, studentClassLabel } from "./studentClassLabel";
 import { compareStudentsAlphabetically } from "./studentSearch.js";
 import { displayStudentBirthDate } from "./studentBirthDate";
-import { schoolOptionDisplayName } from "./schoolOptions";
 import { formatPercentFr } from "./percentFr";
 import { sexLabel } from "./sexLabel";
 
@@ -17,52 +15,6 @@ export function pdfStudentBirthDate(value?: string) {
   return shown === "Non renseignée" ? "—" : shown;
 }
 
-export function formatStudentPdfClassName(student: Student, classes: readonly SchoolClassRecord[] = []) {
-  return getClassSection(student.className) === "Secondaire"
-    ? student.className
-    : formatOperationalStudentClassName(student, classes);
-}
-
-export function formatStudentPdfOptionName(student: Student, classes: readonly SchoolClassRecord[] = []) {
-  const option = student.option?.trim();
-  if (!option) return "-";
-  const subClassLabel = resolveStudentSubclass(classes, student)?.subClassLabel?.trim();
-  if (!subClassLabel) return option;
-  const lastToken = option.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase().split(/[\s-]+/).at(-1);
-  const normalizedSubClass = subClassLabel.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase();
-  return lastToken === normalizedSubClass ? option : `${option} ${subClassLabel}`;
-}
-
-const studentPdfClassOrder: SchoolClass[] = [
-  "Maternelle 1",
-  "Maternelle 2",
-  "Maternelle 3",
-  "1ère Primaire",
-  "2ème Primaire",
-  "3ème Primaire",
-  "4ème Primaire",
-  "5ème Primaire",
-  "6ème Primaire",
-  "7ème CTEB",
-  "8ème CTEB",
-  "1ère Humanité",
-  "2ème Humanité",
-  "3ème Humanité",
-  "4ème Humanité",
-];
-
-export function compareStudentsForPdfByClass(first: Pick<Student, "className">, second: Pick<Student, "className">) {
-  const firstIndex = studentPdfClassOrder.indexOf(first.className);
-  const secondIndex = studentPdfClassOrder.indexOf(second.className);
-  const firstOrder = firstIndex === -1 ? Number.MAX_SAFE_INTEGER : firstIndex;
-  const secondOrder = secondIndex === -1 ? Number.MAX_SAFE_INTEGER : secondIndex;
-  return firstOrder - secondOrder;
-}
-
-export function sortStudentsForPdfByClass<T extends Pick<Student, "className">>(students: T[]) {
-  return [...students].sort(compareStudentsForPdfByClass);
-}
-
 export function sortStudentsAlphabeticallyForPdf<T extends Pick<Student, "id" | "nom" | "postnom" | "prenom">>(students: T[]) {
   return [...students].sort(compareStudentsAlphabetically);
 }
@@ -70,13 +22,13 @@ export function sortStudentsAlphabeticallyForPdf<T extends Pick<Student, "id" | 
 export async function exportStudentsPdf(school: School, year: SchoolYear, students: Student[], filters: string[], classes: readonly SchoolClassRecord[] = []) {
   const orderedStudents = sortStudentsAlphabeticallyForPdf(students);
   // Décision de Pacifique (22/12/2026) : une seule colonne « Classe », libellée comme à l'écran (« 4ème Mécanique »,
-  // via studentClasses.ts), sans colonne Option. Même appel que StudentsModule.tsx.
+  // via studentClassLabel.ts), sans colonne Option. Même appel que StudentsModule.tsx.
   const totalLabelColspan = 4;
   const studentColumns: PdfTableColumn<Student>[] = [
     { header: "Matricule", render: (student) => student.matricule || "-" },
     { header: "Nom complet", render: (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim() || "-" },
     { header: "Sexe", render: (student) => sexLabel(student.sexe) || "-", align: "center" },
-    { header: "Classe", render: (student) => (student.className ? formatOperationalStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) : "") || "-" },
+    { header: "Classe", render: (student) => studentClassLabel(student, school, classes) || "-" },
     { header: "Date de naissance", render: (student) => pdfStudentBirthDate(student.birthDate) },
   ];
   await renderAcadPdfPreview({ vectorText: true,
@@ -124,7 +76,7 @@ export interface AgeHomogeneityPdfContext {
   statusLabel?: string;
 }
 
-export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, students: Student[], context: AgeHomogeneityPdfContext = {}) {
+export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, students: Student[], context: AgeHomogeneityPdfContext = {}, classes: readonly SchoolClassRecord[] = []) {
   type StudentAgeDetailRow = {
     index: number;
     student: Student;
@@ -163,32 +115,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
     ["3ème Humanité", 16],
     ["4ème Humanité", 17],
   ]);
-  const schoolOrderByClass = new Map<SchoolClass, { section: number; level: number }>([
-    ["Maternelle 1", { section: 1, level: 1 }],
-    ["Maternelle 2", { section: 1, level: 2 }],
-    ["Maternelle 3", { section: 1, level: 3 }],
-    ["1ère Primaire", { section: 2, level: 1 }],
-    ["2ème Primaire", { section: 2, level: 2 }],
-    ["3ème Primaire", { section: 2, level: 3 }],
-    ["4ème Primaire", { section: 2, level: 4 }],
-    ["5ème Primaire", { section: 2, level: 5 }],
-    ["6ème Primaire", { section: 2, level: 6 }],
-    ["7ème CTEB", { section: 3, level: 1 }],
-    ["8ème CTEB", { section: 3, level: 2 }],
-    ["1ère Humanité", { section: 4, level: 1 }],
-    ["2ème Humanité", { section: 4, level: 2 }],
-    ["3ème Humanité", { section: 4, level: 3 }],
-    ["4ème Humanité", { section: 4, level: 4 }],
-  ]);
-  const sortedStudents = [...students].sort((a, b) => {
-    const aOrder = schoolOrderByClass.get(a.className) ?? { section: 99, level: 99 };
-    const bOrder = schoolOrderByClass.get(b.className) ?? { section: 99, level: 99 };
-    const sectionDiff = aOrder.section - bOrder.section;
-    if (sectionDiff !== 0) return sectionDiff;
-    const levelDiff = aOrder.level - bOrder.level;
-    if (levelDiff !== 0) return levelDiff;
-    return `${a.nom} ${a.postnom} ${a.prenom}`.localeCompare(`${b.nom} ${b.postnom} ${b.prenom}`, "fr");
-  });
+  const sortedStudents = sortByStudentClass(students, (student) => student, school, classes);
   const detailRows: StudentAgeDetailRow[] = sortedStudents.map((student, index) => {
     const age = calculateStudentAge(student.birthDate);
     const theoreticalAge = theoreticalAgeByClass.get(student.className) ?? null;
@@ -210,9 +137,9 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             : situation;
     return { index: index + 1, student, age, theoreticalAge, situation, observation };
   });
-  const representedClasses = [...new Set(detailRows.map((row) => formatStudentClassName(row.student)))];
+  const representedClasses = [...new Set(detailRows.map((row) => studentClassLabel(row.student, school)))];
   const summaryRows: AgeHomogeneitySummaryRow[] = representedClasses.map((className) => {
-    const classRows = detailRows.filter((row) => formatStudentClassName(row.student) === className);
+    const classRows = detailRows.filter((row) => studentClassLabel(row.student, school) === className);
     if (classRows.length === 0) return null;
     const knownAgeRows = classRows.filter((row) => row.age !== null);
     const ages = knownAgeRows.map((row) => row.age as number);
@@ -288,7 +215,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Sexe", render: (row) => sexLabel(row.student.sexe), align: "center" },
             { header: "Date de naissance", render: (row) => pdfStudentBirthDate(row.student.birthDate), align: "center" },
             { header: "Âge", render: (row) => formatAge(row.age), align: "center" },
-            { header: "Classe", render: (row) => formatStudentClassName(row.student) },
+            { header: "Classe", render: (row) => studentClassLabel(row.student, school, classes) },
             { header: "Âge théorique", render: (row) => formatAge(row.theoreticalAge), align: "center" },
             { header: "Situation", render: (row) => row.situation },
             { header: "Observation", render: (row) => row.observation },

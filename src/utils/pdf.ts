@@ -1,15 +1,17 @@
 // Gain 3 « Alléger Acadéa » (23/12/2026) : jsPDF (≈ 120 Ko compressés) n'est plus chargé au démarrage de
 // l'application, seulement au moment de fabriquer un PDF. Le moteur et le contenu des PDF ne changent pas.
 import type jsPDF from "jspdf";
-import type { Expense, Payment, School, SchoolYear, Student } from "../types";
+import type { Expense, Payment, School, SchoolClassRecord, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
 import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
 import { expenseCategoryLabel } from "./expenseCategory";
 import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
+import { studentClassLabel } from "./studentClassLabel";
+import { classesForPdf } from "../services/reportClassContext";
+import { lastSchoolClasses } from "../services/schoolClassesMemory";
 import { loadSchoolLogo } from "../services/schoolLogo";
 import { ACADEA_SPLASH_A_SVG } from "../components/ui/acadeaWordmark";
-import { followBar } from "../components/ui/buttonBarScroll";
 import { recordedDateTime } from "./recordedTime";
 import { pdfVectorTextActive, collectPdfVectorItems, drawPdfVectorSlice, materializePdfPseudoElements, preparePdfVectorFonts, type VectorPdfDoc } from "./pdfVectorText";
 
@@ -57,14 +59,6 @@ type AcadPdfOptions = {
    */
   vectorText?: boolean;
 };
-
-function formatStudentClassName(student: Pick<Student, "className" | "option">) {
-  const isSecondary = student.className.includes("Humanité");
-  const option = student.option?.trim();
-  if (!isSecondary || !option) return student.className;
-  const classLabel = student.className.replace(/\s+Humanit[ée]s?$/i, "").trim();
-  return `${classLabel || student.className} ${option}`;
-}
 
 /** Lot Accueil (5/12/2026) : même format que partout, signe de la monnaie après le nombre (« 12,00 $ », « 12 000,00 FC »). */
 export function money(value: number, currency: SchoolCurrency = "USD") {
@@ -700,6 +694,26 @@ export function relaxOverflowingFitTables(element: HTMLElement) {
   });
 }
 
+/** Un tableau réparti sur plusieurs pages garde partout les mêmes largeurs de colonnes : celles mesurées avec toutes ses
+ *  lignes (sinon chaque page se règle sur ses seules lignes et les colonnes bougent d'une page à l'autre). */
+function freezeColumnWidths(table: HTMLTableElement) {
+  const header = table.tHead?.rows[table.tHead.rows.length - 1];
+  if (!header || table.querySelector("colgroup") || !table.classList.contains("pdf-table--fit")) return;
+  const cells = Array.from(header.cells);
+  if (cells.some((cell) => cell.colSpan > 1)) return;
+  const widths = cells.map((cell) => cell.getBoundingClientRect().width);
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  if (!(total > 0)) return;
+  const colgroup = document.createElement("colgroup");
+  widths.forEach((width) => {
+    const col = document.createElement("col");
+    col.style.width = `${(width / total) * 100}%`;
+    colgroup.appendChild(col);
+  });
+  table.prepend(colgroup);
+  table.style.tableLayout = "fixed";
+}
+
 export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: number) {
   const top = () => element.getBoundingClientRect().top;
   const y = (node: Element) => node.getBoundingClientRect().top - top();
@@ -745,6 +759,7 @@ export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: nu
         if (bottom(row) <= (Math.floor((y(row) + 0.5) / pageHeightPx) + 1) * pageHeightPx + 0.5) continue;
         throw new Error("L'en-tête et la première ligne du tableau ne tiennent pas sur une page PDF.");
       }
+      freezeColumnWidths(currentTable);
       const nextTable = currentTable.cloneNode(false) as HTMLTableElement;
       const colgroup = currentTable.querySelector("colgroup");
       if (colgroup) nextTable.appendChild(colgroup.cloneNode(true));
@@ -785,7 +800,7 @@ export function offlineCaptureLabel(payment: Pick<Payment, "offlineProposal" | "
   return `Saisi hors ligne le ${formatDateAtHour(payment.proposedAt)}`;
 }
 
-export function buildReceiptSections(payment: Payment, student: Student, feeType: { name: string }, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null) {
+export function buildReceiptSections(payment: Payment, student: Student, feeType: { name: string }, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null, school: Pick<School, "schoolOptionDisplayNames"> = {}, classes: readonly SchoolClassRecord[] = []) {
   const description = (payment.note ?? "").replace(/\s+/g, " ").trim();
   const cashier = (cashierName ?? "").trim();
   return [
@@ -795,7 +810,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
       ...(offlineCaptureLabel(payment) ? [{ label: "Saisie", value: offlineCaptureLabel(payment) }] : []),
       { label: "Élève", value: `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { label: "Matricule", value: student.matricule },
-      { label: "Classe", value: formatStudentClassName(student) },
+      { label: "Classe", value: studentClassLabel(student, school, classes) },
       { label: "Type de frais", value: payment.feeName ?? feeType.name },
       ...(payment.collectionSchoolYearId ? [
         { label: "Nature", value: payment.formerStudent ? "Paiement d'un ancien élève (dette d'une année passée)" : "Règlement d'un arriéré" },
@@ -822,13 +837,15 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
 }
 
 export async function generateReceiptPdf(payment: Payment, student: Student, feeType: { name: string }, school: School, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null) {
+  // Lettre de sous-classe (« 1ère Sciences A ») : les classes ne sont relues que si l'élève en a une et qu'elles manquent.
+  const classes = student.subClassId ? await classesForPdf(lastSchoolClasses().items, student.schoolId, student.schoolYearId) : [];
   await renderAcadPdfPreview({ vectorText: true,
     filename: `recu-${student.matricule}-${payment.id}.pdf`,
     title: "Reçu de paiement",
     school,
     copyLabels: ["EXEMPLAIRE ÉCOLE", "EXEMPLAIRE PARENT"],
     singlePageFit: true,
-    sections: buildReceiptSections(payment, student, feeType, cashierName, cashierGender),
+    sections: buildReceiptSections(payment, student, feeType, cashierName, cashierGender, school, classes),
   });
 }
 
@@ -1748,6 +1765,8 @@ function addPdfFooters(doc: PdfDoc, generatedAtText: string, showGeneratedAt = t
 /** Icônes de l'aperçu, les mêmes que dans PdfButton (l'aperçu est écrit en texte HTML, hors React). */
 const pdfViewerIcon = (paths: string) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
+/** Barre du haut (Pacifique, 30/12/2026) : le titre, « PDF » et ✕, partout. Sur ordinateur, le lecteur du navigateur affiché
+ *  dans la page imprime et agrandit déjà ; sur téléphone, « Ouvrir le PDF » est dans la page, sous le message. */
 function openPdfViewerShell({ filename, title }: { filename: string; title: string }) {
   const overlay = document.createElement("div");
   overlay.className = "acadea-pdf-viewer";
@@ -1861,14 +1880,15 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         font-size: 13px;
         line-height: 1.4;
       }
+      .acadea-pdf-viewer__mobile-message p { margin: 0; }
+      /* Téléphone : le seul bouton de la page, sous le message (jamais dans la barre du haut). */
+      .acadea-pdf-viewer a[data-pdf-open] { display: flex; min-height: 40px; align-items: center; justify-content: center; margin-top: 10px; font-size: 14px; font-weight: 600; }
       .acadea-pdf-viewer iframe {
         display: none;
         width: 100%;
         height: calc(100vh - 96px);
         border: 0;
         background: #ffffff;
-        transform-origin: top center;
-        margin: 0 auto;
       }
       .acadea-pdf-viewer__actions [disabled],
       .acadea-pdf-viewer__actions [aria-disabled="true"] {
@@ -1881,15 +1901,8 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         .acadea-pdf-viewer__actions { display: contents; }
         .acadea-pdf-viewer__title strong { white-space: normal; overflow-wrap: break-word; }
         .acadea-pdf-viewer__body { padding: 8px; }
-        .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 224px); }
-        .acadea-pdf-viewer iframe { height: calc(100vh - 154px); }
-      }
-      /* Barre commune (ButtonBar) : au téléphone, les autres boutons sont sur une ligne, sous le titre, « PDF » et ✕. */
-      .acadea-pdf-viewer__bar { display: contents; }
-      @media (max-width: 720px) { .acadea-pdf-viewer__bar { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 8px; } .acadea-pdf-viewer__bar > * { flex: 1 1 auto; text-align: center; } }
-      @media (max-width: 639.98px) {
-        .acadea-pdf-viewer__bar > * { display: flex; align-items: center; justify-content: center; }
-        .acadea-pdf-viewer__title { max-width: 100%; }
+        .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 76px); }
+        .acadea-pdf-viewer iframe { height: calc(100vh - 76px); }
       }
     </style>
     <div class="acadea-pdf-viewer__toolbar">
@@ -1898,12 +1911,6 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         <span>Aperçu PDF Acadéa</span>
       </div>
       <div class="acadea-pdf-viewer__actions">
-        <div class="acadea-pdf-viewer__bar" data-button-bar>
-        <a data-pdf-open href="#" target="_blank" rel="noopener" aria-disabled="true">Ouvrir le PDF</a>
-        <button type="button" data-pdf-print disabled>Imprimer</button>
-        <button type="button" data-pdf-zoom-out disabled>-</button>
-        <button type="button" data-pdf-zoom-in disabled>+</button>
-        </div>
         <a data-pdf-download href="#" download="${escapePdfHtml(filename)}" target="_blank" rel="noopener" aria-disabled="true">${pdfViewerIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>')}PDF</a>
         <button type="button" data-pdf-close aria-label="Fermer" title="Fermer">${pdfViewerIcon('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button>
       </div>
@@ -1911,7 +1918,8 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
     <div class="acadea-pdf-viewer__body">
       <div class="acadea-pdf-viewer__loading acadea-splash" data-pdf-loading role="status" aria-live="polite">${pdfLoadingSplashHtml()}</div>
       <div class="acadea-pdf-viewer__mobile-message" data-pdf-mobile-message>
-        Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton PDF.
+        <p>Ce téléphone n'affiche pas l'aperçu ici. Ouvrez-le avec le bouton ci-dessous.</p>
+        <a data-pdf-open href="#" target="_blank" rel="noopener">Ouvrir le PDF</a>
       </div>
       <iframe data-pdf-frame title="${escapePdfHtml(title)}"></iframe>
     </div>
@@ -1923,33 +1931,9 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
   const mobileMessage = overlay.querySelector<HTMLElement>("[data-pdf-mobile-message]");
   const openButton = overlay.querySelector<HTMLAnchorElement>("[data-pdf-open]");
   const download = overlay.querySelector<HTMLAnchorElement>("[data-pdf-download]");
-  const printButton = overlay.querySelector<HTMLButtonElement>("[data-pdf-print]");
-  const zoomOut = overlay.querySelector<HTMLButtonElement>("[data-pdf-zoom-out]");
-  const zoomIn = overlay.querySelector<HTMLButtonElement>("[data-pdf-zoom-in]");
   const close = overlay.querySelector<HTMLButtonElement>("[data-pdf-close]");
-  let zoom = 1;
-
-  const bar = overlay.querySelector<HTMLElement>("[data-button-bar]");
-  const stopFollowing = bar && typeof ResizeObserver !== "undefined" ? followBar(bar) : undefined;
-  close?.addEventListener("click", () => { stopFollowing?.(); overlay.remove(); });
-  printButton?.addEventListener("click", () => {
-    frame?.contentWindow?.focus();
-    frame?.contentWindow?.print();
-  });
-  zoomOut?.addEventListener("click", () => {
-    if (!frame) return;
-    zoom = Math.max(0.6, zoom - 0.1);
-    frame.style.transform = `scale(${zoom})`;
-    frame.style.width = `${100 / zoom}%`;
-  });
-  zoomIn?.addEventListener("click", () => {
-    if (!frame) return;
-    zoom = Math.min(1.8, zoom + 0.1);
-    frame.style.transform = `scale(${zoom})`;
-    frame.style.width = `${100 / zoom}%`;
-  });
-
-  return { overlay, frame, loading, mobileMessage, openButton, download, printButton, zoomOut, zoomIn };
+  close?.addEventListener("click", () => overlay.remove());
+  return { overlay, frame, loading, mobileMessage, openButton, download };
 }
 
 function showPdfInViewer({
@@ -1970,7 +1954,6 @@ function showPdfInViewer({
   if (viewer.loading) viewer.loading.style.display = "none";
   if (viewer.openButton) {
     viewer.openButton.href = url;
-    viewer.openButton.setAttribute("aria-disabled", "false");
     viewer.openButton.addEventListener("click", (event) => {
       event.preventDefault();
       const opened = window.open(url, "_blank", "noopener,noreferrer");
@@ -1995,9 +1978,6 @@ function showPdfInViewer({
     );
     viewer.frame?.setAttribute("src", url);
     if (viewer.frame) viewer.frame.style.display = "block";
-    viewer.printButton?.removeAttribute("disabled");
-    viewer.zoomOut?.removeAttribute("disabled");
-    viewer.zoomIn?.removeAttribute("disabled");
   }
   viewer.overlay.addEventListener("click", (event) => {
     if (!(event.target instanceof HTMLElement) || !event.target.closest("[data-pdf-close]")) return;

@@ -1,10 +1,12 @@
-import type { ParentProfile, SchoolClass, Student } from "../types";
+import type { ParentProfile, School, SchoolClass, SchoolClassRecord, Student } from "../types";
 import { CLASSES } from "../types";
-import { getClassSection } from "./studentClasses";
+import { studentClassLabel } from "./studentClassLabel";
 
 export type ParentsDirectoryChild = Student & {
   displayName: string;
   classLabel: string;
+  /** Choix du filtre par classe : sans la lettre de sous-classe, comme avant. */
+  classChoice: string;
   statusLabel: string;
 };
 
@@ -46,19 +48,11 @@ export function formatDirectoryStudentName(student: Pick<Student, "nom" | "postn
   return [student.nom, student.postnom, student.prenom].map((part) => part.trim()).filter(Boolean).join(" ") || "Non renseigné";
 }
 
-export function formatDirectoryStudentClass(student: Pick<Student, "className" | "option">) {
-  if (getClassSection(student.className) !== "Secondaire") return student.className;
-  const option = student.option?.trim();
-  if (!option) return student.className;
-  const classLabel = student.className.replace(/\s+Humanit[ée]s?$/i, "").trim();
-  return `${classLabel || student.className} ${option}`;
-}
-
 export function formatDirectoryStudentStatus(student: Pick<Student, "status">) {
   return !student.status || student.status === "ACTIVE" ? "Actif" : "Archivé";
 }
 
-export function buildParentsDirectory(parents: ParentProfile[], students: Student[], scope: DirectoryScope) {
+export function buildParentsDirectory(parents: ParentProfile[], students: Student[], scope: DirectoryScope, school: Pick<School, "schoolOptionDisplayNames"> = {}, classes: readonly SchoolClassRecord[] = []) {
   const scopedStudents = students.filter((student) => student.schoolId === scope.schoolId && student.schoolYearId === scope.schoolYearId);
   const scopedStudentIds = new Set(scopedStudents.map((student) => student.id));
   const studentsByParentId = new Map<string, Student[]>();
@@ -92,7 +86,8 @@ export function buildParentsDirectory(parents: ParentProfile[], students: Studen
         .map((student) => ({
           ...student,
           displayName: formatDirectoryStudentName(student),
-          classLabel: formatDirectoryStudentClass(student),
+          classLabel: studentClassLabel(student, school, classes),
+          classChoice: studentClassLabel(student, school),
           statusLabel: formatDirectoryStudentStatus(student),
         }))
         .sort((first, second) => {
@@ -131,8 +126,8 @@ export function buildParentsDirectoryClassChoices(entries: ParentsDirectoryEntry
 
   for (const entry of entries) {
     for (const child of entry.children) {
-      if (!child.classLabel) continue;
-      choices.set(child.classLabel, { value: child.classLabel, label: child.classLabel });
+      if (!child.classChoice) continue;
+      choices.set(child.classChoice, { value: child.classChoice, label: child.classChoice });
     }
   }
 
@@ -146,14 +141,14 @@ export function buildParentsDirectoryClassChoices(entries: ParentsDirectoryEntry
 
 export function getParentsDirectoryEntryChildren(entry: ParentsDirectoryEntry, classFilter = "") {
   if (!classFilter) return entry.children;
-  return entry.children.filter((child) => child.classLabel === classFilter);
+  return entry.children.filter((child) => child.classChoice === classFilter);
 }
 
 export function filterParentsDirectory(entries: ParentsDirectoryEntry[], query: string, classFilter = "") {
   const normalizedQuery = normalizeParentsDirectorySearch(query);
   return entries.filter((entry) => {
     const matchesQuery = !normalizedQuery || entry.searchableText.includes(normalizedQuery);
-    const matchesClass = !classFilter || entry.children.some((child) => child.classLabel === classFilter);
+    const matchesClass = !classFilter || entry.children.some((child) => child.classChoice === classFilter);
     return matchesQuery && matchesClass;
   });
 }

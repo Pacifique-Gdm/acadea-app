@@ -16,8 +16,8 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { 
   /* Petit lot n° 5 (Pacifique) : liste des options à la largeur de « Aucune option disponible », grisée ou non (25/12/2026) : jamais coupée,
      même à 1024 px ; ce sont les autres listes qui se serrent. */
   div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { flex: 0 0 13.5rem !important; width: auto; }
-  /* Petit lot n° 5 (Pacifique) : PDF en icône seule, au bout de la ligne des filtres. */
-  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem !important; width: 2.5rem; padding: 0; }
+  /* Icône et mot « PDF » (Pacifique, 30/12/2026), au bout de la ligne des filtres et à leur hauteur. */
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; padding: 0 0.75rem; }
   /* « Rechercher » toujours entier : la case garde la largeur du mot, ce sont les listes qui se serrent. */
   div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto !important; }
   div[data-page-line="eleves"][data-eleves-trois] > label > input { flex: 0 0 auto; width: 11ch; }
@@ -34,8 +34,8 @@ html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-i
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label > input { width: 11ch; }
 
-/* Petit lot d'affichage n° 5 (Pacifique) : le bouton PDF n'est jamais seul sur sa ligne. Icône de téléchargement seule
-   (nom lu et info-bulle « Télécharger le PDF »), dans la ligne des filtres, comme dans l'écran Présence.
+/* Petit lot d'affichage n° 5 (Pacifique) : le bouton PDF n'est jamais seul sur sa ligne. Icône et mot « PDF »
+   (30/12/2026), dans la ligne des filtres.
    Téléphone (et tablette) en vertical comme à l'horizontale, sous « Inscrire un élève » :
    - à l'horizontale, barre de 46rem et plus : Rechercher, statut, sections, classes, options et PDF sur UNE ligne ;
    - sinon (et toujours en vertical), deux rangées de trois : Rechercher | statut | sections, puis classes | options | PDF.
@@ -45,7 +45,7 @@ div[data-eleves-barre] { container: eleves-barre / inline-size; }
   div[data-page-line="eleves"][data-eleves-trois] { display: flex; flex-wrap: wrap; column-gap: 0.375rem; row-gap: 0.5rem; }
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { flex: 0 0 100%; }
   div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }
-  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; }
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto; width: auto; padding: 0 0.75rem; }
 }
 /* Téléphone vertical (Pacifique, 24/12/2026) : « Rechercher » seul sur sa ligne, puis tout le reste dans la barre commune
    (ButtonBar) : « Inscrire un élève », les listes et « PDF » sur une ligne qui défile. */

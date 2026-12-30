@@ -13,5 +13,10 @@
   }
   :root [data-button-bar][data-pdf-fixe][data-more="left right"] { --fondu-gauche: var(--fade-left, 2rem); }
 }
-/* « PDF » en icône seule (Élèves, fiche d'élève) : bouton carré au téléphone aussi (Pacifique, 29/12/2026). */
-@media screen and (max-width: 639.98px) { :root [data-button-bar] > [data-pdf-icone] { --button-min: 2.5rem; } }
+/* Fiche de l'élève dans Contrôle (école et Coordination), ORDINATEUR seulement (Pacifique, 30/12/2026) : l'icône « PDF » à
+   gauche de la croix, même ligne et même taille (32 px) ; la carte n'a plus de vide sous le matricule et la classe.
+   « only screen » : ce bloc n'est pas recopié pour le téléphone tourné (postcss.affichageLateral.js), où rien ne change. */
+@media only screen and (min-width: 1024px) {
+  [data-fiche-actions] { flex-direction: row-reverse; align-items: center; }
+  [data-fiche-actions] > .pdf-export-button { width: 2rem; height: 2rem; min-width: 0; min-height: 0; gap: 0; padding: 0; justify-content: center; font-size: 0; }
+}

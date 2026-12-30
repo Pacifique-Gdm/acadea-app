@@ -65,6 +65,7 @@ function WrapText({ value, onChange, className, disabled, placeholder, ariaLabel
  */
 export function SocialSupportCreateForm({
   students,
+  classLabel,
   feeTypes,
   payments,
   currency,
@@ -77,6 +78,7 @@ export function SocialSupportCreateForm({
   onConfirm,
 }: {
   students: Student[];
+  classLabel: (student: Student) => string;
   feeTypes: FeeType[];
   payments: Payment[];
   currency: "USD" | "CDF";
@@ -254,7 +256,7 @@ export function SocialSupportCreateForm({
     <div className="grid min-w-0 gap-4">
       <section className="grid min-w-0 gap-2">
         <h3 className="font-bold">1. Élèves bénéficiaires</h3>
-        <SupportStudentPicker students={students} selectedIds={selectedIds} query={query} onQuery={setQuery}
+        <SupportStudentPicker students={students} classLabel={classLabel} selectedIds={selectedIds} query={query} onQuery={setQuery}
           loading={!contextReady} disabled={busy} onChange={setSelectedIds} />
       </section>
       {selected.length > 0 && (

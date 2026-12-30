@@ -12,6 +12,7 @@ import { downloadImportTemplate, downloadRefusedRows, readImportFile } from "../
 import { analyseImportRows, EXAMPLE_IGNORED_MESSAGE, importRowFullName, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type ImportAnalysis, type ImportRow } from "../../utils/studentExcelImport";
 import { normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { knownStudentSection } from "../../utils/studentSectionRequired.js";
+import { studentClassLabel } from "../../utils/studentClassLabel";
 import { studentForPersistence } from "../../utils/studentUtils";
 import { userFacingError } from "../../utils/userFacingError";
 import { ButtonBar } from "../ui/ButtonBar";
@@ -135,7 +136,7 @@ export function ImportStudentsDrawer({ school, year, userName, classChoices, str
         {progress && <Notice tone="info" role="status">{progress}</Notice>}
         {!analysis && !report && <Entry file={file} busy={busy} inputRef={input} onTemplate={() => void template()} onFile={(next) => { setFile(next); setError(""); }} onPreview={() => void preview()} onCancel={onClose} />}
         {analysis && <Preview fileName={file?.name ?? ""} analysis={analysis} busy={busy} onSave={() => void save()} onOther={() => { setAnalysis(null); setFile(null); if (input.current) input.current.value = ""; }} />}
-        {report && <ReportView report={report} userName={userName} onOpenToPlace={onOpenToPlace} onClose={onClose} />}
+        {report && <ReportView report={report} school={school} userName={userName} onOpenToPlace={onOpenToPlace} onClose={onClose} />}
       </div>
     </AdminDrawer>
   );
@@ -245,7 +246,7 @@ function frenchNbsp(text: string) {
   return text.replace(/« /g, "«\u00a0").replace(/ (»|:|;|\?|!)/g, "\u00a0$1");
 }
 
-function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Report; userName: string; onOpenToPlace?: () => void; onClose: () => void }) {
+function ReportView({ report, school, userName, onOpenToPlace, onClose }: { report: Report; school: School; userName: string; onOpenToPlace?: () => void; onClose: () => void }) {
   const toPlace = report.created.filter((item) => !item.student.className).length;
   const at = report.at;
   const when = `le ${at.toLocaleDateString("fr-FR")} à\u00a0${at.getHours()}\u00a0h\u00a0${String(at.getMinutes()).padStart(2, "0")}`;
@@ -264,7 +265,7 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
           {report.created.map(({ student }) => (
             <li key={student.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-100 pt-1 text-sm">
               <span className="min-w-0 break-words font-semibold">{importRowFullName(student)}</span>
-              <span className={`min-w-0 break-words ${student.className ? "text-slate-600" : "font-semibold text-blue-900"}`}>{student.className ? [student.className, student.option].filter(Boolean).join(" ") : "À placer\u00a0: pas encore de classe"}</span>
+              <span className={`min-w-0 break-words ${student.className ? "text-slate-600" : "font-semibold text-blue-900"}`}>{student.className ? studentClassLabel(student, school) : "À placer\u00a0: pas encore de classe"}</span>
               <span className="whitespace-nowrap text-slate-500"><Matricule value={student.matricule} /></span>
             </li>
           ))}

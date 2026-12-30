@@ -12,6 +12,7 @@ import {
   noChildrenMessage,
 } from "../../utils/parentsDirectory";
 import { printParentsDirectoryPdf } from "../../utils/parentsDirectoryPdf";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { activeParentCount } from "../../utils/dashboardPopulationStats";
@@ -43,6 +44,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   const phone = usePhone();
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
+  const schoolClasses = useSchoolClasses(schoolId, schoolYearId);
   const [selectedParentId, setSelectedParentId] = useState("");
   const [listScrollTop, setListScrollTop] = useState(0);
   const [printError, setPrintError] = useState("");
@@ -50,8 +52,8 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   const listScrollRef = useRef<HTMLDivElement>(null);
 
   const entries = useMemo(
-    () => buildParentsDirectory(parents, students, { schoolId, schoolYearId }),
-    [parents, schoolId, schoolYearId, students],
+    () => buildParentsDirectory(parents, students, { schoolId, schoolYearId }, school, schoolClasses),
+    [parents, school, schoolClasses, schoolId, schoolYearId, students],
   );
   const classChoices = useMemo(() => buildParentsDirectoryClassChoices(entries), [entries]);
   const filteredEntries = useMemo(() => filterParentsDirectory(entries, query, classFilter), [classFilter, entries, query]);
