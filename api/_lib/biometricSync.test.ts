@@ -1514,4 +1514,42 @@ describe("passage reçu en retard, pour un jour passé", () => {
     const { "timetables/v1": _gone, ...without } = changed();
     expect(await accept(without)).toEqual(["late", true]);
   });
+  describe("« Les compter aussi »", () => {
+    // Numéro 12 encore inconnu à la réception, puis attribué à l'élève et compté le mardi.
+    const count = async (data: Record<string, Row>, time = "2026-12-14T13:00:00+01:00", nowMs = TUESDAY, extra: Record<string, Row> = {}, fail = false) => {
+      const { "biometricPersonNumbers/school-a__12": number, ...unknown } = data;
+      const { db, rows } = fakeDb({ ...unknown, ...extra }), collection = db.collection, asked: string[] = [];
+      await receive(db, KEY_A, body([event("1", time)]), nowMs);
+      expect(byNo(rows, "1")?.outcome).toBe("unknown_person");
+      rows.set("biometricPersonNumbers/school-a__12", number);
+      db.collection = ((name: string) => { asked.push(name); if (fail && name === "timetables") throw new Error("lecture impossible"); return collection(name); }) as typeof collection;
+      const summary = await countPastPassages({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "school-a" }, body: { schoolId: "school-a", number: "12" }, nowMs });
+      return { asked, summary, passage: byNo(rows, "1"), outcome: byNo(rows, "1")?.outcome, record: rows.get(`attendance/attendance__school-a__year-a__stu-1__${time.slice(0, 10)}`) };
+    };
+    it("jour passé, horaire inchangé : jugé avec les heures de ce jour", async () => {
+      const { outcome, record } = await count(base(OLD));
+      expect([outcome, record]).toEqual(["after_classes", undefined]);
+    });
+    it("horaire changé entre-temps : les heures du jour du passage, pas les nouvelles", async () => {
+      const { outcome, record } = await count(changed());
+      expect([outcome, record]).toEqual(["after_classes", undefined]);
+    });
+    it("ancien horaire introuvable, ou lecture en panne : les heures actuelles", async () => {
+      const usual = await count(base(NEW)), { "timetables/v1": _gone, ...without } = changed();
+      expect(usual.record).toMatchObject({ status: "late" });
+      for (const result of [await count(without), await count(changed(), undefined, undefined, {}, true)]) expect([result.outcome, result.record]).toEqual(["late", usual.record]);
+    });
+    it("le jour même est identique, et l'ancien horaire n'est pas lu", async () => {
+      for (const time of ["07:10", "09:50", "13:00", "16:10"]) {
+        const today = `2026-12-15T${time}:00+01:00`, now = Date.parse(today) + 60_000;
+        const kept = await count(changed(), today, now), usual = await count({ ...base(NEW), ...timetables }, today, now);
+        expect([kept.passage, kept.record], time).toEqual([usual.passage, usual.record]);
+        expect(kept.asked).not.toContain("timetables");
+      }
+    });
+    it("une présence déjà enregistrée n'est pas touchée", async () => {
+      for (const record of [{ ...scope, status: "present", source: "biometric", recordedAt: "2026-12-14T06:20:00.000Z" }, { ...scope, status: "absent", source: "manual", recordedAt: "2026-12-14T15:00:00.000Z" }])
+        for (const time of ["08:30", "13:00"]) expect((await count(changed(), `2026-12-14T${time}:00+01:00`, TUESDAY, { [attendancePath]: record })).record).toEqual(record);
+    });
+  });
 });

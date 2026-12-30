@@ -5,7 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.108.2] — 2026-12-30 — Correction
 - Présences : un jour passé garde l'horaire et les heures de ce jour-là, pour les élèves, le personnel et les messages, après une publication ordinaire ou une modification de l'horaire publié
-- Terminal : un passage reçu en retard est jugé avec les heures de cours de son jour, aussi pour « Accepter l'heure corrigée » ; une présence déjà enregistrée ne change pas
+- Terminal : un passage reçu en retard est jugé avec les heures de cours de son jour, aussi pour « Accepter l'heure corrigée » et « Les compter aussi » ; les présences déjà enregistrées ne sont pas recalculées
 
 ## [1.108.0] — 2026-12-29 — Fonctionnalité
 - Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés

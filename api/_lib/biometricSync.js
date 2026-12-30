@@ -1303,6 +1303,14 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
   const pending = found.docs.map((doc) => doc.data()).filter((passage) => passage.outcome === "unknown_person" && !passage.resolution).slice(0, 500);
   const summary = { counted: 0, attendanceWritten: 0, manualKept: 0, skipped: 0 };
   const settingsCache = new Map(), pauses = pending.length ? await readPauses(db, schoolId) : [];
+  const timeZone = resolveSchoolTimeZone(actor.school.timeZone), today = schoolToday(nowMs, timeZone), pastHours = new Map();
+  /** Comme à la réception : heures du jour du passage s'il est passé, heures en vigueur le jour même. */
+  const hoursFor = async (yearId, date) => {
+    const current = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+    if (date >= today) return current;
+    if (!pastHours.has(yearId)) pastHours.set(yearId, await withPastHours({ db, schoolId, schoolYearId: yearId, timeZone, hours: current }));
+    return pastHours.get(yearId);
+  };
   const countedLater = { by: caller.uid, byRole: caller.role, byName: actor.name, at: nowIso };
 
   for (const passage of pending) {
@@ -1319,15 +1327,16 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     let outcome; let status = null; let arrival = { schoolDay: true, lateAfter: null };
     if (!verificationOk) outcome = rule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
+      const hours = student ? await hoursFor(passage.schoolYearId, passage.localDate) : null;
       const teacher = person.type === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: person.id, settings: settingsCache.get(passage.schoolYearId) }) } : null;
-      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
+      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option, shift: studentShift({ schoolId, yearId: passage.schoolYearId, ...hours, settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate) } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
       if (!arrival.schoolDay) outcome = "not_school_day";
       else {
         const [h, m] = String(passage.localTime).split(":").map(Number);
         const computed = arrivalStatus(h * 60 + m, arrival.lateAfter);
         status = computed.status; outcome = status;
         if (computed.ruleMissing && !flags.includes("late_rule_missing")) flags.push("late_rule_missing");
-        if (student && studentAfterClasses({ schoolId, yearId: passage.schoolYearId, ...await readClassHours({ db, schoolId, schoolYearId: passage.schoolYearId, nowMs }), settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate, passage.localTime, arrival.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
+        if (student && studentAfterClasses({ schoolId, yearId: passage.schoolYearId, ...hours, settings: settingsCache.get(passage.schoolYearId) }, student, passage.localDate, passage.localTime, arrival.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
     const passageRef = db.doc(`biometricPassages/${passage.id}`);
