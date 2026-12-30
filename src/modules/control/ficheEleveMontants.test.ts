@@ -49,15 +49,18 @@ describe("Fiche de l'élève dans Contrôle : mêmes montants au centime, avant 
 
 describe("Fiche de l'élève dans Élèves : carte du haut", () => {
   const card = detail.slice(detail.indexOf("data-fiche-eleve-carte>"), detail.indexOf("</article>}"));
-  it("photo réduite, informations à droite à toutes les largeurs, classe une seule fois", () => {
-    expect(card).toContain('flex min-w-0 items-start gap-3 pr-11');
+  it("carte compacte (30/12/2026) : photo à gauche, informations à droite, classe une seule fois", () => {
+    expect(card).toContain("<FicheTete");
     expect(card).not.toContain("flex-col");
-    expect(card).toContain("h-16 w-16 shrink-0");
-    expect(card.indexOf("<StudentPhoto")).toBeLessThan(card.indexOf("data-fiche-eleve-infos"));
     expect(card.match(/formatStudentClassName\(/g)).toHaveLength(1);
-    const order = ["{student.nom} {student.postnom} {student.prenom}", "<Matricule", "data-fiche-eleve-classe", "{year.name}", "Numéro pour le terminal : ", "data-fiche-eleve-statut"].map((text) => card.indexOf(text));
+    const order = ["<StudentPhoto", "student.nom, student.postnom, student.prenom", "data-fiche-eleve-classe", "<Matricule", 'year.status !== "active" && <p data-fiche-eleve-annee>{year.name}</p>', 'statut={archived ? "Archivé" : "Actif"}'].map((text) => card.indexOf(text));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(card).toContain("break-words");
+    // Le numéro pour le terminal reste affiché, dans « Informations générales ».
+    expect(detail.slice(detail.indexOf('title="Informations générales"'))).toContain("Numéro pour le terminal : ");
+    // Photo à gauche des informations ; texte qui va à la ligne, jamais coupé (haut commun des fiches).
+    const tete = readFileSync("src/components/ui/FicheTete.tsx", "utf8");
+    expect(tete.indexOf("data-fiche-photo")).toBeLessThan(tete.indexOf("data-fiche-infos"));
+    expect(tete).toContain("break-words");
   });
 });
