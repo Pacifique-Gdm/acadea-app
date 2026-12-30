@@ -30,9 +30,8 @@ import { sexLabel } from "../../utils/sexLabel";
 import { Matricule } from "../ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
 import { ButtonBar } from "../ui/ButtonBar";
+import { FicheTete, ficheCroixClass } from "../ui/FicheTete";
 
-/** Classe · matricule · statut : le point est devant chaque information et disparaît quand elle commence une ligne. */
-const FICHE_LIGNE = "-ml-4 flex min-w-0 flex-wrap items-center gap-y-1 text-sm text-slate-600 [&>*]:relative [&>*]:min-w-0 [&>*]:break-words [&>*]:pl-4 [&>*]:before:absolute [&>*]:before:left-1.5 [&>*]:before:content-['·']";
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
 
@@ -253,28 +252,22 @@ export function StudentDetailPage({
 
       <div className="relative min-w-0">
       {/* Croix dans le coin de la carte ; un en-tête fourni (Contrôle de la Coordination) a déjà son propre retour. */}
-      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass}`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
+      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass} ${ficheCroixClass} mr-px mt-px`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
       {/* 30/12/2026 (Pacifique) : carte compacte. Tout est à DROITE de la photo, qui prend la hauteur du texte sans être déformée ;
-          rien dessous. Nom, puis classe · matricule · statut. L'année n'est écrite que si ce n'est pas l'année en cours.
-          La place de la croix est réservée dans le texte : elle ne pousse rien vers le bas. */}
+          rien dessous. Nom, puis classe · matricule ; le statut est dans la colonne de la croix, de même largeur. L'année n'est écrite que si ce n'est pas l'année en cours.
+          Même haut de fiche que celui du personnel (FicheTete). */}
       {header ?? <article className="min-w-0 rounded border border-slate-200 bg-white p-3 shadow-sm" data-fiche-eleve-carte>
-        <div className="flex min-w-0 items-stretch gap-3">
-          <div className="relative flex w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink sm:w-14" data-fiche-eleve-photo>
-            <StudentPhoto student={student} className="absolute inset-0 h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
-          </div>
-          <div className="min-w-0 flex-1" data-fiche-eleve-infos>
-            <span className="float-right h-7 w-10" aria-hidden="true" />
-            <h1 className="titre-fenetre">{student.nom} {student.postnom} {student.prenom}</h1>
-            <div className="mt-1 overflow-hidden">
-              <div className={FICHE_LIGNE}>
-                <p data-fiche-eleve-classe>{formatStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option })}</p>
-                {student.matricule && <p><Matricule value={student.matricule} /></p>}
-                {year.status !== "active" && <p data-fiche-eleve-annee>{year.name}</p>}
-                <p><span className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${archived ? "bg-slate-200 text-slate-700" : "bg-mint/10 text-mint"}`} data-fiche-eleve-statut>{archived ? "Archivé" : "Actif"}</span></p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <FicheTete
+          photo={<StudentPhoto student={student} className="absolute inset-0 h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />}
+          titre={<h1 className="titre-fenetre">{student.nom} {student.postnom} {student.prenom}</h1>}
+          infos={<>
+            <p data-fiche-eleve-classe>{formatStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option })}</p>
+            {student.matricule && <p><Matricule value={student.matricule} /></p>}
+            {year.status !== "active" && <p data-fiche-eleve-annee>{year.name}</p>}
+          </>}
+          statut={archived ? "Archivé" : "Actif"}
+          archive={archived}
+        />
       </article>}
       </div>
 

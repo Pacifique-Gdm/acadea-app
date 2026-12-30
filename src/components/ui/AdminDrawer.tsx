@@ -8,6 +8,7 @@ import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
 import { useLoneFormFields } from "./formGridLoneFields";
 import { ButtonBar } from "./ButtonBar";
+import { FicheTete, ficheCroixClass } from "./FicheTete";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
@@ -17,6 +18,7 @@ let initialOverflow: { body: string; html: string } | undefined;
 export function AdminDrawer({
   title: titreRecu,
   shortTitle,
+  fiche,
   children,
   toolbar,
   footer,
@@ -33,6 +35,8 @@ export function AdminDrawer({
   title: string;
   /** Titre court sous 640 px, pour que le titre tienne sur une ligne (« Empreintes et Cartes », 23/12/2026). */
   shortTitle?: string;
+  /** Fiche d'une personne (30/12/2026) : photo, nom, informations et statut dans l'en-tête ; « title » reste le nom lu. */
+  fiche?: { photo: ReactNode; nom: string; infos: ReactNode; statut: string; archive: boolean };
   children: ReactNode;
   toolbar?: ReactNode;
   footer?: ReactNode;
@@ -148,6 +152,11 @@ export function AdminDrawer({
     };
   }, []);
 
+  const croix = (
+          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}${fiche ? ` absolute right-0 top-0 ${ficheCroixClass}` : ""}`} aria-label={closeLabel} type="button">
+            <X className="h-4 w-4" />
+          </button>
+  );
   return (
     <div data-drawer-plein-ecran={coverNavigation ? "" : undefined} className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" onMouseDown={onClose} role="presentation" data-drawer-overlay>
       <div
@@ -162,10 +171,9 @@ export function AdminDrawer({
       >
         {/* 1.75.0 : titre sur fond plein avec une limite nette ; le contenu défile jusqu'à cette limite (plus de bande à moitié coupée qui flotte sous le titre). */}
         <div data-drawer-head className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
+          {fiche ? <div className="flex min-w-0 flex-1 lg:my-3"><FicheTete {...fiche} titre={<h2 id={titleId} aria-label={title} className="titre-fenetre">{fiche.nom}</h2>} croix={croix} /></div> : <>
           <h2 id={titleId} className="min-w-0">{shortTitle ? <><span className="sm:hidden">{shortTitle}</span><span className="hidden sm:inline">{title}</span></> : title}</h2>
-          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}`} aria-label={closeLabel} type="button">
-            <X className="h-4 w-4" />
-          </button>
+          {croix}</>}
         </div>
         {toolbar && <div data-drawer-toolbar className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
         <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{children}</DrawerLevelContext.Provider></div>
