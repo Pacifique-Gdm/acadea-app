@@ -8,7 +8,7 @@ import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
 import { useLoneFormFields } from "./formGridLoneFields";
 import { ButtonBar } from "./ButtonBar";
-import { FicheTete, ficheCroixClass } from "./FicheTete";
+import { FicheTete } from "./FicheTete";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
@@ -153,7 +153,7 @@ export function AdminDrawer({
   }, []);
 
   const croix = (
-          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}${fiche ? ` absolute right-0 top-0 ${ficheCroixClass}` : ""}`} aria-label={closeLabel} type="button">
+          <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}${fiche ? " absolute right-0 top-0" : ""}`} aria-label={closeLabel} type="button">
             <X className="h-4 w-4" />
           </button>
   );

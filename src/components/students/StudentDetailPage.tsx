@@ -30,7 +30,7 @@ import { sexLabel } from "../../utils/sexLabel";
 import { Matricule } from "../ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
 import { ButtonBar } from "../ui/ButtonBar";
-import { FicheTete, ficheCroixClass } from "../ui/FicheTete";
+import { FicheTete } from "../ui/FicheTete";
 
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
@@ -252,9 +252,9 @@ export function StudentDetailPage({
 
       <div className="relative min-w-0">
       {/* Croix dans le coin de la carte ; un en-tête fourni (Contrôle de la Coordination) a déjà son propre retour. */}
-      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass} ${ficheCroixClass} mr-px mt-px`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
+      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass} mr-px mt-px`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
       {/* 30/12/2026 (Pacifique) : carte compacte. Tout est à DROITE de la photo, qui prend la hauteur du texte sans être déformée ;
-          rien dessous. Nom, puis classe · matricule ; le statut est dans la colonne de la croix, de même largeur. L'année n'est écrite que si ce n'est pas l'année en cours.
+          seul le statut est dessous, de même largeur. Nom, puis classe · matricule ; la croix reste seule en haut à droite. L'année n'est écrite que si ce n'est pas l'année en cours.
           Même haut de fiche que celui du personnel (FicheTete). */}
       {header ?? <article className="min-w-0 rounded border border-slate-200 bg-white p-3 shadow-sm" data-fiche-eleve-carte>
         <FicheTete
