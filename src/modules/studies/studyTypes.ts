@@ -111,6 +111,9 @@ export interface TimetableHourPlan { blocks: BlockedHours[]; free: string[]; }
 
 export type TimetableStatus = "DRAFT" | "VALID" | "PUBLISHED";
 
+/** Repère porté par l'horaire publié : il sera remplacé à cette date (F1, 26/12/2026). Écrit par le serveur. */
+export interface TimetableNextChange { changeId: string; scheduleIds: string[]; version: number; effectiveFrom: string; /** Minuit, heure de l'école. */ startsAt: string; }
+
 export interface Timetable {
   id: string;
   schoolId: string;
@@ -134,6 +137,17 @@ export interface Timetable {
   validationDigest?: string;
   workflowVersion?: number;
   hourPlan?: TimetableHourPlan;
+  /** F1 : changement d'un horaire déjà publié, avec sa date de départ (AAAA-MM-JJ). Absents des autres horaires. */
+  effectiveFrom?: string;
+  changeId?: string;
+  changeState?: "scheduled" | "applied" | "cancelled";
+  /** Horaires publiés que cette version remplace. */
+  replaces?: string[];
+  /** Nouvelles heures de périodes, en vigueur seulement à la date de départ. */
+  plannedHours?: Record<string, PeriodHours>;
+  /** Nombre de messages envoyés, écrit par le serveur. */
+  changeNotices?: { teachers: number; parents: number };
+  nextChange?: TimetableNextChange;
   generationMetadata: {
     algorithm: "deterministic-backtracking";
     exploredBranches: number;

@@ -2,6 +2,7 @@ import { authoritySections } from "./studySectionScope.js";
 import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { GradingApiError } from "./teacherGrading.js";
 import { keepPublishedHours, parseFreeHour, periodPublications, plannedPeriod, studyClassSchoolDays, timetableGroup, timetableSection } from "./timetableValidationBundle.js";
+import { shortDay } from "./timetableChangeDates.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
 const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -34,6 +35,9 @@ function changedPeriod({ previous, item, classes, schedules, used, now }) {
   if (publications.length > 1 && used) {
     fail(409, "shared-hour", `Cette heure sert à plusieurs horaires publiés (${publications.map(publicationLabel).join(", ")}). Elle ne peut pas changer pour un seul : publiez d’abord un même horaire pour toute l’école.`);
   }
+  // F1 : les heures d'un changement prévu sont déjà fixées, et les familles prévenues.
+  const planned = publications.flat().find((timetable) => timetable.nextChange)?.nextChange;
+  if (planned) fail(409, "change-planned", `Un changement d’horaire est déjà prévu le ${shortDay(planned.effectiveFrom)}. Annulez-le, ou attendez cette date, puis changez l’heure.`);
   if (publications.length === 1) return { ...next, startTime: previous.startTime, endTime: previous.endTime, nextHours: { startTime: item.startTime, endTime: item.endTime } };
   const publishedHours = keepPublishedHours(previous, schedules);
   return { ...next, ...(publishedHours ? { publishedHours } : {}) };
@@ -69,7 +73,9 @@ export async function executeStudyPeriodMutation({ db, caller, body }) {
       // Jours de cours de la section de la classe (sinon ceux de l'école, comme avant).
       const classHasSchoolDay = (schoolClass, day) => Boolean(schoolClass) && studyClassSchoolDays(schoolClass, settings[0]).includes(day);
       const established = schedules.filter((item) => item.status === "VALID" || item.status === "PUBLISHED");
-      const entrySnaps = await Promise.all(established.map((item) => tx.get(db.collection("timetableEntries").where("scheduleId", "==", item.id))));
+      // F1 : chaque modification de l'horaire publié ajoute une version. Pour une période, seuls ses cours sont lus : la limite n'est plus atteinte.
+      const onePeriod = action !== "study-class-vacations" && validId(body.item?.id) ? body.item.id : undefined;
+      const entrySnaps = await Promise.all(established.map((item) => { const own = db.collection("timetableEntries").where("scheduleId", "==", item.id); return tx.get(onePeriod ? own.where("periodId", "==", onePeriod) : own); }));
       const entries = entrySnaps.flatMap(scopedRows);
       if (entries.length > 4000 || entries.some((item) => item.schoolId !== schoolId || item.schoolYearId !== schoolYearId)) fail(409, "failed-precondition", "Horaire établi trop volumineux ou incohérent ; aucune donnée modifiée.");
       const now = new Date().toISOString();

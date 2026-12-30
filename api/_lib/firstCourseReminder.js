@@ -10,6 +10,7 @@ import { readLeaves, readPauses } from "./schoolLeave.js";
 import { getSchoolSections } from "./sectionAuthority.js";
 import { readUnavailabilities } from "./teacherUnavailability.js";
 import { entriesStillTaught, unavailabilitiesOn } from "./teacherUnavailabilityRules.js";
+import { applyDueTimetableChanges } from "./timetableChange.js";
 import { TERMINAL_COVERAGE } from "./terminalCoverage.js";
 import { composePublishedEntries } from "./timetableValidationBundle.js";
 
@@ -129,7 +130,9 @@ async function remindSchool({ db, schoolId, timetables, nowMs, extra }) {
 /** Toutes les écoles qui ont un horaire publié. Une école en erreur n'empêche pas les autres. extra : passage ajouté (minutes 4 et 9) ou non ;
  * absent : ancien programme, toutes les 10 minutes seulement. */
 export async function runFirstCourseReminders({ db, nowMs = Date.now(), extra = undefined }) {
-  const timetables = await db.collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf);
+  const published = await db.collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf);
+  // F1 : les changements d'horaire prévus aujourd'hui prennent leur place avant les rappels.
+  const timetables = await applyDueTimetableChanges({ db, timetables: published, nowMs });
   const schools = [...new Set(timetables.map((item) => item.schoolId).filter(Boolean))];
   const results = await Promise.allSettled(schools.map((schoolId) => remindSchool({ db, schoolId, timetables: timetables.filter((item) => item.schoolId === schoolId), nowMs, extra })));
   return { schools: schools.length, sent: results.reduce((total, item) => total + (item.status === "fulfilled" ? item.value : 0), 0), failed: results.filter((item) => item.status === "rejected").length };

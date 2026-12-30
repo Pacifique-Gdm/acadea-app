@@ -11,7 +11,8 @@ export function NotificationCard({ category, title, unread, senderLabel, body, d
   title: string;
   unread?: boolean;
   senderLabel?: string;
-  body: string;
+  /** Texte simple, ou contenu déjà mis en forme (changement d’horaire). */
+  body: ReactNode;
   date: string;
   /** Toucher n'importe où sur la carte ; le même geste existe toujours en bouton dans children (clavier, lecteur d'écran). */
   onOpen?: () => void;
@@ -29,7 +30,7 @@ export function NotificationCard({ category, title, unread, senderLabel, body, d
         <span className={`msg-badge shrink-0 ${unread ? "msg-badge-non-lu" : "msg-badge-lu"}`}>{unread ? "Non lu" : "Lu"}</span>
       </div>
       {senderLabel && <p className="msg-texte mt-1 break-words text-sm font-semibold">{senderLabel}</p>}
-      <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{body}</p>
+      {typeof body === "string" ? <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{body}</p> : body}
       {children}
       <p className="msg-texte-doux mt-2 text-xs">{date}</p>
     </article>
