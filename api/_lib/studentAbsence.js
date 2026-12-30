@@ -205,7 +205,7 @@ async function createAll({ db, actor, students, value, requestId, extra, event, 
     const fresh = prepared.filter(({ item }, index) => !existing[index].some((other) => other.id === item.id));
     for (const { item } of fresh) {
       const clash = existing[prepared.findIndex((row) => row.item === item)].find((other) => blocks(other) && other.from <= item.to && item.from <= other.to);
-      if (clash) throw refuse(409, "absence-overlap", `Une demande existe déjà pour ${item.studentName} ${absenceDatesText({ from: clash.from > item.from ? clash.from : item.from, to: clash.to < item.to ? clash.to : item.to })}. Choisissez d'autres dates.`);
+      if (clash) throw refuse(409, "absence-overlap", `${item.studentName} a déjà une demande ${absenceDatesText({ from: clash.from > item.from ? clash.from : item.from, to: clash.to < item.to ? clash.to : item.to })}. Choisissez d'autres dates.`);
     }
     for (const { student, item, ref, family, told } of fresh) {
       transaction.create(ref, item);

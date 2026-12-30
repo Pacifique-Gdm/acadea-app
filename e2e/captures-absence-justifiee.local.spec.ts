@@ -131,7 +131,7 @@ for (const size of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { 
       await expect(page.getByText("2 enfants choisis : 2 demandes séparées")).toBeVisible();
       await check(page, `parent-${width}-1-formulaire`);
       await button(page, "Soumettre").click();
-      await expect(page.getByText("Une demande existe déjà pour Fictif Mutombo Merveille le 13/01/2027")).toBeVisible();
+      await expect(page.getByText("Fictif Mutombo Merveille a déjà une demande le 13/01/2027")).toBeVisible();
       await page.getByRole("combobox", { name: /^Motif/ }).selectOption({ label: "Autre" });
       await check(page, `parent-${width}-2-erreur`);
       await page.getByLabel("Préciser le motif").fill("mariage dans la famille");

@@ -92,7 +92,7 @@ describe("Parent", () => {
   it("chevauchement refusé, avec le jour commun ; possible après une annulation ou un refus ; rien n'est créé à moitié", async () => {
     const { ask, save, slips } = school();
     await ask({ from: "2026-12-15", to: "2026-12-17" });
-    await expect(ask({ studentIds: ["josue", "mireille"], from: "2026-12-17", to: "2026-12-19" })).rejects.toMatchObject({ code: "absence-overlap", message: "Une demande existe déjà pour FICTIF Mireille le 17/12/2026. Choisissez d'autres dates." });
+    await expect(ask({ studentIds: ["josue", "mireille"], from: "2026-12-17", to: "2026-12-19" })).rejects.toMatchObject({ code: "absence-overlap", message: "FICTIF Mireille a déjà une demande le 17/12/2026. Choisissez d'autres dates." });
     expect(slips()).toHaveLength(1);
     await save("parent", { operation: "cancel", id: slips()[0].id });
     await ask({ from: "2026-12-17", to: "2026-12-19" }); expect(slips().map(({ status }) => status)).toEqual(["cancelled", "pending"]);
