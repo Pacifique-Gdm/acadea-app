@@ -16,9 +16,10 @@ import { readAttendanceLimits } from "./_lib/attendanceLimits.js";
 import { executeAttendanceSettings } from "./_lib/attendanceSettingsScope.js";
 import { deleteClassVisit, listAdvisorStudents, listClassVisits, listTeacherVisits, loadAdvisorGrades, loadAdvisorOverview, markTeacherVisitRead, saveClassVisit, saveTeacherVisitReply } from "./_lib/advisors.js";
 import { deleteOrientationNote, listOrientationNotes, loadAdvisorResults, saveOrientationNote } from "./_lib/orientationAdvisor.js";
+import { STAFF_MEETING_ACTIONS, StaffMeetingError } from "./_lib/staffMeetings.js";
 import teacherAvailabilityHandler, { TEACHER_AVAILABILITY_ROUTE } from "./_lib/teacherAvailabilityHandler.js";
 // 14/12/2026 : une panne sur l'Accueil ou la discipline du Préfet n'a rien à voir avec les cotes : message clair.
-const internalErrorMessage = (action) => String(action ?? "").startsWith("prefect-")
+const internalErrorMessage = (action) => /^prefect-|staff-meeting/.test(String(action ?? ""))
   ? "Le serveur d'Acadéa n'a pas pu préparer ces informations. Réessayez dans un instant." : "Opération de cotation impossible.";
 export default async function handler(req, res) {
   // Regroupement lot 1 : l’ancienne adresse /api/manage-teacher-availability-request arrive ici (vercel.json).
@@ -84,6 +85,13 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: "discipline.attendance-limits", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
       return send(res, 200, await readAttendanceLimits({ db, caller, body }));
     }
+    // F2 (28/12/2026) : réunions à une date et une heure. École, rôle et sections vérifiés dans staffMeetings.js.
+    if (Object.hasOwn(STAFF_MEETING_ACTIONS, action)) {
+      if (Buffer.byteLength(JSON.stringify(body), "utf8") > 64 * 1024) throw new GradingApiError(400, "invalid-argument", "Requête trop volumineuse.");
+      await requireActiveApiUser(db, caller);
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: `studies.${action}`, ...(["staff-meetings", "staff-meeting-courses"].includes(action) ? API_RATE_LIMITS.MESSAGE_RECIPIENTS : API_RATE_LIMITS.FINANCE_MUTATE) });
+      return send(res, 200, await STAFF_MEETING_ACTIONS[action]({ db, caller, body }));
+    }
     // Lots 10 et 11 : conseillers (lecture des enseignants, élèves sans argent, cotes ; fiches de visite).
     const advisorActions = { "advisor-overview": loadAdvisorOverview, "advisor-students": listAdvisorStudents, "advisor-grades": loadAdvisorGrades, "class-visits-list": listClassVisits, "class-visit-save": saveClassVisit,
       "advisor-results": loadAdvisorResults, "orientation-notes-list": listOrientationNotes, "orientation-note-save": saveOrientationNote,
@@ -106,6 +114,7 @@ export default async function handler(req, res) {
   } catch (error) {
     if (sendRateLimitError(res, error)) return;
     if (error instanceof OfflineAttendanceError) return send(res, error.status, { code: error.code, error: error.message });
+    if (error instanceof StaffMeetingError) return send(res, error.status, { code: error.code, error: error.message });
     if (error?.code === 10 || error?.code === "aborted") return send(res, 409, { code: "offline-conflict", error: "La présence a changé. Réessayez après actualisation." });
     if (error instanceof GradingApiError || error instanceof PedagogicalHistoryError) return send(res, error.status, { code: error.code, error: error.message, ...(error.report ? { report: error.report } : {}), ...(typeof error.modifiedBy === "string" ? { modifiedBy: error.modifiedBy } : {}) });
     if (error?.statusCode === 400 && !error?.code) return send(res, 400, { code: "invalid-argument", error: "Corps JSON invalide." });
