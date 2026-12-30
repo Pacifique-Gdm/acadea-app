@@ -13,9 +13,9 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection, sureTime } from "./attendanceConnection.js";
 import { TERMINAL_COVERAGE, coverageOf, readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
 import { pickLateLimit } from "./attendanceLimits.js";
-import { pauseOn, schoolPauseOn } from "./leaveRules.js";
+import { pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
-import { loadPresenceContext, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
+import { loadPresenceContext, readPeriodsOn, staffPassageRows, studentAfterClasses, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods, schoolOpenBetween } from "./schoolClosed.js";
 import { runPresenceRound } from "./presenceRound.js";
 import { sendLateNotices } from "./studentPresence.js";
@@ -409,6 +409,15 @@ function terminalModeMatchesRule(terminalVerifyMode, rule) {
 }
 
 /**
+ * 30/12/2026 (Pacifique) : un passage reçu en retard se juge avec les heures de cours de SON jour, même méthode que l'écran des
+ * présences (readPeriodsOn). Ancien horaire introuvable ou lecture en panne : heures actuelles, rien n'est inventé, rien n'est bloqué.
+ */
+async function withPastHours({ db, schoolId, schoolYearId, timeZone, hours }) {
+  try { return { ...hours, periodsOn: await readPeriodsOn({ db, schoolId, yearId: schoolYearId, timeZone, ...hours }) }; }
+  catch (error) { console.warn("Anciennes heures de cours illisibles : heures actuelles gardées.", error instanceof Error ? error.message : ""); return hours; }
+}
+
+/**
  * Reçoit un paquet de passages. Réponse : un résultat par passage (results), pour qu'Acadéa Sync
  * retire de sa file exactement les passages confirmés ; ceux de « notProcessed » sont à renvoyer.
  * @param {{ db: any, key: string, body: any, headers?: Record<string, unknown>, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
@@ -487,6 +496,11 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // Élèves en retard de cet envoi : leurs parents sont prévenus une fois tous les passages traités.
   const lateArrivals = [];
 
+  const today = schoolToday(nowMs, timeZone);
+  let pastHours;
+  /** Heures de cours pour juger un passage : celles de son jour s'il est passé, celles en vigueur le jour même. */
+  const hoursFor = (date) => !hours || date >= today ? hours : pastHours ??= withPastHours({ db, schoolId, schoolYearId, timeZone, hours });
+
   async function resolvePerson(number) {
     if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
     return personCache.get(number);
@@ -525,7 +539,8 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      rule = resolveArrivalRule(settings, person.type === "student" ? { ...person, shift: hours && studentShift({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate) } : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
+      const dayHours = person.type === "student" ? await hoursFor(time.localDate) : null;
+      rule = resolveArrivalRule(settings, person.type === "student" ? { ...person, shift: dayHours && studentShift({ schoolId, yearId: schoolYearId, ...dayHours, settings }, person, time.localDate) } : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
       else {
         const computed = arrivalStatus(time.minutes, rule.lateAfter);
@@ -533,7 +548,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
         if (computed.ruleMissing) flags.push("late_rule_missing");
         outcome = status;
         // P5 : après la fin de ses cours, gardé dans l'historique seulement : ni présence, ni retard, ni message.
-        if (person.type === "student" && hours && studentAfterClasses({ schoolId, yearId: schoolYearId, ...hours, settings }, person, time.localDate, time.localTime, rule.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
+        if (person.type === "student" && dayHours && studentAfterClasses({ schoolId, yearId: schoolYearId, ...dayHours, settings }, person, time.localDate, time.localTime, rule.lateAfter)) { outcome = AFTER_CLASSES; status = null; }
       }
     }
 
@@ -1178,7 +1193,9 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
 
   const [pauses, stored] = await Promise.all([readPauses(db, schoolId), passageRef.get()]);
   const yearId = stored.exists ? stored.data().schoolYearId : "";
-  const hours = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+  const current = await readClassHours({ db, schoolId, schoolYearId: yearId, nowMs });
+  const past = stored.exists && stored.data().schoolId === schoolId && stored.data().correctedLocalDate < schoolToday(nowMs, timeZone);
+  const hours = past ? await withPastHours({ db, schoolId, schoolYearId: yearId, timeZone, hours: current }) : current;
 
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(passageRef);
