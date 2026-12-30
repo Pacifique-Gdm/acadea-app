@@ -13,6 +13,9 @@ import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent
 import { AdminDrawer } from "../../components/ui";
 import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { PendingAbsencesNotice } from "../absence/SchoolAbsencesDrawer";
+import { usePendingAbsences } from "../absence/pendingAbsences";
+import { studentAbsencesTool } from "../absence/studentAbsencesTool";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
@@ -155,6 +158,8 @@ export function DisciplinePortal({
 }) {
   const schoolClasses = useSchoolClasses(school.id, year.id);
   const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>("status");
+  // Demandes d'absence sans réponse, dans ses sections : nombre du Menu et rappel de la page Présence.
+  const pendingAbsences = usePendingAbsences(school.id, user.id);
   // Lot « Présence rapide » : une fois ouvert, l'onglet Présence reste en mémoire (caché quand on change d'onglet).
   // Au retour, il s'affiche tout de suite, sans tout recalculer ; il ne se met à jour que si ses données changent.
   const attendanceVisited = useRef(false);
@@ -751,6 +756,7 @@ export function DisciplinePortal({
         )}
         {attendanceVisited.current && (
           <div hidden={activeDisciplineTab !== "attendance"} data-attendance-tab className="min-w-0">
+          <PendingAbsencesNotice count={pendingAbsences} user={user} school={school} students={yearData.students} />
           <DisciplineAttendanceDrawer
             students={yearData.students}
             attendance={yearData.attendance}
@@ -777,6 +783,7 @@ export function DisciplinePortal({
               // Lot 2 présence (maquette P2a validée par Pacifique) : élèves de SES sections seulement.
               { key: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des élèves de vos sections.", icon: Fingerprint, keywords: "empreinte carte terminal passage", onOpen: () => setPresenceDeskOpen(true) },
               { key: "attendanceSettings", title: "Paramètres présence", description: "Heures limites de retard par section ou classe.", icon: Settings, keywords: "retard heure limite", onOpen: () => setAttendanceSettingsOpen(true) },
+              studentAbsencesTool({ user, school, students: yearData.students, pending: pendingAbsences }),
               schoolLeaveTool(school),
               { key: "years", title: "Année scolaire", description: "Consulter les archives disciplinaires en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
             ]),

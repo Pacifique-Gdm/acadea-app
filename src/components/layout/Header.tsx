@@ -59,6 +59,7 @@ type HeaderProps = {
   onOpenSchedule?: () => void;
   onOpenArrivalTime?: () => void;
   onOpenUnregisteredStudents?: () => void;
+  onOpenStudentAbsences?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
 };
 
@@ -87,6 +88,7 @@ export function Header({
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
+  onOpenStudentAbsences,
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
   // Esthétique, point 1 : fiche « École » ouverte en touchant le logo.
@@ -311,6 +313,7 @@ export function Header({
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenUnregisteredStudents();
             } : undefined}
+            onOpenStudentAbsences={onOpenStudentAbsences ? () => { (onCloseNotifications ?? onToggleNotifications)(); onOpenStudentAbsences(); } : undefined}
             onOpenPublishedGrades={onOpenPublishedGrades ? (studentId, slot) => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenPublishedGrades(studentId, slot);

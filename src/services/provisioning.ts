@@ -653,8 +653,10 @@ export type StaffPresenceState = {
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
 }
+/** « justified » (29/12/2026) : absence justifiée validée, élèves seulement. */
+export type StudentDayState = StaffPresenceState["state"] | "justified";
 /** Présence des élèves (25/12/2026) : état de chaque jour sans présence enregistrée ; les élèves de même situation sont réunis. */
-export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: string; today: string; lastSyncAt: string | null; groups: { students: string[]; days: Record<string, StaffPresenceState["state"]> }[] };
+export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: string; today: string; lastSyncAt: string | null; groups: { students: string[]; days: Record<string, StudentDayState> }[] };
 export function requestStudentPresence(input: { schoolId: string; schoolYearId: string; dates: string[] }) {
   return provisionSchoolAccount<StudentPresenceWeek>({ action: "student-presence", ...input });
 }
@@ -702,6 +704,25 @@ export function saveStaffLeaveRequest(input: { schoolId: string; id?: string; ve
 }
 export function deleteSchoolLeaveRequest(input: { schoolId: string; kind: "schoolPauses" | "staffLeaves"; id: string; version?: number }) {
   return provisionSchoolAccount<{ id: string }>({ action: "delete-school-leave", ...input });
+}
+// « Absence justifiée » (29/12/2026) : le serveur n'envoie à chaque rôle que ce qu'il a le droit de voir ; jamais de motif à un enseignant.
+export type StudentAbsenceStatus = "pending" | "validated" | "refused" | "cancelled" | "revoked";
+type AbsenceAuthor = { name: string; function: string } | null;
+export type StudentAbsence = { id: string; studentId: string; studentName: string; className: string; sex: "M" | "F" | null; from: string; to: string; days: number; status: StudentAbsenceStatus; reason: string; detail: string | null; inPerson: boolean;
+  requestedBy: AbsenceAuthor; requestedAt: string; decidedBy: AbsenceAuthor; decidedAt: string | null; refusal: string | null; cancelledBy: AbsenceAuthor; cancelledAt: string | null; mine: boolean;
+  /** Jours déjà annoncés « absent » au parent (demande en attente) ; jours où l'élève a pointé (absence validée). */
+  toldAbsent?: string[]; presentDays?: string[] };
+export type StudentAbsenceView = { today: string; items?: StudentAbsence[]; children?: { id: string; name: string; className: string }[]; canDecide?: boolean; wholeSchool?: boolean; sections?: string[];
+  /** Avec countOnly : seulement le nombre de demandes en attente. */
+  pending?: number;
+  /** Enseignant : élèves de ses classes en absence justifiée aujourd'hui, et le dernier jour. */
+  justified?: { studentId: string; to: string }[] };
+export function requestStudentAbsences(schoolId: string, options: { countOnly?: boolean; period?: "month" | "year" } = {}) {
+  return provisionSchoolAccount<StudentAbsenceView>({ action: "student-absences", schoolId, ...options });
+}
+type AbsenceContent = { from: string; to: string; reason: string; detail: string; requestId: string };
+export function saveStudentAbsenceRequest(input: { schoolId: string } & (({ operation: "request"; studentIds: string[] } & AbsenceContent) | ({ operation: "record"; studentId: string } & AbsenceContent) | { operation: "cancel" | "validate" | "refuse" | "revoke"; id: string; refusal?: string })) {
+  return provisionSchoolAccount<{ created?: number; saved?: boolean; already?: boolean; status?: StudentAbsenceStatus; by?: AbsenceAuthor }>({ action: "save-student-absence", ...input });
 }
 export function requestBiometricConnection(schoolId: string) {
   return provisionSchoolAccount<AttendanceConnection>({ action: "biometric-connection", schoolId });

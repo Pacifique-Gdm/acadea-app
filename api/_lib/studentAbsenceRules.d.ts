@@ -1,0 +1,12 @@
+type Dates = { from: string; to: string };
+export const ABSENCE_REASONS: Readonly<{ sickness: string; medical: string; bereavement: string; family: string; other: string }>;
+export const ABSENCE_DAYS_BACK: number;
+export const ABSENCE_DAYS_MAX: number;
+export const DETAIL_MAX: number;
+export const REFUSAL_MAX: number;
+export function absenceDays(dates: Dates): string[];
+export function covers(dates: Dates, date: string): boolean;
+export function absenceDatesText(dates: Dates): string;
+export function absenceDatesProblem(dates: Dates, today: string): string;
+export function absenceReasonProblem(value: { reason: string; detail?: string }): string;
+export function justifiedState(state: string): string;

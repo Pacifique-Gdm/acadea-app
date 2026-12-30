@@ -1388,7 +1388,7 @@ export default function App() {
         updateData={updateData}
         onLogout={logout}
         renderEnvironmentBanner={() => <EnvironmentBanner />}
-        renderHeader={({ unreadNotifications, notificationsOpen, onToggleNotifications, onCloseNotifications, onRealtimeNotifications, onRealtimeMessages, onOpenPublishedGrades }) => (
+        renderHeader={({ unreadNotifications, notificationsOpen, onToggleNotifications, onCloseNotifications, onRealtimeNotifications, onRealtimeMessages, onOpenPublishedGrades, onOpenStudentAbsences }) => (
           <Header
             user={user}
             data={data}
@@ -1409,6 +1409,7 @@ export default function App() {
             onRealtimeNotifications={onRealtimeNotifications}
             onRealtimeMessages={onRealtimeMessages}
             onOpenPublishedGrades={onOpenPublishedGrades}
+            onOpenStudentAbsences={onOpenStudentAbsences}
             roleLabels={roleLabels}
             focusedMessageId={focusedPushMessage?.id}
           />
