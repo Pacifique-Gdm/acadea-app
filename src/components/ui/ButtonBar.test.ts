@@ -82,9 +82,10 @@ describe("composant", () => {
     expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 200 }], 16)).toBe(0);
     // Coupé de 8 px seulement alors qu'un autre bouton suit : cela ne se voit pas assez.
     expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 208 }, { left: 216, right: 260 }], 16)).toBe(2);
-    // Un seul bouton visible, fini juste au bord : sans fondu, lui aussi doit être coupé par le bord (Pacifique, 30/12/2026).
-    expect(hintRoom(200, [{ left: 0, right: 195 }, { left: 203, right: 260 }], 16)).toBe(10.5);
-    expect(hintRoom(200, [{ left: 0, right: 169 }, { left: 177, right: 260 }], 16)).toBe(23.5);
+    // Un seul bouton visible : jamais élargi au-delà de la barre ; il se serre pour laisser voir le début du suivant (30/12/2026).
+    expect(hintRoom(200, [{ left: 0, right: 195 }, { left: 203, right: 260 }], 16)).toBe(-4);
+    expect(hintRoom(200, [{ left: 0, right: 169 }, { left: 177, right: 260 }], 16)).toBe(0);
+    expect(hintRoom(200, [{ left: 0, right: 180 }, { left: 188, right: 260 }], 16)).toBe(-2);
   });
   it("se place pour montrer le bouton choisi en entier, avec une marge", () => {
     const bar = { left: 20, right: 300 };

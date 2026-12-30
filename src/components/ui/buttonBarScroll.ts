@@ -15,11 +15,13 @@ export function scrollToShow(bar: BarEdges, item: BarEdges, margin: number) {
 
 /** Marge à ajouter de chaque côté du texte des boutons quand la barre défile sans que cela se voie (le dernier bouton visible
  * finit juste au bord, ou presque, le suivant est caché) : le bord coupe alors ce bouton. C'est le seul signe qu'il y a une suite,
- * plus aucun fondu (Pacifique, 30/12/2026) : il vaut donc aussi pour un bouton seul à l'écran. 0 si un bouton est déjà coupé. */
+ * plus aucun fondu (Pacifique, 30/12/2026). 0 si un bouton est déjà coupé. Un bouton seul à l'écran n'est jamais élargi, il ne se
+ * verrait plus en entier : il se serre un peu (marge négative) pour laisser voir le début du suivant. */
 export function hintRoom(visibleWidth: number, items: BarEdges[], rem: number) {
   const whole = items.filter((item) => item.right <= visibleWidth + 0.75 * rem);
   const next = items[whole.length];
   if (!next || whole.length === 0 || visibleWidth - next.left >= 1.5 * rem) return 0;
+  if (whole.length === 1) return Math.min(0, Math.max(-0.25 * rem, (visibleWidth - rem - next.left) / 2)) || 0;
   return (visibleWidth + rem - whole[whole.length - 1].right) / (2 * whole.length);
 }
 
