@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.109.0] — 2026-12-30 — Fonctionnalité
+- Absence justifiée : le parent prévient l'école, le Directeur de discipline ou l'Administrateur répond, et l'absence justifiée est comptée à part.
+
 ## [1.108.2] — 2026-12-30 — Correction
 - Présences : un jour passé garde l'horaire et les heures de ce jour-là, pour les élèves, le personnel et les messages, après une publication ordinaire ou une modification de l'horaire publié
 - Terminal : un passage reçu en retard est jugé avec les heures de cours de son jour, aussi pour « Accepter l'heure corrigée » et « Les compter aussi » ; les présences déjà enregistrées ne sont pas recalculées

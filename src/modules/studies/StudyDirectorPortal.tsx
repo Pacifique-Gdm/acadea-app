@@ -29,6 +29,7 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { studentAbsencesTool } from "../absence/studentAbsencesTool";
 import { ClassesWithoutTeacherCard } from "../leave/LeaveNotices";
 import { GradePublicationDrawer } from "./GradePublicationDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
@@ -86,6 +87,7 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
       roleFamily("personnes", "Enseignants, demandes et discipline.", [
         { key: "teacherPersonnel", title: "Personnels enseignants", description: "Fiches des enseignants de l’école.", icon: UsersRound, onOpen: () => setDrawer("teacher-personnel") },
         { key: "requests", title: "Demandes d’indisponibilité", description: "Demandes envoyées par les enseignants.", icon: UserRoundCheck, keywords: "indisponibilite absence", onOpen: () => setDrawer("requests") },
+        studentAbsencesTool({ user, school, students: [] }),
         ...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline", description: "Sanctions et suivi disciplinaire.", icon: ShieldAlert, onOpen: () => setDrawer("prefect-discipline") }] : []),
       ]),
       roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),

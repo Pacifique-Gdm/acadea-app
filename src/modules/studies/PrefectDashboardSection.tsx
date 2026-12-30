@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, SphereGrid } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { useAdvisorData, type ClassVisit, type OrientationNote } from "../advisors/advisorService";
-import { CalendarX, ClipboardCheck, GraduationCap, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
+import { CalendarCheck, CalendarX, ClipboardCheck, GraduationCap, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
 import { cachedPrefectDashboard, loadPrefectDashboard, prefectDashboardNeedsLoad, type PrefectDashboard } from "./prefectDashboard";
 
 // Lot P1 : « Pilotage de mes sections », affiché seulement pour le Préfet d'études.
@@ -44,6 +44,8 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
     {(dashboard || loading) && <SphereGrid items={[
       { label: "Effectifs", value: dashboard?.enrollment.students, tone: "bleu", icon: GraduationCap },
       { label: "Présence aujourd'hui", value: dashboard && (presence?.rate === null || presence?.rate === undefined ? "—" : `${presence.rate} %`), tone: "vert", icon: UserCheck },
+      // 29/12/2026 : à part, hors du taux ; la carte ne paraît que s'il y en a.
+      ...(presence?.justified ? [{ label: "Absences justifiées", value: presence.justified, tone: "bleu" as const, icon: CalendarCheck }] : []),
       { label: "Élèves en difficulté", value: dashboard && (difficulty?.slot ? difficulty.count : "—"), tone: "ambre", icon: TrendingDown },
       // Nom affiché choisi par Pacifique (7/12/2026) ; même calcul : indisponibilités d'enseignants approuvées pour aujourd'hui.
       { label: "Absences du jour", value: dashboard && (absences?.count ?? 0), tone: "corail", icon: CalendarX },

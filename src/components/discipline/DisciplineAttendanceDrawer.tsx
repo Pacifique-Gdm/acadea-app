@@ -4,7 +4,7 @@ import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
 import { requestBiometricConnection, requestBiometricOverview, requestStudentPresence, type BiometricPassageRow, type StudentPresenceWeek } from "../../services/provisioning";
-import { emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
+import { dayTotals, emptyDayLabel, groupStudentPassages, isJustified, JUSTIFIED_NOTE, passageKey, recordInPause, TOTAL_ROWS, weekTotals, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence, weekStatusLabel } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
@@ -26,6 +26,11 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import type { ManualAttendanceInput, ManualAttendanceSaveResult } from "./manualAttendance";
 import { ButtonBar } from "../ui/ButtonBar";
+import { useAbsenceChanges } from "../../modules/absence/pendingAbsences";
+
+/** Colonne du nom figée quand la semaine défile de côté (Pacifique, 29/12/2026) ; étroite au téléphone, pour laisser voir un jour entier. */
+const FIXED_NAME = "sticky left-0 z-[1] max-sm:min-w-28 max-sm:max-w-32 whitespace-normal break-words shadow-[1px_0_0_#e2e8f0]";
+const TOTAL_COLORS = { present: "text-mint", absent: "text-red-700", justified: "text-blue-800" } as const;
 
 type AttendanceGroup = {
   key: string;
@@ -267,6 +272,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const [presence, setPresence] = useState<StudentPresenceWeek | undefined>(initialPresence);
   const [presenceError, setPresenceError] = useState<unknown>(null);
   const weekKey = weekDateKeys.join(",");
+  // Une absence vient d'être validée ou annulée : la semaine est relue.
+  const absenceChanges = useAbsenceChanges();
   useEffect(() => {
     if (initialPresence || !connection?.connected || !weekKey) return undefined;
     let active = true;
@@ -275,7 +282,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       .then((value) => { if (active) setPresence(value); })
       .catch((cause) => { if (active) setPresenceError(cause); });
     return () => { active = false; };
-  }, [connection?.connected, connectionTry, initialPresence, loadPresence, school.id, settings?.updatedAt, weekKey, year.id]);
+  }, [absenceChanges, connection?.connected, connectionTry, initialPresence, loadPresence, school.id, settings?.updatedAt, weekKey, year.id]);
   const stateOf = useMemo(() => {
     const byStudent = new Map((presence?.groups ?? []).flatMap((group) => group.students.map((id) => [id, group.days] as const)));
     // Jour à venir : rien à dire, sauf les vacances. Jour où les absences ne comptent pas : rien.
@@ -568,18 +575,24 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}
-        {groupedStudents.slice(0, shownGroups).map((group) => (
-          <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
+        {groupedStudents.slice(0, shownGroups).map((group) => {
+          const totals = weekDateKeys.map((day) => dayTotals(group.students, day, (id, date) => shownAttendanceRecord(attendanceByStudentDate.get(passageKey(id, date)), connection), stateOf)), week = weekTotals(totals);
+          return <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
             <div className="border-b border-slate-200 p-4">
               <h2>{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">{countLabel(group.students.length, "élève")}</p>
+              {group.students.length > 0 && <>
+                <dl className="mt-3 grid grid-cols-3 gap-2" data-presence-totaux>{TOTAL_ROWS.map(({ key, label }) => <div key={key} className="min-w-0 rounded border border-slate-200 bg-slate-50 p-2 sm:p-3">
+                  <dt data-etiquette className="text-xs text-slate-600">{label}</dt><dd data-texte-non className={`text-lg font-bold ${TOTAL_COLORS[key]}`}>{week[key]}</dd></div>)}</dl>
+                <p className="mt-3 text-xs text-slate-600">{JUSTIFIED_NOTE}</p>
+              </>}
             </div>
             <ReliefTable simple><div className="overflow-x-auto">
               <table className="min-w-[980px] w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-3 py-3">N°</th>
-                    <th className="px-3 py-3">Nom et post-nom</th>
+                    <th className={`px-3 py-3 ${FIXED_NAME}`} style={{ background: "var(--relief-entete)" }}>Nom et post-nom</th>
                     <th className="px-3 py-3">Sexe</th>
                     {mixedSubclasses.get(group.key) && <th className="px-3 py-3">Sous-classe</th>}
                     {weekDates.map((date) => (
@@ -594,7 +607,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                   {group.students.map((student, index) => (
                     <tr key={student.id} className="align-top">
                       <td className="px-3 py-3 font-semibold text-slate-500">{index + 1}</td>
-                      <td className="px-3 py-3 font-semibold text-ink">
+                      <td className={`bg-white px-3 py-3 font-semibold text-ink ${FIXED_NAME}`} data-nom-fige>
                         {studentFullName(student)}
                         <span className="block text-xs font-semibold text-slate-400">{student.matricule || "Matricule non renseigné"}</span>
                       </td>
@@ -607,7 +620,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                         return (
                           <td key={`${student.id}-${dateKey}`} className="px-3 py-3 text-center align-middle">
                             <div className="flex min-h-10 flex-col items-center justify-center">
-                              {record ? (
+                              {isJustified(record, state) ? (
+                                <span className="inline-flex items-center justify-center whitespace-nowrap rounded bg-blue-50 px-2 py-1 text-center text-xs font-bold text-blue-800" data-etat-jour="justified">{emptyDayLabel("justified")}</span>
+                              ) : record ? (
                                 <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${record.status === "absent" || record.status === "late" ? "bg-red-50 text-red-700" : "bg-mint/10 text-mint"}`}>
                                   {weekStatusLabel(record.status, student.sexe)}
                                 </span>
@@ -626,10 +641,16 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                     </tr>
                   ))}
                 </tbody>
+                {group.students.length > 0 && <tfoot className="border-t-2 border-slate-300 font-bold text-ink">
+                  {TOTAL_ROWS.map(({ key, label }) => <tr key={key} className="border-b border-slate-200 bg-emerald-50" data-presence-total={key}>
+                    <td /><th scope="row" className={`bg-emerald-50 px-3 py-2 text-center ${FIXED_NAME}`}>{label}</th><td />{mixedSubclasses.get(group.key) && <td />}
+                    {weekDateKeys.map((day, index) => <td key={day} className="px-3 py-2 text-center">{totals[index]?.[key] ?? "—"}</td>)}
+                  </tr>)}
+                </tfoot>}
               </table>
             </div></ReliefTable>
-          </article>
-        ))}
+          </article>;
+        })}
       </section>
     </div>
   );

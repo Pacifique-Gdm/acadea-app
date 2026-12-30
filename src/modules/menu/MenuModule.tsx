@@ -1,4 +1,6 @@
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { usePendingAbsences } from "../absence/pendingAbsences";
+import { studentAbsencesTool } from "../absence/studentAbsencesTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { StaffSchedulePage } from "../biometrics/StaffSchedulePage";
@@ -247,6 +249,7 @@ export function MenuModule({
   const isArchivedContext = selectedYear.status === "archived";
   const canReadAdmin = user.role === "school_admin";
   const canAdmin = canReadAdmin && !isArchivedContext;
+  const pendingAbsences = usePendingAbsences(school.id, user.id, canAdmin);
   const canViewSocialSupport = canReadAdmin || user.role === "cashier";
   const feeAllocationVisible = useFeeAllocationVisible(user);
   const yearManagementLocked = Boolean(school.activeCoordinationId);
@@ -1603,6 +1606,7 @@ export function MenuModule({
         ...sectionTool("staffAttendance"),
         ...sectionTool("staffSchedule"),
         schoolLeaveTool(school),
+        ...(isArchivedContext ? [] : [studentAbsencesTool({ user, school, students: yearData.students, pending: pendingAbsences })]),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
       ] },
