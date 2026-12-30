@@ -1,6 +1,6 @@
 import type { SchoolClass, SchoolClassRecord, Student } from "../types";
 import { formatOperationalStudentClassName, resolveStudentSubclass } from "../services/schoolSubclasses";
-import { schoolOptionDisplayName } from "./schoolOptions";
+import { canonicalSchoolOption, schoolOptionDisplayName } from "./schoolOptions";
 import { getClassSection } from "./studentClasses";
 import { compareStudentsAlphabetically } from "./studentSearch.js";
 
@@ -25,6 +25,14 @@ export function studentClassLabel(fields: LabelFields, school: SchoolLabels = {}
   if (!fields.className) return "";
   const student = fields as StudentClassFields;
   return formatOperationalStudentClassName({ ...classReference(student), option: shownOption(student, school) }, classes);
+}
+
+/** Clé pour REGROUPER ou FILTRER par classe et option (sans la sous-classe) : jamais le nom affiché, qui ne sert qu'à être lu.
+ *  Deux options différentes qui porteraient le même nom ne sont donc jamais mélangées. */
+export function classGroupKey(student: { className?: string; option?: string }) {
+  const className = student.className ?? "";
+  const option = getClassSection(className as SchoolClass) === "Secondaire" ? canonicalSchoolOption(student.option ?? "") : "";
+  return option ? `${className}::${option}` : className;
 }
 
 /** Nom de classe déjà enregistré en toutes lettres (sanctions, décisions) : « 3ème Humanité Sciences » se lit « 3ème Sciences ».

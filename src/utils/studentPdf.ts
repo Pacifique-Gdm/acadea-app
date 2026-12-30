@@ -2,7 +2,7 @@ import { countLabel } from "./plural";
 import type { School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../types";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 import type { PdfTableColumn } from "./pdf";
-import { sortByStudentClass, studentClassLabel } from "./studentClassLabel";
+import { classGroupKey, sortByStudentClass, studentClassLabel } from "./studentClassLabel";
 import { compareStudentsAlphabetically } from "./studentSearch.js";
 import { displayStudentBirthDate } from "./studentBirthDate";
 import { formatPercentFr } from "./percentFr";
@@ -137,9 +137,10 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             : situation;
     return { index: index + 1, student, age, theoreticalAge, situation, observation };
   });
-  const representedClasses = [...new Set(detailRows.map((row) => studentClassLabel(row.student, school)))];
-  const summaryRows: AgeHomogeneitySummaryRow[] = representedClasses.map((className) => {
-    const classRows = detailRows.filter((row) => studentClassLabel(row.student, school) === className);
+  // Regroupé par classe et option enregistrées ; le nom ne sert qu'à être lu.
+  const representedClasses = [...new Set(detailRows.map((row) => classGroupKey(row.student)))];
+  const summaryRows: AgeHomogeneitySummaryRow[] = representedClasses.map((classKey) => {
+    const classRows = detailRows.filter((row) => classGroupKey(row.student) === classKey);
     if (classRows.length === 0) return null;
     const knownAgeRows = classRows.filter((row) => row.age !== null);
     const ages = knownAgeRows.map((row) => row.age as number);
@@ -148,7 +149,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
     const late = classRows.filter((row) => row.situation === "En retard").length;
     return {
       index: 0,
-      className,
+      className: studentClassLabel(classRows[0].student, school),
       minAge: ages.length ? Math.min(...ages) : null,
       maxAge: ages.length ? Math.max(...ages) : null,
       averageAge: ages.length ? ages.reduce((sum, age) => sum + age, 0) / ages.length : null,

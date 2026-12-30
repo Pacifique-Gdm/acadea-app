@@ -1,12 +1,13 @@
 import type { ParentProfile, School, SchoolClass, SchoolClassRecord, Student } from "../types";
 import { CLASSES } from "../types";
-import { studentClassLabel } from "./studentClassLabel";
+import { classGroupKey, studentClassLabel } from "./studentClassLabel";
 
 export type ParentsDirectoryChild = Student & {
   displayName: string;
   classLabel: string;
-  /** Choix du filtre par classe : sans la lettre de sous-classe, comme avant. */
+  /** Filtre par classe (sans la lettre de sous-classe, comme avant) : clé de comparaison, et nom à lire. */
   classChoice: string;
+  classChoiceLabel: string;
   statusLabel: string;
 };
 
@@ -87,7 +88,8 @@ export function buildParentsDirectory(parents: ParentProfile[], students: Studen
           ...student,
           displayName: formatDirectoryStudentName(student),
           classLabel: studentClassLabel(student, school, classes),
-          classChoice: studentClassLabel(student, school),
+          classChoice: classGroupKey(student),
+          classChoiceLabel: studentClassLabel(student, school),
           statusLabel: formatDirectoryStudentStatus(student),
         }))
         .sort((first, second) => {
@@ -127,13 +129,13 @@ export function buildParentsDirectoryClassChoices(entries: ParentsDirectoryEntry
   for (const entry of entries) {
     for (const child of entry.children) {
       if (!child.classChoice) continue;
-      choices.set(child.classChoice, { value: child.classChoice, label: child.classChoice });
+      choices.set(child.classChoice, { value: child.classChoice, label: child.classChoiceLabel });
     }
   }
 
   return Array.from(choices.values()).sort((first, second) => {
-    const firstIndex = classChoiceOrder(first.value);
-    const secondIndex = classChoiceOrder(second.value);
+    const firstIndex = classChoiceOrder(first.label);
+    const secondIndex = classChoiceOrder(second.label);
     if (firstIndex !== secondIndex) return firstIndex - secondIndex;
     return first.label.localeCompare(second.label, "fr");
   });

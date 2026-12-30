@@ -92,7 +92,8 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
         school,
         year,
         entries: filteredEntries,
-        classFilterLabel: classFilter || undefined,
+        classFilter: classFilter || undefined,
+        classFilterLabel: classChoices.find((choice) => choice.value === classFilter)?.label,
       });
     } catch (error) {
       console.warn("Impression de l'annuaire Parents / Tuteurs impossible.", error);
