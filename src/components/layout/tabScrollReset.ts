@@ -13,3 +13,13 @@ export function resetTabScroll(doc: ScrollDocument | undefined = typeof document
   if (doc.scrollingElement) doc.scrollingElement.scrollTop = 0;
   win?.scrollTo(0, 0);
 }
+
+/** Fiche ouverte depuis une liste : elle s'ouvre tout en haut. La fonction rendue remet la liste où elle était,
+ * à appeler au retour seulement ; un changement d'onglet garde sa propre règle (tout en haut). */
+export function openPageAtTop(doc: ScrollDocument | undefined = typeof document === "undefined" ? undefined : document) {
+  if (!doc) return () => undefined;
+  const read = () => [...Array.from(doc.querySelectorAll("main")), ...(doc.scrollingElement ? [doc.scrollingElement] : [])];
+  const places = read().map((item) => item.scrollTop);
+  resetTabScroll(doc);
+  return () => { read().forEach((item, index) => { item.scrollTop = places[index] ?? 0; }); };
+}
