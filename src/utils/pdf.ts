@@ -1809,6 +1809,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       /* « PDF » et ✕ (Pacifique, 29/12/2026) : même taille, à droite du titre, au téléphone comme sur ordinateur. */
       .acadea-pdf-viewer a[data-pdf-download],
       .acadea-pdf-viewer button[data-pdf-close] { display: inline-flex; flex: 0 0 5rem; width: 5rem; height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0; font-size: 14px; font-weight: 600; }
+      .acadea-pdf-viewer__actions svg { flex: 0 0 auto; }
       .acadea-pdf-viewer a[data-pdf-download] { background: #ffffff; color: #14213d; }
       .acadea-pdf-viewer a[data-pdf-download]:hover { background: #e2e8f0; }
       .acadea-pdf-viewer__title span { color: #94a3b8; font-size: 12px; }
@@ -1900,8 +1901,8 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         pointer-events: none;
       }
       @media (max-width: 720px) {
-        .acadea-pdf-viewer__toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 5rem 5rem; gap: 8px; }
-        .acadea-pdf-viewer__actions { display: contents; }
+        .acadea-pdf-viewer__toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; gap: 8px; }
+        .acadea-pdf-viewer__actions { width: 10.5rem; flex-wrap: nowrap; }
         .acadea-pdf-viewer__title strong { white-space: normal; overflow-wrap: break-word; }
         .acadea-pdf-viewer__body { padding: 8px; }
         .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 76px); }
