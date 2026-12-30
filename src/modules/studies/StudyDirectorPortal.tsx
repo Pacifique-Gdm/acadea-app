@@ -29,6 +29,7 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { useFeeAllocationMenu } from "../menu/FeeAllocationDrawer";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
+import { staffMeetingsTool } from "../meetings/staffMeetingsTool";
 import { ClassesWithoutTeacherCard } from "../leave/LeaveNotices";
 import { GradePublicationDrawer } from "./GradePublicationDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
@@ -83,8 +84,9 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
         schoolLeaveTool(school),
         { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarDays, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
       ]),
-      roleFamily("personnes", "Enseignants, demandes et discipline.", [
+      roleFamily("personnes", "Enseignants, réunions, demandes et discipline.", [
         { key: "teacherPersonnel", title: "Personnels enseignants", description: "Fiches des enseignants de l’école.", icon: UsersRound, onOpen: () => setDrawer("teacher-personnel") },
+        staffMeetingsTool(school),
         { key: "requests", title: "Demandes d’indisponibilité", description: "Demandes envoyées par les enseignants.", icon: UserRoundCheck, keywords: "indisponibilite absence", onOpen: () => setDrawer("requests") },
         ...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline", description: "Sanctions et suivi disciplinaire.", icon: ShieldAlert, onOpen: () => setDrawer("prefect-discipline") }] : []),
       ]),
