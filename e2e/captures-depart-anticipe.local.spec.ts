@@ -227,7 +227,10 @@ for (const [role, ecran, label, left] of [["dd", "presences-eleves.html?ecran=se
     let text = "";
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const sheet = await pdf.getPage(number), viewport = sheet.getViewport({ scale: 1.5 }), canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-      text += ` ${(await sheet.getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" ")}`;
+      const words = (await sheet.getTextContent()).items.flatMap((item) => ("str" in item ? [{ text: item.str, x: item.transform[4] as number, y: item.transform[5] as number }] : []));
+      text += ` ${words.map((word) => word.text).join(" ")}`;
+      // Semaine des élèves : le départ sur sa propre ligne, jamais collé à « Présente » ou « Retard ».
+      if (role === "dd") for (const mark of words.filter((word) => word.text.includes("Départ"))) expect(words.filter((word) => /Présent|Retard/.test(word.text) && Math.abs(word.y - mark.y) < 4 && Math.abs(word.x - mark.x) < 90)).toEqual([]);
       await sheet.render({ canvasContext: canvas.getContext("2d") as never, viewport, canvas: canvas as never }).promise;
       await writeFile(join(OUT, `pdf-${label}-page-${number}.png`), canvas.toBuffer("image/png"));
     }

@@ -69,6 +69,7 @@ export const presencePdfStyles = `<style>
   .acadea-pdf .presence-pdf .presence-pdf-note { margin: 3px 0 0; color: #334155; font-size: 9.5px; }
   .acadea-pdf .presence-pdf.pdf-section { margin-bottom: 10px; }
   .acadea-pdf .presence-pdf.pdf-section h2 { margin-bottom: 4px; }
+  .acadea-pdf .presence-pdf td .cell-inner:has(.presence-pdf-depart) { flex-direction: column; justify-content: center; }
   .acadea-pdf .presence-pdf td .presence-pdf-depart { display: block; white-space: normal; font-size: 0.9em; }
   .acadea-pdf .presence-pdf .presence-pdf-rouge { color: #b91c1c; font-weight: 700; }
 </style>`;
