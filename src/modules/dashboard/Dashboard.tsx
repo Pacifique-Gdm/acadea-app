@@ -466,7 +466,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           })),
         ],
       })),
-    [feeTypesById, studentsById, transactionDayRows],
+    [feeTypesById, school, schoolClasses, studentsById, transactionDayRows],
   "dashboard.transactionChartRows");
   const sectionLabel = sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter];
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";

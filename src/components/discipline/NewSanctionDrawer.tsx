@@ -110,7 +110,7 @@ export function NewSanctionDrawer({ classLabel, students, sanctions, onCancel, o
       ].join(" ").toLowerCase();
       return haystack.includes(normalizedSearch);
     });
-  }, [normalizedSearch, selectedStudentIds, sortedStudents]);
+  }, [classLabel, normalizedSearch, selectedStudentIds, sortedStudents]);
   const selectedStudentsWithActiveSanction = selectedStudents.filter((student) => activeSanctionStudentIds.has(student.id));
   const descriptionValidation = validateOtherSanctionDescriptions(reason, reasonDescription, sanctionType, sanctionDescription);
   const canSave = Boolean(selectedStudents.length > 0 && reason.trim() && sanctionType.trim() && !descriptionValidation.reasonError && !descriptionValidation.sanctionError && Number.isFinite(durationValue) && durationValue > 0 && startDate && expectedEndDate && !isSaving);

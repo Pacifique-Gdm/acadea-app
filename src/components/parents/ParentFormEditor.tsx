@@ -106,7 +106,7 @@ export function ParentFormEditor({
         (!studentSectionFilter || student.section === studentSectionFilter) &&
         (!studentClassFilter || student.className === studentClassFilter);
     });
-  }, [normalizedStudentLinkSearch, sortedLinkStudents, studentClassFilter, studentSectionFilter, school]);
+  }, [normalizedStudentLinkSearch, sortedLinkStudents, studentClassFilter, studentSectionFilter, school, schoolClasses]);
 
   const savedParent = form.id.startsWith("new") ? undefined : yearData.parents.find((item) => item.id === form.id);
   const entered = (value: Partial<ParentProfile>) => JSON.stringify([value.fullName ?? "", value.gender ?? "", value.phone ?? "", value.address ?? "", [...(value.studentIds ?? [])].sort(), savedParent ? value.email ?? "" : ""]);
