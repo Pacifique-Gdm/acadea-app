@@ -156,6 +156,7 @@ export function AdminDrawer({
     };
   }, []);
 
+  const carte = fiche && <div className="rounded border border-slate-200 bg-white p-3" data-fiche-carte><FicheTete {...fiche} balise="h3" /></div>;
   return (
     <div data-drawer-plein-ecran={coverNavigation ? "" : undefined} className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm max-sm:data-[bord-a-bord]:p-0" data-bord-a-bord={phoneEdge ? "" : undefined} onMouseDown={onClose} role="presentation" data-drawer-overlay>
       <div
@@ -176,8 +177,10 @@ export function AdminDrawer({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {/* Barre de boutons fixe (Coordination) : la carte reste juste sous la barre du titre, avant les boutons. */}
+        {carte && toolbar && <div className="hidden shrink-0 pt-3 lg:block">{carte}</div>}
         {toolbar && <div data-drawer-toolbar className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
-        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{fiche ? <div><div className="mb-3 hidden rounded border border-slate-200 bg-white p-3 lg:block" data-fiche-carte><FicheTete {...fiche} balise="h3" /></div><div className="space-y-3">{children}</div></div> : children}</DrawerLevelContext.Provider></div>
+        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{carte && !toolbar ? <div><div className="mb-3 hidden lg:block">{carte}</div><div className="space-y-3">{children}</div></div> : children}</DrawerLevelContext.Provider></div>
         {footer && <div data-drawer-foot className="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">{footer}</div>}
         {pendingClose && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-4">

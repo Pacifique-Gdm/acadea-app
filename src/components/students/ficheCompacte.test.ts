@@ -69,7 +69,11 @@ describe("fiche d'un membre du personnel : mêmes informations qu'avant", () => 
     expect(html).toMatch(/<h2 id="([^"]+)" aria-label="Personnel — Mbuyi Ilunga Anne" class="hidden min-w-0 lg:block">Personnel<\/h2>/);
     const tete = html.slice(html.indexOf("data-drawer-head"), html.indexOf("data-drawer-body"));
     expect(tete).toMatch(/lg:hidden"><div[^>]*data-fiche-tete/);
-    expect(html.slice(html.indexOf("data-drawer-body"))).toMatch(/hidden [^"]*lg:block" data-fiche-carte/);
+    expect(html.slice(html.indexOf("data-drawer-body"))).toMatch(/hidden lg:block"><div [^>]*data-fiche-carte/);
+    // Tiroir avec une barre de boutons fixe (Coordination) : la carte vient juste sous le titre, avant les boutons.
+    const avecBoutons = renderToStaticMarkup(createElement(AdminDrawer, { title: "Personnel", toolbar: "PDF", fiche: personnelFiche(compte as never, fiche as never), onClose: () => undefined, closeLabel: "Fermer" } as never, "Corps"));
+    expect(avecBoutons.match(/data-fiche-carte/g)).toHaveLength(1);
+    expect(avecBoutons.indexOf("data-fiche-carte")).toBeLessThan(avecBoutons.indexOf("data-drawer-toolbar"));
     expect(html.match(/aria-label="Fermer la fiche Personnel"/g)).toHaveLength(1);
   });
   it("aucun « Matricule non renseigné » pendant le chargement de la fiche administrative", () => {
