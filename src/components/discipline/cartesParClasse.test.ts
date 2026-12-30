@@ -3,19 +3,24 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { School, SchoolClassRecord, SchoolYear, Student } from "../../types";
+import type { AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
+import type { AttendanceRecord, School, SchoolClassRecord, SchoolYear, Student } from "../../types";
 import { weeklyAttendancePdfSections } from "../../utils/attendancePdf";
 import { mixedSubclassLabels } from "../../utils/classCardColumns";
 import { DisciplineAttendanceDrawer } from "./DisciplineAttendanceDrawer";
 
 const scope = { schoolId: "s", schoolYearId: "y" };
 const pupil = (id: string, extra: Partial<Student>) => ({ ...scope, id, nom: `Nom${id}`, postnom: "Fictif", prenom: "", matricule: id, className: "1ère Humanité", section: "Secondaire", status: "ACTIVE", sexe: "F", birthDate: "2010-01-01", address: "", phone: "", ...extra }) as Student;
-const ecran = (students: Student[], classRecords: SchoolClassRecord[] = []) => renderToStaticMarkup(createElement(DisciplineAttendanceDrawer, {
-  students, classRecords, attendance: [], school: { id: "s", name: "Test", educationLevels: ["Primaire", "Secondaire"] } as unknown as School,
+const ecran = (students: Student[], classRecords: SchoolClassRecord[] = [], attendance: AttendanceRecord[] = [], initialConnection?: AttendanceConnection) => renderToStaticMarkup(createElement(DisciplineAttendanceDrawer, {
+  students, classRecords, attendance, initialConnection, school: { id: "s", name: "Test", educationLevels: ["Primaire", "Secondaire"] } as unknown as School,
   year: { id: "y", schoolId: "s", name: "Test" } as SchoolYear, onSaveManualAttendance: async () => ({ created: 0, existing: 0, failed: 0 }),
 }));
 const titres = (html: string) => [...html.matchAll(/<th\b[^>]*>(?:<span class="cell-inner">)?([^<]*)/g)].map((match) => match[1]);
-const lignes = (html: string) => html.split("<tbody")[1].split("<tr").slice(1).map((row) => [...row.matchAll(/<td\b[^>]*>(?:<span class="cell-inner">)?([^<]*)/g)].map((match) => match[1]));
+// 30/12/2026 (accord de la session mère) : les trois lignes de totaux, reconnues par leur repère, sont lues à part.
+const estTotal = (row: string) => row.includes("data-presence-total=") || row.includes('class="presence-pdf-total"');
+const rangees = (html: string) => html.split("<tbody")[1].split("<tr").slice(1);
+const totaux = (html: string) => rangees(html).filter(estTotal).map((row) => [...row.matchAll(/<(?:td|th)\b[^>]*>(.*?)<\/(?:td|th)>/g)].map((match) => match[1].replace(/<[^>]*>/g, "")).filter(Boolean));
+const lignes = (html: string) => rangees(html).filter((row) => !estTotal(row)).map((row) => [...row.matchAll(/<td\b[^>]*>(?:<span class="cell-inner">)?([^<]*)/g)].map((match) => match[1]));
 
 describe("écran Présence", () => {
   it("« Sexe » juste après le nom ; plus de colonnes « Classe » ni « Option » ; le titre garde la classe et l'option", () => {
@@ -53,6 +58,26 @@ describe("PDF « Fiche hebdomadaire de présence »", () => {
     expect(titres(pdf())).toEqual(["N°", "Nom et post-nom", "Sexe", "Lundi 21/12"]);
     expect(lignes(pdf()).map((cells) => cells[2])).toEqual(["Masculin", "Féminin"]);
     expect(titres(pdf(new Map([["1", "A"], ["2", "B"]])))).toEqual(["N°", "Nom et post-nom", "Sexe", "Sous-classe", "Lundi 21/12"]);
+  });
+});
+
+describe("Trois lignes de totaux (« Absence justifiée », 30/12/2026)", () => {
+  const eleves = ["1", "2", "3", "4"].map((id) => pupil(id, {}));
+  const statuts = { 1: "present", 2: "late", 3: "absent", 4: "excused" } as Record<string, string>;
+  const attendus = (jour: number, jours: number) => [["Présences", 2], ["Absences", 1], ["Absences justifiées", 1]].map(([label, nombre]) => [label, ...Array.from({ length: jours }, (_, index) => (index === jour ? String(nombre) : "—"))]);
+  it("à l'écran : libellés et nombres exacts, « — » pour un jour sans fiche", () => {
+    // Le lundi de la semaine affichée ; samedi compris : six jours. École connectée au terminal : ses absences sont comptées.
+    const lundi = new Date(); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+    const jour = `${lundi.getFullYear()}-${String(lundi.getMonth() + 1).padStart(2, "0")}-${String(lundi.getDate()).padStart(2, "0")}`;
+    const html = ecran(eleves, [], eleves.map(({ id }) => ({ ...scope, id: `f${id}`, studentId: id, attendanceDate: jour, status: statuts[id], source: "manual" }) as unknown as AttendanceRecord), { connected: true, since: "2020-01-01" });
+    expect(totaux(html)).toEqual(attendus(0, 6));
+    expect([...html.split("data-presence-totaux")[1].split("</dl>")[0].matchAll(/<dd[^>]*>(\d+)</g)].map((match) => match[1])).toEqual(["2", "1", "1"]);
+  });
+  it("dans le PDF : mêmes libellés, mêmes nombres", () => {
+    const html = weeklyAttendancePdfSections({ groups: [{ className: "1ère Humanité", option: "—", students: eleves }], days: [{ key: "2026-12-21", label: "Lundi 21/12" }, { key: "2026-12-22", label: "Mardi 22/12" }], studentName: (student) => student.nom,
+      records: new Map(eleves.map(({ id }) => [`${id}__2026-12-21`, { status: statuts[id], source: "manual" } as AttendanceRecord])), passages: new Map() })[0];
+    expect(totaux(html)).toEqual(attendus(0, 2));
+    expect(lignes(html)).toHaveLength(4);
   });
 });
 

@@ -19,10 +19,12 @@ const RED_CLOSE = "\uE001";
 // Totaux en gras : même moyen que le rouge.
 const BOLD_OPEN = "\uE002";
 const BOLD_CLOSE = "\uE003";
+/** Repère des lignes de totaux du PDF. */
+export const TOTAL_CLASS = "presence-pdf-total";
 export const redText = (text: string) => `${RED_OPEN}${text}${RED_CLOSE}`;
 export const RED_CLASS = "presence-pdf-rouge";
 export function applyRedText(html: string) {
-  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>").replaceAll(BOLD_OPEN, "<strong>").replaceAll(BOLD_CLOSE, "</strong>");
+  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>").replaceAll(BOLD_OPEN, `<strong class="${TOTAL_CLASS}">`).replaceAll(BOLD_CLOSE, "</strong>");
 }
 /** Texte de la case sans les marques du rouge (pour les tests et la lecture). */
 export const plainCellText = (text: string) => text.replace(/[\uE000-\uE003]/g, "");

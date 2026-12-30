@@ -58,7 +58,7 @@ describe("Fiche de présence", () => {
   it("PDF : totaux par jour et de la semaine, sans aucun motif", () => {
     const html = weeklyAttendancePdfSections({ groups: [{ className: "8ème CTEB", option: "—", students }], days: [{ key: day, label: "Mardi 12/01" }, { key: "2027-01-14", label: "Jeudi 14/01" }], studentName: ({ id }) => `Élève ${id}`, records, passages: new Map(), stateOf: (id, date) => (date === day ? states[id] : undefined) }).join("");
     expect(html).toContain("Total de la semaine : présences 1 · absences 1 · absences justifiées 2. Une absence justifiée est comptée à part");
-    expect(html).toContain("<strong>Absences justifiées</strong>"); expect(html).toContain("<strong>2</strong>"); expect(html).toContain("<strong>—</strong>");
+    expect(html).toContain("<strong class=\"presence-pdf-total\">Absences justifiées</strong>"); expect(html).toContain("<strong class=\"presence-pdf-total\">2</strong>"); expect(html).toContain("<strong class=\"presence-pdf-total\">—</strong>");
     expect(html).not.toMatch(/[\uE000-\uE003]|Motif|Maladie/);
   });
 });
