@@ -183,3 +183,58 @@ describe("Message du verdict aux parents", () => {
     await expect(ask({}, "admin", "school_admin")).rejects.toMatchObject({ statusCode: 403 });
   });
 });
+
+// 30/12/2026 (Pacifique) : une nouvelle heure de cours ne change jamais un jour passé. Hier 07:30-12:30, puis l'horaire publié
+// aujourd'hui (DAY) met le matin de 10:00 à 16:00.
+describe("Présence des élèves : jours passés après un changement d'heure", () => {
+  const BEFORE = "2026-12-14", OLD = { startTime: "07:30", endTime: "12:30" };
+  const morning = { ...year, type: "course", active: true, vacation: "morning", dayScope: "weekdays" };
+  const timetable = (id: string, extra: Row) => ({ [`timetables/${id}`]: { ...year, status: "PUBLISHED", version: 1, ...extra } });
+  const published = (stamp = `${DAY}T06:00:00.000Z`): Record<string, Row> => ({
+    "schedulePeriods/m": { ...morning, startTime: "10:00", endTime: "16:00", publishedHours: { v1: OLD } },
+    ...timetable("v1", { activePublished: false, updatedAt: stamp }), ...timetable("v2", { version: 2, activePublished: true, publishedAt: stamp, updatedAt: stamp }),
+  });
+  it("hier garde l'heure d'hier, aujourd'hui a la nouvelle, dans la même semaine", async () => {
+    // 13 h 10 le 15 : hier est fini avec les deux horaires ; aujourd'hui, le matin n'est fini qu'avec l'ancien.
+    const states = async (extra: Record<string, Row>, nowMs: number, day: string) => (await week(extra, nowMs, nowMs, "dd", "discipline_director", day)).mat;
+    expect(await states({}, at("13:10"), DAY)).toBe("absent");
+    expect(await states(published(), at("13:10"), DAY)).toBe("not_arrived");
+    // Hier à 13 h 10, données reçues jusque-là : fini avec l'ancienne heure, pas avec la nouvelle.
+    const until = at("13:10", BEFORE), now = at("09:00"), seen = { "biometricPassages/hier": passage("vu", "07:10", { localDate: BEFORE }) };
+    expect((await week(seen, now, until, "dd", "discipline_director", BEFORE)).mat).toBe("absent");
+    expect((await week({ ...published(), ...seen }, now, until, "dd", "discipline_director", BEFORE)).mat).toBe("absent");
+  });
+  it("le jour même est identique : même réponse avec ou sans l'ancienne heure gardée, à chaque heure", async () => {
+    const kept = published(), without = { ...kept, "schedulePeriods/m": { ...morning, startTime: "10:00", endTime: "16:00" } };
+    for (const time of ["07:00", "09:59", "12:40", "15:00", "16:10", "18:00"]) expect(await week(kept, at(time)), time).toEqual(await week(without, at(time)));
+  });
+  it("tour des messages : aucun nouveau verdict, aucun message pour hier, et la même chose qu'avant pour aujourd'hui", async () => {
+    const run = async (extra: Record<string, Row>) => {
+      const { rows, db } = fakeDb(seed({ ...extra, "users/pm": { role: "parent", schoolId: "a", parentId: "par-mat", status: "active" } }));
+      const cover = (nowMs: number) => rows.set("biometricTerminalCoverage/t", covered(nowMs));
+      rows.set("biometricTerminalCoverage/presence-round__a", { schoolId: "a", since: "2026-12-10", days: {} });
+      const own = rows.get("schedulePeriods/m")!; rows.set("schedulePeriods/m", { ...morning, ...OLD });
+      cover(at("13:00", BEFORE)); await runPresenceRound({ db, schoolId: "a", nowMs: at("13:00", BEFORE) } as never);
+      const done = (day: string) => (rows.get("biometricTerminalCoverage/presence-round__a")!.days as Record<string, { verdicts: string[] }>)[day]?.verdicts;
+      const notes = (day: string) => [...rows].filter(([key, row]) => key.startsWith("notifications/") && row.attendanceDate === day).map(([key]) => key).sort();
+      const before = { verdicts: done(BEFORE), notes: notes(BEFORE) };
+      rows.set("schedulePeriods/m", own);
+      for (const time of ["09:00", "12:30", "15:30", "17:30"]) { cover(at(time)); await runPresenceRound({ db, schoolId: "a", nowMs: at(time) } as never); }
+      return { before, after: { verdicts: done(BEFORE), notes: notes(BEFORE) }, today: { verdicts: done(DAY), notes: notes(DAY) } };
+    };
+    const kept = await run(published());
+    expect(kept.before.notes.length).toBeGreaterThan(0);
+    // L'après-midi d'hier finit après le premier tour : son verdict s'ajoute normalement, jamais une heure du nouveau matin.
+    const usual = await run({});
+    expect(kept.after).toEqual(usual.after);
+    const without = await run({ ...published(), "schedulePeriods/m": { ...morning, startTime: "10:00", endTime: "16:00" } });
+    expect(kept.today).toEqual(without.today);
+    expect(without.after.verdicts).not.toEqual(usual.after.verdicts); // Sans l'ancienne heure gardée, le défaut revient : l'essai le voit bien.
+  });
+  it("sans changement d'heure, rien de plus n'est lu", async () => {
+    const read: string[] = [], { db } = fakeDb(seed()), collection = db.collection;
+    db.collection = ((name: string) => { read.push(name); return collection(name); }) as typeof collection;
+    await readStudentPresence({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [BEFORE, DAY] }, nowMs: at("17:10") } as never);
+    expect(read).not.toContain("timetables");
+  });
+});

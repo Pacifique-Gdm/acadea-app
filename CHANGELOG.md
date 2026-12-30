@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.108.2] — 2026-12-30 — Correction
+- Présences : un jour passé garde l'horaire et les heures de ce jour-là, pour les élèves, le personnel et les messages, après une publication ordinaire ou une modification de l'horaire publié
+
 ## [1.108.0] — 2026-12-29 — Fonctionnalité
 - Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
 
