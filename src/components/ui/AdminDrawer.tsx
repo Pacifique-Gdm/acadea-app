@@ -29,6 +29,7 @@ export function AdminDrawer({
   locked = false,
   asksBeforeClose = false,
   onDiscard,
+  phoneEdge = false,
 }: {
   title: string;
   /** Titre court sous 640 px, pour que le titre tienne sur une ligne (« Empreintes et Cartes », 23/12/2026). */
@@ -54,6 +55,8 @@ export function AdminDrawer({
    * signalée par `asksBeforeClose` (cotes, décision sociale) : « Abandonner la saisie ? » ici, puis `onDiscard`.
    */
   onDiscard?: () => void;
+  /** Téléphone : toute la largeur de l'écran, sans marge autour (« Absence justifiée », 29/12/2026). */
+  phoneEdge?: boolean;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
   useLoneFormFields(drawerRef);
@@ -149,10 +152,10 @@ export function AdminDrawer({
   }, []);
 
   return (
-    <div data-drawer-plein-ecran={coverNavigation ? "" : undefined} className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" onMouseDown={onClose} role="presentation" data-drawer-overlay>
+    <div data-drawer-plein-ecran={coverNavigation ? "" : undefined} className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm max-sm:data-[bord-a-bord]:p-0" data-bord-a-bord={phoneEdge ? "" : undefined} onMouseDown={onClose} role="presentation" data-drawer-overlay>
       <div
         ref={drawerRef}
-        className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "full" ? "" : width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}`}
+        className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "full" ? "" : width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}${phoneEdge ? " max-sm:max-w-none max-sm:rounded-none max-sm:border-0" : ""}`}
         onMouseDown={(event) => event.stopPropagation()}
         data-drawer-panel
         data-drawer-fresh

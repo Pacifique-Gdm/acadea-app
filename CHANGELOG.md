@@ -9,6 +9,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
 - Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
 - Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+- Absence justifiée : le parent prévient l'école, le Directeur de discipline ou l'Administrateur répond, et l'absence justifiée est comptée à part
 
 ## [1.109.0] — 2026-12-29 — Fonctionnalité
 - Réunions : l'Administrateur, le Secrétaire et la Direction des études réunissent les enseignants à une date et une heure, modifient ou annulent une réunion ; un cours à la même heure avertit sans rien bloquer ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30

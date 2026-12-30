@@ -24,7 +24,7 @@ const frenchDay = (date) => date.split("-").reverse().join("/");
 const datesText = ({ from, to }) => (!to ? `depuis le ${frenchDay(from)}, fin pas encore fixée` : from === to ? `le ${frenchDay(from)}` : `du ${frenchDay(from)} au ${frenchDay(to)}`);
 const activeUser = (user) => Boolean(user) && user.status !== "inactive" && user.active !== false && user.disabled !== true && !user.archivedAt;
 
-async function member(db, caller, body, allowed) {
+export async function member(db, caller, body, allowed) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
   if (!schoolId || caller?.schoolId !== schoolId || !allowed(caller.role)) throw refuse(403, "permission-denied", "Action refusée pour ce compte.");
   const [userSnapshot, schoolSnapshot] = await Promise.all([db.doc(`users/${caller.uid}`).get(), db.doc(`schools/${schoolId}`).get()]);

@@ -56,6 +56,7 @@ export function outcomeLabel(outcome: BiometricOutcome | "absent" | string | nul
     case "not_school_day": return "Jour sans classe";
     case "after_classes": return "Après les cours";
     case "after_day": return "Après sa journée";
+    case "justified": return "Absence justifiée";
     case "absent": return gender === "F" ? "Absente" : "Absent";
     case "to_verify": return "À vérifier";
     case "not_arrived": return "Pas encore arrivé";

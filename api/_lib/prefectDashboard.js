@@ -94,11 +94,19 @@ export function computePrefectDashboard({ connection = NOT_CONNECTED, states = n
     if (!status && state === "absent") todayRecords.set(student.id, "absent");
     if (state === "paused" && ["absent", "excused"].includes(status)) todayRecords.delete(student.id);
   }
+  // 29/12/2026 (Pacifique) : une absence justifiée est comptée à part, hors du taux ; ni présence, ni absence.
+  let justified = 0;
+  for (const student of scopedStudents) {
+    const status = todayRecords.get(student.id);
+    if (status !== "excused" && !(states.get(student.id)?.state === "justified" && (!status || status === "absent"))) continue;
+    todayRecords.delete(student.id);
+    justified += 1;
+  }
   const recorded = todayRecords.size;
   const present = [...todayRecords.values()].filter((status) => status === "present" || status === "late").length;
   // 24/12/2026 (Pacifique) : école sans terminal connecté = aucune absence comptée, ni taux qui en dépend.
   const counted = absenceCountedOn(connection, today);
-  const presence = { recorded, present, absent: counted ? recorded - present : 0, rate: counted && recorded ? Math.round(present / recorded * 100) : null };
+  const presence = { recorded, present, absent: counted ? recorded - present : 0, rate: counted && recorded ? Math.round(present / recorded * 100) : null, ...(counted && justified ? { justified } : {}) };
 
   const sectionOfClass = sectionOfClassIn(classes);
   const scopedClasses = classes.filter((item) => sectionInScope(scope, sectionOfClass(item)));

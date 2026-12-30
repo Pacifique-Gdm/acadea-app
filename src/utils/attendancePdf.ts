@@ -5,10 +5,10 @@
 import type { AttendanceRecord, AttendanceStatus, Student } from "../types";
 import { sexLabel } from "./sexLabel";
 import { departuresText, type EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
-import type { BiometricPassageRow, StaffPresenceState } from "../services/provisioning";
+import type { BiometricPassageRow, StaffPresenceState, StudentDayState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
-import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable } from "./pdf";
+import { escapePdfHtml, pdfInfoGrid, pdfSection, pdfTable, type PdfTableColumn } from "./pdf";
 
 export const PRESENCE_PDF_CLASS = "presence-pdf";
 
@@ -17,17 +17,23 @@ export const PRESENCE_PDF_CLASS = "presence-pdf";
 // puis deviennent une balise après la fabrication du tableau (pdfTable n'est pas touché).
 const RED_OPEN = "\uE000";
 const RED_CLOSE = "\uE001";
+// Totaux en gras : même moyen que le rouge.
+const BOLD_OPEN = "\uE002";
+const BOLD_CLOSE = "\uE003";
+/** Repère des lignes de totaux du PDF. */
+export const TOTAL_CLASS = "presence-pdf-total";
 export const redText = (text: string) => `${RED_OPEN}${text}${RED_CLOSE}`;
 export const RED_CLASS = "presence-pdf-rouge";
 /** Départ anticipé (26/12/2026) : sur sa propre ligne sous l'arrivée, avec retour à la ligne permis dans la colonne d'un jour. */
-const LEFT_OPEN = "\uE002";
-const LEFT_CLOSE = "\uE003";
+const LEFT_OPEN = "\uE004";
+const LEFT_CLOSE = "\uE005";
 export function applyRedText(html: string) {
   return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>")
-    .replaceAll(LEFT_OPEN, `<span class="presence-pdf-depart">`).replaceAll(LEFT_CLOSE, "</span>");
+    .replaceAll(LEFT_OPEN, `<span class="presence-pdf-depart">`).replaceAll(LEFT_CLOSE, "</span>")
+    .replaceAll(BOLD_OPEN, `<strong class="${TOTAL_CLASS}">`).replaceAll(BOLD_CLOSE, "</strong>");
 }
 /** Texte de la case sans les marques du rouge (pour les tests et la lecture). */
-export const plainCellText = (text: string) => text.replace(/[\uE000-\uE003]/g, "");
+export const plainCellText = (text: string) => text.replace(/[\uE000-\uE005]/g, "");
 
 /**
  * Titre de classe jamais seul en bas d'une page : le cadre du titre réserve, sans rien décaler, la place de
@@ -121,8 +127,7 @@ export function groupStudentPassages(passages: BiometricPassageRow[]) {
   return grouped;
 }
 
-/** État d'un élève un jour donné, calculé par le serveur (règles définitives des présences, 25/12/2026). */
-export type StudentDayState = StaffPresenceState["state"];
+export type { StudentDayState };
 
 /** Pendant une pause de sa section, une absence ou un retard ne compte pas : l'élève venu quand même reste « Présent ». */
 export function recordInPause(record: AttendanceRecord | undefined, state: StudentDayState | undefined) {
@@ -132,11 +137,30 @@ export function recordInPause(record: AttendanceRecord | undefined, state: Stude
 
 /** Règle unique (PDF de la semaine ET écran Présence) : texte d'un jour sans présence enregistrée ; « — » = jour à venir ou sans cours. */
 export function emptyDayLabel(state: StudentDayState | undefined) {
-  return state && ["absent", "to_verify", "not_arrived", "waiting", "unknown_hours", "not_counted", "paused"].includes(state) ? outcomeLabel(state) : "—";
+  return state && ["absent", "to_verify", "not_arrived", "waiting", "unknown_hours", "not_counted", "paused", "justified"].includes(state) ? outcomeLabel(state) : "—";
 }
 
 /** Mot d'une présence enregistrée, accordé pour une fille : « Présente », « Absente », « Excusée » ; sexe inconnu : au masculin (26/12/2026). */
 export const weekStatusLabel = (status: AttendanceStatus, gender?: string | null) => `${attendanceStatusLabels[status]}${gender === "F" && status !== "late" ? "e" : ""}`;
+
+/** Absence validée par l'école (29/12/2026) : elle remplace « Absent(e) », même noté à la main, jamais une présence. Le motif n'est pas connu ici. */
+export const isJustified = (record: AttendanceRecord | undefined, state: StudentDayState | undefined) => state === "justified" && (!record || record.status === "absent");
+
+export type DayTotals = { present: number; absent: number; justified: number };
+export const JUSTIFIED_NOTE = "Une absence justifiée est comptée à part : elle n'est ni une absence, ni une sanction.";
+export const TOTAL_ROWS: { key: keyof DayTotals; label: string }[] = [{ key: "present", label: "Présences" }, { key: "absent", label: "Absences" }, { key: "justified", label: "Absences justifiées" }];
+/** Totaux d'une classe, jour par jour, d'après ce qui est affiché. « Excusé » compte avec les absences justifiées ; null = rien ce jour-là. */
+export function dayTotals(students: { id: string }[], day: string, recordOf: (id: string, day: string) => AttendanceRecord | undefined, stateOf?: (id: string, day: string) => StudentDayState | undefined): DayTotals | null {
+  const totals: DayTotals = { present: 0, absent: 0, justified: 0 };
+  for (const { id } of students) {
+    const state = stateOf?.(id, day), record = recordInPause(recordOf(id, day), state);
+    if (isJustified(record, state) || record?.status === "excused") totals.justified += 1;
+    else if (record ? record.status === "absent" : state === "absent") totals.absent += 1;
+    else if (record) totals.present += 1;
+  }
+  return totals.present + totals.absent + totals.justified ? totals : null;
+}
+export const weekTotals = (days: (DayTotals | null)[]) => days.reduce<DayTotals>((sum, day) => ({ present: sum.present + (day?.present ?? 0), absent: sum.absent + (day?.absent ?? 0), justified: sum.justified + (day?.justified ?? 0) }), { present: 0, absent: 0, justified: 0 });
 
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
 
@@ -148,6 +172,7 @@ const redStatus = (status: AttendanceStatus, text: string) => status === "absent
  */
 export function weeklyCellText(saved: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined, state?: StudentDayState, gender?: string | null) {
   const record = recordInPause(saved, state);
+  if (isJustified(record, state)) return outcomeLabel("justified");
   if (record && record.source === "manual") return redStatus(record.status, `${weekStatusLabel(record.status, gender)} (M)`);
   const arrival = dayArrival(passages ?? []);
   if (arrival) return arrival.state === "late" && state !== "paused" ? redText(`${hourText(arrival.time)}\u00a0R`) : hourText(arrival.time);
@@ -161,6 +186,7 @@ export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = a
 export const weeklyLegendWithoutAbsence = "« Retard » en rouge ; « — » = aucune présence enregistrée ; (M) = présence saisie à la main.";
 
 /** subclasses : sous-classe de chaque élève, seulement si la carte en mélange (mixedSubclassLabels). */
+type TotalRow = { total: keyof DayTotals; label: string };
 type WeeklyGroup<S> = { className: string; option: string; students: S[]; subclasses?: Map<string, string> };
 
 export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Student["sexe"] }>(options: {
@@ -176,31 +202,37 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
   legend?: string;
 }) {
   const { groups, days, studentName, records, passages, stateOf, departuresOf, legend = weeklyLegend } = options;
-  return groups.map((group, index) =>
-    presenceSection(
+  const bold = (text: string | number) => `${BOLD_OPEN}${text}${BOLD_CLOSE}`;
+  return groups.map((group, index) => {
+    // Un passage lu au terminal compte comme une présence, même si sa fiche n'est pas encore écrite.
+    const recordOf = (id: string, day: string) => records.get(passageKey(id, day)) ?? (dayArrival(passages.get(passageKey(id, day)) ?? []) ? { status: "present" } as AttendanceRecord : undefined);
+    const totals = days.map((day) => dayTotals(group.students, day.key, recordOf, stateOf)), week = weekTotals(totals);
+    const cell = <T,>(row: S | TotalRow, pupil: (student: S) => T, total: (row: TotalRow) => T) => ("total" in row ? total(row) : pupil(row));
+    return presenceSection(
       `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} · ${group.students.length} élève${group.students.length > 1 ? "s" : ""}`,
       [
         index === 0 ? presencePdfStyles : "",
         pdfTable(
           [
-            { header: "N°", render: (_student: S, studentIndex: number) => studentIndex + 1, align: "center" as const },
-            { header: "Nom et post-nom", render: (student: S) => studentName(student) },
+            { header: "N°", render: (row: S | TotalRow, studentIndex: number) => cell<string | number>(row, () => studentIndex + 1, () => ""), align: "center" as const },
+            { header: "Nom et post-nom", render: (row: S | TotalRow) => cell(row, studentName, ({ label }) => bold(label)) },
             // 24/12/2026 (Pacifique) : « Sexe » à côté du nom, écrit comme dans la liste des élèves.
-            { header: "Sexe", render: (student: S) => sexLabel(student.sexe) || "-", align: "center" as const },
-            ...(group.subclasses ? [{ header: "Sous-classe", render: (student: S) => group.subclasses?.get(student.id) ?? "—", align: "center" as const }] : []),
-            ...days.map((day) => ({
+            { header: "Sexe", render: (row: S | TotalRow) => cell(row, (student) => sexLabel(student.sexe) || "-", () => ""), align: "center" as const },
+            ...(group.subclasses ? [{ header: "Sous-classe", render: (row: S | TotalRow) => cell(row, (student) => group.subclasses?.get(student.id) ?? "—", () => ""), align: "center" as const }] : []),
+            ...days.map((day, dayIndex) => ({
               header: day.label,
-              render: (student: S) => {
+              render: (row: S | TotalRow) => cell(row, (student) => {
                 const left = departuresText(departuresOf?.(student.id, day.key), student.sexe);
                 return `${weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe)}${left ? `${LEFT_OPEN}${left}${LEFT_CLOSE}` : ""}`;
-              },
+              }, ({ total }) => bold(totals[dayIndex]?.[total] ?? "—")),
               align: "center" as const,
             })),
-          ],
-          group.students,
+          ] as PdfTableColumn<S | TotalRow>[],
+          group.students.length ? [...group.students, ...TOTAL_ROWS.map(({ key, label }) => ({ total: key, label }))] : [],
           "Aucun élève pour cette sélection.", { fitContent: true }),
+        group.students.length ? `<p class="presence-pdf-note">Total de la semaine : présences ${week.present} · absences ${week.absent} · absences justifiées ${week.justified}.${index === groups.length - 1 ? ` ${JUSTIFIED_NOTE}` : ""}</p>` : "",
         index === groups.length - 1 ? `<p class="presence-pdf-note">${legend}</p>` : "",
       ].map(applyRedText).join(""),
-    ),
-  );
+    );
+  });
 }

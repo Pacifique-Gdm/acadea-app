@@ -26,6 +26,7 @@ import { cancelManualDeparture, readDepartureReasons, readDepartures, recordManu
 import { requestPresenceRound } from "./_lib/presenceRound.js";
 import { readStudentPresence } from "./_lib/studentPresence.js";
 import { deleteSchoolLeave, readSchoolLeave, saveSchoolPause, saveStaffLeave } from "./_lib/schoolLeave.js";
+import { readStudentAbsences, saveStudentAbsence } from "./_lib/studentAbsence.js";
 import { recordStaffManualAttendance } from "./_lib/staffManualAttendance.js";
 import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, countPastPassages, ignorePassages, readBiometricConnection, readBiometricOverview, readPersonEnrollment, readPlatformPassages, readPlatformTerminals } from "./_lib/biometricSync.js";
 
@@ -1037,6 +1038,19 @@ export default async function handler(req, res) {
       try {
         const run = { "student-presence": readStudentPresence, "student-absence-notices": requestPresenceRound, "school-leave": readSchoolLeave, "save-school-pause": saveSchoolPause, "save-staff-leave": saveStaffLeave, "delete-school-leave": deleteSchoolLeave, "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "record-staff-manual-attendance": recordStaffManualAttendance, "record-manual-departure": recordManualDeparture, "cancel-manual-departure": cancelManualDeparture, "early-departures": readDepartures, "departure-reasons": readDepartureReasons, "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "count-past-biometric-passages": countPastPassages, "biometric-overview": readBiometricOverview, "biometric-connection": readBiometricConnection, "person-biometric-status": readPersonEnrollment }[action];
         sendJson(res, 200, await run({ db, caller, body }));
+      } catch (error) {
+        if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+        throw error;
+      }
+      return;
+    }
+    if (action === "student-absences" || action === "save-student-absence") {
+      // « Absence justifiée » (Pacifique, 29/12/2026) : droits de chaque rôle vérifiés dans studentAbsence.js. Les réponses du matin arrivent
+      // en série : la limite serrée ne vaut que pour les parents.
+      const write = action === "save-student-absence";
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId || "platform"), action, ...(write && caller.role === "parent" ? API_RATE_LIMITS.PROVISION_ACCOUNT : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
+      try {
+        sendJson(res, 200, await (write ? saveStudentAbsence : readStudentAbsences)({ db, caller, body }));
       } catch (error) {
         if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
         throw error;

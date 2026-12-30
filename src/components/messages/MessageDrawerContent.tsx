@@ -69,6 +69,7 @@ export function MessageDrawerContent({
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
   onOpenDepartures,
+  onOpenStudentAbsences,
 }: {
   user: AppUser;
   data: Pick<AppData, "users">;
@@ -87,6 +88,7 @@ export function MessageDrawerContent({
   onOpenSchedule?: () => void;
   onOpenArrivalTime?: () => void;
   onOpenUnregisteredStudents?: () => void;
+  onOpenStudentAbsences?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
   onOpenDepartures?: () => void;
 }) {
@@ -351,6 +353,9 @@ export function MessageDrawerContent({
         )}
         {item.notification.event === "roll_call_list" && Boolean(item.notification.unregistered) && onOpenUnregisteredStudents && (
           <button type="button" className="secondary-button mt-3" onClick={onOpenUnregisteredStudents}>Voir les élèves à enregistrer</button>
+        )}
+        {item.notification.type === "student_absence" && user.role === "parent" && onOpenStudentAbsences && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenStudentAbsences}>Voir mes demandes</button>
         )}
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>
