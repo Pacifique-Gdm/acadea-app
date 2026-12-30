@@ -3,10 +3,13 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.110.1] — 2026-12-30 — Correction
+## [1.110.2] — 2026-12-30 — Correction
 - La classe, l'option et la sous-classe s'écrivent dans une seule colonne « Classe » (« 1ère Sciences A »), sur tous les écrans et dans tous les PDF
 - Les PDF classés par classe suivent le niveau, l'option, la sous-classe, puis le nom de l'élève ; les colonnes gardent la même largeur sur toutes les pages
-- Aperçu d'un PDF : titre, « PDF » et ✕ seulement ; page Élèves : icône et mot « PDF » à la hauteur des filtres ; fiche du Contrôle sur ordinateur : icône PDF à gauche de la croix
+- Aperçu d'un PDF : titre, « PDF » et ✕ seulement ; page Élèves : une seule rangée qui défile, un seul message à la fois ; fiche du Contrôle sur ordinateur : icône PDF à gauche de la croix
+
+## [1.110.1] — 2026-12-30 — Correction
+- Fiches d'un élève et d'un membre du personnel plus compactes : statut sous la photo, informations regroupées, nom très long en entier
 
 ## [1.110.0] — 2026-12-30 — Fonctionnalité
 - Absence justifiée : le parent prévient l'école, le Directeur de discipline ou l'Administrateur répond, et l'absence justifiée est comptée à part

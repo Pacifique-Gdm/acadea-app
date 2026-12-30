@@ -13,6 +13,8 @@
 }
 :is(h1, .titre-ecran, [data-section-title] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .sr-only, .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.5rem; line-height: 2rem; }
 :is(.titre-fenetre, [data-drawer-head] > h2):is(h1, h2, h3, h4):not([data-titre-libre], .acadea-pdf *, .acadea-pdf-viewer *) { font-size: 1.125rem; line-height: 1.75rem; }
+/* Nom d'une fiche (élève, personnel) sur plus de deux lignes : 15 px (30/12/2026). FicheTete pose « data-nom-long ». */
+[data-fiche-tete] [data-fiche-infos] .titre-fenetre[data-nom-long]:not(.acadea-pdf *) { font-size: 0.9375rem; line-height: 1.25rem; }
 /* Onglet dont le titre est dans sa carte (« Message ») : titre d'écran ; dans un tiroir, il reste un titre de partie. */
 [data-titre-carte] > aside > h2:not([data-drawer-panel] *, .acadea-pdf *) { font-size: 1.5rem; line-height: 2rem; }
 
@@ -27,6 +29,8 @@
 :is(h1, h2, h3, h4, h5, h6):has(+ .note-titre) { margin-bottom: 0; }
 /* Titre et note dans deux blocs voisins d'une grille : l'espace de la grille est repris, la note touche quand même son titre. */
 .gap-3 > :is(h1, :has(> h1:first-child)):not([data-section-title], .acadea-pdf *):has(+ .note-titre, + .grid > .note-titre:first-child) { margin-bottom: -0.75rem; }
+/* De même pour un titre de partie dans un cadre dont les lignes sont espacées (« Horaires », Modifier ; 30/12/2026). */
+.grid.gap-3 > :is(h2, h3, h4):not(.acadea-pdf *):has(+ .note-titre) { margin-bottom: -0.75rem; }
 
 /* Sous le titre d'un écran : 16 points avant le contenu, comme dans « Contrôle », même si l'écran espace déjà ses blocs. */
 :is(.gap-4, .gap-5, .flex) > [data-section-title]:not(.acadea-pdf *) { margin-bottom: 0; }
