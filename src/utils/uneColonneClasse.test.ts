@@ -6,6 +6,7 @@ import type { SchoolClass, SchoolClassRecord, Student } from "../types";
 import { schoolClassOptionKey, schoolClassRecordId } from "../services/schoolSubclasses";
 import { controlArrearsPdfSections } from "./controlArrearsPdf";
 import { controlPaymentsPdfSections } from "./controlPaymentsPdf";
+import { medicalRecordPdfSections } from "../modules/secretary/medicalRecordPdf";
 import { formatCurrencyMoney } from "./currency";
 import { overpaidMoney, remainingMoney, sumMoney } from "./money";
 import { pdfSection, pdfTable, type PdfTableColumn } from "./pdf";
@@ -118,6 +119,17 @@ describe("le nom de classe et l'ordre", () => {
     expect(studentClassLabel({ className: "1ère Humanité", option: "Sciences" }, { schoolOptionDisplayNames: { Sciences: "Sciences physiques" } })).toBe("1ère Sciences physiques");
   });
 
+  it("école ou classes absentes (parent, fiche médicale) : « 1ère Humanité », jamais vide", () => {
+    const student = { id: "a", nom: "Zola", postnom: "", prenom: "Anne", matricule: "M-1", sexe: "F", className: "1ère Humanité" } as Student;
+    expect(studentClassLabel(student)).toBe("1ère Humanité");
+    expect(studentClassLabel({ ...student, option: "Sciences", subClassId: "inconnue" })).toBe("1ère Sciences");
+    const record = { id: "r", studentId: "a" } as Parameters<typeof medicalRecordPdfSections>[1];
+    expect(medicalRecordPdfSections(student, record).join("")).toContain("1ère Humanité");
+    // Fiche médicale : seul le nom de la classe peut changer.
+    const other = { ...student, option: "Sciences" };
+    expect(medicalRecordPdfSections(other, record, { schoolOptionDisplayNames: { Sciences: "Technologies" } }).join("").replace("1ère Technologies", "1ère Sciences"))
+      .toBe(medicalRecordPdfSections(other, record).join(""));
+  });
   it("jamais la sous-classe d'une autre école ou d'une autre année", () => {
     const [student] = students.filter((item) => item.subClassId === "cteb-A");
     expect(studentClassLabel(student, school, classes.map((item) => ({ ...item, schoolId: "autre" })))).toBe("7ème CTEB");

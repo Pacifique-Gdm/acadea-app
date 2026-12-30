@@ -15,7 +15,7 @@ export function controlPaymentsPdfSections<Row extends { student: Student }>(
 ) {
   const columns: PdfTableColumn<Row>[] = [
     { header: "Nom de l'élève", render: ({ student }) => `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
-    { header: "Matricule", render: ({ student }) => student.matricule },
+    { header: "Matricule", render: ({ student }) => student.matricule, oneLine: true },
     { header: "Classe", render: ({ student }) => studentClassLabel(student, school, classes) || "—", oneLine: true },
     { header: "Montant prévu", render: (row) => formatMoney(balanceOf(row).expected), align: "right" },
     { header: "Montant payé", render: (row) => formatMoney(balanceOf(row).paid), align: "right" },

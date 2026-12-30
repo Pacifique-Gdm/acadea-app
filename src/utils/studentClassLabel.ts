@@ -8,6 +8,8 @@ import { compareStudentsAlphabetically } from "./studentSearch.js";
 // « 1ère Sciences », « 3ème Commerciale et Gestion », « 7ème CTEB A », « 1ère Sciences A », « 8ème CTEB » ;
 // option manquante : « 1ère Humanité », sans tiret ni vide. Aucun écran, PDF ou export n'écrit sa propre règle.
 type StudentClassFields = Pick<Student, "className"> & Partial<Pick<Student, "schoolId" | "schoolYearId" | "classId" | "subClassId" | "classOptionKey" | "option">>;
+/** Un élève, une fiche en attente ou une ligne de liste : le nom de classe y est un simple texte. */
+type LabelFields = Partial<Record<"className" | "schoolId" | "schoolYearId" | "classId" | "subClassId" | "classOptionKey" | "option", string>>;
 type SchoolLabels = { schoolOptionDisplayNames?: Record<string, string> };
 
 function shownOption(student: StudentClassFields, school: SchoolLabels) {
@@ -19,8 +21,9 @@ function classReference(student: StudentClassFields) {
   return { ...student, schoolId: student.schoolId ?? "", schoolYearId: student.schoolYearId ?? "" };
 }
 
-export function studentClassLabel(student: StudentClassFields, school: SchoolLabels = {}, classes: readonly SchoolClassRecord[] = []) {
-  if (!student.className) return "";
+export function studentClassLabel(fields: LabelFields, school: SchoolLabels = {}, classes: readonly SchoolClassRecord[] = []) {
+  if (!fields.className) return "";
+  const student = fields as StudentClassFields;
   return formatOperationalStudentClassName({ ...classReference(student), option: shownOption(student, school) }, classes);
 }
 

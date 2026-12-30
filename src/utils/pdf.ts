@@ -23,7 +23,7 @@ export type PdfTableColumn<T> = {
   align?: "left" | "right" | "center";
   /** Part fixe de la largeur ; utilisée seulement si toutes les colonnes en ont une. */
   weight?: number;
-  /** Nom de classe (30/12/2026) : gardé sur une ligne en « fitContent », la place vient des autres colonnes. */
+  /** Nom de classe, matricule (30/12/2026) : gardé sur une ligne en « fitContent », la place vient des autres colonnes. */
   oneLine?: boolean;
 };
 

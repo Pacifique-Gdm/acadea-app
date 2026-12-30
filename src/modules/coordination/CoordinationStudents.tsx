@@ -140,7 +140,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
         subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Année : ${selectedYearId === COORDINATION_ACTIVE_YEAR ? coordinationActiveYearLabel(years, visibleSchools) : coordinationYearChoices(years, visibleSchools).find((choice) => choice.value === selectedYearId)?.label ?? "Toutes"} | Recherche : ${search || "Toutes"} | Statut : ${status === "all" ? "Tous" : status === "active" ? "Actifs" : "Archivés"} | Classe : ${classChoice?.label ?? "Toutes les classes"} | Option : ${optionChoice?.label ?? "Toutes les options"}`,
         studentCount: exportStudents.length,
         sections: [pdfSection("Élèves", pdfTable([
-          { header: "Matricule", render: (student) => (student.matricule || "—") },
+          { header: "Matricule", render: (student) => (student.matricule || "—"), oneLine: true },
           { header: "Élève", render: (student) => (`${student.nom} ${student.postnom} ${student.prenom}`.trim()) },
           { header: "École", render: (student) => (schoolName(student.schoolId)) },
           { header: "Classe", render: (student) => (classLabel(student)), oneLine: true },

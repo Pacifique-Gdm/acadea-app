@@ -51,7 +51,7 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
     expect(actions.indexOf("<PdfButton")).toBeGreaterThan(actions.indexOf("Modifier"));
     expect(actions).toContain("renderAcadPdfPreview");
     expect(actions).toContain('title: "FICHE MÉDICALE"');
-    expect(actions).toContain("medicalRecordPdfSections(viewingStudent, viewingRecord)");
+    expect(actions).toContain("medicalRecordPdfSections(viewingStudent, viewingRecord, school, schoolClasses)");
   });
 
   it("pilote création, modification et consultation avec la même configuration", () => {
