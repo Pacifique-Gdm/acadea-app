@@ -62,6 +62,11 @@ describe("Section à la création d'une classe — règles", () => {
     });
   }
 
+  it("étape 2 : sans section, la création est refusée à tous", async () => {
+    for (const role of ["secretary", "study_director", "school_admin"]) await assertFails(create(role, "sans-section", {}));
+    await assertFails(createOperational({}));
+  });
+
   it("classe d'option du Directeur des études : section exacte acceptée, autre valeur refusée", async () => {
     await assertFails(createOperational({ section: "Humanités" }));
     await assertFails(createOperational({ section: null }));
