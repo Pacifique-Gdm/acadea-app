@@ -20,17 +20,15 @@ describe("écran Élèves : bouton PDF", () => {
     expect(bar.trimEnd()).toMatch(/<PdfButton [^\n]*\/>\n\s*<\/ButtonBar>$/);
   });
 
-  it("jamais seul sur sa ligne : une ligne si la barre est assez large, sinon deux rangées de trois", () => {
-    expect(students).toContain('<div className="mb-3 w-full min-w-0 max-w-full" data-eleves-barre>');
-    expect(css).toContain("div[data-eleves-barre] { container: eleves-barre / inline-size; }");
-    expect(css).toContain('div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }');
-    expect(css).toContain('html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }');
-    // Icône et mot « PDF » : la largeur suit le mot, et aucune hauteur propre à cet écran : celle des filtres (mesurée à 320, 360 et 1440).
-    expect(css.match(/> \.pdf-export-button \{ flex: 0 0 auto( !important)?; width: auto; padding: 0 0\.75rem; \}/g)).toHaveLength(2);
+  // 30/12/2026, règle permanente de Pacifique : « TOUT reste sur UNE SEULE ligne. Si la place manque, la rangée DÉFILE ».
+  it("une seule ligne dès 640 px et téléphone tourné : la rangée défile, jamais de retour à la ligne", () => {
+    const bloc = css.slice(css.indexOf("@media screen and (min-width: 640px)"), css.indexOf("@media screen and (max-width: 639.98px)"));
+    expect(bloc).toContain('div[data-page-line="eleves"][data-eleves-trois] { display: flex !important; flex-wrap: nowrap !important; align-items: stretch !important; gap: 0.5rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }');
+    // Les filtres s'élargissent, aucun mot n'est coupé ; « Inscrire un élève » et « PDF » gardent la largeur de leur nom.
+    expect(bloc).toContain('> * { flex: 1 0 auto !important; width: auto; min-width: max-content;');
+    expect(bloc).toContain('> :is(div[data-inscrire], .pdf-export-button) { flex: 0 0 auto !important; }');
+    expect(css).not.toMatch(/data-eleves-trois\][^{]*\{[^}]*(?:flex-wrap: wrap|text-overflow: ellipsis|position: sticky|mask)/);
     expect(css).not.toMatch(/\.pdf-export-button \{[^}]*(?:height|2\.5rem)/);
-    expect(css.match(/@container eleves-barre \(min-width: 46rem\)/g)).toHaveLength(1);
-    // Téléphone tourné : marges plus petites (24/12/2026).
-    expect(css).toContain('html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; padding: 0 0.5rem; }');
   });
 });
 

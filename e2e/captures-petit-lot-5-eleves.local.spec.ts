@@ -22,6 +22,8 @@ type Mesure = {
   controles: Controle[];
   tableau: { videSousTitres: number; hauteurTitres: number; hauteurTableau: number; titresSurDeuxLignes: string[]; barreVisible: boolean; barreFixe: boolean; barreCouverte: boolean; lignesCachees: string[] } | null;
   debordementPage: number;
+  /** Rangée des boutons et des filtres (règle de Pacifique, 30/12/2026) : elle seule défile ; ce qu'on n'a jamais vu en entier. */
+  defilement: { lignes: number; videADroite: number; jamaisVus: string[]; hauteurs: number[] };
 };
 
 /** Barre de l'écran Élèves (rangées, bouton PDF, textes coupés) et tableau (barre de défilement, vide sous les titres). */
@@ -88,7 +90,25 @@ function measure(page: Page) {
       barreFixe: Boolean(bar?.classList.contains("relief-barre--fixe")),
       lignesCachees: barVisible && barRect ? rows.filter((row) => { const r = row.getBoundingClientRect(); return r.top < barRect.bottom - 1 && r.bottom > barRect.top + 1 && r.bottom > 0 && r.top < window.innerHeight; }).map((row) => (row.querySelector("td")?.textContent ?? "").trim().slice(0, 11)) : [],
     } : null;
-    return { rangees, boutonsSeuls, pdf, controles: controles.map((item) => ({ nom: item.nom, bouton: item.bouton, rangee: item.rangee, largeur: item.largeur, coupe: item.coupe })), tableau, debordementPage: document.documentElement.scrollWidth - window.innerWidth };
+    // La rangée : au téléphone debout, la barre commune sous « Rechercher » ; ailleurs, toute la ligne.
+    const barre = (line?.querySelector("[data-button-bar]") ?? line) as HTMLElement;
+    const elements = items.filter((el) => barre.contains(el));
+    const depart = barre.scrollLeft;
+    const jamaisVus: string[] = [];
+    for (const el of elements) {
+      const place = el.getBoundingClientRect(), cadre = barre.getBoundingClientRect();
+      barre.scrollLeft += place.left - cadre.left - (cadre.width - place.width) / 2;
+      const r = el.getBoundingClientRect(), b = barre.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1) jamaisVus.push((el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30));
+    }
+    barre.scrollLeft = barre.scrollWidth;
+    const defilement = {
+      lignes: new Set(elements.map((el) => controles[items.indexOf(el)].rangee)).size,
+      videADroite: Math.round(barre.getBoundingClientRect().right - Math.max(...elements.map((el) => el.getBoundingClientRect().right))),
+      jamaisVus, hauteurs: elements.map((el) => el.getBoundingClientRect().height),
+    };
+    barre.scrollLeft = depart;
+    return { defilement, rangees, boutonsSeuls, pdf, controles: controles.map((item) => ({ nom: item.nom, bouton: item.bouton, rangee: item.rangee, largeur: item.largeur, coupe: item.coupe })), tableau, debordementPage: document.documentElement.scrollWidth - window.innerWidth };
   }) as Promise<Mesure>;
 }
 
@@ -162,6 +182,11 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
             const t = await measure(page);
             mesures[where] = { ...m, tableauAuMilieu: t.tableau };
             expect.soft(m.debordementPage, `${where} : défilement de côté`).toBeLessThanOrEqual(0);
+            // Une seule rangée, qui défile si la place manque : chaque élément se voit en entier, même hauteur, sans vide à droite.
+            expect.soft(m.defilement.lignes, `${where} : une seule rangée`).toBe(1);
+            expect.soft(m.defilement.jamaisVus, `${where} : jamais visible en entier`).toEqual([]);
+            expect.soft(m.defilement.videADroite, `${where} : vide à droite de la rangée`).toBeLessThanOrEqual(1);
+            expect.soft(Math.max(...m.defilement.hauteurs) - Math.min(...m.defilement.hauteurs), `${where} : même hauteur`).toBeLessThanOrEqual(1);
             expect.soft(m.boutonsSeuls, `${where} : bouton seul sur sa ligne`).toEqual([]);
             expect.soft(m.pdf, `${where} : bouton PDF trouvé`).not.toBeNull();
             if (m.pdf) {

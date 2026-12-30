@@ -29,7 +29,7 @@ import { sexLabel } from "../../utils/sexLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadErrorCard } from "../../components/finance/FinancialReadiness";
 import { Notice } from "../../components/ui/Notice";
-import { ButtonLoading } from "../../components/ui";
+import { ButtonLoading, StatusLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -334,7 +334,7 @@ export function StudentsModule({
       <div className="min-w-0">
         <SectionTitle title="Élèves" subtitle="Inscrire, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
-        <div className="mb-3 w-full min-w-0 max-w-full" data-eleves-barre>
+        <div className="mb-3 w-full min-w-0 max-w-full">
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {onPhone && searchField}
           <ButtonBar phoneOnly className="col-span-full" data-eleves-filtres>
@@ -388,7 +388,9 @@ export function StudentsModule({
         {/* 16/12/2026 (Pacifique) : plus de texte bleu « Aucune option disponible… » (section, classe ou classes accessibles) :
             la liste grisée affiche déjà « Aucune option » et la section ou la classe choisie reste visible dans sa liste. */}
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
-        {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
+        {/* 30/12/2026 (Pacifique) : le chargement, le nouvel essai OU l'erreur, jamais deux ensemble ; un espace normal dessous. */}
+        {studentPage.phase === "error" && <div className="mb-3" data-eleves-etat="error"><LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" /></div>}
+        {studentPage.phase === "retrying" && <div className="mb-3" data-eleves-etat="retrying"><StatusLoading label="Connexion lente, nouvel essai en cours…" className="text-sm font-semibold text-slate-600" /></div>}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <ReliefTable simple barreEnHautALHorizontale><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm" data-eleves-tableau>

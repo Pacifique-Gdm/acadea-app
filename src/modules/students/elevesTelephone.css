@@ -1,80 +1,23 @@
-/* « Inscrire un élève » seul (23/12/2026, accord de Pacifique : « Importer les élèves » est passé dans le Menu).
-   - Téléphone à l'horizontale et tablette en vertical (moins de 1024 px) : seul sur sa rangée, en
-     haut, sur toute la largeur ; le reste de la barre dessous, comme avant.
-   - Ordinateur (1024 px et plus) : sur la même ligne que les filtres et le PDF, à la largeur de son nom. */
-div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { width: 100%; overflow: hidden; white-space: nowrap; }
-@media screen and (max-width: 1023.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { grid-column: 1 / -1; }
-}
-/* Ordinateur : une seule ligne ; « Inscrire un élève » à la largeur de son nom, les listes se serrent. */
-@media screen and (min-width: 1024px) {
-  div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; }
-  div[data-page-line="eleves"][data-eleves-trois] > * { min-width: 0; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { flex: 0 0 auto !important; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { gap: 0.375rem; padding: 0 0.75rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > select { text-overflow: ellipsis; }
-  /* Petit lot n° 5 (Pacifique) : liste des options à la largeur de « Aucune option disponible », grisée ou non (25/12/2026) : jamais coupée,
-     même à 1024 px ; ce sont les autres listes qui se serrent. */
-  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { flex: 0 0 13.5rem !important; width: auto; }
-  /* Icône et mot « PDF » (Pacifique, 30/12/2026), au bout de la ligne des filtres et à leur hauteur. */
-  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; padding: 0 0.75rem; }
-  /* « Rechercher » toujours entier : la case garde la largeur du mot, ce sont les listes qui se serrent. */
-  div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto !important; }
-  div[data-page-line="eleves"][data-eleves-trois] > label > input { flex: 0 0 auto; width: 11ch; }
-}
-/* Tablette (29/12/2026) : le texte y est court (« Aucune option ») et plus petit ; la place rendue suffit à « Tous (…) », « Sections » et
-   « Classes », coupés avant. */
-@media screen and (min-width: 1024px) and (max-width: 1279.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { flex-basis: 8.5rem !important; }
-}
-/* Ordinateur et tablette (30/12/2026) : une seule ligne quand tous les textes y tiennent en entier. Sinon la liste des options et
-   « PDF » passent ensemble sur une deuxième rangée : plus aucune liste coupée. Le navigateur décide d'après la vraie largeur des
-   textes (« max-content »). La marge de la liste garde la place de « PDF », qui n'est donc jamais seul sur sa ligne.
-   « only screen » : non recopié pour le téléphone tourné (postcss.affichageLateral.js), où rien ne change. */
-@media only screen and (min-width: 1024px) {
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] { --place-pdf: 5.1rem; flex-wrap: wrap !important; gap: 0.5rem; }
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > select { min-width: max-content; }
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { margin-right: calc(var(--place-pdf) + 0.5rem); }
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { min-width: var(--place-pdf); margin-left: calc(-0.5rem - var(--place-pdf)); }
-}
-/* Grand écran : la deuxième rangée garde la hauteur de la première (42 px). */
-@media only screen and (min-width: 1280px) {
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > :is(select, .pdf-export-button) { min-height: 2.625rem; }
-}
-/* Téléphone à l'horizontale (classe acadea-lateral) : « Inscrire un élève » seul sur sa rangée, toute la largeur, au-dessus.
-   Placé APRÈS le bloc « ordinateur », que postcss.affichageLateral.js recopie aussi sous html.acadea-lateral. */
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; row-gap: 0.375rem; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { flex: 0 0 100% !important; display: grid; grid-template-columns: minmax(0, 1fr); }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label > input { width: 11ch; }
-
-/* Petit lot d'affichage n° 5 (Pacifique) : le bouton PDF n'est jamais seul sur sa ligne. Icône et mot « PDF »
-   (30/12/2026), dans la ligne des filtres.
-   Téléphone (et tablette) en vertical comme à l'horizontale, sous « Inscrire un élève » :
-   - à l'horizontale, barre de 46rem et plus : Rechercher, statut, sections, classes, options et PDF sur UNE ligne ;
-   - sinon (et toujours en vertical), deux rangées de trois : Rechercher | statut | sections, puis classes | options | PDF.
-   La largeur mesurée est celle de la barre (requête de conteneur), pas celle de l'écran. */
-div[data-eleves-barre] { container: eleves-barre / inline-size; }
-@media screen and (max-width: 1023.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] { display: flex; flex-wrap: wrap; column-gap: 0.375rem; row-gap: 0.5rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { flex: 0 0 100%; }
-  div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }
-  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto; width: auto; padding: 0 0.75rem; }
+/* Barre de l'écran Élèves : UNE SEULE ligne, partout et pour tous les rôles (règle permanente de Pacifique, 30/12/2026).
+   - S'il reste de la place, « Rechercher » et les listes s'élargissent : aucun vide à droite.
+   - Si la place manque, la rangée défile de côté, elle seule ; jamais de retour à la ligne.
+   - « PDF » est le dernier de la rangée et défile avec les autres. Même hauteur pour tous, aucun mot coupé (« max-content »).
+   Ce bloc est recopié pour le téléphone tourné (postcss.affichageLateral.js). Le nom de la barre est écrit deux fois exprès :
+   ses règles passent avant celles de barreUneLigne.css et de lateral.css, qui serrent les listes. */
+@media screen and (min-width: 640px) {
+  div[data-page-line="eleves"][data-eleves-trois] { display: flex !important; flex-wrap: nowrap !important; align-items: stretch !important; gap: 0.5rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  div[data-page-line="eleves"][data-eleves-trois] > * { flex: 1 0 auto !important; width: auto; min-width: max-content; height: auto; min-height: 2.25rem; margin: 0; }
+  div[data-page-line="eleves"][data-eleves-trois] > :is(div[data-inscrire], .pdf-export-button) { flex: 0 0 auto !important; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { width: auto; height: 100%; gap: 0.375rem; padding: 0 0.75rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { padding: 0 0.75rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > input { flex: 1 0 auto; width: 11ch; }
+  div[data-page-line="eleves"][data-eleves-trois] > :focus-visible { outline-offset: -2px; }
 }
 /* Téléphone vertical (Pacifique, 24/12/2026) : « Rechercher » seul sur sa ligne, puis tout le reste dans la barre commune
    (ButtonBar) : « Inscrire un élève », les listes et « PDF » sur une ligne qui défile. */
 @media screen and (max-width: 639.98px) {
   div[data-page-line="eleves"][data-eleves-trois] > :is(label, [data-button-bar]) { flex: 0 0 100%; }
   div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: var(--button-text-size); }
-}
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; column-gap: 0.375rem; row-gap: 0.5rem; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }
-/* Téléphone tourné : « PDF » écrit (24/12/2026). */
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; padding: 0 0.5rem; }
-@container eleves-barre (min-width: 46rem) {
-  html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { column-gap: 0.5rem; }
-  html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > select { flex: 1 1 0 !important; }
-  html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto !important; }
 }
 
 /* Petit lot n° 5 (Pacifique) : tableau des élèves, téléphone à l'horizontale.
