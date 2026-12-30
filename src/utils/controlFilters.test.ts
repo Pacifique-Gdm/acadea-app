@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildControlClassChoices, buildControlFeeGroups, feeNamesForControlClass, feeNamesForWarningClass, getControlClassKey, selectPaymentWarningRecipients } from "./controlFilters";
 import type { FeeType, ParentProfile, Payment, Student } from "../types";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const student = (id: string, className: Student["className"], option = ""): Student => ({ id, schoolId: "school-a", schoolYearId: "year-a", matricule: id, nom: id, postnom: "", prenom: "", sexe: "M", birthDate: "2010-01-01", address: "", phone: "", className, option, parentId: "parent-a", status: "ACTIVE" });
 const fee = (id: string, name: FeeType["name"], className: FeeType["className"], classOptionKey?: string): FeeType => ({ id, schoolId: "school-a", schoolYearId: "year-a", name, amount: 100, className, classOptionKey });
@@ -112,9 +113,9 @@ describe("filtres du Contrôle", () => {
     expect(source).toContain('return matchesAllFeesPaidFilter(row.feeSummaries, deferredAmountComparator, thresholdMinor);');
     expect(adminBar).toContain('className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0"');
     // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton PDF.
-    expect(adminBar).toContain('<Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');
+    expect(adminBar).toMatch(/<PdfButton [^\n]*busy=\{pdfExporting\} \/>/);
     expect(adminBar.indexOf('<PaidAmountDropdown')).toBeLessThan(adminBar.indexOf('<MoneyInput value={amountThreshold}'));
-    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf('{"PDF"}</ButtonLoading>')); // 18/12/2026 : chargement officiel
+    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf("<PdfButton")); // 18/12/2026 : chargement officiel
     expect(adminBar).toContain('title="Réinitialiser" aria-label="Réinitialiser"');
     expect(adminBar).toContain('title="Avertissement" aria-label="Avertissement"');
     expect(adminBar).not.toContain(" /> Imprimer");

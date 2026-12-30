@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (...segments: string[]) => readFileSync(join(process.cwd(), ...segments), "utf8");
 const portal = read("src", "modules", "coordination", "CoordinationPortal.tsx");
@@ -72,7 +73,7 @@ describe("finalisation du module Coordination", () => {
     for (const kind of ["fees", "finance", "personnel", "years", "history"]) expect(menu).toContain(`exportPdf("${kind}")`);
     expect(portal).toContain("<CoordinationDashboard");
     expect(dashboard).toContain("exportCoordinationDashboardPdf");
-    expect(students).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
+    expect(students).toMatch(/<PdfButton [^\n]*busy=\{exporting\} \/>/); // 18/12/2026 : chargement officiel dans le bouton PDF
     expect(menu).not.toContain("Créer un paiement");
     expect(menu).not.toContain("Ajouter une dépense");
     expect(menu).toContain('aria-label="Filtrer par rôle"');

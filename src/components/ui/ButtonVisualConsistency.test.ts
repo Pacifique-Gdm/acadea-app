@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 function source(relativePath: string) {
   return readFileSync(new URL(relativePath, import.meta.url), "utf8");
@@ -33,7 +34,7 @@ describe("cohérence visuelle des boutons", () => {
     for (const file of files) {
       const contents = source(file);
       expect(contents).toContain("pdf-export-button");
-      expect(contents).toContain('<Download className="h-4 w-4" />');
+      expect(contents).toContain("<PdfButton");
       expect(contents).not.toMatch(/<button[^>]*className="[^"]*primary-button[^"]*"[^>]*>\s*<Download[^>]*\/>[^<]{0,80}PDF/);
     }
   });

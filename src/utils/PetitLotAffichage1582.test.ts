@@ -4,6 +4,7 @@ import type { AppData } from "../types";
 import { dashboardPdfGeneratedAt } from "./dashboardPdf";
 import { feeRateLabelTone } from "./feeRateLabelTone";
 import { PARENT_NO_CHILDREN_MESSAGE, PARENT_NO_CHILDREN_THIS_YEAR_MESSAGE, parentEmptyChildrenMessage } from "./parentWithoutChildren";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 vi.mock("../firebase", () => ({ auth: undefined, db: undefined, storage: undefined }));
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -39,7 +40,7 @@ describe("petit lot d'affichage", () => {
   });
 
   it("Cas sociaux : au téléphone, la recherche seule puis les listes entières dans la barre commune (24/12/2026)", () => {
-    expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toMatch(/aria-label="Rechercher les décisions"[^]*?<ButtonBar phoneOnly className="col-span-3">[^]*?PDF[^]*?aria-label="Filtres"(?:(?!<\/ButtonBar>)[^])*aria-label="Classe"(?:(?!<\/ButtonBar>)[^])*aria-label="Frais"(?:(?!<\/ButtonBar>)[^])*aria-label="Motif"/);
+    expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toMatch(/aria-label="Rechercher les décisions"[^]*?<ButtonBar phoneOnly className="col-span-3">[^]*?<PdfButton[^]*?aria-label="Filtres"(?:(?!<\/ButtonBar>)[^])*aria-label="Classe"(?:(?!<\/ButtonBar>)[^])*aria-label="Frais"(?:(?!<\/ButtonBar>)[^])*aria-label="Motif"/);
   });
 
   it("Tous les PDF : date de génération sans les secondes, en haut et en bas de page", () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { historyDay } from "../../utils/auditLabels";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const source = readFileSync(new URL("./PersonnelPayrollHistory.tsx", import.meta.url), "utf8");
 const coordination = readFileSync(new URL("../../modules/coordination/CoordinationControl.tsx", import.meta.url), "utf8");
@@ -9,7 +10,8 @@ describe("historique Salaire / Prime", () => {
   it("aligne les actions à droite sur une seule ligne pour Caissier et Administrateur", () => {
     expect(source).toContain("grid-cols-[minmax(0,1fr)_auto] items-center");
     expect(source).toContain("flex shrink-0 flex-nowrap items-center");
-    expect(source.indexOf('title="Modifier le paiement du personnel"')).toBeLessThan(source.indexOf('title="Télécharger le bulletin PDF"'));
+    expect(source).toContain('<PdfButton title="Bulletin PDF"');
+    expect(source.indexOf('title="Modifier le paiement du personnel"')).toBeLessThan(source.indexOf('<PdfButton title="Bulletin PDF"'));
     expect(source).toContain("{allowEdit && <button");
   });
   it("préremplit les composantes et garde les avances déjà imputées en lecture seule", () => {

@@ -1,6 +1,6 @@
 import { useAdSuppression } from "../../services/adSuppression";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
 import { useResolvedExpenseCurrencies } from "../../hooks/useResolvedExpenseCurrencies";
 import { Field, FormPanel, Metric } from "../../components/ui";
 import { exportReportPdf } from "../../utils/reportPdf";
@@ -117,9 +117,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
               ))}
             </select>
           </label>
-          <button disabled={hasUnknownCurrency || refreshing || Boolean(refreshError)} onClick={() => { if (!refreshing && !refreshError) void exportPdf(); }} className="pdf-export-button h-10 self-end">
-            <Download className="h-4 w-4" /> PDF
-          </button>
+          <PdfButton disabled={hasUnknownCurrency || refreshing || Boolean(refreshError)} onClick={() => { if (!refreshing && !refreshError) void exportPdf(); }} className="pdf-export-button h-10 self-end" />
         </ButtonBar>
         <ErrorNotice error={exportError} onRetry={() => void exportPdf()} />
         {hasUnknownCurrency && <Notice tone="error" className="mt-3">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}

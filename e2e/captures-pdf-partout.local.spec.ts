@@ -11,15 +11,15 @@ const now = "2026-12-25T07:00:00.000Z";
 const mesures: { ecran: string; largeur: number; texte: string; entier: boolean }[] = [];
 
 async function shoot(page: Page, box: Locator, name: string) {
-  const button = box.locator("button:has(.pdf-word-tous)").locator("visible=true").first();
+  const button = box.locator("button.pdf-export-button").locator("visible=true").first();
   for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(500);
     await button.scrollIntoViewIfNeeded();
-    const word = button.locator(".pdf-word-tous");
+    const word = button;
     await expect.soft(word, `${name} à ${width}`).toBeVisible();
     await expect.soft(box, `${name} à ${width} : plus de « Imprimer »`).not.toContainText("Imprimer");
-    const entier = await button.evaluate((el) => { const r = el.getBoundingClientRect(), w = el.querySelector(".pdf-word-tous")!.getBoundingClientRect(); return w.width > 0 && w.left >= r.left - 0.5 && w.right <= r.right + 0.5; });
+    const entier = await button.evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); const r = el.getBoundingClientRect(), w = range.getBoundingClientRect(); return w.width > 0 && w.left >= r.left - 0.5 && w.right <= r.right + 0.5; });
     expect.soft(entier, `${name} à ${width} : « PDF » entier dans son bouton`).toBe(true);
     mesures.push({ ecran: name, largeur: width, texte: (await word.innerText()).trim(), entier });
     await page.screenshot({ path: `${OUT}/pdf-${name}-${width}.png` });

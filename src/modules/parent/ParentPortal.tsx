@@ -1,11 +1,12 @@
 import { ParentPausesCard } from "../leave/LeaveNotices";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { plural } from "../../utils/plural";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, MessageSquare, UserRound, Library, X } from "lucide-react";
+import { BookOpen, CalendarRange, Clock3, GraduationCap, HeartPulse, MessageSquare, UserRound, Library, X } from "lucide-react";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { AdminDrawer, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -473,16 +474,13 @@ export function ParentPortal({
                                 <span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))}</span>
                                 <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span>
                               </div>
-                              <button
+                              <PdfButton
                                 aria-busy={receiptAction.isPending(payment.id)}
                                 onClick={() => fee && void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))}
                                 disabled={!fee || receiptAction.isPending(payment.id)}
-                                className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                                title="Télécharger le reçu PDF"
-                                type="button"
-                              >
-                                <Download className="h-4 w-4" /> PDF
-                              </button>
+                                className="pdf-export-button w-full px-3 sm:w-auto"
+                                title="Reçu PDF"
+                                />
                             </div>
                           </div>
                         );

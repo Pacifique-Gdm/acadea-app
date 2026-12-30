@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ButtonBar } from "./ButtonBar";
 import { fadeWidth, hiddenSides, hintRoom, scrollToShow } from "./buttonBarScroll";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const css = read("src/styles.css");
@@ -219,7 +220,7 @@ describe("cas décidés par Pacifique", () => {
       const row = source.slice(bar, source.indexOf("</ButtonBar>", bar));
       expect(bar, path).toBeGreaterThan(0);
       let from = -1;
-      for (const name of ["<PaidAmountDropdown", "<MoneyInput value={amountThreshold}", "<ResetFiltersButton", "Historique", '{"PDF"}']) { expect(row.indexOf(name), `${path} ${name}`).toBeGreaterThan(from); from = row.indexOf(name); }
+      for (const name of ["<PaidAmountDropdown", "<MoneyInput value={amountThreshold}", "<ResetFiltersButton", "Historique", "<PdfButton"]) { expect(row.indexOf(name), `${path} ${name}`).toBeGreaterThan(from); from = row.indexOf(name); }
     }
   });
   it("terminal : « Supprimer » en dernier et en rouge, puis une question Non / Oui", () => {

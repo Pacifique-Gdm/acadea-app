@@ -5,6 +5,7 @@ import type { AdvisorStudent } from "./advisorService";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterSummary, applyAdvisorStudentFilter } from "./advisorStudentsFilter";
 import { advisorStudentsPdfColumns } from "./advisorStudentsPdf";
 import { studyDashboardCardIcons } from "../studies/PrefectCardIcons";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const between = (source: string, from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to));
@@ -83,7 +84,7 @@ describe("Élèves du Menu des Conseillers : filtres et PDF", () => {
   it("à droite de la recherche : Filtre, Valeur, PDF ; plus de note au-dessus des tiroirs du Menu", () => {
     const contents = read("./AdvisorContents.tsx");
     const studentsBlock = between(contents, "export function AdvisorStudentsContent", "export function AdvisorGradesContent");
-    const order = ['aria-label="Rechercher un élève"', 'aria-label="Filtre"', 'aria-label="Valeur"', '"PDF"'].map((text) => studentsBlock.indexOf(text));
+    const order = ['aria-label="Rechercher un élève"', 'aria-label="Filtre"', 'aria-label="Valeur"', "<PdfButton"].map((text) => studentsBlock.indexOf(text));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(studentsBlock).toContain("md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]");

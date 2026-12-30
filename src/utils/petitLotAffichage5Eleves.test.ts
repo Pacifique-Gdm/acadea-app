@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReliefTable } from "../modules/dashboard/AccueilRelief";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 // Petit lot d'affichage n° 5 (demande de Pacifique) : écran « Élèves ». Les largeurs réelles sont vérifiées par les
 // captures (e2e/captures-petit-lot-5-eleves.local.spec.ts, 10 tailles) ; ici, ce qui doit rester dans le code.
@@ -11,14 +12,12 @@ const css = readFileSync("src/modules/students/elevesTelephone.css", "utf8").rep
 const bar = students.slice(students.indexOf('data-page-line="eleves"'), students.indexOf("</div>\n        </div>", students.indexOf('data-page-line="eleves"')));
 
 describe("écran Élèves : bouton PDF", () => {
-  it("ordinateur : icône seule dans la ligne des filtres ; téléphone : « PDF » écrit (24/12/2026) ; nom lu et info-bulle « Télécharger le PDF »", () => {
-    const button = bar.slice(bar.indexOf("<button onClick={() => void printStudentsPdf()}"));
-    expect(button).toContain('aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF"');
-    expect(button).toContain('<Download className="h-4 w-4" />');
-    expect(button).toContain('<span className="pdf-word">{"PDF"}</span>');
+  it("ordinateur : icône seule dans la ligne des filtres ; téléphone : « PDF » écrit (24/12/2026) ; nom lu et info-bulle « PDF » (29/12/2026)", () => {
+    const button = bar.slice(bar.indexOf("<PdfButton onClick={() => void printStudentsPdf()}"));
+    expect(button).toMatch(/^<PdfButton [^\n]*iconOnly data-pdf-icone busy=\{isExporting\}/); // icône, mot et nom lu : PdfButton.test.ts
     // Dernier élément de la ligne des filtres, après la liste des options.
     expect(bar.indexOf('aria-label="Option"')).toBeLessThan(bar.indexOf("printStudentsPdf"));
-    expect(bar.trimEnd()).toMatch(/<\/ButtonLoading>\n\s*<\/button>\n\s*<\/ButtonBar>$/);
+    expect(bar.trimEnd()).toMatch(/<PdfButton [^\n]*\/>\n\s*<\/ButtonBar>$/);
   });
 
   it("jamais seul sur sa ligne : une ligne si la barre est assez large, sinon deux rangées de trois", () => {

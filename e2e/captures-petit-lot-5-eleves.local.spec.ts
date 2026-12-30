@@ -4,7 +4,7 @@ import { fixture } from "./support/emulatorRecipe";
 
 // Petit lot d'affichage n° 5, écran « Élèves » (demande de Pacifique) : captures, émulateur local et données fictives.
 // 1. Le bouton PDF n'est jamais seul sur sa ligne : il est dans la ligne des filtres, en icône seule (nom accessible
-//    « Télécharger le PDF », info-bulle). « Inscrire un élève » reste seul sur sa rangée (décision de Pacifique du 23/12).
+//    « PDF », info-bulle). « Inscrire un élève » reste seul sur sa rangée (décision de Pacifique du 23/12).
 // 3. Téléphone à l'horizontale : la barre de défilement du tableau ne cache aucune ligne, pas d'espace vide sous les titres.
 // Administrateur et Secrétaire ; téléphone en vertical (320 à 430), à l'horizontale, tablette/ordinateur ; clair et sombre.
 // Images dans ACADEA_CAPTURES_DIR (jamais dans Git) ; mesures-eleves.json vérifie tout par programme.
@@ -165,8 +165,8 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
             if (m.pdf) {
               expect.soft(m.pdf.avecFiltres, `${where} : PDF dans la ligne des filtres`).toBe(true);
               expect.soft(m.pdf.texteVisible, `${where} : PDF en icône seule`).toBe("");
-              expect.soft(m.pdf.nomAccessible, `${where} : nom accessible du PDF`).toBe("Télécharger le PDF");
-              expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("Télécharger le PDF");
+              expect.soft(m.pdf.nomAccessible, `${where} : nom accessible du PDF`).toBe("PDF");
+              expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("PDF");
             }
             // 1024 px : « Aucune option » était déjà coupé avant ce lot (noté pour le lot suivant).
             for (const item of m.controles) if (!(width === 1024 && item.nom === "Aucune option")) expect.soft(item.coupe, `${where} : « ${item.nom} » coupé`).toBe(false);

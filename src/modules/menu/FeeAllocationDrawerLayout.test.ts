@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUTTON_ROW, REVOKE_PHRASE, SHARE_PHRASE } from "./FeeAllocationSharing";
+// 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
 const drawer = read("FeeAllocationDrawer.tsx"), sharing = read("FeeAllocationSharing.tsx"), catalog = read("RubricCatalogPanel.tsx");
@@ -10,7 +11,7 @@ describe("drawer « Répartition des frais » (lot du 19/11)", () => {
     expect(drawer).not.toContain('aria-label="Contexte de répartition"');
   });
   it("« Partager » et « PDF » remplacent « Afficher » et « Exporter PDF »", () => {
-    expect(drawer).toContain(">PDF</Action>");
+    expect(drawer).toMatch(/<PdfButton busy=\{pdfBusy\}/);
     expect(drawer).not.toContain("Exporter PDF");
     expect(sharing).toContain(">Partager</button>");
     expect(`${sharing}${catalog}`).not.toMatch(/>Afficher<|« Afficher »/);

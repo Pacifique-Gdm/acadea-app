@@ -1,15 +1,15 @@
 import { countLabel } from "../../utils/plural";
+import { PdfButton } from "../../components/ui/PdfButton";
 import { formatCount } from "../../utils/numberFormat";
 // Lots 10 et 11 : écrans des conseillers. Tout est en LECTURE SEULE, sauf les fiches de visite
 // (Conseiller pédagogique). Aucune donnée d'argent n'est demandée au serveur ni affichée.
 import { Fragment, useMemo, useState } from "react";
-import { Download } from "lucide-react";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
 import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { School, SchoolYear } from "../../types";
-import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
@@ -85,9 +85,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
         <option value="">{advisorStudentAllLabel(filter.kind, phone, Boolean(value) && choices.length === 0)}</option>
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
       </select>
-      <button type="button" className="pdf-export-button button-text h-11 w-full min-w-0 px-1 sm:px-3" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
-        <ButtonLoading busy={pdfBusy} label="Génération du PDF…" shortLabel="PDF…"><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</ButtonLoading>
-      </button>
+      <PdfButton className="pdf-export-button button-text h-11 w-full min-w-0 px-1 sm:px-3" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()} busy={pdfBusy} />
       </ButtonBar>
     </div>
     <ErrorNotice error={pdfError} fallback="Le PDF n'a pas pu être créé." onRetry={() => void printPdf()} />
