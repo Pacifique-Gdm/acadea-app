@@ -71,6 +71,15 @@ async function photographier(page: Page, nom: string, croix: string, attendu: st
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+/** Une fiche qui ne s'ouvre pas est un échec, mais les autres sont quand même photographiées. */
+async function etape(page: Page, nom: string, ouvrir: () => Promise<void>) {
+  try { await ouvrir(); } catch (error) {
+    await page.screenshot({ path: `${OUT}/ECHEC-${nom}.png` }).catch(() => undefined);
+    expect.soft(String(error).slice(0, 600), `${nom} : fiche non ouverte`).toBe("");
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+}
+
 test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }) => {
   test.setTimeout(1_800_000);
   await mkdir(OUT, { recursive: true });
@@ -97,19 +106,16 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
       try {
         for (const [taille, statut] of CAS) {
           const complet = (taille === "long" ? LONG : COURT).join(" ");
-          if (qui !== "coordination") await test.step(`${qui}, élève, ${taille}, ${statut}`, async () => {
+          if (qui !== "coordination") await etape(page, `${qui}-eleve-${taille}-${statut}`, async () => {
             await page.goto("/");
             await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click({ timeout: 60_000 });
-            if (statut === "archive") {
-              await page.getByRole("button", { name: /Statut : Actifs/ }).first().click({ timeout: 60_000 });
-              await page.getByRole("option", { name: /^Archivés/ }).first().click();
-            }
+            if (statut === "archive") await page.locator("[data-eleves-barre] select[data-reserve]").selectOption("archived", { timeout: 60_000 });
             await page.getByRole("button", { name: new RegExp(complet) }).first().click({ timeout: 60_000 });
             await expect(page.locator("[data-fiche-eleve-carte]")).toBeVisible({ timeout: 60_000 });
             await photographier(page, `${qui}-eleve-${taille}-${statut}`, "Retour à la liste des élèves", complet);
           });
           if (!outil) continue;
-          await test.step(`${qui}, personnel, ${taille}, ${statut}`, async () => {
+          await etape(page, `${qui}-personnel-${taille}-${statut}`, async () => {
             await page.goto("/");
             await page.getByRole("navigation").getByRole("button", { name: "Menu", exact: true }).first().click({ timeout: 60_000 });
             const famille = page.getByRole("button", { name: /^Personnes/ }).first();
@@ -132,6 +138,6 @@ test("fiches compactes : élève et personnel, chaque rôle", async ({ browser }
     }
   } finally {
     await writeFile(`${OUT}/mesures-fiches-compactes.json`, JSON.stringify(mesures, null, 1));
-    await f.cleanup();
+    await f.cleanup().catch(() => undefined); // Émulateurs jetés après l'essai : ne jamais cacher la vraie erreur.
   }
 });

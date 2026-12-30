@@ -83,6 +83,8 @@ function mesureEleve(page: Page, classe: string) {
     const c = carte.getBoundingClientRect();
     const photo = carte.querySelector<HTMLElement>("[data-fiche-photo]")!.getBoundingClientRect();
     const infos = carte.querySelector<HTMLElement>("[data-fiche-infos]")!.getBoundingClientRect();
+    // 30/12/2026 : le statut est maintenant sous la photo ; c'est lui qui finit la colonne de gauche.
+    const statut = carte.querySelector<HTMLElement>("[data-fiche-statut]")!.getBoundingClientRect();
     // 30/12/2026 : lignes réelles du nom et des informations ; celles à la hauteur de la croix restent à 8 px au moins.
     const lignes = [...carte.querySelectorAll<HTMLElement>("[data-fiche-infos] h1, [data-fiche-infos] p")].flatMap((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()]; });
     const croix = document.querySelector<HTMLElement>('button[aria-label="Retour à la liste des élèves"]')!.getBoundingClientRect();
@@ -95,7 +97,7 @@ function mesureEleve(page: Page, classe: string) {
       croixEnHautADroite: Math.abs(c.right - croix.right) <= 16 && Math.abs(croix.top - c.top) <= 16,
       croixSansChevauchement: lignes.length > 0 && lignes.every((ligne) => croix.left - ligne.right >= 8 || ligne.top >= croix.bottom || ligne.bottom <= croix.top),
       coupes,
-      vide: Math.round(c.bottom - Math.max(photo.bottom, infos.bottom)),
+      vide: Math.round(c.bottom - Math.max(statut.bottom, infos.bottom)),
       debordePage: document.documentElement.scrollWidth - window.innerWidth,
     };
   }, classe);
