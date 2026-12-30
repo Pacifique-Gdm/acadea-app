@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.109.0] — 2026-12-29 — Fonctionnalité
 - Réunions : l'Administrateur, le Secrétaire et la Direction des études réunissent les enseignants à une date et une heure, modifient ou annulent une réunion ; un cours à la même heure avertit sans rien bloquer ; chaque enseignant voit les siennes, avec une alerte et un rappel la veille à 18 h et le matin à 6 h 30
 
+## [1.108.0] — 2026-12-29 — Fonctionnalité
+- Modifier un horaire déjà publié : contrôle des conflits, cours à replacer, date de départ, messages aux enseignants et aux parents touchés
+
 ## [1.107.2] — 2026-12-29 — Correction
 - Messagerie : les messages du terminal (fond bleu, icône d'empreinte) et de l'argent (fond vert, icône de pièces) se distinguent des messages ordinaires ; « Non lu » est le même partout
 

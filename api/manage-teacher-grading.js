@@ -1,5 +1,6 @@
 import{initAdmin}from"./_lib/firebaseAdmin.js";import{verifyActorIdToken,requireActiveApiUser}from"./_lib/activeUser.js";import{executeTeacherGrading,GradingApiError}from"./_lib/teacherGrading.js";import{bucketPhotoSigner}from"./_lib/studentPhotoAccess.js";import{executeGradePublication}from"./_lib/gradePublication.js";import{executeSchoolYearArchive}from"./_lib/schoolYearArchive.js";
 const send=(res,status,body)=>{res.status(status).json(body)};
+import { TIMETABLE_CHANGE_ACTIONS, executeTimetableChange } from "./_lib/timetableChange.js";
 import { executeTimetableWorkflow } from "./_lib/timetableWorkflow.js";
 import { HOUR_BLOCK_ACTIONS, executeTimetableBlocks } from "./_lib/timetableBlocks.js";
 import { executeStudyPeriodMutation } from "./_lib/studyPeriodMutations.js";
@@ -104,7 +105,7 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: `advisors.${action}`, ...(saving ? API_RATE_LIMITS.FINANCE_MUTATE : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
       return send(res, 200, await advisorActions[action]({ db, caller, body }));
     }
-    const execute = action === "list-pedagogical-history" ? listPedagogicalActivity : HOUR_BLOCK_ACTIONS.has(action) ? executeTimetableBlocks : action.startsWith("study-period-") || action === "study-class-vacations" ? executeStudyPeriodMutation : action.startsWith("timetable-") ? executeTimetableWorkflow
+    const execute = action === "list-pedagogical-history" ? listPedagogicalActivity : HOUR_BLOCK_ACTIONS.has(action) ? executeTimetableBlocks : action.startsWith("study-period-") || action === "study-class-vacations" ? executeStudyPeriodMutation : TIMETABLE_CHANGE_ACTIONS.has(action) ? executeTimetableChange: action.startsWith("timetable-") ? executeTimetableWorkflow
       : action.startsWith("archive-") ? executeSchoolYearArchive
         : action.startsWith("grades-") ? executeGradePublication : executeTeacherGrading;
     // Liste enseignant : adresses de photo temporaires, signées seulement à la demande.

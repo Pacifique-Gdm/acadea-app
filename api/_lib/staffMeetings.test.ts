@@ -212,6 +212,21 @@ describe("cours à la même heure", () => {
     expect(notes(rows)).toHaveLength(2);
     expect(timetable()).toBe(before);
   });
+  it("horaire modifié à partir d'une date (F1) : l'avertissement suit l'horaire en place le jour de la réunion, et n'empêche rien", async () => {
+    const change = (effectiveFrom: string, extra: Row = {}) => ({ ...seed(),
+      "timetables/h2": { ...year, status: "VALID", activePublished: false, changeState: "scheduled", effectiveFrom, replaces: ["h"], ...extra },
+      "timetableEntries/2": { ...year, scheduleId: "h2", teacherId: "t-ruth", classId: "c3", periodId: "p1", subjectId: "math", dayOfWeek: "thursday", active: true } });
+    const names = async (rows: Record<string, Row>, body: Row = during) => ((await call(readMeetingCourses, fakeDb(rows).db, dir, body)) as unknown as { courses: { teacherName: string }[] }).courses.map((course) => course.teacherName);
+    // Réunion le 17/12 : le changement commence ce jour-là, puis seulement le lendemain, puis est annulé.
+    expect(await names(change("2026-12-17"))).toEqual(["Ruth Fictive"]);
+    expect(await names(change("2026-12-18"))).toEqual(["Daniel Fictif"]);
+    expect(await names(change("2026-12-17", { status: "DRAFT", changeState: "cancelled" }))).toEqual(["Daniel Fictif"]);
+    // Les nouvelles heures du changement comptent aussi.
+    const moved = change("2026-12-17", { plannedHours: { p1: { startTime: "14:00", endTime: "14:50" } } });
+    expect(await names(moved)).toEqual([]);
+    expect(await names(moved, { ...during, startTime: "14:00", endTime: "15:00" })).toEqual(["Ruth Fictive"]);
+    expect(await call(saveStaffMeeting, fakeDb(change("2026-12-17")).db, dir, during)).toMatchObject({ saved: true });
+  });
   it("les cours d'un enseignant ne sont donnés qu'à qui peut le convoquer", async () => {
     const { db } = fakeDb(seed());
     for (const role of ["teacher", "cashier", "discipline_director", "parent"]) await expect(call(readMeetingCourses, db, who(role === "teacher" ? "daniel" : role, role), during), role).rejects.toMatchObject({ status: 403 });

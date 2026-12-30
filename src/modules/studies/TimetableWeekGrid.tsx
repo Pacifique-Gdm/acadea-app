@@ -3,7 +3,9 @@ import { BLOCKED_HOUR_LABEL } from "./blockedHours";
 import { studyDayLabel } from "./studySchedule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
-export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfWeek: string; startTime: string; endTime: string; title: string; subtitle: string; /** « Enseignant en congé » ou « Enseignant indisponible », cette semaine. */ absence?: string }
+export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfWeek: string; startTime: string; endTime: string; title: string; subtitle: string; /** « Enseignant en congé » ou « Enseignant indisponible », cette semaine. */ absence?: string;
+  /** Modifier l'horaire publié : étiquette bleue (« Déplacé ») et cours à toucher. */
+  tag?: string; onPick?: () => void }
 
 const cellClass = { course: "border-slate-200 bg-white text-ink", blocked: "horaire-bloquee", free: "horaire-libre" };
 const hour = (value: string) => value.replace(":", "\u00a0h\u00a0");
@@ -15,7 +17,10 @@ export function AbsenceTag({ text }: { text: string }) {
 }
 
 function Cell({ cell }: { cell: TimetableGridCell }) {
-  return <div className={`min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle}</p>{cell.absence && <AbsenceTag text={cell.absence} />}</div>;
+  const shown = `min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`;
+  const subtitle = cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle;
+  if (cell.onPick) return <button type="button" className={shown} onClick={cell.onPick} aria-label={`Déplacer ${cell.title}, ${studyDayLabel(cell.dayOfWeek)}, ${range(cell)}`}><span className="block font-bold">{cell.title}</span><span className="block text-xs opacity-90">{subtitle}</span>{cell.tag && <span className="mt-1 block w-fit max-w-full break-words rounded bg-blue-100 px-1.5 py-0.5 text-xs font-semibold text-blue-900">{cell.tag}</span>}</button>;
+  return <div className={shown}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{subtitle}</p>{cell.absence && <AbsenceTag text={cell.absence} />}</div>;
 }
 
 /** Couleurs de l'horaire ; affichée dès qu'un horaire montre ses heures réservées ou libres. */

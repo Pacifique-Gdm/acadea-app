@@ -16,7 +16,7 @@ import { deactivateInvalidToken, isInvalidTokenError } from "./cleanupInvalidTok
 // Quatre semaines : le téléphone reçoit la notification dès qu'il retrouve la connexion.
 const TTL_SECONDS = 28 * 24 * 60 * 60;
 
-export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "presence" | "staff_meeting";
+export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled" | "presence" | "staff_meeting";
 /** 26/12/2026 : messages du tour des présences et du départ anticipé, écrits par le serveur seulement (un compte précis, jamais un rôle). */
 const PRESENCE_EVENTS = ["attendance_verdict", "arrival_time_missing", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure"];
 type NotificationValue = Record<string, unknown>;
@@ -36,6 +36,8 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "first_course") return "first_course";
   // F2 : réunion ajoutée, modifiée, annulée ou rappelée. Texte écrit par le serveur : la date et l'heure seulement.
   if (value.type === "staff_meeting") return "staff_meeting";
+  // F1 : nouvel horaire prévu ou annulé, pour l'enseignant ou le parent touché.
+  if (value.type === "timetable_change" && (value.event === "timetable_changed" || value.event === "timetable_change_cancelled")) return value.event;
   if (value.type === "attendance" && PRESENCE_EVENTS.includes(String(value.event))) return "presence";
   // Personnel dont l'enfant est pris en charge : paiement enregistré (le parent a sa propre fonction,
   // destinataire « parent », jamais celle-ci) et nouvelle prise en charge.
@@ -59,6 +61,10 @@ export function recipientAllowed(user: UserRecord | null, value: NotificationVal
 export function personalText(event: PersonalEvent, message?: { senderName?: unknown; senderRole?: unknown; subject?: unknown } | null, context: PushContext = {}, value: NotificationValue = {}) {
   if (event === "first_course") return { title: "Votre premier cours", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre premier cours." };
   if (event === "staff_meeting") return { title: typeof value.title === "string" ? value.title : "Réunion", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre réunion." };
+  if (event === "timetable_changed" || event === "timetable_change_cancelled") return {
+    title: typeof value.pushTitle === "string" ? value.pushTitle : "Changement d’horaire",
+    body: typeof value.pushBody === "string" ? value.pushBody : "Ouvrez Acadéa pour voir le changement d’horaire.",
+  };
   // Liste d'élèves : « pushBody », sans aucun nom, est le seul texte de l'écran verrouillé.
   if (event === "presence") return { title: `${context.schoolName || "Acadéa"} — ${typeof value.title === "string" ? value.title : "Présence"}`, body: [value.pushBody, value.body].find((text): text is string => typeof text === "string") ?? "Ouvrez Acadéa pour le détail." };
   if (event === "message_received") return messagePushText(message);

@@ -10,7 +10,7 @@ import { readPauses } from "./schoolLeave.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
 import { staffFunctionLabel } from "./staffLabels.js";
 import { comparableSection, teacherSections } from "./studySectionScope.js";
-import { composePublishedEntries } from "./timetableValidationBundle.js";
+import { composePublishedEntries, scheduledTimetables } from "./timetableValidationBundle.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 
 export const STAFF_MEETINGS = "staffMeetings";
@@ -112,18 +112,26 @@ function audienceOf(actor, body, audience, people, known) {
 }
 
 const className = (item) => (item.subClassLabel && !String(item.name).trim().endsWith(item.subClassLabel) ? `${item.name} ${item.subClassLabel}` : item.name);
+/** Horaires en place à cette date : un changement déjà prévu (F1) remplace l'horaire actuel dès sa date de départ. */
+async function timetablesAt(actor, date) {
+  const [active, waiting] = await Promise.all([scoped(actor, "timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get().then(rowsOf),
+    scoped(actor, "timetables").where("changeState", "==", "scheduled").get().then(rowsOf)]);
+  // Du plus proche au plus lointain, comme à l'écran des horaires.
+  return scheduledTimetables([...active, ...waiting]).filter((item) => item.effectiveFrom <= date)
+    .reduce((published, change) => [...published.filter((item) => !change.replaces.includes(item.id)), change], active);
+}
 /** Cours publiés des convoqués à cette date et à cette heure (jamais une section en vacances). L'horaire n'est que lu. */
 async function coursesDuring(actor, meeting, people) {
   const invited = people.filter((person) => meeting.teacherUserIds.includes(person.userId));
-  const published = rowsOf(await scoped(actor, "timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).get());
+  const published = await timetablesAt(actor, meeting.date);
   if (!published.length) return [];
   const [classes, periods, subjects, pauses, ...lists] = await Promise.all([scoped(actor, "classes").get().then(rowsOf), scoped(actor, "schedulePeriods").get().then(rowsOf), scoped(actor, "subjects").get().then(rowsOf), readPauses(actor.db, actor.schoolId),
     ...published.map((timetable) => scoped(actor, "timetableEntries").where("scheduleId", "==", timetable.id).get().then(rowsOf))]);
   const byId = (rows) => new Map(rows.map((row) => [row.id, row])), classById = byId(classes), periodById = byId(periods), subjectById = byId(subjects);
-  const sectionOfClass = createClassSectionResolver({ classes });
+  const sectionOfClass = createClassSectionResolver({ classes }), newHours = new Map(published.map((item) => [item.id, item.changeState === "scheduled" ? item.plannedHours : null]));
   const day = DAYS[new Date(`${meeting.date}T12:00:00Z`).getUTCDay()];
   return composePublishedEntries({ published, classes, entries: lists.flat() }).flatMap((entry) => {
-    const person = invited.find((item) => item.teacherIds.includes(entry.teacherId)), period = periodById.get(entry.periodId), schoolClass = classById.get(entry.classId);
+    const person = invited.find((item) => item.teacherIds.includes(entry.teacherId)), period = newHours.get(entry.scheduleId)?.[entry.periodId] ?? periodById.get(entry.periodId), schoolClass = classById.get(entry.classId);
     if (!person || !period || !schoolClass || entry.active === false || entry.dayOfWeek !== day || !overlaps(period, meeting) || pauseOn(pauses, sectionOfClass(schoolClass), meeting.date)) return [];
     return [{ id: entry.id, userId: person.userId, teacherName: person.name, subject: subjectById.get(entry.subjectId)?.name ?? "", className: className(schoolClass), startTime: period.startTime, endTime: period.endTime }];
   }).sort((left, right) => left.teacherName.localeCompare(right.teacherName, "fr") || left.startTime.localeCompare(right.startTime));
