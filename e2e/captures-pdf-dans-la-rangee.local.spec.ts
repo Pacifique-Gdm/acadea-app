@@ -20,7 +20,7 @@ async function photo(page: Page, nom: string) {
   for (const [width, height] of [[1440, 900], [360, 780], [320, 720]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(900);
-    const bar = page.locator("[data-button-bar]").filter({ has: boutons(page).first() }).last();
+    const bar = boutons(page).first().locator("xpath=ancestor::*[@data-button-bar][1]");
     // Sur ordinateur, une rangée réservée au téléphone n'existe pas : il n'y a rien à faire défiler.
     if (!await bar.count()) { expect.soft(width, `${nom} : rangée du téléphone`).toBeGreaterThanOrEqual(640); await page.screenshot({ path: `${OUT}/${nom}-${width}-entier.png` }); continue; }
     await bar.evaluate((node) => node.scrollIntoView({ block: "center" }));

@@ -163,7 +163,8 @@ test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ b
         await expect(box).toBeVisible({ timeout: 60_000 });
         await expect(page.locator("[data-terminal-created-key]")).toHaveCount(1);
         await expect(box).toContainText(`Clé créée pour « ${name} » : à copier maintenant`);
-        await expect(box.getByRole("button", { name: "Copier la clé", exact: true })).toBeInViewport({ ratio: 1 });
+        // Sans fondu, le bord coupe un peu la marge du bouton quand « J'ai fini » suit (Pacifique, 30/12/2026) ; `defilement` le veut entier en glissant.
+        await expect(box.getByRole("button", { name: "Copier la clé", exact: true })).toBeInViewport({ ratio: 0.8 });
         await expect(shown).toBeInViewport();
         await page.waitForTimeout(300);
         await page.screenshot({ path: `${OUT}/4-cle-${tag}.png`, mask: [shown] });
