@@ -16,7 +16,7 @@ import { deactivateInvalidToken, isInvalidTokenError } from "./cleanupInvalidTok
 // Quatre semaines : le téléphone reçoit la notification dès qu'il retrouve la connexion.
 const TTL_SECONDS = 28 * 24 * 60 * 60;
 
-export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled" | "presence";
+export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled" | "presence" | "staff_meeting";
 /** 26/12/2026 : messages du tour des présences et du départ anticipé, écrits par le serveur seulement (un compte précis, jamais un rôle). */
 const PRESENCE_EVENTS = ["attendance_verdict", "arrival_time_missing", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure"];
 type NotificationValue = Record<string, unknown>;
@@ -34,6 +34,8 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "allocation_alert") return "allocation_alert";
   // 25/12/2026 : rappel du premier cours d'un enseignant (heure, classe, matière).
   if (value.type === "first_course") return "first_course";
+  // F2 : réunion ajoutée, modifiée, annulée ou rappelée. Texte écrit par le serveur : la date et l'heure seulement.
+  if (value.type === "staff_meeting") return "staff_meeting";
   // F1 : nouvel horaire prévu ou annulé, pour l'enseignant ou le parent touché.
   if (value.type === "timetable_change" && (value.event === "timetable_changed" || value.event === "timetable_change_cancelled")) return value.event;
   // 29/12/2026 : réponse à une demande d'absence ; ni motif ni raison du refus dans le texte.
@@ -60,6 +62,7 @@ export function recipientAllowed(user: UserRecord | null, value: NotificationVal
 /** Lot 25 : textes communs (pushTexts.ts) — école et prénom, ni montant ni motif. */
 export function personalText(event: PersonalEvent, message?: { senderName?: unknown; senderRole?: unknown; subject?: unknown } | null, context: PushContext = {}, value: NotificationValue = {}) {
   if (event === "first_course") return { title: "Votre premier cours", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre premier cours." };
+  if (event === "staff_meeting") return { title: typeof value.title === "string" ? value.title : "Réunion", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre réunion." };
   if (event === "timetable_changed" || event === "timetable_change_cancelled") return {
     title: typeof value.pushTitle === "string" ? value.pushTitle : "Changement d’horaire",
     body: typeof value.pushBody === "string" ? value.pushBody : "Ouvrez Acadéa pour voir le changement d’horaire.",
@@ -76,8 +79,8 @@ export async function handlePersonalNotification(notificationId: string, value: 
   const event = personalEvent(value);
   if (!event) return { status: "ignored" as const };
   // Jamais livré après « sendBefore », même à un téléphone qui était éteint : rappel du premier cours (24 ou 9 minutes avant), présence
-  // (« aujourd'hui » serait faux le lendemain).
-  const limited = event === "first_course" || (event === "presence" && typeof value.sendBefore === "string");
+  // (« aujourd'hui » serait faux le lendemain), réunion déjà passée.
+  const limited = event === "first_course" || event === "staff_meeting" || (event === "presence" && typeof value.sendBefore === "string");
   const secondsLeft = limited ? Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000) : TTL_SECONDS;
   if (!(secondsLeft > 0)) return { status: "ignored" as const };
   const userId = value.recipientUserId as string;

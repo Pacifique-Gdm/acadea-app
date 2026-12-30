@@ -1,6 +1,7 @@
 import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { usePendingAbsences } from "../absence/pendingAbsences";
 import { studentAbsencesTool } from "../absence/studentAbsencesTool";
+import { staffMeetingsTool } from "../meetings/staffMeetingsTool";
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { StaffSchedulePage } from "../biometrics/StaffSchedulePage";
@@ -1599,7 +1600,7 @@ export function MenuModule({
             <ArchivedStudentsImportDrawer open={yearPassageOpen} onClose={() => setYearPassageOpen(false)} user={user} data={data} school={school} year={yearPassageYear} updateData={updateData} /></> }] : []),
         ...sectionTool("school"),
       ] },
-      { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+      { id: "personnes", title: "Personnes", subtitle: "Personnel, familles, réunions et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
         ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
         ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
         ...sectionTool("personnel"),
@@ -1607,6 +1608,7 @@ export function MenuModule({
         ...sectionTool("staffSchedule"),
         schoolLeaveTool(school),
         ...(isArchivedContext ? [] : [studentAbsencesTool({ user, school, students: yearData.students, pending: pendingAbsences })]),
+        staffMeetingsTool(school),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
       ] },

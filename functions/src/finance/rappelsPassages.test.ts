@@ -34,7 +34,7 @@ describe("programme de 10 minutes, avec les minutes ajoutées", () => {
   });
   it("sans heure de passage connue : le travail complet, comme avant", async () => {
     await run();
-    expect(state.calls.map((call) => call.action).sort()).toEqual(["fee-allocation-maintenance", "first-course-reminders", "presence-rounds"]);
+    expect(state.calls.map((call) => call.action).sort()).toEqual(["fee-allocation-maintenance", "first-course-reminders", "presence-rounds", "staff-meeting-reminders"]);
     expect(state.calls.some((call) => "extra" in call)).toBe(false);
   });
 });

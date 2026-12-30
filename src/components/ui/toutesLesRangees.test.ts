@@ -23,6 +23,11 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "modules/absence/AbsenceFields": [
         "champ jj/mm/aaaa",
       ],
+      "modules/meetings/MeetingForm": [
+        "champ jj/mm/aaaa · date {startTime} · date {endTime}",
+        "date {startTime} · date {endTime}",
+        "case {chosen.includes(person.userId)}",
+      ],
       "modules/leave/SchoolLeaveForms": [
         "champ jj/mm/aaaa",
         "case {checked}",

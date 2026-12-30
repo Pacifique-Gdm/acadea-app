@@ -6,6 +6,7 @@
 //   … panne-sans-horaire   la même panne, école SANS horaire : début des cours (limite de retard) + 3 h 30, puis + 30 minutes
 //   … retour       le terminal fictif répond de nouveau : message de retour tout de suite
 //   … verdict      un parent, deux enfants (un présent, une absente) : UN seul message, à l'heure du verdict (3 minutes après)
+//   (réunions)     aucune commande : le compte « Directeur des études » les crée, change et annule à l'écran ; l'enseignant les reçoit
 //   … etat         téléphones inscrits, notifications créées, envois acceptés (lecture seule)
 //   … effacer      efface TOUT ce que l'essai a créé
 // Variables : ACADEA_SOCIAL_STAGING=YES GOOGLE_CLOUD_PROJECT=acadea-staging ACADEA_STAGING_ACCESS_TOKEN=(jeton gcloud)
@@ -43,7 +44,7 @@ function manifest() {
   assert.equal(m.projectId, 'acadea-staging'); assert.match(m.tag, /^e2e-notif-[a-f0-9]{32}$/);
   return m;
 }
-const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, directorUser: `${tag}-directeur`, parent: `${tag}-parent`,
+const ids = (tag) => ({ school: `${tag}-ecole`, year: `${tag}-annee`, terminal: `${tag}-terminal`, teacherUser: `${tag}-enseignant`, parentUser: `${tag}-parent-compte`, directorUser: `${tag}-directeur`, studiesUser: `${tag}-directeur-etudes`, parent: `${tag}-parent`,
   late: `${tag}-eleve-retard`, absent: `${tag}-eleve-absente`, witness: `${tag}-eleve-temoin`, teacherClass: `${tag}-classe-enseignant`, studentClass: `${tag}-classe-eleves`,
   teacherPeriod: `${tag}-heure-enseignant`, studentPeriod: `${tag}-heure-eleves`, entry: `${tag}-cours`, timetable: `${tag}-horaire`, subject: `${tag}-matiere` });
 const dayScope = weekDay === 'saturday' ? 'saturday' : 'weekdays';
@@ -58,7 +59,8 @@ async function preparer() {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789', password = () => `Essai-${Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join('')}`;
   const users = [{ uid: id.teacherUser, email: `prof.${short}@example.invalid`, label: 'Enseignant', claims: { role: 'teacher', schoolId: id.school } },
     { uid: id.parentUser, email: `parent.${short}@example.invalid`, label: 'Parent', claims: { role: 'parent', schoolId: id.school, parentId: id.parent } },
-    { uid: id.directorUser, email: `discipline.${short}@example.invalid`, label: 'Directeur de discipline', claims: { role: 'discipline_director', schoolId: id.school } }];
+    { uid: id.directorUser, email: `discipline.${short}@example.invalid`, label: 'Directeur de discipline', claims: { role: 'discipline_director', schoolId: id.school } },
+    { uid: id.studiesUser, email: `etudes.${short}@example.invalid`, label: 'Directeur des études', claims: { role: 'study_director', schoolId: id.school } }];
   const documents = [];
   const add = (collection, docId, data) => documents.push({ path: `${collection}/${docId}`, data: { id: docId, fixtureId: tag, ...data } });
   add('schools', id.school, { name: 'École fictive — essai notifications', status: 'active', active: true, currency: 'CDF', activeSchoolYearId: id.year, timeZone, schoolOptions: [], schoolType: 'Primaire uniquement', educationLevels: ['Primaire'], subscriptionStatus: 'active', subscriptionPlan: 'premium' });
@@ -67,6 +69,7 @@ async function preparer() {
   add('users', id.teacherUser, { ...account, role: 'teacher', name: 'Enseignant fictif', email: users[0].email, sectionIds: ['Primaire'] });
   add('users', id.parentUser, { ...account, role: 'parent', parentId: id.parent, name: 'Parent fictif', email: users[1].email });
   add('users', id.directorUser, { ...account, role: 'discipline_director', name: 'Directeur fictif', email: users[2].email, sectionIds: ['Primaire'] });
+  add('users', id.studiesUser, { ...account, role: 'study_director', studyFunction: 'director_of_studies', name: 'Directeur des études fictif', email: users[3].email, sectionIds: ['Primaire'] });
   add('teachers', `${tag}-fiche-enseignant`, { ...scope, userId: id.teacherUser, name: 'Enseignant fictif', status: 'active', active: true });
   add('parents', id.parent, { schoolId: id.school, fullName: 'Parent fictif', email: users[1].email, studentIds: [id.late, id.absent], status: 'active' });
   // Deux classes à part : les heures de l'essai « enseignant » ne changent jamais celles de l'essai « parent ».
@@ -238,7 +241,7 @@ async function etat() {
 async function effacer() {
   const m = manifest(), id = ids(m.tag);
   if (m.retired) { console.log('Déjà effacé.'); return; }
-  for (const type of ['first_course', 'attendance']) await forget(m, type);
+  for (const type of ['first_course', 'attendance', 'staff_meeting']) await forget(m, type);
   for (const uid of m.users) await Promise.all((await s.db.collection(`users/${uid}/pushTokens`).get()).docs.map((row) => row.ref.delete()));
   await Promise.all(m.documents.map((path) => s.db.doc(path)).filter((ref) => !ref.path.startsWith('schools/') && !ref.path.startsWith('users/')).map((ref) => ref.delete()));
   const report = await purgeStagingFixture({ db: s.db, auth: s.auth, bucket: s.bucket, projectId, tag: m.tag, extraUids: m.users, knownSchoolIds: [id.school] });

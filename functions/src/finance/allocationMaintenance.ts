@@ -11,7 +11,7 @@ const TARGETS: Record<string, string> = {
   "acadea-staging": "https://acadea-staging.vercel.app",
 };
 
-export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders" | "presence-rounds", options: { extra?: boolean } = {}) {
+export async function callMaintenance(action: "fee-allocation-maintenance" | "fee-allocation-nightly-check" | "first-course-reminders" | "presence-rounds" | "staff-meeting-reminders", options: { extra?: boolean } = {}) {
   const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? "";
   const target = TARGETS[project];
   if (!target) { logger.warn("Projet sans serveur Acadéa connu : maintenance ignorée.", { project }); return null; }
@@ -36,10 +36,17 @@ export const withFirstCourseReminder = (work: () => Promise<void>) => async (eve
     const terminals = await getFirestore().collection("biometricTerminals").limit(1).get();
     if (!terminals.empty) await callMaintenance("presence-rounds");
   };
+  // F2 : rappels des réunions (18 h la veille, 6 h 30 le matin) et messages gardés la nuit. Seulement si une réunion est proche ou un message attend.
+  const meetings = async () => {
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10), rows = getFirestore().collection("staffMeetings");
+    const [near, waiting] = await Promise.all([rows.where("date", "in", [day(0), day(1), day(2)]).limit(1).get(), rows.where("hasWaiting", "==", true).limit(1).get()]);
+    if (!near.empty || !waiting.empty) await callMaintenance("staff-meeting-reminders");
+  };
   const reminders = remind().catch((error: unknown) => logger.error("Rappel du premier cours non envoyé.", { error: String(error) }));
   if (extra) { await reminders; return; }
   const rounds = presence().catch((error: unknown) => logger.error("Tour des présences non lancé.", { error: String(error) }));
-  try { await work(); } finally { await Promise.all([reminders, rounds]); }
+  const meetingReminders = meetings().catch((error: unknown) => logger.error("Rappels des réunions non lancés.", { error: String(error) }));
+  try { await work(); } finally { await Promise.all([reminders, rounds, meetingReminders]); }
 };
 
 /** Toutes les 10 minutes : reprend les paiements en attente de répartition et alerte après une heure. Les minutes en 4 et 9 : le rappel seul. */
