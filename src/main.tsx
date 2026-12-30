@@ -14,7 +14,6 @@ import "./styles.css";
 import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
 import "./styles/barreUneLigne.css";
-import "./styles/pdfADroite.css";
 import "./styles/textesJustifies.css";
 import "./styles/titres.css";
 import "./styles/barreDuHaut.css";

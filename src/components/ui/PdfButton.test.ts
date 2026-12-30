@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { hintRoom, pdfAtEnd } from "./buttonBarScroll";
 import { PdfButton } from "./PdfButton";
 
 // Décision de Pacifique du 29/12/2026 : tout bouton qui donne un PDF s'appelle « PDF », avec la petite icône de téléchargement.
@@ -25,20 +24,11 @@ describe("un seul bouton « PDF »", () => {
     expect(html).toContain('title="PDF" aria-label="PDF"');
     expect(html).toMatch(/<\/svg> <\/button>$/); // aucun mot dans le bouton, même caché (Pacifique, 29/12/2026)
   });
-  it("reste à droite d'une barre qui défile s'il la termine, sauf en icône seule", () => {
-    const bouton = (pdf: boolean) => ({ hasAttribute: (name: string) => pdf && name === "data-pdf-a-droite" }) as unknown as Element;
-    const filtre = bouton(false), pdf = bouton(true);
-    expect(pdfAtEnd([filtre, pdf])).toBe(pdf);
-    expect(pdfAtEnd([pdf, filtre])).toBeUndefined();
-    expect(pdfAtEnd([])).toBeUndefined();
-    expect(renderToStaticMarkup(createElement(PdfButton))).toContain('data-pdf-a-droite=""');
-    expect(renderToStaticMarkup(createElement(PdfButton, { iconOnly: true }))).not.toContain("data-pdf-a-droite");
-    expect(readFileSync("src/styles/pdfADroite.css", "utf8")).toMatch(/\[data-pdf-fixe\] \[data-pdf-a-droite\] \{[^}]*position: sticky; right: 0;/);
-  });
-  it("à côté de « PDF » fixé, un filtre seul est élargi pour que le bord le coupe : on voit que la barre défile", () => {
-    const dates = [{ left: 0, right: 133 }, { left: 141, right: 274 }];
-    expect(hintRoom(138, dates, 16)).toBe(0);
-    expect(133 + 2 * hintRoom(138, dates, 16, 1)).toBeGreaterThan(138 + 8);
+  it("défile avec les autres boutons : jamais fixé à droite, sur aucun écran (Pacifique, 30/12/2026)", () => {
+    expect(renderToStaticMarkup(createElement(PdfButton))).not.toContain("data-pdf-a-droite");
+    const communs = ["src/styles.css", "src/main.tsx", "src/components/ui/PdfButton.tsx", "src/components/ui/buttonBarScroll.ts", "src/utils/pdf.ts"].map((path) => [path, readFileSync(path, "utf8")] as const);
+    expect([...ecrans, ...communs].filter(([, code]) => code.includes("data-pdf-a-droite") || code.includes("data-pdf-fixe") || code.includes("pdfADroite")).map(([path]) => path)).toEqual([]);
+    expect(ecrans.filter(([, code]) => code.split("<PdfButton").slice(1).some((suite) => /\b(sticky|fixed|absolute)\b/.test(suite.match(/^[^>]*?className="([^"]*)"/)?.[1] ?? ""))).map(([path]) => path)).toEqual([]);
   });
   it("icône seule partout, téléphone compris : plus aucun mot caché ni réaffiché (Pacifique, 29/12/2026)", () => {
     const styles = (readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".css")).map((path) => readFileSync(`src/${path}`, "utf8")).join("\n");

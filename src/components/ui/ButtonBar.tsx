@@ -8,7 +8,7 @@ import { followBar } from "./buttonBarScroll";
  * Au téléphone seulement (styles.css, « Barre de boutons ») :
  * - une seule ligne, un texte jamais à la ligne, une seule taille de police (--button-text-size) ;
  * - les boutons se partagent la largeur (50/50 à deux) quand leur texte tient en entier ;
- * - sinon la rangée défile au doigt, avec un fondu au bord où il reste des boutons ;
+ * - sinon la rangée défile au doigt ; le bouton coupé par le bord montre qu'il y a une suite, sans fondu ni bouton fixé (30/12/2026) ;
  * - la barre reste au début tant qu'on ne la fait pas défiler, et rien n'y bouge quand les données arrivent (Pacifique, 25/12/2026) :
  *   une liste dont le texte change après coup dit la place à garder avec « data-reserve » ; un nombre dans un bouton, avec <Reserved>.
  * Une barre qui défile coupe ce qui dépasse d'elle : une liste ouverte est dessinée dans la page (createPortal, comme

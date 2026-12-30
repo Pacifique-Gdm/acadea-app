@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.110.1] — 2026-12-30 — Correction
+- Le bouton « PDF » défile avec les autres boutons de sa rangée, sur tous les écrans du téléphone : il n'est plus collé à droite et ne cache plus « Publier ». Le dégradé au bord des rangées est enlevé.
+
 ## [1.110.0] — 2026-12-30 — Fonctionnalité
 - Absence justifiée : le parent prévient l'école, le Directeur de discipline ou l'Administrateur répond, et l'absence justifiée est comptée à part
 
