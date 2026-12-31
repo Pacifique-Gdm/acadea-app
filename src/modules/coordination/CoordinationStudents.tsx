@@ -28,6 +28,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { reserveRef } from "../../components/ui/buttonBarScroll";
 
 const emptyPage: CoordinationStudentPage = { students: [], fetchedDocuments: 0, queryCount: 0 };
 
@@ -168,9 +169,9 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     <div data-barre-haut className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.3fr)_auto]">
       <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2"><Search className="h-4 w-4 shrink-0 text-slate-400"/><input className="min-w-0 flex-1 outline-none" placeholder="Rechercher" value={search} onChange={(event) => setSearch(event.target.value)}/></label>
       <ButtonBar phoneOnly>
-      <select data-reserve={studentStatusReserve(status)} aria-label="Statut des élèves" className="input min-w-0 w-full" value={status} onChange={(event) => setStatus(event.target.value as CoordinationStudentStatus)}>{studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}</select>
+      <select ref={reserveRef} data-reserve={studentStatusReserve(status)} aria-label="Statut des élèves" className="input min-w-0 w-full" value={status} onChange={(event) => setStatus(event.target.value as CoordinationStudentStatus)}>{studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}</select>
       <select aria-label="Classe" className="input min-w-0 w-full" value={classKey} disabled={!classChoicesReady} onChange={(event) => { setClassKey(event.target.value); setOptionKey(""); }}><option value="">Toutes les classes</option>{classes.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-      <select data-reserve="Aucune option disponible" aria-label="Option" className="input min-w-0 w-full" value={optionKey} disabled={!classChoicesReady || options.length === 0} onChange={(event) => setOptionKey(event.target.value)}><option value="">{options.length ? "Toutes les options" : "Aucune option disponible"}</option>{options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
+      <select ref={reserveRef} data-reserve="Aucune option disponible" aria-label="Option" className="input min-w-0 w-full" value={optionKey} disabled={!classChoicesReady || options.length === 0} onChange={(event) => setOptionKey(event.target.value)}><option value="">{options.length ? "Toutes les options" : "Aucune option disponible"}</option>{options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
       <PdfButton className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()} busy={exporting} />
       </ButtonBar>
     </div>

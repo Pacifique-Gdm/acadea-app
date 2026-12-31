@@ -1878,7 +1878,8 @@ export function ControlModule({
           <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
-          {/* Ordinateur : le type et la recherche sur une seule ligne (data-drawer-line, styles.css). Téléphone : un par ligne. */}
+          {historyKind === "payments" && paymentEditFeedback && <Notice tone="info" role="status">{paymentEditFeedback}</Notice>}
+          {/* Le type et la recherche sur une seule ligne à toutes les largeurs (30/12/2026) : barre commune au téléphone, data-drawer-line ailleurs. */}
           <div className="space-y-3" data-drawer-line>
           <ButtonBar phoneOnly>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list-wide">
@@ -1890,18 +1891,17 @@ export function ControlModule({
               <option value="payroll">Historique Salaire / Prime</option>
             </select>
           </label>
-          </ButtonBar>
-          {historyKind === "payments" && paymentEditFeedback && <Notice tone="info" role="status" data-line="full">{paymentEditFeedback}</Notice>}
-          {(historyKind === "payments" || historyKind === "expenses") && <label className={`flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2${historyKind === "expenses" ? " !-mb-1 lg:!mb-0" : ""}`} data-line="search">
-            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+          {(historyKind === "payments" || historyKind === "expenses") && <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2" data-line="search">
+            <Search className="ml-3 h-4 w-4 shrink-0 text-slate-400 sm:ml-0" />
             <input
               value={historyKind === "payments" ? historyQuery : expenseHistoryQuery}
               onChange={(event) => (historyKind === "payments" ? setHistoryQuery : setExpenseHistoryQuery)(event.target.value)}
               className="min-w-0 flex-1 outline-none"
-              placeholder={historyKind === "payments" ? "Rechercher par nom ou matricule" : "Rechercher une dépense"}
-              aria-label={historyKind === "payments" ? undefined : "Rechercher dans l'historique des dépenses"}
+              placeholder={historyKind === "payments" ? phone ? "Nom ou matricule" : "Rechercher par nom ou matricule" : "Rechercher une dépense"}
+              aria-label={historyKind === "payments" ? "Rechercher par nom ou matricule" : "Rechercher dans l'historique des dépenses"}
             />
           </label>}
+          </ButtonBar>
           </div>
           {historyKind === "payments" && <>
             <div className="space-y-2">
