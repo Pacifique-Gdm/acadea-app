@@ -35,19 +35,20 @@ import { buildSchoolYearDataIndexes, sumPaymentsForStudentFee } from "../../util
 import { resolveExpenseCashierName, resolvePaymentCashierName } from "../../utils/finance";
 import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
-import type { PdfTableColumn } from "../../utils/pdf";
 import { getStudentBalance } from "../../utils/stats";
 import { getStudentDetachedPaid, getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { feeAppliesToStudent } from "../../utils/feeTargets";
 import { allFeesCriterionLabel, buildControlClassChoices, buildControlFeeGroups, feeNamesForWarningClass, getControlClassKey, matchesAllFeesPaidFilter, selectPaymentWarningRecipients } from "../../utils/controlFilters";
-import { formatStudentClassName } from "../../utils/studentClasses";
+import { sortByStudentClass, studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
+import { classesForPdf } from "../../services/reportClassContext";
 import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { resolveSchoolCurrency } from "../../utils/currency";
 import { overpaidMoney, remainingMoney, sumMoney, toMoneyMinor } from "../../utils/money";
 import { showNoPaymentStudentFound } from "../../utils/paymentStudentSearch";
 import { formatCount } from "../../utils/numberFormat";
-import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
-import { compareStudentsForPdfByClass, formatStudentPdfClassName } from "../../utils/studentPdf";
+import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { controlPaymentsPdfSections } from "../../utils/controlPaymentsPdf";
 import { filterControlStudentRows } from "../../utils/controlStudentSearch";
 import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { historicalArrearsPdfSection } from "./historicalArrearsPdf";
@@ -108,6 +109,7 @@ export function ControlModule({
 }: ControlModuleProps) {
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
+  const schoolClasses = useSchoolClasses(school.id, year.id);
   const [studentId, setStudentId] = useState("");
   const [paymentStudentQuery, setPaymentStudentQuery] = useState("");
   const [feeTypeId, setFeeTypeId] = useState("");
@@ -237,7 +239,7 @@ export function ControlModule({
     kind: "cashInflows", schoolId: school.id, schoolYearId: year.id,
     enabled: historyOpen && historyKind === "cashInflows",
   });
-  const classChoices = useMemo(() => buildControlClassChoices(yearData.students), [yearData.students]);
+  const classChoices = useMemo(() => buildControlClassChoices(yearData.students, school), [yearData.students, school]);
   const selectedControlClassStudent = classChoices.find((choice) => choice.key === controlClassKey)?.student;
   const amountFeeGroups = useMemo(
     () => buildControlFeeGroups(yearData.feeTypes, controlClassKey, selectedControlClassStudent),
@@ -501,7 +503,7 @@ export function ControlModule({
         studentLabel,
         student?.postnom ?? "",
         student?.matricule ?? "",
-        student ? formatStudentClassName(student) : "",
+        student ? studentClassLabel(student) : "",
         fee.name,
         String(payment.amount),
         payment.paidAt,
@@ -1159,8 +1161,9 @@ export function ControlModule({
   }
 
   async function generateFilteredStudentsPdf() {
+    const pdfClasses = await classesForPdf(schoolClasses, school.id, year.id);
     if (amountComparator.startsWith("arrears-")) {
-      const filteredStudents = [...rows].sort((first, second) => compareStudentsForPdfByClass(first.student, second.student)).map((row) => row.student);
+      const filteredStudents = sortByStudentClass(rows, (row) => row.student, school, pdfClasses).map((row) => row.student);
       const details: Record<string, HistoricalDebt[]> = {};
       for (let offset = 0; offset < filteredStudents.length; offset += 50) {
         Object.assign(details, await loadStudentArrearsDetailsBatch(year.id, filteredStudents.slice(offset, offset + 50).map((student) => student.id)));
@@ -1169,7 +1172,7 @@ export function ControlModule({
         filename: `controle-arrieres-${year.name}.pdf`, title: "Rapport d'arriérés", school, year,
         subtitle: `Critère : Arriérés ${amountComparator === "arrears-gte" ? "≥" : "<"} ${amountThreshold ? formatMoney(Number(amountThreshold)) : "tous"}`,
         studentCount: filteredStudents.length,
-        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school), school),
+        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school), school, pdfClasses),
       });
       return;
     }
@@ -1193,19 +1196,6 @@ export function ControlModule({
       const paid = sumMoney(selectedPdfFeeGroup.ids.map((feeId) => sumPaymentsForStudentFee(controlIndexes, row.student.id, feeId)));
       return { expected, paid, remaining: remainingMoney(expected, paid), overpaid: overpaidMoney(expected, paid) };
     };
-    const studentPaymentColumns: PdfTableColumn<(typeof rows)[number]>[] = [
-      { header: "Nom de l'élève", render: ({ student }) => `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
-      { header: "Matricule", render: ({ student }) => student.matricule },
-      { header: "Classe", render: ({ student }) => formatStudentPdfClassName(student) },
-      // Option toujours présente, nom affiché par l’école, « — » sans option (16/12/2026).
-      { header: "Option", render: ({ student }) => arrearsPdfOption(student, school) },
-      { header: "Montant prévu", render: (row) => formatMoney(pdfBalanceForRow(row).expected), align: "right" },
-      { header: "Montant payé", render: (row) => formatMoney(pdfBalanceForRow(row).paid), align: "right" },
-      { header: "Solde restant", render: (row) => formatMoney(pdfBalanceForRow(row).remaining), align: "right" },
-    ];
-    if (rows.some((row) => pdfBalanceForRow(row).overpaid > 0)) {
-      studentPaymentColumns.push({ header: "Trop-perçu", render: (row) => formatMoney(pdfBalanceForRow(row).overpaid), align: "right" });
-    }
     await renderAcadPdfPreview({ vectorText: true,
       filename: `controle-paiements-${year.name}.pdf`,
       title: "Contrôle des paiements",
@@ -1213,15 +1203,7 @@ export function ControlModule({
       year,
       subtitle: `Critère : ${filterLabel}`,
       studentCount: rows.length,
-      sections: [
-        pdfSection(
-          "Élèves filtrés",
-          pdfTable(
-            studentPaymentColumns,
-            [...rows].sort((first, second) => compareStudentsForPdfByClass(first.student, second.student)),
-            "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true }),
-        ),
-      ],
+      sections: controlPaymentsPdfSections(rows, pdfBalanceForRow, formatMoney, school, pdfClasses),
     });
   }
 
@@ -1245,7 +1227,7 @@ export function ControlModule({
           pdfInfoGrid([
             { label: "Nom complet", value: studentFullName(selectedHistoryStudent) },
             { label: "Matricule", value: selectedHistoryStudent.matricule },
-            { label: "Classe", value: formatStudentClassName(selectedHistoryStudent) },
+            { label: "Classe", value: studentClassLabel(selectedHistoryStudent, school, schoolClasses) },
             { label: "Total attendu", value: formatMoney(selectedHistoryFeeTotals.expected) },
             { label: "Total payé", value: formatMoney(selectedHistoryFeeTotals.paid) },
             { label: "Total restant", value: formatMoney(selectedHistoryFeeTotals.remaining) },
@@ -1389,12 +1371,12 @@ export function ControlModule({
       <section className="grid min-w-0 gap-4">
         {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le PDF, alignés à droite.
             23/12/2026 (Pacifique) : le PDF n'est plus qu'une icône de téléchargement, dans un carré exactement de la
-            taille de la croix (32 px) ; nom lu et info-bulle « PDF », comme dans la liste des élèves. */}
+            taille de la croix (32 px) ; nom lu et info-bulle « PDF », 30/12/2026 : sur ordinateur, à gauche de la croix (ficheActions.css). */}
         <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0 flex-1">
             <h1>{studentFullName(selectedHistoryStudent)}</h1>
             <p className="note-titre">
-              <Matricule value={selectedHistoryStudent.matricule} /> | {formatStudentClassName(selectedHistoryStudent)}
+              <Matricule value={selectedHistoryStudent.matricule} /> | {studentClassLabel(selectedHistoryStudent, school, schoolClasses)}
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
@@ -1603,7 +1585,7 @@ export function ControlModule({
                   >
                     {student.nom} {student.prenom}
                   </button>
-                  <p className="break-words text-sm text-slate-500"><Matricule value={student.matricule} /> | {formatStudentClassName(student)}</p>
+                  <p className="break-words text-sm text-slate-500"><Matricule value={student.matricule} /> | {studentClassLabel(student, school, schoolClasses)}</p>
                 </div>
                 <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${isStudentPaymentComplete(balance) ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>
                   {isStudentPaymentComplete(balance) ? "En ordre" : "Non en ordre"}
@@ -1742,7 +1724,7 @@ export function ControlModule({
                         type="button"
                       >
                         <p className="break-words font-semibold text-ink">{student.nom} {student.postnom} {student.prenom}</p>
-                        <p className="text-xs text-slate-500"><Matricule value={student.matricule} /> | {formatStudentClassName(student)}</p>
+                        <p className="text-xs text-slate-500"><Matricule value={student.matricule} /> | {studentClassLabel(student, school, schoolClasses)}</p>
                       </button>
                     ))}
                   </div>

@@ -4,22 +4,27 @@ import type { School, SchoolYear } from "../../types";
 import { pdfSection, pdfTable, renderAcadPdfPreview, type PdfTableColumn } from "../../utils/pdf";
 import { sexLabel } from "../../utils/sexLabel";
 import { formatCount } from "../../utils/numberFormat";
+import { studentClassLabel } from "../../utils/studentClassLabel";
+import type { Student } from "../../types";
 import type { AdvisorStudent } from "./advisorService";
 
-export function advisorStudentsPdfColumns(students: readonly AdvisorStudent[]): PdfTableColumn<AdvisorStudent>[] {
-  const columns: PdfTableColumn<AdvisorStudent>[] = [
+/** « 1ère Sciences » : l'option est dans la classe. La lettre de sous-classe n'est pas envoyée à ce rôle. */
+export function advisorStudentClassLabel(student: Pick<AdvisorStudent, "className" | "option">, school: Pick<School, "schoolOptionDisplayNames"> = {}) {
+  return studentClassLabel({ className: student.className as Student["className"], option: student.option }, school);
+}
+
+export function advisorStudentsPdfColumns(school: Pick<School, "schoolOptionDisplayNames"> = {}): PdfTableColumn<AdvisorStudent>[] {
+  return [
     { header: "Nom complet", render: (student) => student.name || "-" },
     { header: "Matricule", render: (student) => student.matricule || "-" },
     { header: "Sexe", render: (student) => sexLabel(student.gender) || "-", align: "center" },
-    { header: "Classe", render: (student) => student.className || "-" },
+    { header: "Classe", render: (student) => advisorStudentClassLabel(student, school) || "-", oneLine: true },
     { header: "Section", render: (student) => student.section || "-" },
   ];
-  if (students.some((student) => student.option?.trim())) columns.push({ header: "Option", render: (student) => student.option?.trim() || "-" });
-  return columns;
 }
 
 export async function exportAdvisorStudentsPdf(school: School, year: SchoolYear, students: AdvisorStudent[], filters: string[]) {
-  const columns = advisorStudentsPdfColumns(students);
+  const columns = advisorStudentsPdfColumns(school);
   await renderAcadPdfPreview({ vectorText: true,
     filename: `eleves-${year.name}.pdf`,
     title: "Liste des élèves",

@@ -74,10 +74,9 @@ describe("Élèves du Menu des Conseillers : filtres et PDF", () => {
     expect(advisorStudentFilterSummary({ kind: "class", value: "6e B" }, " Kab ")).toEqual(["Classe : 6e B", "Recherche : Kab"]);
   });
 
-  it("PDF sans aucune colonne d'argent ; colonne Option seulement s'il y en a une", () => {
-    expect(advisorStudentsPdfColumns(students).map((column) => column.header)).toEqual(["Nom complet", "Matricule", "Sexe", "Classe", "Section", "Option"]);
-    expect(advisorStudentsPdfColumns(students.slice(1)).map((column) => column.header)).not.toContain("Option");
-    expect(advisorStudentsPdfColumns(students)[2].render(students[0], 0)).toBe("Féminin");
+  it("PDF sans aucune colonne d'argent ; option écrite dans « Classe », jamais de colonne Option (30/12/2026)", () => {
+    expect(advisorStudentsPdfColumns().map((column) => column.header)).toEqual(["Nom complet", "Matricule", "Sexe", "Classe", "Section"]);
+    expect(advisorStudentsPdfColumns()[2].render(students[0], 0)).toBe("Féminin");
     expect(read("./advisorStudentsPdf.ts")).not.toMatch(/payment|paiement|amount|balance|solde/i);
   });
 
