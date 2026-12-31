@@ -74,7 +74,7 @@ for (const [width, height] of TAILLES) {
     await bouton(page, "Publier").click();
     const fenetre = page.getByRole("dialog", { name: /Publier cet horaire/ });
     await expect(fenetre.getByText(/Le nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible();
-    await expect(fenetre.getByText(/jusqu’à la veille, dimanche 10\/01\/2027/)).toBeVisible();
+    await expect(fenetre.getByText("Il sert jusqu’au 10/01/2027.")).toBeVisible();
     await expect(fenetre.locator("[data-what-changes]")).toContainText("Jean KABEYA");
     await photo(page, "3-publier", width);
     const boites = await Promise.all(["Non", "Oui, publier"].map((nom) => fenetre.getByRole("button", { name: nom, exact: true }).boundingBox()));
@@ -126,7 +126,7 @@ for (const [width, height] of TAILLES) {
     await photo(page, "7-rien-en-preparation", width);
 
     await ouvrir(page, "etat=prevu");
-    await expect(page.getByRole("heading", { name: "Un nouvel horaire commence le lundi 11/01/2027" })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole("heading", { name: "Nouvel horaire à partir du lundi 11/01/2027" })).toBeVisible({ timeout: 45_000 });
     await photo(page, "8-changement-prevu", width);
     await bouton(page, "Voir le nouvel horaire").click();
     await expect(page.getByText(/Vous voyez le nouvel horaire/)).toBeVisible();
@@ -168,6 +168,88 @@ for (const [width, height] of TAILLES) {
     expect(envois.filter((item) => String((item as { action?: string }).action).startsWith("timetable"))).toEqual([]);
   });
 }
+
+const etape = (page: Page, nom: string) => page.locator("li[data-step]").filter({ has: page.getByRole("heading", { name: nom, exact: true }) });
+const etapes = async (page: Page) => Promise.all(["Générer", "Vérifier", "Valider", "Publier"].map((nom) => etape(page, nom).getAttribute("data-step")));
+
+for (const [width, height] of TAILLES) test(`horaires, données changées : étapes orange et « Publier » bloqué, ${width}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+  const envois = await connecter(page), changements = () => envois.filter((item) => String((item as { action?: string }).action).startsWith("timetable"));
+  // Rien n'a changé : trois étapes vertes, et « Valider » dit ce qui a été fait.
+  await ouvrir(page, "publie=groupe"); await onglet(page, "En préparation");
+  await expect(etape(page, "Valider").getByText(/^Validé par Marie Kasongo, Directrice des études le 05\/01\/2027/)).toBeVisible({ timeout: 45_000 });
+  expect(await etapes(page)).toEqual(["done", "done", "done", "now"]);
+  // Le serveur refuse : des données ont changé entre-temps. L'écran repasse à « À revérifier », rien n'est perdu.
+  await page.route("**/api/manage-teacher-grading", (route) => route.request().postDataJSON().action === "timetable-change-publish" ? route.fulfill({ status: 409, json: { code: "stale-timetable", error: "Des données ont changé depuis la vérification. Vérifiez et validez à nouveau cet horaire, puis publiez-le." } }) : route.fallback());
+  await bouton(page, "Publier").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Oui, publier" }).click();
+  await expect(page.getByRole("dialog").getByText(/Des données ont changé depuis la vérification/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Non", exact: true }).click();
+  await expect(bouton(page, "Publier")).toBeDisabled();
+  expect((await etapes(page)).slice(1)).toEqual(["redo", "redo", "later"]);
+  // Une donnée a changé après « Valider ».
+  await ouvrir(page, "publie=groupe&donnees=changees"); await onglet(page, "En préparation");
+  await expect(etape(page, "Générer").getByText("Des données ont changé. À refaire ou à revérifier.")).toBeVisible({ timeout: 45_000 });
+  expect(await etapes(page)).toEqual(["redo", "redo", "redo", "later"]);
+  await expect(bouton(page, "Publier")).toBeDisabled(); await expect(bouton(page, "Valider")).toBeDisabled();
+  await photo(page, "13-donnees-changees", width);
+  await bouton(page, "Vérifier").click();
+  expect(await etapes(page)).toEqual(["done", "done", "redo", "later"]);
+  await expect(bouton(page, "Publier")).toBeDisabled();
+  await photo(page, "14-reverifie", width);
+  await bouton(page, "Valider").click();
+  await page.getByRole("button", { name: "Confirmer la validation" }).click();
+  await expect.poll(changements).toMatchObject([{ action: "timetable-validate", again: true, sourceFingerprint: expect.stringMatching(/^v1-[0-9a-f]{16}$/) }]);
+});
+
+for (const [width, height] of TAILLES) test(`horaires, rien du tout, samedi et conflit, ${width}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+  await connecter(page);
+  await ouvrir(page, "publie=vide");
+  await expect(page.getByRole("heading", { name: "Aucun horaire en cours" })).toBeVisible({ timeout: 45_000 });
+  await photo(page, "15-aucun-horaire", width);
+  await onglet(page, "En préparation");
+  await expect(page.getByRole("heading", { name: "Rien en préparation" })).toBeVisible();
+  await expect(bouton(page, "Générer un horaire")).toBeEnabled();
+  await photo(page, "16-aucun-en-preparation", width);
+  await onglet(page, "Historique"); await expect(page.getByText("Aucun ancien horaire pour le moment.")).toBeVisible();
+  await photo(page, "17-historique-vide", width);
+
+  await ouvrir(page, "publie=groupe&samedi=oui");
+  await expect(page.getByRole("heading", { name: /Horaire en cours/ })).toBeVisible({ timeout: 45_000 });
+  const samedi = page.getByRole("button", { name: /^Sam/ });
+  if (await samedi.count()) await samedi.first().click();
+  await expect(page.getByText("08 h 00 – 08 h 50").filter({ visible: true }).first()).toBeVisible();
+  await photo(page, "18-samedi", width);
+
+  await ouvrir(page, "publie=conflit"); await onglet(page, "En préparation");
+  await bouton(page, "Vérifier").click({ timeout: 45_000 });
+  await expect(etape(page, "Vérifier").getByText("Bloqué : des conflits sont à régler.")).toBeVisible();
+  expect((await etapes(page)).slice(1)).toEqual(["redo", "later", "later"]);
+  await expect(bouton(page, "Valider")).toBeDisabled(); await expect(bouton(page, "Publier")).toBeDisabled();
+  await photo(page, "19-conflit", width);
+});
+
+// Point 8 de Pacifique : les horaires publiés avant ce lot s'affichent avec les mêmes cours, et ouvrir l'écran n'écrit rien.
+for (const [cas, classes] of [["ancien-ecole", { "7ème CTEB": 15, "1ère Humanité": 15 }], ["ancien-section", { "5ème Primaire": 5 }], ["ancien-groupe", { "7ème CTEB": 15, "1ère Humanité": 15 }]] as const) test(`horaire publié avant ce lot (${cas}) : mêmes cours, aucune écriture`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const envois = await connecter(page), dehors: string[] = [];
+  page.on("request", (request) => { if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(request.url()) && request.method() !== "GET") dehors.push(`${request.method()} ${request.url()}`);
+    // Lectures connues de l'écran ; toute autre demande au serveur serait une écriture.
+    if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith("/api/") && !["school-leave", "hour-blocks-list", "staff-labels"].includes(String(request.postDataJSON()?.action))) dehors.push(String(request.postData())); });
+  await ouvrir(page, `publie=${cas}`);
+  await expect(page.getByRole("heading", { name: /Horaire en cours/ })).toBeVisible({ timeout: 45_000 });
+  for (const [classe, cours] of Object.entries(classes)) {
+    await page.getByLabel("Filtrer l’horaire").selectOption({ label: classe });
+    await expect(page.locator("tbody tr").filter({ hasText: "Période" })).toHaveCount(cours);
+  }
+  for (const nom of ["En préparation", "Historique", "En cours"]) await onglet(page, nom);
+  await page.waitForTimeout(1500);
+  expect(envois).toEqual([]); expect(dehors).toEqual([]);
+});
 
 // Les autres rôles (Administrateur, Secrétaire, Conseiller pédagogique…) regardent l'horaire en cours seulement.
 test("horaire en cours, lecture seule des autres rôles", async ({ page }) => {

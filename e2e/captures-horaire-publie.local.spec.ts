@@ -107,7 +107,7 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
     const sent = await connect(page);
     await open(page, "prevu");
-    await expect(page.getByText(/Un nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/Nouvel horaire à partir du lundi 11\/01\/2027/)).toBeVisible({ timeout: 45_000 });
     await shot(page, nom("5-prevu-page"));
     await button(page, "Annuler ce changement").click();
     await expect(page.getByText(/1 enseignant et 23 parents ont reçu le message/)).toBeVisible();

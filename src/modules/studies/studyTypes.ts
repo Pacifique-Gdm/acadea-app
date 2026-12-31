@@ -135,6 +135,8 @@ export interface Timetable {
   publishedAt?: string;
   publishedBy?: string;
   validationDigest?: string;
+  /** Données de l’écran au moment de « Valider » (31/12/2026) : l’écran sait s’il faut revérifier. Le serveur, lui, refait toujours le contrôle. */
+  validationFingerprint?: string;
   workflowVersion?: number;
   hourPlan?: TimetableHourPlan;
   /** F1 : changement d'un horaire déjà publié, avec sa date de départ (AAAA-MM-JJ). Absents des autres horaires. */

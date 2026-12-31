@@ -8,7 +8,7 @@ import { dayBefore, departureError, departureOutsidePause, longDay, pauseAtDepar
 import type { SchoolLeaveView } from "../../services/provisioning";
 import { buildSessions, checkChange, classesTouched, className, conflictsOf, hoursToPlace, momentText, placementsOf, readyToPublish, sessionEntries, subjectName, teachersTouched, teacherName, timetableChanges, type ChangeContext } from "./publishedChange";
 import { Sentences } from "./Sentences";
-import { publishTimetableChange, type ChangeResult } from "./timetableChangeClient";
+import { publishTimetableChange, TimetableChangeError, type ChangeResult } from "./timetableChangeClient";
 import type { SchedulePeriod, StudyTeacher, Timetable, TimetableEntry } from "./studyTypes";
 
 /** Les deux boutons gardent la même largeur dès 320 px. */
@@ -21,7 +21,7 @@ const listed = (names: string[]) => names.sort((left, right) => left.localeCompa
  * Publier un horaire préparé, ou revenir à un ancien, à une date (maquette acceptée le 31/12/2026).
  * L'horaire en cours reste valable jusqu'à la veille. Rien n'est écrit avant « Oui » ; le serveur refait les mêmes contrôles.
  */
-export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEntries, basePeriods, contextFor, timetables, sourceFingerprint, teachers, sections, leave, postponeError, yearEnd, onAdjust, onClose, onPublished }: {
+export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEntries, basePeriods, contextFor, timetables, sourceFingerprint, teachers, sections, leave, postponeError, yearEnd, onAdjust, onStale, onClose, onPublished }: {
   kind: "publier" | "revenir";
   /** Horaire suivi aujourd'hui (deux documents pour CTEB + Secondaire). */
   base: readonly Timetable[];
@@ -39,6 +39,8 @@ export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEnt
   yearEnd?: string;
   /** Des conflits ou des cours sans place : ouvrir la fenêtre qui les règle. */
   onAdjust: () => void;
+  /** Le serveur a refusé : des données ont changé depuis « Valider ». L'écran repasse en « À revérifier ». */
+  onStale?: () => void;
   onClose: () => void;
   onPublished: (result: ChangeResult, from: string) => void;
 }) {
@@ -58,14 +60,14 @@ export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEnt
   const pause = dateError ? null : pauseAtDeparture(leave.pauses, sections, from), resume = pause ? departureOutsidePause(leave.pauses, sections, from) : from;
   const checked = readyToPublish(start.sessions, report), ready = checked && !dateError && changes.length > 0;
   const nameOf = (id: string) => teachers.find((item) => item.id === id)?.fullName ?? teacherName(problem, id);
-  const back = kind === "revenir";
+  const back = kind === "revenir", until = dateError ? "jusqu’à la veille" : `jusqu’au ${shortDay(dayBefore(from))}`;
 
   async function publish() {
     if (!ready || busy) return;
     setBusy(true); setError("");
     try {
       onPublished(await publishTimetableChange({ base, timetables, placements: placementsOf(start.sessions), effectiveFrom: from, sourceFingerprint, restoreIds: source.ids, ...(planned ? { replaceChangeId: planned.changeId } : {}) }), from);
-    } catch (cause) { setError(userFacingError(cause, "L’horaire n’a pas pu être publié. Réessayez.")); setBusy(false); }
+    } catch (cause) { if (cause instanceof TimetableChangeError && cause.code === "stale-timetable") onStale?.(); setError(userFacingError(cause, "L’horaire n’a pas pu être publié. Réessayez.")); setBusy(false); }
   }
 
   const problems = [conflicts.length ? `${countLabel(conflicts.length, "conflit")} à régler.` : "", waitingHours ? `${countLabel(waitingHours, "heure")} de cours sans place.` : ""].filter(Boolean).join(" ") || "Cet horaire ne peut pas encore être publié.";
@@ -90,7 +92,7 @@ export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEnt
       <div className="grid min-w-0 gap-3 lg:grid-cols-2">{shown.map((change, index) => <div key={index} className="grid min-w-0 content-start gap-1 border-t border-slate-200 pt-2 text-sm"><h4>{subjectName(problem, change.subjectId)}</h4><span className="text-slate-600">{className(problem, change.classId)}</span>
         <dl className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1"><dt className="text-slate-500">Avant</dt><dd>{change.before ? momentText(change.before) : "Pas de cours"}</dd><dt className="text-slate-500">Après</dt><dd className="font-semibold">{change.after ? momentText(change.after) : "Pas de cours"}</dd></dl></div>)}</div>
       {changes.length > FIRST_CHANGES && <button type="button" className="secondary-button justify-center" onClick={() => setAll(!all)}>{all ? "Montrer moins" : `Voir les ${changes.length} heures`}</button>}</div>}
-    <Notice tone="info">{back ? <><h3>Ce qui se passe</h3><p>L’horaire en cours reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Un message part aux personnes concernées.</p></>
-      : <><h3>L’ancien horaire est gardé</h3><p>Il reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Vous pourrez y revenir facilement. Un message part aux personnes concernées.</p></>}</Notice>
+    <Notice tone="info">{back ? <><h3>Ce qui se passe</h3><p>L’horaire en cours sert {until}.</p><p>Un message part aux personnes concernées.</p></>
+      : <><h3>L’ancien horaire est gardé</h3><p>Il sert {until}.</p><p>Vous pourrez y revenir.</p><p>Un message part aux personnes concernées.</p></>}</Notice>
   </AdminDrawer>;
 }

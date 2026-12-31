@@ -256,10 +256,16 @@ export async function saveGeneratedTimetable(input:{user:AppUser;schoolId:string
 /** Lot 4 : horaire CTEB + Secondaire (un document par section, activés ensemble). */
 export async function saveGeneratedGroupTimetable(input: Omit<PersistGroupTimetableInput, "user"> & { user: AppUser }) { const database = requireScope(input.user, input.schoolId, input.schoolYearId); return withTimetableConflictMessage(database, input, input.parts.map((part) => generatedTimetableId(input, part.sectionId)), () => persistGroupTimetable(database, input)); }
 
-export async function validateSavedTimetable(input:{user:AppUser;schedule:Timetable}) {
+export async function validateSavedTimetable(input:{user:AppUser;schedule:Timetable;sourceFingerprint?:string}) {
   requireScope(input.user,input.schedule.schoolId,input.schedule.schoolYearId);
   if(input.schedule.status!=="DRAFT")throw new Error("Seul un brouillon peut être validé.");
-  return requestTimetableTransition("timetable-validate",input.schedule);
+  return input.sourceFingerprint?requestTimetableTransition("timetable-validate",input.schedule,[],{sourceFingerprint:input.sourceFingerprint}):requestTimetableTransition("timetable-validate",input.schedule);
+}
+/** Des données ont changé après « Valider » : le serveur refait tous les contrôles, et l'horaire reste « validé », sans être publié. */
+export async function revalidateSavedTimetable(input:{user:AppUser;schedule:Timetable;sourceFingerprint:string}) {
+  requireScope(input.user,input.schedule.schoolId,input.schedule.schoolYearId);
+  if(input.schedule.status!=="VALID")throw new Error("Seul un horaire déjà validé peut être validé à nouveau.");
+  return requestTimetableTransition("timetable-validate",input.schedule,[],{sourceFingerprint:input.sourceFingerprint,again:true});
 }
 
 export async function publishTimetable(input:{user:AppUser;schedule:Timetable;existing:Timetable[]}) {
