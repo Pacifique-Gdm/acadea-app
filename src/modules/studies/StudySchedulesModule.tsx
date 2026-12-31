@@ -72,7 +72,7 @@ function mergeGroupVersion(members: readonly Timetable[]): ShownTimetable {
 }
 
 const TABS: { key: ScheduleTab; label: string }[] = [{ key: "cours", label: "En cours" }, { key: "preparation", label: "En préparation" }, { key: "historique", label: "Historique" }];
-const PILLS = { ancien: "bg-green-100 text-green-900", annule: "bg-slate-200 text-slate-700", valide: "bg-blue-100 text-blue-900", brouillon: "bg-slate-200 text-slate-700" };
+const PILLS = { ancien: "bg-green-100 text-green-900", utilise: "bg-green-100 text-green-900", annule: "bg-slate-200 text-slate-700", valide: "bg-blue-100 text-blue-900", brouillon: "bg-slate-200 text-slate-700" };
 const card = "grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-3";
 
 /** Une des quatre étapes de la préparation. */
@@ -375,7 +375,7 @@ export function StudySchedulesModule({ user, school, year, data, refreshToken = 
 
     {tab === "historique" && data.schedulesReady && !data.error && (old && current ? <>
       <button type="button" className="secondary-button w-fit" onClick={() => setOldId("")}>Retour à la liste</button>
-      <Notice tone="info" role="status"><h2>{old.kind === "ancien" ? `Ancien horaire, ${daysText(followedDays(old.item, own, timeZone))}` : `${old.label}, ${old.title.toLocaleLowerCase("fr")}`}</h2><p>{old.kind === "ancien" ? "L’école ne suit plus cet horaire." : "L’école n’a jamais suivi cet horaire."}</p></Notice>
+      <Notice tone="info" role="status"><h2>{old.kind === "ancien" ? `Ancien horaire, ${daysText(followedDays(old.item, own, timeZone))}` : `${old.label}, ${old.title.toLocaleLowerCase("fr")}`}</h2><p>{old.kind === "ancien" ? "L’école ne suit plus cet horaire." : old.kind === "utilise" ? old.note : "L’école n’a jamais suivi cet horaire."}</p></Notice>
       {isGroup && !currentInScope && timetableSection(current) ? <Notice tone="info" role="status">Ancien horaire de la section {timetableSection(current)} seule, en lecture seule.</Notice> : null}
       {restorable && <div className={card}><p className="text-sm text-slate-600">Vous voulez le remettre&nbsp;? Acadéa le contrôle, puis vous choisissez la date.</p><button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50 sm:justify-self-start" disabled={!canModify} onClick={() => { setFeedback(""); setDating({ kind: "revenir", source: current }); }}>Reprendre cet horaire</button></div>}
       {body}</> : <>

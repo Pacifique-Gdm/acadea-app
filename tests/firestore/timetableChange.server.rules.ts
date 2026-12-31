@@ -264,6 +264,18 @@ describe("publier à une date un horaire préparé, sur Firestore émulé", () =
     expect((await active()).map((item) => [item.id, item.nextChange])).toEqual([["pub", undefined]]);
   });
 
+  it("un brouillon non validé, ou un changement annulé, ne se programme jamais ; une fois validé, oui", async () => {
+    for (const extra of [{ status: "DRAFT", activeDraft: true }, { status: "DRAFT", changeState: "cancelled" }]) {
+      await prepare("prep", extra);
+      await expect(publishPrepared()).rejects.toMatchObject({ status: 409, code: "not-validated", message: expect.stringContaining("pas encore validé") });
+    }
+    expect((await db.collection("timetables").get()).size).toBe(2);
+    expect((await read("timetables/pub")).nextChange).toBeUndefined();
+    expect(await notices()).toEqual([]);
+    await prepare("prep");
+    await expect(publishPrepared()).resolves.toMatchObject({ ok: true });
+  });
+
   it("toute l'école vers une section, ou l'inverse : refusé avec un message", async () => {
     await db.doc("timetables/ecole").set({ ...scope, id: "ecole", version: 5, status: "VALID", activeDraft: false, activePublished: false, updatedAt: "old" });
     await expect(publishPrepared({ restoreIds: ["ecole"] })).rejects.toMatchObject({ status: 409, code: "failed-precondition" });

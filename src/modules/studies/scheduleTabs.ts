@@ -16,16 +16,16 @@ export function schoolDayOf(value?: string, timeZone = "Africa/Kinshasa") {
 /** Premier jour où l'école a suivi cet horaire. */
 export const startOf = (item: Timetable, timeZone?: string) => item.effectiveFrom ?? schoolDayOf(item.publishedAt, timeZone);
 
-/** Copie d'un horaire préparé, publiée à une date : l'original ne se prépare plus, et n'est pas montré deux fois. */
-function usedIds(items: readonly Shown[]) {
-  return new Set(items.filter((item) => item.changeState === "scheduled" || item.changeState === "applied").flatMap((item) => item.restoredFrom ?? []));
+/** Un horaire préparé publié à une date reste enregistré ; l'école suit sa copie numérotée. Copie en place d'abord, sinon copie prévue. */
+function copyOf(item: Shown, items: readonly Shown[]): Shown | undefined {
+  if (item.status === "PUBLISHED") return undefined;
+  const ids = memberIdsOf(item), copies = items.filter((other) => other.restoredFrom?.some((id) => ids.includes(id))).sort((left, right) => right.version - left.version);
+  return copies.find((other) => other.changeState === "applied") ?? copies.find((other) => other.changeState === "scheduled");
 }
-const alreadyUsed = (item: Shown, used: ReadonlySet<string>) => item.status !== "PUBLISHED" && memberIdsOf(item).some((id) => used.has(id));
 
 /** Horaire en préparation : le brouillon en cours, sinon l'horaire validé plus récent que l'horaire suivi. `own` = versions de ce choix de section. */
 export function preparationOf<T extends Shown>(own: readonly T[], published?: Timetable): T | undefined {
-  const used = usedIds(own);
-  const open = own.filter((item) => item.persistenceState !== "PENDING" && !item.changeState && item.status !== "PUBLISHED" && !alreadyUsed(item, used));
+  const open = own.filter((item) => item.persistenceState !== "PENDING" && !item.changeState && item.status !== "PUBLISHED" && !copyOf(item, own));
   return open.find((item) => item.activeDraft)
     ?? open.filter((item) => item.status === "VALID" && (!published || item.version > published.version)).sort((left, right) => right.version - left.version)[0];
 }
@@ -57,17 +57,19 @@ export function daysText({ from, to }: { from: string; to?: string }) {
   return from === to ? `le ${shortDay(from)}` : `du ${shortDay(from)} au ${shortDay(to)}`;
 }
 
-export interface HistoryLine<T> { item: T; kind: "ancien" | "annule" | "valide" | "brouillon"; label: string; title: string; note: string; by?: string; verb: string }
+export interface HistoryLine<T> { item: T; kind: "ancien" | "utilise" | "annule" | "valide" | "brouillon"; label: string; title: string; note: string; by?: string; verb: string }
 
 /** Tout ce qui n'est ni suivi, ni prévu, ni en préparation : du plus récent au plus ancien. */
 export function historyOf<T extends Shown>(items: readonly T[], hidden: readonly (Shown | undefined)[], timeZone?: string): HistoryLine<T>[] {
-  const used = usedIds(items), away = new Set(hidden.map((item) => item?.id));
+  const away = new Set(hidden.map((item) => item?.id));
   const dayOf = (item: T) => item.status === "PUBLISHED" ? startOf(item, timeZone) : schoolDayOf(item.createdAt, timeZone);
-  return items.filter((item) => !away.has(item.id) && !item.activePublished && item.changeState !== "scheduled" && !alreadyUsed(item, used))
+  return items.filter((item) => !away.has(item.id) && !item.activePublished && item.changeState !== "scheduled")
     .sort((left, right) => dayOf(right).localeCompare(dayOf(left)) || right.version - left.version)
     .map((item) => {
       const day = dayOf(item), title = day ? capital(longDay(day)) : `Version ${item.version}`;
       if (item.status === "PUBLISHED") return { item, kind: "ancien", label: "Ancien horaire", title: capital(daysText(followedDays(item, items, timeZone))) || title, note: "Suivi par l’école pendant ces jours.", by: item.publishedBy, verb: "Publié" };
+      const copy = copyOf(item, items);
+      if (copy) return { item, kind: "utilise", label: copy.changeState === "applied" ? "Déjà utilisé" : "Déjà prévu", title, note: `${copy.changeState === "applied" ? "Déjà utilisé, depuis" : "L’école le suivra à partir du"} ${copy.changeState === "applied" ? "le " : ""}${longDay(startOf(copy, timeZone))}.`, by: item.createdBy, verb: "Préparé" };
       if (item.changeState === "cancelled") return { item, kind: "annule", label: "Changement annulé", title, note: "Jamais utilisé par l’école.", by: item.createdBy, verb: "Préparé" };
       if (item.status === "VALID") return { item, kind: "valide", label: "Validé", title, note: "Jamais utilisé par l’école.", by: item.createdBy, verb: "Préparé" };
       return { item, kind: "brouillon", label: "Brouillon", title, note: "Jamais utilisé par l’école.", by: item.createdBy, verb: "Préparé" };

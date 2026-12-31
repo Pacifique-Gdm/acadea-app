@@ -91,6 +91,8 @@ async function publishChange({ db, caller, body, nowMs }) {
     // Version à reprendre : de cette école, de cette année et du même périmètre.
     const restored = restoreIds.map((item) => schedules.find((schedule) => schedule.id === item));
     if (restored.some((item) => !item || !groupSections.includes(timetableSection(item)) && (section || timetableSection(item)))) fail(409, "failed-precondition", "Cette ancienne version ne peut pas être reprise ici.");
+    // 31/12/2026 : comme « Publier » tout de suite, un horaire préparé doit d'abord être validé. Un ancien horaire publié se reprend comme avant.
+    if (restored.some((item) => !["VALID", "PUBLISHED"].includes(item.status))) fail(409, "not-validated", "Cet horaire n’est pas encore validé. Validez-le avant de le publier.");
     const sourceIds = restoreIds.length ? restoreIds : members.map((item) => item.id);
     // Le changement que l'on remplace ne compte plus dans les contrôles.
     const others = schedules.filter((item) => !previousChange || item.changeId !== previousChange.changeId);

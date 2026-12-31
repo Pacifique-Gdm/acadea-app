@@ -42,10 +42,12 @@ describe("jours suivis et historique", () => {
     expect(previousOf([older, old, item(5, { activePublished: true })], item(5, { activePublished: true }))?.id).toBe("v3");
     expect(previousOf([now], now)).toBeUndefined();
   });
-  it("du plus récent au plus ancien, sans l'horaire suivi, prévu, en préparation ou déjà copié", () => {
+  it("du plus récent au plus ancien, sans l'horaire suivi, prévu ou en préparation ; l'original d'une copie reste montré", () => {
     const preparation = item(9, { status: "DRAFT", activeDraft: true, createdAt: "2027-01-05T08:00:00.000Z" });
-    const lines = historyOf([now, preparation, older, old, item(8, { status: "VALID", changeState: "scheduled", restoredFrom: ["v7"] }), item(7, { status: "VALID" }),
+    const lines = historyOf([now, preparation, older, old, item(8, { status: "VALID", changeState: "scheduled", effectiveFrom: "2027-02-01", restoredFrom: ["v7"] }), item(7, { status: "VALID" }),
       item(6, { status: "DRAFT", createdAt: "2026-12-15T08:00:00.000Z" }), item(2, { status: "DRAFT", changeState: "cancelled", createdAt: "2026-11-30T08:00:00.000Z" })], [preparation]);
-    expect(lines.map((line) => [line.label, line.title])).toEqual([["Brouillon", "Mardi 15/12/2026"], ["Changement annulé", "Lundi 30/11/2026"], ["Ancien horaire", "Du 07/09/2026 au 10/01/2027"], ["Ancien horaire", "Du 01/09/2026 au 06/09/2026"]]);
+    expect(lines.map((line) => [line.label, line.title])).toEqual([["Brouillon", "Mardi 15/12/2026"], ["Changement annulé", "Lundi 30/11/2026"], ["Déjà prévu", "Lundi 07/09/2026"], ["Ancien horaire", "Du 07/09/2026 au 10/01/2027"], ["Ancien horaire", "Du 01/09/2026 au 06/09/2026"]]);
+    const used = historyOf([item(8, { activePublished: true, changeState: "applied", effectiveFrom: "2027-01-11", restoredFrom: ["v7"] }), item(7, { status: "VALID" })], []);
+    expect(used.map((line) => [line.label, line.note])).toEqual([["Déjà utilisé", "Déjà utilisé, depuis le lundi 11/01/2027."]]);
   });
 });
