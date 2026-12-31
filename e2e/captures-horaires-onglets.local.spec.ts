@@ -1,0 +1,162 @@
+import { mkdir } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { parcourirRangee } from "./support/rangeeBoutons";
+
+// Nouvel écran Horaires (maquette acceptée par Pacifique, 31/12/2026) : « En cours », « En préparation », « Historique »,
+// et « Publier » à une date. Écran réel, données fictives, sans émulateur. « Non » n'envoie rien ; « Oui » envoie une seule demande.
+test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
+test.use({ actionTimeout: 15_000 });
+const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/horaires-onglets";
+const TAILLES = [[320, 720], [360, 780], [768, 1024], [1024, 768], [1440, 900]] as const;
+
+async function connecter(page: Page) {
+  const envois: Record<string, unknown>[] = [];
+  const patch = (file: string, change: (body: string) => string) => page.route((url) => url.pathname.endsWith(file), async (route) => { const response = await route.fetch({ timeout: 90_000 }); await route.fulfill({ response, body: change(await response.text()) }); });
+  for (const file of ["/src/modules/studies/hourBlocksClient.ts", "/src/services/provisioning.ts", "/src/services/staffLabels.ts", "/src/modules/studies/timetableWorkflowClient.ts", "/src/modules/studies/timetableChangeClient.ts"])
+    await patch(file, (body) => body.replace(/await getCurrentFirebaseIdToken\(\)/g, '"essai"'));
+  await patch("/src/modules/leave/useSchoolLeave.ts", (body) => body.replace(/!canUseFirestoreData\(\)/g, "false"));
+  await page.route(/\/api\/[a-z-]+(\?.*)?$/, async (route) => {
+    const body = (route.request().postDataJSON() ?? {}) as Record<string, unknown>, action = String(body.action ?? "");
+    if (action === "school-leave") return route.fulfill({ json: { today: "2027-01-06", canEdit: false, pauses: [], leaves: [] } });
+    if (action === "hour-blocks-list") return route.fulfill({ json: { blocks: [] } });
+    if (action === "staff-labels") return route.fulfill({ json: { labels: { d: { name: "Marie Kasongo", functionLabel: "Directrice des études" } } } });
+    if (action.startsWith("timetable")) { envois.push(body); return route.fulfill({ json: { ok: true, changeId: "ch", version: 8, notices: { teachers: 1, parents: 23 } } }); }
+    return route.fulfill({ json: {} });
+  });
+  return envois;
+}
+const ouvrir = (page: Page, query: string) => page.goto(`/e2e/fixtures/horaire-publie-changement.html?ecran=horaire&${query}`);
+const onglet = (page: Page, nom: string) => page.getByRole("tab", { name: nom, exact: true }).click();
+const bouton = (page: Page, nom: string | RegExp) => page.getByRole("button", { name: nom, exact: typeof nom === "string" }).filter({ visible: true });
+/** Rien ne déborde, aucun texte de bouton coupé, aucun code technique. */
+async function photo(page: Page, nom: string, width: number) {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/${nom}-${width}.png`, fullPage: !await page.getByRole("dialog").count() });
+  const vu = await page.evaluate(() => {
+    const haut = [...document.querySelectorAll<HTMLElement>("[role=dialog]")].at(-1) ?? document.body;
+    const coupes = [...haut.querySelectorAll<HTMLElement>("button, h1, h2, h3, h4, p")].filter((el) => el.offsetParent && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline").map((el) => el.textContent?.trim());
+    const dehors = [...haut.querySelectorAll<HTMLElement>("*")].filter((el) => el.offsetParent && !el.closest("[data-button-bar], table") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.outerHTML.slice(0, 120));
+    return { page: document.documentElement.scrollWidth - innerWidth, coupes, dehors, texte: document.body.innerText };
+  });
+  expect.soft(vu.page, `${nom} à ${width} : la page ne déborde pas`).toBeLessThanOrEqual(0);
+  expect.soft(vu.coupes, `${nom} à ${width} : texte coupé`).toEqual([]);
+  expect.soft(vu.dehors, `${nom} à ${width} : hors de l'écran`).toEqual([]);
+  expect.soft(vu.texte, `${nom} : aucun code technique`).not.toMatch(/undefined|\bnull\b|NaN|PUBLISHED|\bVALID\b|DRAFT|scheduled|study_director|\d{4}-\d{2}-\d{2}|monday/);
+}
+/** La rangée « Voir l'horaire | Classe | PDF » : une ligne, tout visible en défilant, et pas de vide à droite. */
+async function rangee(page: Page, nom: string, width: number) {
+  const bar = page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") }), vu = await parcourirRangee(bar);
+  expect.soft(vu, `${nom} à ${width}`).toMatchObject({ jamaisEntiers: [], defauts: [], signe: true, boutons: ["Mode d’affichage", "Filtrer l’horaire", "PDF"] });
+  const place = await bar.evaluate((node) => { const cadre = node.getBoundingClientRect(), boites = [...node.querySelectorAll("select, button")].map((el) => el.getBoundingClientRect()); return { vide: node.scrollWidth > node.clientWidth + 1 ? 0 : cadre.right - Math.max(...boites.map((box) => box.right)), hauteurs: Math.max(...boites.map((box) => box.height)) - Math.min(...boites.map((box) => box.height)), bas: Math.max(...boites.map((box) => box.bottom)) - Math.min(...boites.map((box) => box.bottom)) }; });
+  expect.soft(Math.max(place.vide, place.hauteurs, place.bas), `${nom} à ${width} : largeur et hauteurs ${JSON.stringify(place)}`).toBeLessThanOrEqual(1);
+}
+
+for (const [width, height] of TAILLES) {
+  test(`horaires, les trois onglets et publier à une date, ${width}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+    const envois = await connecter(page);
+    await ouvrir(page, "publie=groupe");
+    // L'écran s'ouvre sur l'horaire que l'école suit, jamais sur le brouillon.
+    await expect(page.getByRole("heading", { name: "Horaire en cours, depuis le lundi 07/09/2026" })).toBeVisible({ timeout: 45_000 });
+    await expect(bouton(page, "Publier")).toHaveCount(0);
+    await expect(bouton(page, "Revenir à l’ancien horaire")).toBeEnabled();
+    await photo(page, "1-en-cours", width); await rangee(page, "en cours", width);
+    await onglet(page, "En préparation");
+    await expect(page.getByRole("heading", { name: "Pas encore utilisé par l’école" })).toBeVisible();
+    await expect(page.getByText(/L’école suit toujours l’horaire du lundi 07\/09\/2026/)).toBeVisible();
+    await photo(page, "2-en-preparation", width); await rangee(page, "en préparation", width);
+    await bouton(page, "Publier").click();
+    const fenetre = page.getByRole("dialog", { name: /Publier cet horaire/ });
+    await expect(fenetre.getByText(/Le nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible();
+    await expect(fenetre.getByText(/jusqu’à la veille, dimanche 10\/01\/2027/)).toBeVisible();
+    await expect(fenetre.locator("[data-what-changes]")).toContainText("Jean KABEYA");
+    await photo(page, "3-publier", width);
+    const boites = await Promise.all(["Non", "Oui, publier"].map((nom) => fenetre.getByRole("button", { name: nom, exact: true }).boundingBox()));
+    expect(Math.abs(boites[0]!.width - boites[1]!.width), "boutons de largeur égale").toBeLessThanOrEqual(1);
+    await fenetre.locator("[data-drawer-body]").evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await photo(page, "3-publier-bas", width);
+    // Aujourd'hui est refusé avant tout envoi.
+    await fenetre.locator("[data-drawer-body]").evaluate((node) => node.scrollTo(0, 0));
+    await fenetre.getByLabel("Date de départ").first().fill("06012027");
+    await expect(fenetre.getByText(/commence demain au plus tôt/)).toBeVisible();
+    await expect(fenetre.getByRole("button", { name: "Oui, publier" })).toBeDisabled();
+    await fenetre.getByLabel("Date de départ").first().fill("18012027");
+    await fenetre.getByRole("button", { name: "Non", exact: true }).click();
+    await expect(fenetre).toHaveCount(0);
+    expect(envois, "« Non » n'envoie rien").toEqual([]);
+    await bouton(page, "Publier").click();
+    await fenetre.getByRole("button", { name: "Oui, publier" }).click();
+    await expect(page.getByText(/Changement publié.*1 enseignant et 23 parents/)).toBeVisible();
+    expect(envois).toMatchObject([{ action: "timetable-change-publish", effectiveFrom: "2027-01-11", baseIds: ["v5-c", "v5-s"], restoreIds: ["v7-c", "v7-s"] }]);
+
+    await onglet(page, "Historique");
+    const lignes = page.locator("main li h3");
+    await expect(lignes).toHaveText(["Lundi 30/11/2026", "Du 01/09/2026 au 06/09/2026", "Vendredi 28/08/2026"]);
+    await photo(page, "4-historique", width);
+    await bouton(page, /Regarder : Ancien horaire/).click();
+    await expect(page.getByRole("heading", { name: "Ancien horaire, du 01/09/2026 au 06/09/2026" })).toBeVisible();
+    await photo(page, "5-ancien-horaire", width); await rangee(page, "ancien horaire", width);
+    await bouton(page, "Retour à la liste").click();
+    await bouton(page, /Regarder : Brouillon/).click();
+    await expect(bouton(page, "Reprendre cet horaire")).toHaveCount(0);
+  });
+
+  test(`horaires, revenir, changement prévu et brouillon, ${width}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+    const envois = await connecter(page);
+    await ouvrir(page, "etat=libre");
+    await expect(bouton(page, "Revenir à l’ancien horaire")).toBeEnabled({ timeout: 45_000 });
+    await expect(page.getByText("Il a servi du 07/09/2026 au 30/11/2026.")).toBeVisible();
+    await bouton(page, "Revenir à l’ancien horaire").click();
+    const fenetre = page.getByRole("dialog", { name: /Revenir à l’ancien horaire/ });
+    await expect(fenetre.getByText(/L’ancien horaire recommence le lundi 11\/01\/2027/)).toBeVisible();
+    await photo(page, "6-revenir", width);
+    await fenetre.getByRole("button", { name: "Oui, revenir" }).click();
+    await expect.poll(() => envois).toMatchObject([{ action: "timetable-change-publish", restoreIds: ["v3-c", "v3-s"], baseIds: ["v4-c", "v4-s"] }]);
+    await onglet(page, "En préparation");
+    await expect(page.getByRole("heading", { name: "Rien en préparation" })).toBeVisible();
+    await expect(bouton(page, "Modifier l’horaire en cours")).toBeEnabled();
+    await photo(page, "7-rien-en-preparation", width);
+
+    await ouvrir(page, "etat=prevu");
+    await expect(page.getByRole("heading", { name: "Un nouvel horaire commence le lundi 11/01/2027" })).toBeVisible({ timeout: 45_000 });
+    await photo(page, "8-changement-prevu", width);
+    await bouton(page, "Voir le nouvel horaire").click();
+    await expect(page.getByText(/Vous voyez le nouvel horaire/)).toBeVisible();
+
+    await ouvrir(page, "publie=brouillon");
+    await expect(page.getByRole("tab", { name: "En préparation" })).toBeVisible({ timeout: 45_000 });
+    await onglet(page, "En préparation");
+    await expect(bouton(page, "Continuer ce travail")).toBeEnabled();
+    await expect(bouton(page, "Publier")).toBeDisabled();
+    await expect(bouton(page, "Valider")).toBeDisabled();
+    await photo(page, "9-brouillon", width);
+    await bouton(page, "Vérifier").click();
+    await expect(page.getByText("Horaire vérifié sans conflit")).toBeVisible();
+    await expect(bouton(page, "Valider")).toBeEnabled();
+    await expect(bouton(page, "Publier")).toBeDisabled();
+  });
+}
+
+// Les autres rôles (Administrateur, Secrétaire, Conseiller pédagogique…) regardent l'horaire en cours seulement.
+test("horaire en cours, lecture seule des autres rôles", async ({ page }) => {
+  test.setTimeout(180_000);
+  await mkdir(OUT, { recursive: true });
+  const lignes = ["monday", "tuesday"].flatMap((jour) => [["1ère Commerciale et Gestion A", "Comptabilité"], ["7ème CTEB A", "Français"]].map(([classe, matiere], i) => ({ dayOfWeek: jour, periodLabel: `Période ${i + 1} · 08 h 00 – 08 h 50`, startTime: null, classLabel: classe, subjectLabel: matiere, teacherDisplayName: "Jean KABEYA" })));
+  await page.route("**/publishedTimetableService.ts*", (route) => route.fulfill({ contentType: "application/javascript", body: `export const canReadPublishedTimetable = () => true; export function subscribeToActivePublishedTimetable(input) { input.onData({ version: 3, rows: ${JSON.stringify(lignes)} }); return () => undefined; }` }));
+  for (const [width, height] of TAILLES) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/e2e/fixtures/defilement-tableaux.html?scene=horaire&theme=clair");
+    await page.getByRole("button", { name: /Horaire publié/ }).click({ timeout: 45_000 });
+    await expect(page.getByRole("heading", { name: "Horaire en cours", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Publier|Modifier|Valider|Revenir/ })).toHaveCount(0);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/10-lecture-seule-${width}.png` });
+    const vu = await parcourirRangee(page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") }));
+    expect.soft(vu, `lecture seule à ${width}`).toMatchObject({ jamaisEntiers: [], defauts: [], ...(width < 640 ? { signe: true } : {}), boutons: ["Type de filtre", "Valeur du filtre", "Réinitialiser", "PDF"] });
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});

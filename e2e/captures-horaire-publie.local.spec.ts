@@ -57,9 +57,10 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
     const sent = await connect(page);
     await open(page, "libre");
-    await expect(button(page, "Modifier")).toBeEnabled({ timeout: 45_000 });
+    await page.getByRole("tab", { name: "En préparation" }).click({ timeout: 45_000 });
+    await expect(button(page, "Modifier l’horaire en cours")).toBeEnabled({ timeout: 45_000 });
     await shot(page, nom("0-page"));
-    await button(page, "Modifier").click();
+    await button(page, "Modifier l’horaire en cours").click();
     // Réponse 1 : le lundi suivant est déjà écrit.
     await expect(page.getByText(/Le nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible();
     await shot(page, nom("1-changer"));
@@ -106,9 +107,9 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
     await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
     const sent = await connect(page);
     await open(page, "prevu");
-    await expect(page.getByText(/Un changement est prévu à partir du lundi 11\/01\/2027/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/Un nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible({ timeout: 45_000 });
     await shot(page, nom("5-prevu-page"));
-    await button(page, "Voir le changement").click();
+    await button(page, "Annuler ce changement").click();
     await expect(page.getByText(/1 enseignant et 23 parents ont reçu le message/)).toBeVisible();
     await expect(page.getByText(/1 cours change/)).toBeVisible();
     await shot(page, nom("6-prevu"));

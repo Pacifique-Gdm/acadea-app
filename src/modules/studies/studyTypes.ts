@@ -143,6 +143,8 @@ export interface Timetable {
   changeState?: "scheduled" | "applied" | "cancelled";
   /** Horaires publiés que cette version remplace. */
   replaces?: string[];
+  /** Horaire préparé ou ancienne version dont celle-ci est la copie. */
+  restoredFrom?: string[];
   /** Nouvelles heures de périodes, en vigueur seulement à la date de départ. */
   plannedHours?: Record<string, PeriodHours>;
   /** Nombre de messages envoyés, écrit par le serveur. */

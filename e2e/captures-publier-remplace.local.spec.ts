@@ -25,8 +25,7 @@ async function connecter(page: Page) {
 const texte = async (locator: ReturnType<Page["locator"]>) => (await locator.innerText()).replace(/\u00a0/g, " ").trim();
 
 const CAS: { publie: string; ligne: string; question: string }[] = [
-  { publie: "groupe", ligne: "L’école suit actuellement la version 5 (CTEB + Secondaire).", question: "L’école suit la version 5 (CTEB + Secondaire). Si vous publiez la version 7, elle la remplacera immédiatement pour toutes les classes concernées." },
-  { publie: "ecole", ligne: "L’école suit actuellement la version 5.", question: "L’école suit la version 5. Si vous publiez la version 7, elle la remplacera immédiatement pour toutes les classes concernées." },
+  // « groupe » et « ecole » se publient à une date depuis le 31/12/2026 : captures-horaires-onglets.local.spec.ts et l'essai plus bas.
   { publie: "sections", ligne: "L’école suit actuellement la version 5 (CTEB + Secondaire) et la version 6 (Primaire).", question: "L’école suit la version 5 (CTEB + Secondaire) et la version 6 (Primaire). Si vous publiez la version 7, elle les remplacera immédiatement pour toutes les classes concernées." },
   { publie: "section-suit-ecole", ligne: "L’école suit actuellement la version 5 (toute l’école).", question: "L’école suit la version 5 (toute l’école). Si vous publiez la version 7, elle la remplacera immédiatement pour toutes les classes concernées." },
   { publie: "aucun", ligne: "", question: "" },
@@ -39,7 +38,10 @@ for (const { publie, ligne, question } of CAS) test(`publier : ${publie}`, async
     await page.setViewportSize({ width, height });
     await page.goto(`/e2e/fixtures/horaire-publie-changement.html?ecran=horaire&publie=${publie}`);
     const annonce = page.locator("[data-published-now]"), bouton = (nom: string) => page.getByRole("button", { name: nom, exact: true });
-    await expect(page.getByLabel("Version de l’horaire", { exact: true })).toBeEnabled({ timeout: 40_000 });
+    await page.getByRole("tab", { name: "En préparation" }).click({ timeout: 40_000 });
+    // La publication immédiate garde sa protection : « Vérifier » d'abord.
+    await expect(bouton("Vérifier")).toBeEnabled({ timeout: 40_000 });
+    await expect(bouton("Publier")).toBeDisabled();
     if (ligne) expect(await texte(annonce)).toBe(ligne); else await expect(annonce).toHaveCount(0);
     await page.screenshot({ path: `${OUT}/${publie}-${width}-ecran.png` });
     await bouton("Vérifier").click();
@@ -48,6 +50,7 @@ for (const { publie, ligne, question } of CAS) test(`publier : ${publie}`, async
     await expect(fenetre).toBeVisible();
     const [non, oui] = question ? ["Non", "Oui, remplacer"] : ["Annuler", "Publier"];
     if (question) expect(await texte(fenetre.locator("[data-publish-replaces]"))).toBe(question); else await expect(fenetre.locator("[data-publish-replaces]")).toHaveCount(0);
+    await expect(fenetre.getByText(/il ne peut pas attendre une date/)).toHaveCount(question ? 1 : 0);
     await page.waitForTimeout(400);
     const boites = await Promise.all([non, oui].map((nom) => fenetre.getByRole("button", { name: nom, exact: true }).boundingBox()));
     expect(Math.abs(boites[0]!.width - boites[1]!.width), "boutons de largeur égale").toBeLessThanOrEqual(1);
@@ -61,6 +64,18 @@ for (const { publie, ligne, question } of CAS) test(`publier : ${publie}`, async
   await page.locator("button", { hasText: /^Publier$/ }).first().click();
   await page.getByRole("dialog").getByRole("button", { name: question ? "Oui, remplacer" : "Publier", exact: true }).click();
   await expect.poll(() => envois).toEqual(["timetable-publish"]);
+});
+
+for (const publie of ["groupe", "ecole"]) test(`publier : ${publie}, jamais tout de suite quand un horaire du même choix est suivi`, async ({ page }) => {
+  const envois = await connecter(page);
+  await page.goto(`/e2e/fixtures/horaire-publie-changement.html?ecran=horaire&publie=${publie}`);
+  await page.getByRole("tab", { name: "En préparation" }).click({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Vérifier", exact: true }).click();
+  await expect(page.getByText("Horaire vérifié sans conflit")).toBeVisible();
+  // Sans la date de l'école (congés pas encore lus), « Publier » attend : aucune publication immédiate possible.
+  await expect(page.getByRole("button", { name: "Publier", exact: true })).toBeDisabled();
+  await expect(page.locator("[data-publish-replaces]")).toHaveCount(0);
+  expect(envois).toEqual([]);
 });
 
 test("horaires en cours de chargement : aucune version annoncée", async ({ page }) => {

@@ -103,9 +103,10 @@ test("plus de responsable de section : captures 320 et 1366", async ({ browser }
         await nav(page, "Horaires");
         await expect(page.getByRole("heading", { name: "Horaires" })).toBeVisible();
         await page.getByLabel("Section de l’horaire").selectOption({ label: "Section CTEB + Secondaire" });
+        await page.getByRole("tab", { name: "En préparation" }).click();
         await expect(page.locator('[data-draft-started="true"]').first()).toContainText("Commencé par Compte fictif prefet", { timeout: 90_000 });
-        if (key === "directeur") await expect(page.getByRole("button", { name: "Continuer", exact: true })).toBeVisible();
-        else await expect(page.getByRole("button", { name: "Continuer", exact: true })).toHaveCount(0);
+        if (key === "directeur") await expect(page.getByRole("button", { name: "Continuer ce travail", exact: true })).toBeVisible();
+        else await expect(page.getByRole("button", { name: "Continuer ce travail", exact: true })).toHaveCount(0);
         await shoot(page, `horaire-${key}`);
         await openTool(page, "periods");
         await expect(page.locator('[data-modified-by="true"]').filter({ hasText: "Modifié par Compte fictif directeur" }).first()).toBeVisible({ timeout: 90_000 });
