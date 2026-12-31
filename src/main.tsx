@@ -17,6 +17,7 @@ import "./styles/barreUneLigne.css";
 import "./styles/textesJustifies.css";
 import "./styles/titres.css";
 import "./styles/barreDuHaut.css";
+import "./styles/ficheActions.css";
 import "./styles/espaceGauche.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 

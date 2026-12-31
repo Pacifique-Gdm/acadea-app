@@ -16,6 +16,15 @@ import {
   type StudentQueryFilters,
 } from "../services/studentPagination";
 
+/** Un seul message à la fois (Pacifique, 30/12/2026) : le chargement, ou un nouvel essai VRAIMENT prévu (useAutoRetry : trois
+ * au plus, après 3, 10 puis 30 secondes), ou l'erreur quand plus aucun essai n'est prévu. Jamais deux ensemble. */
+export type StudentListPhase = "ready" | "loading" | "retrying" | "error";
+export function studentListPhase({ loading, error, retrying }: { loading: boolean; error: string; retrying: boolean }): StudentListPhase {
+  if (retrying) return "retrying";
+  if (error) return "error";
+  return loading ? "loading" : "ready";
+}
+
 export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: Student[]) {
   const key = studentQueryKey(filters);
   const cursors = useRef(new Map<number, StudentPageCursor | undefined>([[1, undefined]]));
@@ -26,6 +35,9 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
   const [loading, setLoading] = useState(Boolean(db));
   const [error, setError] = useState("");
   const [manualRetry, setManualRetry] = useState(0);
+  // Un essai automatique est programmé ou en cours, pour le nombre d'élèves ou pour la liste.
+  const [countRetrying, setCountRetrying] = useState(false);
+  const [pageRetrying, setPageRetrying] = useState(false);
   useTrackLoading(loading);
   const fallback = useMemo(() => filterStudentFallback(fallbackStudents, filters), [fallbackStudents, filters]);
   // Une écoute ou un comptage refusé (quota, réseau) est relancé après un délai
@@ -39,6 +51,8 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
     cursors.current = new Map([[1, undefined]]);
     setHasRemoteSnapshot(false);
     setPage(1);
+    setCountRetrying(false);
+    setPageRetrying(false);
   }, [filters, key]);
 
   useEffect(() => {
@@ -47,10 +61,10 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
     setLoading(true);
     setError("");
     const startedAt = Date.now();
-    void countStudentResults(filters).then((count) => { if (active) { countSucceeded(); setTotal(count); } }).catch((cause) => {
+    void countStudentResults(filters).then((count) => { if (active) { countSucceeded(); setCountRetrying(false); setTotal(count); } }).catch((cause) => {
       if (active) {
         const kind = failureKind(cause);
-        scheduleCountRetry(kind);
+        setCountRetrying(scheduleCountRetry(kind));
         setError(refreshErrorMessage(cause));
         void reportClientFailure("students.count", cause, startedAt);
       }
@@ -69,10 +83,11 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
       setHasRemoteSnapshot(true);
       if (nextCursor) cursors.current.set(page + 1, nextCursor);
       pageSucceeded();
+      setPageRetrying(false);
       setLoading(false);
     }, (cause) => {
       const kind = failureKind(cause);
-      schedulePageRetry(kind);
+      setPageRetrying(schedulePageRetry(kind));
       setError(refreshErrorMessage(cause));
       setLoading(false);
       void reportClientFailure("students.page", cause, startedAt);
@@ -86,6 +101,7 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
   const next = () => setPage((current) => Math.min(pageCount, current + 1));
 
   const retry = () => setManualRetry((value) => value + 1);
+  const phase = studentListPhase({ loading, error, retrying: countRetrying || pageRetrying });
 
-  return { students, total: resultTotal, page, pageCount, loading, error, retry, previous, next, setPage };
+  return { students, total: resultTotal, page, pageCount, loading: phase === "loading", error, phase, retry, previous, next, setPage };
 }

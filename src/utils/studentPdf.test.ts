@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { exportStudentsPdf, formatStudentPdfClassName, formatStudentPdfOptionName, sortStudentsAlphabeticallyForPdf } from "./studentPdf";
+import { exportStudentsPdf, sortStudentsAlphabeticallyForPdf } from "./studentPdf";
+import { studentClassLabel } from "./studentClassLabel";
 import type { School, SchoolClassRecord, SchoolYear, Student } from "../types";
 import { renderAcadPdfPreview } from "./pdf";
 
@@ -67,18 +68,32 @@ describe("identité opérationnelle dans les PDF élèves", () => {
 
   it("affiche CTEB A dans la colonne Classe", () => {
     const student = { schoolId: "school-a", schoolYearId: "year-a", classId: "cteb", subClassId: "cteb-a", className: "7ème CTEB" } as Student;
-    expect(formatStudentPdfClassName(student, classes)).toBe("7ème CTEB A");
+    expect(studentClassLabel(student, {}, classes)).toBe("7ème CTEB A");
   });
 
-  it("affiche Littéraire A une seule fois dans la colonne Option", () => {
+  it("affiche l'option et la sous-classe une seule fois, dans la colonne Classe", () => {
     const student = { schoolId: "school-a", schoolYearId: "year-a", classId: "humanity", subClassId: "literary-a", classOptionKey: "humanity::litteraire", className: "1ère Humanité", option: "Littéraire" } as Student;
-    expect(formatStudentPdfClassName(student, classes)).toBe("1ère Humanité");
-    expect(formatStudentPdfOptionName(student, classes)).toBe("Littéraire A");
+    expect(studentClassLabel(student, {}, classes)).toBe("1ère Littéraire A");
   });
   it("revient au parent et à l'option après désactivation d'une sous-classe sans référence fantôme", () => {
     const inactive = classes.map((item) => item.id === "literary-a" ? { ...item, active: false } : item);
     const student = { schoolId: "school-a", schoolYearId: "year-a", classId: "humanity", className: "1ère Humanité", option: "Littéraire" } as Student;
-    expect(formatStudentPdfClassName(student, inactive)).toBe("1ère Humanité");
-    expect(formatStudentPdfOptionName(student, inactive)).toBe("Littéraire");
+    expect(studentClassLabel(student, {}, inactive)).toBe("1ère Littéraire");
+  });
+  // 30/12/2026 (Pacifique) : ses exemples exacts, option et sous-classe dans « Classe », sans tiret ni vide.
+  it.each([
+    ["1ère Humanité", "Sciences", undefined, "1ère Sciences"],
+    ["2ème Humanité", "Coupe et Couture", undefined, "2ème Coupe et Couture"],
+    ["3ème Humanité", "Commerciale et Gestion", undefined, "3ème Commerciale et Gestion"],
+    ["7ème CTEB", undefined, "A", "7ème CTEB A"],
+    ["1ère Humanité", "Sciences", "A", "1ère Sciences A"],
+    ["8ème CTEB", undefined, undefined, "8ème CTEB"],
+    ["Maternelle 1", undefined, undefined, "Maternelle 1"],
+    ["1ère Humanité", undefined, undefined, "1ère Humanité"],
+  ])("%s, option %s, sous-classe %s → %s", (className, option, letter, expected) => {
+    const parent: SchoolClassRecord = { id: "p", schoolId: "school-a", schoolYearId: "year-a", name: className, active: true };
+    const child: SchoolClassRecord = { ...parent, id: "p-a", name: `${className} - ${letter}`, parentClassId: "p", subClassLabel: letter };
+    const student = { schoolId: "school-a", schoolYearId: "year-a", classId: "p", subClassId: letter ? "p-a" : undefined, className, option } as unknown as Student;
+    expect(studentClassLabel(student, {}, letter ? [parent, child] : [parent])).toBe(expected);
   });
 });

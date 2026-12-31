@@ -6,7 +6,7 @@ import { formatSchoolRecipientLabel } from "./messages";
 import { money } from "./pdf";
 import { resolveSchoolYearCurrency } from "./currency";
 import { buildSchoolYearDataIndexes } from "./dataIndexes";
-import { formatStudentClassName } from "./studentClasses";
+import { savedClassLabel, studentClassLabel } from "./studentClassLabel";
 import { expenseCategoryLabel } from "./expenseCategory";
 
 export type ActivityHistoryItem = {
@@ -209,7 +209,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
             title: "Paiement",
             actorName: payment.cashierName || "Caissier",
             details:
-              `Élève : ${studentName} · Classe : ${student ? formatStudentClassName(student) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount, payment.currency ?? historyCurrency)} · Date : ${historyDay(payment.paidAt)} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"}${payment.receiptNumber ? ` · Référence : ${payment.receiptNumber}` : ""}`,
+              `Élève : ${studentName} · Classe : ${student ? studentClassLabel(student, historySchool) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount, payment.currency ?? historyCurrency)} · Date : ${historyDay(payment.paidAt)} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"}${payment.receiptNumber ? ` · Référence : ${payment.receiptNumber}` : ""}`,
             createdAt: normalizeActivityTimestamp(payment.createdAt ?? payment.paidAt),
           };
         })
@@ -237,7 +237,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           title: "Sanction disciplinaire",
           actorName: sanction.createdByName || "Directeur de discipline",
           details:
-            `Élève : ${sanction.studentName} · Classe : ${sanction.className} · Motif : ${sanction.reason} · Type : ${sanction.sanctionType} · Début : ${historyDay(sanction.startDate)} · Fin prévue : ${historyDay(sanction.expectedEndDate)} · Fin réelle : ${historyDay(sanction.actualEndDate) || "-"} · Statut : ${sanction.status === "completed" ? "Purgée" : "Sanction en cours"} · Récidive : ${sanction.recurrenceNumber} · Créée par : ${sanction.createdByName || "-"} · Clôturée par : ${sanction.completedByName ?? "-"}`,
+            `Élève : ${sanction.studentName} · Classe : ${savedClassLabel(sanction.className)} · Motif : ${sanction.reason} · Type : ${sanction.sanctionType} · Début : ${historyDay(sanction.startDate)} · Fin prévue : ${historyDay(sanction.expectedEndDate)} · Fin réelle : ${historyDay(sanction.actualEndDate) || "-"} · Statut : ${sanction.status === "completed" ? "Purgée" : "Sanction en cours"} · Récidive : ${sanction.recurrenceNumber} · Créée par : ${sanction.createdByName || "-"} · Clôturée par : ${sanction.completedByName ?? "-"}`,
           createdAt: normalizeActivityTimestamp(sanction.createdAt ?? sanction.startDate),
         }))
       : [];

@@ -17,7 +17,10 @@ describe("recherche des élèves dans le Contrôle Administrateur et Caissier", 
   it("filtre et pagine uniquement les cartes visibles tout en conservant les lignes PDF complètes", () => {
     expect(source).toContain("filterControlStudentRows(rows, controlStudentSearch)");
     expect(source).toContain("!amountSearching && !filterArrearsError && paginatedControlRows.map(({ student, balance, progress, hasApplicableFees }) => (");
-    expect(source).toContain("[...rows].sort(");
+    // 30/12/2026 : ordre commun (sortByStudentClass) ; le PDF reçoit toujours TOUS les résultats, jamais une page.
+    expect(source).toContain("controlPaymentsPdfSections(rows,");
+    expect(source).toContain("sortByStudentClass(rows,");
+    expect(source).not.toMatch(/(?:controlPaymentsPdfSections|sortByStudentClass)\((?:visibleRows|paginatedControlRows)/);
     expect(source).not.toContain("[...visibleRows].sort(");
     expect(source).not.toContain("[...paginatedControlRows].sort(");
   });

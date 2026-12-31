@@ -48,7 +48,7 @@ import { persistSchoolEducationLevel, persistSchoolOption, persistSchoolSettings
 import { isSchoolSectionConfirmation, SCHOOL_SECTION_CONFIRMATIONS, type SchoolSectionAction } from "../../utils/schoolSectionConfirmation";
 import { canonicalSchoolOption, isSchoolOptionAddConfirmation, isSchoolOptionDeleteConfirmation, normalizeSchoolOptions, schoolOptionDisplayName, SCHOOL_OPTION_ADD_CONFIRMATION, SCHOOL_OPTION_DELETE_CONFIRMATION } from "../../utils/schoolOptions";
 import { isArchivedStudent } from "../../utils/studentUtils";
-import { formatStudentClassName } from "../../utils/studentClasses";
+import { studentClassLabel } from "../../utils/studentClassLabel";
 import { defaultFeeAmount, formatCurrencyMoney, resolveSchoolYearCurrency, schoolCurrencySymbol } from "../../utils/currency";
 import { toMoneyMinor } from "../../utils/money";
 import { FEE_ONLY_INCREASE_MESSAGE, FEE_PAID_CLASS_MESSAGE } from "../../utils/feeIncreaseOnly";
@@ -1544,7 +1544,7 @@ export function MenuModule({
                   <p className="font-semibold text-slate-700">{countLabel(parentDeleteChildren.length, "enfant lié", "enfants liés")}</p>
                   <p className="mt-1 break-words text-slate-500">
                     {parentDeleteChildren.length
-                      ? parentDeleteChildren.map((student) => `${student.nom} ${student.prenom} (${formatStudentClassName(student)})`).join(", ")
+                      ? parentDeleteChildren.map((student) => `${student.nom} ${student.prenom} (${studentClassLabel(student, school)})`).join(", ")
                       : noChildrenMessage(parentDeleteTarget)}
                   </p>
                 </div>

@@ -3,8 +3,8 @@ import { PdfButton } from "../../components/ui/PdfButton";
 import { Pencil, RotateCcw, Search } from "lucide-react";
 import { AdminDrawer } from "../../components/ui";
 import { canManageStudentMedicalRecords, saveStudentMedicalRecord, getMedicalRecordStatus, medicalRecordSaveErrorMessage } from "../../services/studentMedicalRecords";
-import { formatStudentClassName } from "../../utils/studentClasses";
-import { schoolOptionDisplayName } from "../../utils/schoolOptions";
+import { studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import type { AppUser, School, SchoolSection, SchoolYear, Student } from "../../types";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { getSchoolClassChoices, getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
@@ -80,6 +80,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
   const saveLock = useRef(false);
   const schoolId = school.id;
   const schoolYearId = year.id;
+  const schoolClasses = useSchoolClasses(open ? schoolId : "", open ? schoolYearId : "");
   const canEditMedicalRecords = year.status === "active" && canManageStudentMedicalRecords(user, schoolId);
   const recordsByStudent = useMemo(() => new Map([
     ...records.filter((record) => record.schoolId === schoolId && record.schoolYearId === schoolYearId).map((record) => [record.studentId, record] as const),
@@ -138,7 +139,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
             // Petit lot 10/12/2026 : sur téléphone aussi, la photo reste à gauche du nom (plus de ligne vide sous la photo).
             return <article key={student.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center" data-medical-student-row>
               <StudentPhoto student={student} className="h-12 w-12 rounded-full object-cover" fallback={<div className="grid h-12 w-12 place-items-center rounded-full bg-slate-100 font-bold text-slate-600">{student.prenom?.[0] ?? student.nom?.[0] ?? "É"}</div>} />
-              <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500"><Matricule value={student.matricule} /> · {formatStudentClassName(student)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
+              <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500"><Matricule value={student.matricule} /> · {studentClassLabel(student, school, schoolClasses)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
               {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
             </article>;
           })}
@@ -155,11 +156,16 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
     </AdminDrawer>}
     {viewingStudent && <AdminDrawer title={`Fiche médicale · ${viewingStudent.nom} ${viewingStudent.prenom}`} onClose={() => setViewingStudent(null)} closeLabel="Fermer">
       <div className="grid gap-4 text-sm">
-        <ButtonBar className="flex flex-wrap justify-end gap-2">{canEditMedicalRecords && viewingRecord && <button className="primary-button" type="button" onClick={() => openForm(viewingStudent)}><Pencil className="h-4 w-4" /> Modifier</button>}{viewingRecord && <PdfButton className="pdf-export-button" onClick={() => void renderAcadPdfPreview({ vectorText: true, filename: `fiche-medicale-${viewingStudent.matricule}.pdf`, title: "FICHE MÉDICALE", school, year, sections: medicalRecordPdfSections(viewingStudent, viewingRecord), singlePageFit: true })} />}</ButtonBar>
+        <ButtonBar className="flex flex-wrap justify-end gap-2">{canEditMedicalRecords && viewingRecord && <button className="primary-button" type="button" onClick={() => openForm(viewingStudent)}><Pencil className="h-4 w-4" /> Modifier</button>}{viewingRecord && <PdfButton className="pdf-export-button" onClick={() => void renderAcadPdfPreview({ vectorText: true, filename: `fiche-medicale-${viewingStudent.matricule}.pdf`, title: "FICHE MÉDICALE", school, year, sections: medicalRecordPdfSections(viewingStudent, viewingRecord, school, schoolClasses), singlePageFit: true })} />}</ButtonBar>
         <MedicalRecordFields mode="view" record={viewingRecord} />
       </div>
     </AdminDrawer>}
   </>;
+}
+
+/** Statistiques : l'option est dans la classe (« 1ère Sciences ») ; les lignes et les nombres restent les mêmes. */
+function statisticsClassLabel(row: { className?: string; option?: string }, school: School) {
+  return studentClassLabel({ className: (row.className ?? "") as Student["className"], option: row.option === "—" ? undefined : row.option }, school) || "—";
 }
 
 export function SecretaryStatisticsDrawer({ open, onClose, students, records, school, year }: { open: boolean; onClose: () => void; students: Student[]; records: StudentMedicalRecord[]; school: School; year: SchoolYear }) {
@@ -187,7 +193,7 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
     await renderAcadPdfPreview({ vectorText: true, filename: `statistiques-${year.name}.pdf`, title: "STATISTIQUES", school, year, subtitle: scopeLabel, sections: [
       pdfSection("Synthèse", pdfInfoGrid(statistics.cards.map(([label, value]) => ({ label, value }))), { className: "statistics-pdf-section statistics-summary-pdf-section" }),
       pdfSection("Répartition par classe", pdfTable([
-        { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "CLASSE", render: (row) => row.className ?? "—" }, { header: "OPTION", render: (row) => row.option && row.option !== "—" ? schoolOptionDisplayName(school, row.option) : "—" }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },
+        { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "CLASSE", render: (row) => statisticsClassLabel(row, school) }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },
       ], statistics.classRows, "Aucune donnée pour cette répartition.", { fitContent: true }), { className: "statistics-pdf-section" }),
       pdfSection("Répartition par niveau", pdfTable([
         { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },
@@ -209,6 +215,6 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
     <ButtonBar className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]" data-drawer-line-group><select aria-label="Type de filtre" data-line="list" className="input h-10 min-w-0 w-full" value={filterType} onChange={(event) => selectFilterType(event.target.value as typeof filterType)}><option value="all">Toutes</option><option value="section">Section</option><option value="class">Classe précise</option></select>{phone && precise}<button type="button" title="Réinitialiser le filtre" aria-label="Réinitialiser le filtre" className="secondary-button h-10 w-10 shrink-0 justify-center px-0" onClick={resetFilter}><RotateCcw aria-hidden="true" className="h-4 w-4" /></button><PdfButton data-line="button" className="pdf-export-button col-span-2 h-10 w-full sm:col-span-1" onClick={() => void exportPdf()} /></ButtonBar>
     {!phone && <div className="grid min-w-0 gap-3" data-drawer-line-group>{precise}</div>}
     </div>
-    {filteredStudents.length === 0 ? <p className="rounded border border-dashed bg-white p-6 text-center text-sm text-slate-500">Aucune donnée statistique pour le filtre sélectionné.</p> : <><div className="grid gap-3 sm:grid-cols-2">{statistics.cards.map(([label, value]) => <article className="rounded border bg-white p-4" key={label}><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold">{value}</p></article>)}</div><section className="rounded border bg-white p-4"><h3>Répartition par classe</h3>{statistics.classRows.map((row) => <p className="mt-2 flex justify-between" key={`${row.section}-${row.className}-${row.option}`}><span>{row.className}{row.option && row.option !== "—" ? ` · ${schoolOptionDisplayName(school, row.option)}` : ""}</span><strong>{row.count}</strong></p>)}</section><section className="rounded border bg-white p-4"><h3>Répartition par niveau</h3>{statistics.sectionRows.map((row) => <p className="mt-2 flex justify-between" key={row.section}><span>{row.section}</span><strong>{row.count}</strong></p>)}</section></>}
+    {filteredStudents.length === 0 ? <p className="rounded border border-dashed bg-white p-6 text-center text-sm text-slate-500">Aucune donnée statistique pour le filtre sélectionné.</p> : <><div className="grid gap-3 sm:grid-cols-2">{statistics.cards.map(([label, value]) => <article className="rounded border bg-white p-4" key={label}><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold">{value}</p></article>)}</div><section className="rounded border bg-white p-4"><h3>Répartition par classe</h3>{statistics.classRows.map((row) => <p className="mt-2 flex justify-between" key={`${row.section}-${row.className}-${row.option}`}><span>{statisticsClassLabel(row, school)}</span><strong>{row.count}</strong></p>)}</section><section className="rounded border bg-white p-4"><h3>Répartition par niveau</h3>{statistics.sectionRows.map((row) => <p className="mt-2 flex justify-between" key={row.section}><span>{row.section}</span><strong>{row.count}</strong></p>)}</section></>}
   </div></AdminDrawer> : null;
 }

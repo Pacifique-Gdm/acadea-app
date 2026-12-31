@@ -1,4 +1,5 @@
 import type { DisciplineStats } from "../../utils/disciplineStats";
+import { savedClassLabel } from "../../utils/studentClassLabel";
 
 type DisciplineStatisticsProps = {
   stats: DisciplineStats;
@@ -42,7 +43,7 @@ export function DisciplineStatistics({ stats }: DisciplineStatisticsProps) {
             {stats.byClass.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune donnée.</p>}
             {stats.byClass.map((row) => (
               <div key={row.className} className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3 text-sm">
-                <span className="break-words font-semibold text-slate-700">{row.className}</span>
+                <span className="break-words font-semibold text-slate-700">{savedClassLabel(row.className)}</span>
                 <span className="font-bold text-ink">{row.count}</span>
               </div>
             ))}

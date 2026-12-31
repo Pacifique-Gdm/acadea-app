@@ -58,7 +58,7 @@ describe("module Parent", () => {
   it("photo à gauche du nom, puis « classe | année », à toutes les largeurs", () => {
     expect(card.indexOf("<StudentPhoto")).toBeGreaterThan(-1);
     expect(card.indexOf("<StudentPhoto")).toBeLessThan(card.indexOf("{student.nom} {student.postnom} {student.prenom}"));
-    expect(card).toContain("{formatStudentClassName(student)} | {year.name}");
+    expect(card).toContain("{studentClassLabel(student, school)} | {year.name}");
     expect(card).not.toContain("truncate");
   });
 

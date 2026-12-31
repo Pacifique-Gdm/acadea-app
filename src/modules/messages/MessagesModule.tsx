@@ -10,7 +10,9 @@ import { sendSchoolMessage } from "../../services/schoolMessaging";
 import { deletePendingMessageAttachments, uploadPendingMessageAttachments } from "../../services/messageStorage";
 import { nextMessageThreadId } from "../../utils/messageThreads";
 import { schoolSectionLabels, schoolSectionOrder } from "../../utils/schoolConfig";
-import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
+import { getClassSection } from "../../utils/studentClasses";
+import { studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import type { AppData, AppNotification, AppUser, Message, ParentProfile, School, SchoolClass, SchoolSection, SchoolYear, Student } from "../../types";
 import {
   recipientCountLabel,
@@ -70,6 +72,7 @@ export function MessagesModule({
   const [selectedAdminClass, setSelectedAdminClass] = useState<SchoolClass | "">("");
   const [selectedDisciplineParentIds, setSelectedDisciplineParentIds] = useState<string[]>([]);
   const [selectedDirectorParentIds, setSelectedDirectorParentIds] = useState<string[]>([]);
+  const schoolClasses = useSchoolClasses(school.id, year.id);
   const [recipientSearch, setRecipientSearch] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -114,7 +117,7 @@ export function MessagesModule({
   const recipientResults = recipientCandidates.filter(({ parent, children }) => {
       const search = recipientSearch.trim().toLowerCase();
       if (!search) return false;
-      const studentText = children.map((student) => `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule} ${formatStudentClassName(student)}`).join(" ");
+      const studentText = children.map((student) => `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule} ${studentClassLabel(student)}`).join(" ");
       return `${parent.fullName} ${parent.phone} ${parent.email} ${parent.address} ${studentText}`.toLowerCase().includes(search);
     });
   const currentYearRecipientResults = recipientResults.filter(({ parent }) =>
@@ -627,7 +630,7 @@ export function MessagesModule({
                         <p className="font-semibold text-ink">{parent.fullName}</p>
                         <p className="text-xs text-slate-500">
                           {children.length
-                            ? children.map((student, index) => <Fragment key={student.id}>{index ? " • " : ""}{student.nom} {student.prenom}{student.matricule ? <> | <Matricule value={student.matricule} /></> : ""} | {formatStudentClassName(student)}</Fragment>)
+                            ? children.map((student, index) => <Fragment key={student.id}>{index ? " • " : ""}{student.nom} {student.prenom}{student.matricule ? <> | <Matricule value={student.matricule} /></> : ""} | {studentClassLabel(student, school, schoolClasses)}</Fragment>)
                             : "Aucun enfant associé"}
                         </p>
                       </button>

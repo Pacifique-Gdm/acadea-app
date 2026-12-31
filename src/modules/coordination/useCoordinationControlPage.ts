@@ -84,7 +84,7 @@ export function useCoordinationControlPage(user: AppUser, schools: School[], sel
   useEffect(() => { if (metadataKey === contextKey && selectedYearId && selectedYearId !== COORDINATION_ACTIVE_YEAR && !coordinationYearChoices(years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).some((year) => year.value === selectedYearId)) setSelectedYearId(COORDINATION_ACTIVE_YEAR); }, [contextKey, metadataKey, schools, selectedSchoolId, selectedYearId, years]);
   useEffect(() => { if (classChoicesReady && option && !options.includes(option)) setOption(""); }, [classChoicesReady, option, options]);
   const pagePending = pageKey !== currentPageKey && errorKey !== currentPageKey;
-  return { retry, years, fees, classChoices, options, filters, amountFilter, filterKey, metadataReady: classChoicesReady, classChoicesReady, selectedYearId, setSelectedYearId, status, setStatus, option, setOption,
+  return { retry, classes, years, fees, classChoices, options, filters, amountFilter, filterKey, metadataReady: classChoicesReady, classChoicesReady, selectedYearId, setSelectedYearId, status, setStatus, option, setOption,
     rows: pageKey === currentPageKey ? page.rows : [], loading: loading || (!metadataError && !classMetadataError && (metadataKey !== contextKey || !classFilterReady || pagePending)), error: metadataError || classMetadataError || (errorKey === currentPageKey ? error : ""), pageIndex,
     hasNext: pageKey === currentPageKey && Boolean(page.nextCursor),
     previous: () => setPageIndex((value) => Math.max(0, value - 1)),
