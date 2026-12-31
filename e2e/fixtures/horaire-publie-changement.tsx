@@ -1,5 +1,5 @@
 // Page d'essai locale (F1, 26/12/2026) : modifier un horaire publié, et le message reçu. Écrans réels, données fictives.
-// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu|bloque&publie=groupe|brouillon|ecole|sections|section-suit-ecole|aucun|chargement&theme=clair|sombre
+// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu|bloque&publie=groupe|brouillon|copie-prevue|copie-utilisee|ecole|sections|section-suit-ecole|aucun|chargement&theme=clair|sombre
 import { createRoot } from "react-dom/client";
 import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { MessageDrawerContent } from "../../src/components/messages/MessageDrawerContent";
@@ -45,15 +45,20 @@ if (params.get("ecran") === "message") {
   const pair = (number: number, extra = {}) => [version(`v${number}-c`, "CTEB", number, extra), version(`v${number}-s`, "Secondaire", number, extra)];
   const whole = (number: number, extra = {}) => version(`e${number}`, "", number, { sectionId: undefined, sectionGroup: undefined, ...extra });
   const valide = { status: "VALID", activePublished: false, publishedBy: undefined, publishedAt: undefined, validatedBy: "d", validatedAt: "2027-01-05T09:00:00.000Z" };
+  // Horaire préparé (7) publié à une date : l’école suit sa copie numérotée (8) ; l’original reste montré dans l’Historique.
+  const prepare = pair(7, { ...valide, createdBy: "d", createdAt: "2026-12-28T08:00:00.000Z" }), copieChange = { ...nextChange, scheduleIds: ["v8-c", "v8-s"], version: 8 };
+  const copie = (extra: object) => [["c", "CTEB"], ["s", "Secondaire"]].map(([key, section]) => version(`v8-${key}`, section, 8, { ...planned, replaces: [`v5-${key}`], restoredFrom: [`v7-${key}`], ...extra }));
   const aPublier: Record<string, unknown[]> = { groupe: [...pair(2, { ...valide, status: "DRAFT", validatedBy: undefined, createdBy: "d", createdAt: "2026-08-28T08:00:00.000Z" }), ...pair(3, { publishedAt: "2026-09-01T08:00:00.000Z", activePublished: false }), ...pair(4, { ...valide, status: "DRAFT", changeState: "cancelled", createdBy: "d", createdAt: "2026-11-30T08:00:00.000Z" }), ...pair(5, { publishedAt: "2026-09-07T08:00:00.000Z", hourPlan: { blocks: [], free: [] } }), ...pair(7, { ...valide, hourPlan: { blocks: [], free: [] }, createdBy: "d", createdAt: "2027-01-05T08:00:00.000Z" })],
     brouillon: [...pair(5), ...pair(7, { ...valide, status: "DRAFT", activeDraft: true, validatedBy: undefined, createdBy: "d", createdAt: "2027-01-05T08:00:00.000Z" })], aucun: pair(7, valide), chargement: [], ecole: [whole(5), whole(7, valide)],
-    sections: [...pair(5), version("p6", "Primaire", 6, { sectionGroup: undefined }), whole(7, valide)], "section-suit-ecole": [whole(5), ...pair(7, valide)] };
+    sections: [...pair(5), version("p6", "Primaire", 6, { sectionGroup: undefined }), whole(7, valide)], "section-suit-ecole": [whole(5), ...pair(7, valide)],
+    "copie-prevue": [...pair(5, { publishedAt: "2026-09-07T08:00:00.000Z", nextChange: copieChange }), ...prepare, ...copie({})],
+    "copie-utilisee": [...pair(5, { publishedAt: "2026-09-07T08:00:00.000Z", activePublished: false }), ...prepare, ...copie({ status: "PUBLISHED", activePublished: true, changeState: "applied", effectiveFrom: "2027-01-04", publishedAt: "2026-12-29T08:00:00.000Z" })] };
   const data = {
     teachers, classes, sourceClasses: bloque ? [...classes, primaire] : classes, students: [], subjects, rooms: [], assignments, titulars: [], availabilities: [], periods,
     timetables: publie ? aPublier[publie] : [version("v3-c", "CTEB", 3, { activePublished: false, publishedAt: "2026-09-07T08:00:00.000Z" }), version("v3-s", "Secondaire", 3, { activePublished: false, publishedAt: "2026-09-07T08:00:00.000Z" }), version("v4-c", "CTEB", 4, prevu ? { nextChange } : {}), version("v4-s", "Secondaire", 4, prevu ? { nextChange } : {}),
       ...(prevu ? [version("v5-c", "CTEB", 5, { ...planned, replaces: ["v4-c"] }), version("v5-s", "Secondaire", 5, { ...planned, replaces: ["v4-s"] })] : []),
       ...(bloque ? [version("w1", "Primaire", 1, { sectionGroup: undefined }), version("w2", "Primaire", 2, { ...planned, sectionGroup: undefined, changeId: "autre", replaces: ["w1"] })] : [])],
-    timetableEntries: publie ? [3, 5, 7].flatMap((number) => [...entriesOf(`v${number}-c`, "c7", number === 7), ...entriesOf(`v${number}-s`, "h1"), ...entriesOf(`e${number}`, "c7"), ...entriesOf(`e${number}`, "h1")]) : [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : []),
+    timetableEntries: publie ? [3, 5, 7, 8].flatMap((number) => [...entriesOf(`v${number}-c`, "c7", number >= 7), ...entriesOf(`v${number}-s`, "h1"), ...entriesOf(`e${number}`, "c7"), ...entriesOf(`e${number}`, "h1")]) : [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : []),
       ...(bloque ? [["w1", 1], ["w2", 0]].map(([id, day]) => ({ ...scope, id: `${id}-1`, scheduleId: id, assignmentId: "z", teacherId: "kab", classId: "p5", subjectId: "math", dayOfWeek: DAYS[Number(day)], periodId: day ? "p5" : "p1", roomId: null, active: true })) : [])],
     attendanceSettings: undefined, sectionScope: touteEcole ? [] : ["CTEB", "Secondaire"], error: "", studentsReady: true, generationReady: true, schedulesReady: publie !== "chargement", workflowReady: true, titularsReady: true, retry: () => undefined,
   } as unknown as Parameters<typeof StudySchedulesModule>[0]["data"];

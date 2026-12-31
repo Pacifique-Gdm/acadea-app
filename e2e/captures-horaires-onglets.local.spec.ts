@@ -141,6 +141,28 @@ for (const [width, height] of TAILLES) {
     await expect(bouton(page, "Valider")).toBeEnabled();
     await expect(bouton(page, "Publier")).toBeDisabled();
   });
+
+  test(`historique, l'original d'une copie numérotée reste montré, ${width}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+    const envois = await connecter(page);
+    for (const [cas, nom, etiquette, note] of [["copie-utilisee", "11-deja-utilise", "Déjà utilisé", "Déjà utilisé, depuis le lundi 04/01/2027."], ["copie-prevue", "12-deja-prevu", "Déjà prévu", "L’école le suivra à partir du lundi 11/01/2027."]] as const) {
+      await ouvrir(page, `publie=${cas}`);
+      await expect(page.getByRole("tab", { name: "Historique" })).toBeVisible({ timeout: 45_000 });
+      await onglet(page, "En préparation");
+      await expect(page.getByRole("heading", { name: "Rien en préparation" })).toBeVisible();
+      await onglet(page, "Historique");
+      const carte = page.getByRole("listitem").filter({ hasText: note });
+      await expect(carte).toHaveCount(1);
+      await expect(carte.getByText(etiquette, { exact: true })).toBeVisible();
+      await photo(page, nom, width);
+      await carte.getByRole("button", { name: "Regarder" }).click();
+      await expect(page.getByText(note, { exact: true })).toBeVisible();
+      await expect(bouton(page, "Reprendre cet horaire")).toHaveCount(0);
+      await photo(page, `${nom}-ouvert`, width);
+    }
+    expect(envois.filter((item) => String((item as { action?: string }).action).startsWith("timetable"))).toEqual([]);
+  });
 }
 
 // Les autres rôles (Administrateur, Secrétaire, Conseiller pédagogique…) regardent l'horaire en cours seulement.
