@@ -1,6 +1,6 @@
 import { realtimeManagedCollections, type RealtimeManagedCollection } from "../utils/realtimeManagedCollections";
 import { isAdvisorRole } from "../utils/advisorRoles";
-import { collection, doc, getDoc, getDocFromServer, getDocs, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { deleteField, doc as fieldDoc, updateDoc, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../firebase";
 import { conditionalFirestoreWrite } from "./conditionalFirestoreWrite";
@@ -306,12 +306,12 @@ export function attendanceDateInWindow(dateKey: string, today = new Date()) {
 }
 
 /** Présences de dates précises : `attendanceDate in [...]`, au plus 30 dates par requête (limite de Firestore). */
-async function loadAttendanceForDates(filters: [string, unknown][], dates: readonly string[], serverOnly = false, deadline = true) {
+async function loadAttendanceForDates(filters: [string, unknown][], dates: readonly string[], serverOnly = false, deadline = true, studentIds?: readonly string[]) {
   if (!db || dates.length === 0) return [];
   const batches: string[][] = [];
   for (let index = 0; index < dates.length; index += FIRESTORE_IN_LIMIT) batches.push(dates.slice(index, index + FIRESTORE_IN_LIMIT));
   const rows = await Promise.all(batches.map(async (batch) => {
-    const constraints = [...filters.map(([field, value]) => where(field, "==", value)), where("attendanceDate", "in", batch)];
+    const constraints = [...filters.map(([field, value]) => where(field, "==", value)), where("attendanceDate", "in", batch), ...(studentIds ? [where("studentId", "in", studentIds)] : [])];
     const operation = getDocs(query(collection(db!, "attendance"), ...constraints));
     const snapshot = await (deadline ? withFirestoreTimeout(operation, "attendance") : operation).catch((error) => {
       throw describeFirestoreError("attendance", error);
@@ -333,16 +333,15 @@ export async function loadAttendanceDates(schoolId: string, schoolYearId: string
   return loadAttendanceForDates([["schoolId", schoolId], ["schoolYearId", schoolYearId]], dates);
 }
 
-/** Présence manuelle : les fiches d'une classe un jour, lues au serveur, jamais dans la mémoire du téléphone (31/12/2026). */
-export async function readAttendanceRecords(ids: readonly string[]) {
-  if (!db || !canUseFirestoreData()) return [];
-  const rows = await Promise.all([...new Set(ids)].map(async (id) => {
-    const snapshot = await withFirestoreTimeout(getDocFromServer(doc(db!, "attendance", id)), "attendance").catch((error) => {
-      throw describeFirestoreError("attendance", error);
-    });
-    return snapshot.exists() ? [{ id, ...snapshot.data() } as AppData["attendance"][number]] : [];
-  }));
-  return rows.flat();
+/**
+ * Présence manuelle : les fiches de ces élèves un jour, confirmées par le serveur, jamais la mémoire du téléphone (31/12/2026).
+ * Par recherche, pas fiche par fiche : les règles refusent la lecture d'une fiche qui n'existe pas encore.
+ */
+export async function readAttendanceDay(schoolId: string, schoolYearId: string, date: string, studentIds: readonly string[]) {
+  if (!canUseFirestoreData()) return [];
+  const ids = [...new Set(studentIds)], lots = Array.from({ length: Math.ceil(ids.length / FIRESTORE_IN_LIMIT) }, (_, index) => ids.slice(index * FIRESTORE_IN_LIMIT, (index + 1) * FIRESTORE_IN_LIMIT));
+  const base: [string, unknown][] = [["schoolId", schoolId], ["schoolYearId", schoolYearId]];
+  return (await Promise.all(lots.map((lot) => loadAttendanceForDates(base, [date], true, true, lot)))).flat();
 }
 
 /** Identifiants de fiches de présence qui existent déjà (lecture une par une : peu de fiches à la fois). */

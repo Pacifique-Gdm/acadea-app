@@ -16,7 +16,7 @@ vi.mock("firebase/firestore", async (importOriginal) => ({
   getDoc: calls.getDoc,
 }));
 
-import { attendanceDateInWindow, attendanceWindowDates, existingAttendanceRecordIds, loadAttendanceDates, loadDisciplineOfflineData, loadDisciplineYearData, loadFirestoreYearData, startSchoolRefresh } from "./firestoreData";
+import { attendanceDateInWindow, attendanceWindowDates, existingAttendanceRecordIds, loadAttendanceDates, loadDisciplineOfflineData, loadDisciplineYearData, loadFirestoreYearData, readAttendanceDay, startSchoolRefresh } from "./firestoreData";
 
 const user = (role: AppUser["role"]) => ({ id: "user-a", name: "Test", role, schoolId: "school-a", status: "active" } as AppUser);
 const attendanceQueries = () => calls.queries.filter((request) => request.path === "attendance");
@@ -79,6 +79,12 @@ describe("lot lectures 2 — présences : fenêtre de 31 jours au lieu de toute 
     expect(drawer).toContain("weekRecords = onShowWeek ? await onShowWeek(shownWeekKeys) : []");
     expect(portal).toContain("onShowWeek={stableLoadAttendanceWeek}");
     expect(portal).toContain("const missing = dates.filter((date) => !attendanceDateInWindow(date));");
+  });
+
+  it("ouvrir une classe relit ses élèves au serveur, 30 au plus par lecture, même un jour déjà chargé", async () => {
+    await readAttendanceDay("school-a", "year-a", "2026-12-31", Array.from({ length: 31 }, (_, index) => `eleve-${index}`));
+    expect(attendanceQueries().map((request) => (request.constraints.find((item) => item.field === "studentId")?.value as string[]).length)).toEqual([30, 1]);
+    expect(attendanceQueries().every((request) => (dateFilter(request)?.value as string[])[0] === "2026-12-31")).toBe(true);
   });
 
   it("l'enregistrement manuel à une date ancienne vérifie l'existence de la fiche avant de la créer", async () => {

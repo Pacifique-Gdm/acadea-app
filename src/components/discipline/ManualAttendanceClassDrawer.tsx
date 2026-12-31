@@ -193,11 +193,11 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                 <label className={`flex min-h-[44px] min-w-0 cursor-pointer items-center gap-3 py-1 pl-3 transition ${isChecked ? "bg-mint/10" : "bg-white"}`} data-presence-manuelle-eleve>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-ink" title={fullName(student)}>{fullName(student) || "Élève sans nom"}</span>
-                    <span className="block truncate text-xs font-semibold text-slate-500">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-slate-500">
                       {student.matricule || "Matricule non renseigné"}
-                      {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${weekStatusLabel(marked, student.sexe)}` : "Déjà marqué"}</span>}
+                      {marked && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${weekStatusLabel(marked, student.sexe)}` : "Déjà marqué"}</span>}
                     </span>
-                    {departing && <span className="block text-xs font-semibold text-slate-600" data-depart-ligne>{departuresText(departuresOn?.(student.id, date), student.sexe) || (free ? "" : "Présence pas encore notée ce jour-là")}</span>}
+                    {departing && <span className="block text-xs font-semibold text-slate-600" data-depart-ligne>{departuresText(departuresOn?.(student.id, date), student.sexe) || (free ? "" : marked && ABSENCE_STATUSES.includes(marked) ? "Absent ce jour-là : pas de départ possible" : "Présence pas encore notée ce jour-là")}</span>}
                   </span>
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center">
                     <input type="checkbox" className="h-5 w-5 accent-mint" checked={isChecked} onChange={() => toggle(student.id)} disabled={saving || !free} aria-label={`Cocher ${fullName(student)}`} />

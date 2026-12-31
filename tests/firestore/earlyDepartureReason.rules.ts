@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 // Départ anticipé (26/12/2026, P9) : le motif noté à la main (« Malade », « Renvoyé pour frais ») est rangé dans un espace fermé à tous
 // les comptes ; le message d'un parent n'est lisible ni par un autre parent, ni par un enseignant. Les règles ne changent pas.
@@ -24,6 +24,15 @@ beforeEach(async () => {
   });
 });
 afterAll(() => env.cleanup(), 30_000);
+
+describe("présence manuelle : relecture d'une classe à l'ouverture (31/12/2026)", () => {
+  it("le Directeur de discipline la lit même si un élève n'a encore aucune présence ; jamais celle d'une autre école", async () => {
+    await env.withSecurityRulesDisabled(async (context) => { await setDoc(doc(context.firestore(), "attendance/une"), { schoolId: "school-a", schoolYearId: "year-a", studentId: "eleve-a", attendanceDate: "2026-12-15", status: "absent" }); });
+    const read = (schoolId: string) => getDocs(query(collection(as("dd"), "attendance"), where("schoolId", "==", schoolId), where("schoolYearId", "==", "year-a"), where("attendanceDate", "in", ["2026-12-15"]), where("studentId", "in", ["eleve-a", "eleve-b"])));
+    expect((await assertSucceeds(read("school-a"))).docs.map((item) => item.data().status)).toEqual(["absent"]);
+    await assertFails(read("school-b"));
+  });
+});
 
 describe("motif d'un départ anticipé", () => {
   it("la fiche du départ n'est lisible ni modifiable par aucun compte, parent et enseignant compris", async () => {

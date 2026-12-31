@@ -140,6 +140,8 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await expect(page.locator("label").filter({ hasText: "Tshimanga Kabongo Marc" }).getByRole("checkbox")).toBeDisabled();
     await page.locator("label").filter({ hasText: "Ngalula Kapinga Rose" }).getByRole("checkbox").check();
     await page.getByLabel(/^Motif/).selectOption("Autorisation");
+    // 31/12/2026 : l'heure actuelle est proposée ; une heure future bloque l'enregistrement.
+    await page.getByLabel("Heure", { exact: true }).selectOption("23");
     await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
     await page.getByLabel("Heure", { exact: true }).selectOption("11"); await page.getByLabel("Minutes", { exact: true }).selectOption("15");
     await check(page, `${name}-2-saisie`);
@@ -168,6 +170,7 @@ for (const [width, height] of [[320, 780], [390, 844], [1440, 900]] as const) te
   await page.locator("[data-presence-manuelle-champs]").getByLabel("Statut").selectOption("departure");
   const ligne = page.locator("[data-presence-manuelle-eleve]").filter({ hasText: "Ilunga Kabeya Merveille" });
   await expect(ligne).toContainText("Déjà marqué : Absent");
+  await expect(ligne).toContainText("pas de départ possible");
   await expect(ligne.getByRole("checkbox")).toBeDisabled();
   await expect(page.getByLabel("Cocher Kasongo Mwamba David")).toBeEnabled();
   await check(page, `ecran-ancien-${width}`);

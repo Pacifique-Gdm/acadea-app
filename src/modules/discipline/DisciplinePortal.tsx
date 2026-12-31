@@ -21,7 +21,7 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { completeDisciplineSanction, createDisciplineSanction, saveDisciplineAuditLog } from "../../services/discipline";
 import { markConversationUnreadCountRead, persistMessageWithConversation } from "../../services/conversations";
-import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch, readAttendanceRecords } from "../../services/firestoreData";
+import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch, readAttendanceDay } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { requestStudentAbsenceNotices } from "../../services/provisioning";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
@@ -536,10 +536,10 @@ export function DisciplinePortal({
   }
 
   // Présence manuelle (31/12/2026) : les élèves de la classe sont relus à chaque ouverture, même un jour déjà chargé.
-  readAttendanceDayRef.current = readAttendanceDay;
-  async function readAttendanceDay(date: string, studentIds: string[]) {
+  readAttendanceDayRef.current = readClassDay;
+  async function readClassDay(date: string, studentIds: string[]) {
     if (!canUseFirestoreData()) return [];
-    const rows = disciplineAttendanceScope(user, await readAttendanceRecords(studentIds.map((id) => attendanceRecordId(school.id, year.id, id, date))), yearData.students);
+    const rows = disciplineAttendanceScope(user, await readAttendanceDay(school.id, year.id, date, studentIds), yearData.students);
     const read = new Map(rows.map((record) => [record.id, record]));
     const changed = rows.some((record) => latestAttendance.current.find((item) => item.id === record.id)?.status !== record.status);
     if (changed) updateData({ attendance: [...latestAttendance.current.filter((record) => !read.has(record.id)), ...rows] }, { persist: false });

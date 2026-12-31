@@ -12,8 +12,8 @@ export function HourMinuteSelect({ legend, value, disabled, onChange }: { legend
   return <div role="group" aria-label={legend} className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600" data-heure-minutes>
     <span>{legend}</span>
     <div className="grid min-w-0 grid-cols-2 gap-2">
-      <label className="grid min-w-0 gap-1 text-xs">Heure<select className="input min-w-0 w-full" value={hour} disabled={disabled} onChange={(event) => onChange(`${event.target.value}:${minute}`)}>{HOURS.map((item) => <option key={item}>{item}</option>)}</select></label>
-      <label className="grid min-w-0 gap-1 text-xs">Minutes<select className="input min-w-0 w-full" value={minute} disabled={disabled} onChange={(event) => onChange(`${hour}:${event.target.value}`)}>{MINUTES.map((item) => <option key={item}>{item}</option>)}</select></label>
+      <label className="grid min-w-0 gap-1 text-xs">Heure<select aria-label="Heure" className="input min-w-0 w-full" value={hour} disabled={disabled} onChange={(event) => onChange(`${event.target.value}:${minute}`)}>{HOURS.map((item) => <option key={item}>{item}</option>)}</select></label>
+      <label className="grid min-w-0 gap-1 text-xs">Minutes<select aria-label="Minutes" className="input min-w-0 w-full" value={minute} disabled={disabled} onChange={(event) => onChange(`${hour}:${event.target.value}`)}>{MINUTES.map((item) => <option key={item}>{item}</option>)}</select></label>
     </div>
   </div>;
 }
