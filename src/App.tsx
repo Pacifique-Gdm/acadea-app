@@ -1722,6 +1722,8 @@ export default function App() {
         >
           <BiometricStudentsPage
             mode={biometricRoute}
+            school={currentSchool}
+            schoolYearId={selectedYear.id}
             students={yearData.students}
             loading={isRefreshing}
             error={refreshError}

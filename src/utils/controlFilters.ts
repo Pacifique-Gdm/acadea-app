@@ -1,16 +1,17 @@
 import type { FeeType, ParentProfile, Payment, Student } from "../types";
 import { feeAppliesToStudent, feeTargetKey } from "./feeTargets";
-import { formatStudentClassName, getClassSection } from "./studentClasses";
+import { getClassSection } from "./studentClasses";
+import { studentClassLabel } from "./studentClassLabel";
 import { sumMoney, toMoneyMinor } from "./money";
 
 export function getControlClassKey(student: Pick<Student, "className" | "option">) {
   return getClassSection(student.className) === "Secondaire" ? feeTargetKey(student.className, student.option) : student.className;
 }
 
-export function buildControlClassChoices(students: Student[]) {
+export function buildControlClassChoices(students: Student[], school: { schoolOptionDisplayNames?: Record<string, string> } = {}) {
   return Array.from(new Map(students.map((student) => {
     const key = getControlClassKey(student);
-    return [key, { key, label: formatStudentClassName(student), student }];
+    return [key, { key, label: studentClassLabel({ className: student.className, option: student.option }, school), student }];
   })).values()).sort((first, second) => first.label.localeCompare(second.label, "fr"));
 }
 

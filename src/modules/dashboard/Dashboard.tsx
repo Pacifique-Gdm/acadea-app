@@ -30,7 +30,8 @@ import { canonicalOperationalClasses, schoolClassesAreLive, subscribeToSchoolCla
 import { keepSchoolClasses, lastSchoolClasses, type SchoolClassesSnapshot } from "../../services/schoolClassesMemory";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { openClassCount } from "../../utils/operationalClasses.js";
-import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
+import { getClassSection } from "../../utils/studentClasses";
+import { studentClassLabel } from "../../utils/studentClassLabel";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
@@ -448,7 +449,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
               occurredAt: payment.createdAt ?? payment.paidAt,
               status: payment.receiptNumber ? `Reçu ${payment.receiptNumber}` : undefined,
               studentName: student ? `${student.nom} ${student.postnom} ${student.prenom}`.trim() : undefined,
-              className: student ? formatStudentClassName(student) : undefined,
+              className: student ? studentClassLabel(student, school, schoolClasses) : undefined,
               feeName: fee?.name,
               agentName: payment.cashierName,
             };
@@ -465,7 +466,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           })),
         ],
       })),
-    [feeTypesById, studentsById, transactionDayRows],
+    [feeTypesById, school, schoolClasses, studentsById, transactionDayRows],
   "dashboard.transactionChartRows");
   const sectionLabel = sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter];
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";

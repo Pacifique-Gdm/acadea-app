@@ -71,9 +71,10 @@ async function check(page: Page, name: string) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
+    const glisse = (bar: Element | null) => Boolean(bar && bar.scrollWidth > bar.clientWidth + 1);
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
-    const pairs = [...document.querySelectorAll("[data-button-bar]:not([role=radiogroup][data-more*=t])")].filter((bar) => bar.children.length === 2).map((bar) => [bar.matches("[role=radiogroup]"), bar.children[0]!.getBoundingClientRect(), bar.children[1]!.getBoundingClientRect()] as const);
-    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => !el.closest("[role=radiogroup][data-more*=t]")).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
+    const pairs = [...document.querySelectorAll("[data-button-bar]")].filter((bar) => !(bar.matches("[role=radiogroup]") && glisse(bar)) && bar.children.length === 2).map((bar) => [bar.matches("[role=radiogroup]"), bar.children[0]!.getBoundingClientRect(), bar.children[1]!.getBoundingClientRect()] as const);
+    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => !glisse(el.closest("[role=radiogroup][data-button-bar]"))).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
       pairs: pairs.map(([choice, left, right]) => ({ choice, width: Math.abs(left.width - right.width), row: Math.abs(left.top - right.top), height: Math.abs(left.height - right.height) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);

@@ -3,13 +3,30 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.111.0] — 2026-12-30 — Fonctionnalité
+## [1.111.0] — 2026-12-31 — Fonctionnalité
 - Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
 - Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
 - Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
 - Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
 - PDF : le motif d'une absence ou d'un départ anticipé n'y est jamais écrit ; l'école le voit toujours à l'écran
 - Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+
+## [1.110.5] — 2026-12-31 — Correction
+- Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
+
+## [1.110.4] — 2026-12-31 — Correction
+- Horaires : l'écran dit quelle version l'école suit, et « Publier » annonce la version qui sera remplacée tout de suite (boutons « Non » et « Oui, remplacer »)
+
+## [1.110.3] — 2026-12-31 — Correction
+- La classe, l'option et la sous-classe s'écrivent dans une seule colonne « Classe » (« 1ère Sciences A »), sur tous les écrans et dans tous les PDF
+- Les PDF classés par classe suivent le niveau, l'option, la sous-classe, puis le nom de l'élève ; les colonnes gardent la même largeur sur toutes les pages
+- Aperçu d'un PDF : titre, « PDF » et ✕ seulement ; page Élèves : une seule rangée qui défile, un seul message à la fois ; fiche du Contrôle sur ordinateur : icône PDF à gauche de la croix
+
+## [1.110.2] — 2026-12-30 — Correction
+- Le bouton « PDF » défile avec les autres boutons de sa rangée, sur tous les écrans du téléphone : il n'est plus collé à droite et ne cache plus « Publier ». Le dégradé au bord des rangées est enlevé. Absences justifiées : les onglets ne bougent plus quand le nombre arrive.
+
+## [1.110.1] — 2026-12-30 — Correction
+- Fiches d'un élève et d'un membre du personnel plus compactes : statut sous la photo, informations regroupées, nom très long en entier
 
 ## [1.110.0] — 2026-12-30 — Fonctionnalité
 - Absence justifiée : le parent prévient l'école, le Directeur de discipline ou l'Administrateur répond, et l'absence justifiée est comptée à part

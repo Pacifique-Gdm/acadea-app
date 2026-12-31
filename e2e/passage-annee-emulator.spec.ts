@@ -352,11 +352,11 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(examGroup).not.toContainText(/\bpartis?\b|quitt/i);
     await examGroup.getByRole("listitem").filter({ hasText: "FINALA" }).getByRole("button", { name: "Reprend l'année" }).click();
     const decision = page.getByRole("alertdialog", { name: "Confirmer la décision de l'Examen d'État" });
-    await expect(decision).toContainText("FINALA Fictif Un reprend l'année en 4ème Humanité Sciences ?");
+    await expect(decision).toContainText("FINALA Fictif Un reprend l'année en 4ème Sciences ?");
     await expect(decision).toContainText("Les frais de cette année s'appliquent dès maintenant.");
     await shot(page, "10-confirmation-reprend");
     await decision.getByRole("button", { name: "Confirmer" }).click();
-    await expect(toPlace.getByRole("status")).toContainText("FINALA Fictif Un reprend l'année en 4ème Humanité Sciences.");
+    await expect(toPlace.getByRole("status")).toContainText("FINALA Fictif Un reprend l'année en 4ème Sciences.");
     await examGroup.getByRole("listitem").filter({ hasText: "FINALB" }).getByRole("button", { name: "Réussi : fin de scolarité" }).click();
     await expect(decision).toContainText("FINALB Fictif Un : réussi, fin de scolarité ?");
     await shot(page, "11-confirmation-reussi");
@@ -604,10 +604,10 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
     await shot(spage, "E-attente-annee-passee", examGroup);
     await examGroup.getByRole("listitem").filter({ hasText: "FINALD" }).getByRole("button", { name: "Reprend l'année" }).click();
     const decision = spage.getByRole("alertdialog", { name: "Confirmer la décision de l'Examen d'État" });
-    await expect(decision).toContainText("FINALD Fictif Deux reprend l'année en 4ème Humanité Sciences ?");
+    await expect(decision).toContainText("FINALD Fictif Deux reprend l'année en 4ème Sciences ?");
     await shot(spage, "E-confirmation-reprend", decision.getByRole("button", { name: "Confirmer" }));
     await decision.getByRole("button", { name: "Confirmer" }).click();
-    await expect(spage.locator("[data-students-to-place]").getByRole("status")).toContainText("FINALD Fictif Deux reprend l'année en 4ème Humanité Sciences.");
+    await expect(spage.locator("[data-students-to-place]").getByRole("status")).toContainText("FINALD Fictif Deux reprend l'année en 4ème Sciences.");
     await expect(examGroup).toHaveCount(0);
     const third = (await f.db.collection("students").where("schoolId", "==", f.school).where("schoolYearId", "==", thirdYear).get()).docs.map((document) => document.data());
     expect(third.map((item) => [item.nom, item.className, item.option, item.status])).toEqual([["FINALD", "4ème Humanité", "Sciences", "ACTIVE"]]);

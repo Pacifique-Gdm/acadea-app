@@ -114,7 +114,7 @@ export function SchoolAbsencesDrawer({ user, school, students, onClose }: { user
   const classes = [...new Set(items.map((item) => item.className))].filter(Boolean).sort(new Intl.Collator("fr", { numeric: true }).compare);
   const list = "input min-w-0 truncate max-sm:px-1 max-sm:text-center max-sm:appearance-none";
   const toolbar = recording ? undefined : decides
-    ? <DrawerTabs label={TITLE} value={tab} onChange={choose} tabs={[{ key: "pending", label: `En attente (${view ? pending.length : "…"})` }, { key: "validated", label: "Validées" }, { key: "refused", label: "Refusées" }]} />
+    ? <DrawerTabs label={TITLE} value={tab} onChange={choose} tabs={[{ key: "pending", label: `En attente (${view ? pending.length : "…"})`, longest: "En attente (000)" }, { key: "validated", label: "Validées" }, { key: "refused", label: "Refusées" }]} />
     : <ButtonBar className="grid grid-cols-3 gap-2" data-absence-filters>
       <select aria-label="États" className={list} value={status} onChange={(event) => setStatus(event.target.value as ListedStatus)}><option value="">États</option><option value="pending">En attente</option><option value="validated">Validées</option><option value="refused">Refusées</option><option value="revoked">Annulées</option></select>
       <select aria-label="Classes" className={list} value={className} onChange={(event) => setClassName(event.target.value)}><option value="">Classes</option>{classes.map((name) => <option key={name}>{name}</option>)}</select>

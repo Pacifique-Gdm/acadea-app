@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { savedClassLabel } from "../../utils/studentClassLabel";
 import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { ButtonBar } from "../ui/ButtonBar";
 
@@ -130,7 +131,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
           </select>
           <select value={className} onChange={(event) => setClassName(event.target.value)} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center sm:max-md:text-xs" aria-label="Classe">
             <option value="all">{compact ? "Classes" : "Toutes les classes"}</option>
-            {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+            {classChoices.map((choice) => <option key={choice} value={choice}>{savedClassLabel(choice)}</option>)}
           </select>
           <PdfButton onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0" title="PDF" busy={pdf.isPending("export")} />
           </ButtonBar>
@@ -149,7 +150,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
                 <button onClick={() => onOpenStudent(student.studentId)} className="break-words text-left font-bold text-ink transition hover:text-mint" type="button">
                   {student.studentName}
                 </button>
-                <p className="mt-1 break-words text-sm font-semibold text-slate-500">{student.className}</p>
+                <p className="mt-1 break-words text-sm font-semibold text-slate-500">{savedClassLabel(student.className)}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded px-2 py-1 text-xs font-bold ${student.status === "completed" ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>

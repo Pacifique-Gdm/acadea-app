@@ -529,7 +529,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             </button>
           </ButtonBar>
         </div>
-        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" data-une-ligne>
           <label className="relative min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -571,7 +571,6 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 ))}
               </select>
             )}
-            {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
             <PdfButton onClick={exportAttendancePdf} className="pdf-export-button shrink-0" title="PDF" />
           </ButtonBar>
         </div>

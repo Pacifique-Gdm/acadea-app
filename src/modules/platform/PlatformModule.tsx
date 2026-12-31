@@ -1575,7 +1575,7 @@ export function PlatformModule({
           {platformView === "students" && (
             <section className="grid gap-4">
               <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="grid min-w-0 gap-3">
+                <div className="grid min-w-0 gap-3" data-une-ligne>
                   <label className="relative">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input value={search} onChange={(event) => setSearch(event.target.value)} className="input pl-9" placeholder="Rechercher une école..." />

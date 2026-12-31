@@ -28,6 +28,8 @@ import { markNotificationsReadTargeted } from "../../services/notificationsPagin
 import { attendanceRecordId, attendanceStatusText } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
 import { disciplineClassName, disciplineSignalBody, disciplineStudentName, normalizeDisciplineReason } from "../../utils/discipline";
+import { savedClassLabel, studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import { buildDisciplineStats } from "../../utils/disciplineStats";
 import { nextMessageThreadId } from "../../utils/messageThreads";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
@@ -155,6 +157,7 @@ export function DisciplinePortal({
   startWithArrivalTime?: boolean;
   onArrivalTimeOpened?: () => void;
 }) {
+  const schoolClasses = useSchoolClasses(school.id, year.id);
   const [activeDisciplineTab, setActiveDisciplineTab] = useState<DisciplineTab>("status");
   // Demandes d'absence sans réponse, dans ses sections : nombre du Menu et rappel de la page Présence.
   const pendingAbsences = usePendingAbsences(school.id, user.id);
@@ -685,7 +688,7 @@ export function DisciplinePortal({
             [
               { header: "Élève", render: (sanction) => sanction.studentName },
               { header: "Matricule", render: (sanction) => studentsById.get(sanction.studentId)?.matricule ?? "—" },
-              { header: "Classe", render: (sanction) => sanction.className },
+              { header: "Classe", render: (sanction) => savedClassLabel(sanction.className), oneLine: true },
               { header: "Motif", render: (sanction) => sanction.reason },
               { header: "Type", render: (sanction) => sanction.sanctionType },
               { header: "Description", render: (sanction) => sanction.description || "—" },
@@ -816,7 +819,7 @@ export function DisciplinePortal({
       )}
       {newSanctionOpen && (
         <AdminDrawer title="Nouvelle sanction" onClose={() => setNewSanctionOpen(false)} closeLabel="Fermer la nouvelle sanction">
-          <NewSanctionDrawer students={yearData.students} sanctions={yearData.disciplineSanctions} onCancel={() => setNewSanctionOpen(false)} onSave={saveNewSanction} />
+          <NewSanctionDrawer classLabel={(student) => studentClassLabel(student, school, schoolClasses)} students={yearData.students} sanctions={yearData.disciplineSanctions} onCancel={() => setNewSanctionOpen(false)} onSave={saveNewSanction} />
         </AdminDrawer>
       )}
       {selectedDisciplineStudentId && (
@@ -835,7 +838,7 @@ export function DisciplinePortal({
                         {sanction.status === "completed" ? "Purgée" : "Sanction en cours"}
                       </span>
                     </div>
-                    <p className="mt-1 break-words text-sm font-semibold text-slate-500">{sanction.className}</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-slate-500">{savedClassLabel(sanction.className)}</p>
                   </div>
                   {sanction.status === "active" && (
                     <button onClick={() => completeSanction(sanction)} className="primary-button w-full justify-center lg:w-auto" type="button">

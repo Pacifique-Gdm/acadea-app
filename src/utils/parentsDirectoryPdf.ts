@@ -10,6 +10,8 @@ type PrintParentsDirectoryPdfOptions = {
   school: School;
   year: SchoolYear;
   entries: ParentsDirectoryEntry[];
+  /** Classe choisie : clé du filtre, et nom écrit dans le PDF. */
+  classFilter?: string;
   classFilterLabel?: string;
   printedAt?: Date;
 };
@@ -27,11 +29,12 @@ export async function printParentsDirectoryPdf({
   school,
   year,
   entries,
+  classFilter,
   classFilterLabel,
   printedAt = new Date(),
 }: PrintParentsDirectoryPdfOptions) {
   const rows: ParentsDirectoryPdfRow[] = entries.map((entry, index) => {
-    const children = getParentsDirectoryEntryChildren(entry, classFilterLabel);
+    const children = getParentsDirectoryEntryChildren(entry, classFilter);
     const childNames = Array.from(new Set(children.map((child) => child.displayName).filter(Boolean)));
     const classLabels = Array.from(new Set(children.map((child) => child.classLabel).filter(Boolean)));
 

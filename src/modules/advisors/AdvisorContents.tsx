@@ -7,7 +7,7 @@ import { Fragment, useMemo, useState } from "react";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
-import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
+import { advisorStudentClassLabel, exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { School, SchoolYear } from "../../types";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
@@ -75,7 +75,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
   // 16/12/2026 (Pacifique) : plus de note au-dessus ; à droite de la recherche, « Classe / Section / Option », « Valeur » et « PDF ».
   // Téléphone : la recherche sur toute la largeur, puis les 3 commandes dans la barre commune (24/12/2026).
   return <div className="grid min-w-0 gap-3">
-    <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:gap-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="group" aria-label="Recherche et filtres des élèves">
+    <div className="grid min-w-0 grid-cols-3 items-center gap-1 sm:gap-2 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]" role="group" aria-label="Recherche et filtres des élèves" data-une-ligne>
       <input className="input col-span-3 h-11 w-full min-w-0 truncate px-3 text-sm md:col-span-1" placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
       <ButtonBar phoneOnly className="col-span-3">
       <select className={field} aria-label="Filtre" value={filter.kind} onChange={(event) => setFilter({ kind: event.target.value as AdvisorStudentFilterKind, value: "" })}>
@@ -94,7 +94,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
     {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
       <p className="font-semibold text-ink">{student.name}</p>
-      <p className="text-sm text-slate-600">{[student.className, student.section, student.option, student.matricule && <>Matricule <Matricule value={student.matricule} /></>, sexLabel(student.gender)].filter(Boolean).map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}</p>
+      <p className="text-sm text-slate-600">{[advisorStudentClassLabel(student, pdf?.school), student.section, student.matricule && <>Matricule <Matricule value={student.matricule} /></>, sexLabel(student.gender)].filter(Boolean).map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}</p>
     </article>)}
     {shown.length > 300 && <p className="text-xs text-slate-500">Seuls les 300 premiers élèves sont affichés : précisez la recherche.</p>}
   </div>;

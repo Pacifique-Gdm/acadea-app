@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixture } from "./support/emulatorRecipe";
 
 // Lot « Fiches d'élève » (23/12/2026, demande de Pacifique) : captures sur émulateur local, données fictives.
-// 1. Contrôle, fiche d'un élève : PDF en icône seule, carré de la taille exacte de la croix, alignés dans le coin ;
+// 1. Contrôle, fiche d'un élève : PDF en icône seule, carré de la taille exacte de la croix : sous la croix au téléphone,
+//    à sa gauche sur la même ligne à l'ordinateur (Pacifique, 30/12/2026) ;
 //    bande « Total attendu / payé / restant » nette (trois cases égales, chiffres gras contrastés, sans transparence).
 //    AUCUN montant ne change : les montants affichés sont comparés au centime aux textes relevés avant ce lot.
 // 2. Élèves, fiche d'un élève : photo réduite, informations à droite, la classe une seule fois, croix en haut à droite,
@@ -63,6 +64,7 @@ function mesureControle(page: Page) {
       memeTaille: Math.abs(croix.width - pdf.width) <= 0.5 && Math.abs(croix.height - pdf.height) <= 0.5,
       alignesADroite: Math.abs(croix.right - pdf.right) <= 0.5,
       pdfSousLaCroix: pdf.top >= croix.bottom - 0.5,
+      pdfAGaucheDeLaCroix: pdf.right <= croix.left + 0.5 && Math.abs(pdf.top - croix.top) <= 0.5,
       casesEgales: cases.length === 3 && Math.max(...cases) - Math.min(...cases) <= 1.5,
       montants: montants.map((el) => el.textContent ?? ""),
       grasMontants: montants.map((el) => Number(getComputedStyle(el).fontWeight)),
@@ -81,8 +83,12 @@ function mesureEleve(page: Page, classe: string) {
   return page.evaluate((nomClasse) => {
     const carte = document.querySelector<HTMLElement>("[data-fiche-eleve-carte]")!;
     const c = carte.getBoundingClientRect();
-    const photo = carte.querySelector<HTMLElement>("[data-fiche-eleve-photo]")!.getBoundingClientRect();
-    const infos = carte.querySelector<HTMLElement>("[data-fiche-eleve-infos]")!.getBoundingClientRect();
+    const photo = carte.querySelector<HTMLElement>("[data-fiche-photo]")!.getBoundingClientRect();
+    const infos = carte.querySelector<HTMLElement>("[data-fiche-infos]")!.getBoundingClientRect();
+    // 30/12/2026 : le statut est maintenant sous la photo ; c'est lui qui finit la colonne de gauche.
+    const statut = carte.querySelector<HTMLElement>("[data-fiche-statut]")!.getBoundingClientRect();
+    // 30/12/2026 : lignes réelles du nom et des informations ; celles à la hauteur de la croix restent à 8 px au moins.
+    const lignes = [...carte.querySelectorAll<HTMLElement>("[data-fiche-infos] h1, [data-fiche-infos] p")].flatMap((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()]; });
     const croix = document.querySelector<HTMLElement>('button[aria-label="Retour à la liste des élèves"]')!.getBoundingClientRect();
     const texte = carte.innerText;
     const coupes = [...carte.querySelectorAll<HTMLElement>("h1, p, span")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
@@ -91,9 +97,9 @@ function mesureEleve(page: Page, classe: string) {
       infosADroite: infos.left >= photo.right - 0.5,
       classeUneFois: texte.split(nomClasse).length - 1,
       croixEnHautADroite: Math.abs(c.right - croix.right) <= 16 && Math.abs(croix.top - c.top) <= 16,
-      croixSansChevauchement: croix.left >= infos.right - 0.5 || croix.bottom <= infos.top + 0.5,
+      croixSansChevauchement: lignes.length > 0 && lignes.every((ligne) => croix.left - ligne.right >= 8 || ligne.top >= croix.bottom || ligne.bottom <= croix.top),
       coupes,
-      vide: Math.round(c.bottom - Math.max(photo.bottom, infos.bottom)),
+      vide: Math.round(c.bottom - Math.max(statut.bottom, infos.bottom)),
       debordePage: document.documentElement.scrollWidth - window.innerWidth,
     };
   }, classe);
@@ -154,8 +160,11 @@ test("fiches d'élève : Contrôle (PDF, bande des totaux, mêmes montants) et �
             expect.soft(m.pdf.nomLu, `${where} : nom lu du PDF`).toBe("PDF");
             expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("PDF");
             expect.soft(m.memeTaille, `${where} : PDF de la taille exacte de la croix`).toBe(true);
-            expect.soft(m.alignesADroite, `${where} : croix et PDF alignés à droite`).toBe(true);
-            expect.soft(m.pdfSousLaCroix, `${where} : PDF sous la croix`).toBe(true);
+            if (width >= 1024) expect.soft(m.pdfAGaucheDeLaCroix, `${where} : PDF à gauche de la croix, même ligne`).toBe(true);
+            else {
+              expect.soft(m.alignesADroite, `${where} : croix et PDF alignés à droite`).toBe(true);
+              expect.soft(m.pdfSousLaCroix, `${where} : PDF sous la croix`).toBe(true);
+            }
             expect.soft(m.casesEgales, `${where} : trois cases égales`).toBe(true);
             for (const gras of m.grasMontants) expect.soft(gras, `${where} : chiffres en gras`).toBeGreaterThanOrEqual(700);
             for (const value of m.contrasteMontants) expect.soft(value, `${where} : chiffres contrastés`).toBeGreaterThanOrEqual(7);

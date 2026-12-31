@@ -10,7 +10,7 @@ import { fixture } from "./support/emulatorRecipe";
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/barre-boutons";
 const SIZES = [[320, 720], [360, 780], [390, 844], [430, 932]] as const;
 const now = "2026-12-24T07:00:00.000Z";
-const mesures: Array<{ ecran: string; page: number; barres: Array<{ textes: string[]; lignes: number; polices: number[]; retour: boolean; defile: boolean; fondu: string }>; attendu: number }> = [];
+const mesures: Array<{ ecran: string; page: number; barres: Array<{ textes: string[]; lignes: number; polices: number[]; retour: boolean; defile: boolean; masque: string }>; attendu: number }> = [];
 
 async function look(page: Page, width: number, height: number, dark: boolean, text: number) {
   await page.setViewportSize({ width, height });
@@ -45,7 +45,7 @@ function bars(page: Page) {
     const tops = rows.map((row) => row.haut);
     return { textes: rows.map((row) => row.texte), lignes: tops.length && Math.max(...tops) - Math.min(...tops) > 3 ? 2 : 1,
       polices: [...new Set(rows.flatMap((row) => row.sizes))], retour: rows.some((row) => row.retour),
-      defile: bar.scrollWidth > bar.clientWidth + 1, fondu: bar.dataset.more ?? "" };
+      defile: bar.scrollWidth > bar.clientWidth + 1, masque: getComputedStyle(bar).maskImage };
   }));
 }
 
@@ -73,7 +73,7 @@ test("barre de boutons : une ligne, même police, sur les vrais écrans", async 
     }
     await look(page, 1440, 900, false, 100);
     await page.screenshot({ path: `${OUT}/${name}-ordinateur.png` });
-    expect.soft((await bars(page)).filter((row) => row.fondu), `${name} : aucune barre ne défile sur ordinateur`).toEqual([]);
+    expect.soft((await bars(page)).filter((row) => row.defile), `${name} : aucune barre ne défile sur ordinateur`).toEqual([]);
   }
 
   try {
@@ -152,7 +152,7 @@ test("barre de boutons : une ligne, même police, sur les vrais écrans", async 
       expect.soft(row.lignes, `${name} : une seule ligne`).toBe(1);
       expect.soft(row.retour, `${name} : texte sur une ligne`).toBe(false);
       for (const size of row.polices) expect.soft(Math.abs(size - m.attendu), `${name} : même police`).toBeLessThan(0.1);
-      expect.soft(Boolean(row.fondu), `${name} : le fondu dit que la barre défile`).toBe(row.defile);
+      expect.soft(row.masque, `${name} : aucun fondu (30/12/2026)`).toBe("none");
     }
   }
 });
