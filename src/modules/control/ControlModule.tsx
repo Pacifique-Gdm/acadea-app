@@ -1878,6 +1878,7 @@ export function ControlModule({
           <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
+          {historyKind === "payments" && paymentEditFeedback && <Notice tone="info" role="status">{paymentEditFeedback}</Notice>}
           {/* Ordinateur : le type et la recherche sur une seule ligne (data-drawer-line, styles.css). Téléphone : un par ligne. */}
           <div className="space-y-3" data-drawer-line>
           <ButtonBar phoneOnly>
@@ -1891,7 +1892,6 @@ export function ControlModule({
             </select>
           </label>
           </ButtonBar>
-          {historyKind === "payments" && paymentEditFeedback && <Notice tone="info" role="status" data-line="full">{paymentEditFeedback}</Notice>}
           {(historyKind === "payments" || historyKind === "expenses") && <label className={`flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2${historyKind === "expenses" ? " !-mb-1 lg:!mb-0" : ""}`} data-line="search">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input

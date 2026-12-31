@@ -10,16 +10,17 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // hauteur, aucun mot coupé, jamais de défilement horizontal de la page. Émulateurs et données fictives uniquement.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/rangees-une-ligne";
 const BUDGET = Number(process.env.ACADEA_RANGEES_MS || 400_000);
-const LARGEURS = [[320, 720], [360, 780], [768, 1024], [1024, 768], [1366, 768]] as const;
+/** « tablette » : 768 px, tablette en vertical ; « 768-couche » : même largeur à l'horizontale (menu sur le côté). */
+const LARGEURS = [["320", 320, 720, "portrait"], ["360", 360, 780, "portrait"], ["768", 768, 1024, "portrait"], ["768-couche", 768, 600, "landscape"], ["1024", 1024, 768, "landscape"], ["1366", 1366, 768, "landscape"]] as const;
 const chosen = (process.env.ACADEA_RANGEES_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
-type Releve = Rangee & { etape: string; image: string; largeur: number };
+type Releve = Rangee & { etape: string; image: string; largeur: string };
 
 const defaut = (item: Releve) => {
   const fautes: string[] = [];
   if (item.page > 0) fautes.push(`la page dépasse de ${item.page} px`);
   if (item.reperes && !item.formulaire) {
     if (item.lignes > 1) fautes.push(`${item.lignes} lignes`);
-    if (item.barre && item.lignes === 1 && Math.max(...item.hauteurs) - Math.min(...item.hauteurs) > 1) fautes.push(`hauteurs ${item.hauteurs.join(", ")}`);
+    if (item.lignes === 1 && Math.max(...item.hauteurs) - Math.min(...item.hauteurs) > 1) fautes.push(`hauteurs ${item.hauteurs.join(", ")}`);
     if (item.coupes.length) fautes.push(`coupé : ${item.coupes.join(", ")}`);
   }
   return fautes.map((faute) => `${faute} — ${item.etape}, ${item.largeur} px [${item.reperes}] ${item.textes.join(" | ")}`);
@@ -32,12 +33,14 @@ async function parcourir(browser: Browser, f: Fixture, key: string) {
   await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { const x = document.createElement("style"); x.textContent = "*{transition:none!important}"; document.head.append(x); }));
   const stable = { calme: async () => undefined, releve: async () => undefined, controle: async (etape: string) => {
     const image = `${key}-${String(++vues).padStart(3, "0")}`;
-    for (const [width, height] of LARGEURS) {
-      await page.setViewportSize({ width, height }); await page.waitForTimeout(200);
+    for (const [largeur, width, height, sens] of LARGEURS) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((type) => { Object.defineProperty(screen, "orientation", { configurable: true, get: () => ({ type: `${type}-primary`, angle: 0, addEventListener() {}, removeEventListener() {} }) }); dispatchEvent(new Event("resize")); }, sens);
+      await page.waitForTimeout(200);
       const lues = await page.evaluate(lireRangees);
-      releves.push(...lues.map((item) => ({ etape, image, largeur: width, ...item })));
+      releves.push(...lues.map((item) => ({ etape, image, largeur, ...item })));
       // Une image par largeur pour les écrans d'onglet ; ailleurs, seulement quand une rangée est en défaut.
-      if (width !== 360 && (!etape.includes(" > ") || lues.some((item) => defaut({ etape, image, largeur: width, ...item }).length))) await page.screenshot({ path: `${OUT}/${image}-${width}.png` });
+      if (largeur !== "360" && (!etape.includes(" > ") || lues.some((item) => defaut({ etape, image, largeur, ...item }).length))) await page.screenshot({ path: `${OUT}/${image}-${largeur}.png` });
     }
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(120);
   } };

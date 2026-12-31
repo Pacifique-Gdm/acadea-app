@@ -314,9 +314,9 @@ export function CoordinationDashboard({
         <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint lg:w-auto">Réinitialiser</button>
         <PdfButton onClick={() => void exportPdf()} disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full lg:w-auto" />
         </ButtonBar>
-        <ErrorNotice error={dateFilterError} />
-        <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />
       </div>
+      <ErrorNotice error={dateFilterError} />
+      <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />
     </div>
     <ErrorNotice error={loadError} onRetry={onRetry} load="Les chiffres des écoles n'ont pas pu être chargés" />
     {displayVerified && hasUnknownFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
