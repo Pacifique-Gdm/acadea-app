@@ -7,7 +7,9 @@ import type { BiometricDeskPerson, BiometricOverview, BiometricPassageRow, Depar
 import { buildStaffDaySheet } from "../../modules/biometrics/presenceDesk";
 import { StaffManualAttendance } from "../../modules/biometrics/StaffManualAttendance";
 import { staffAttendancePdfSection, weeklyAttendancePdfSections } from "../../utils/attendancePdf";
-import { DepartureFields } from "./DepartureFields";
+import { DepartureFields, isFutureDeparture } from "./DepartureFields";
+import { nowTime } from "../ui/HourMinuteSelect";
+import { markedStatuses } from "./manualAttendance";
 import { DisciplineAttendanceDrawer } from "./DisciplineAttendanceDrawer";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import { savedDepartureMessage } from "./manualAttendance";
@@ -83,9 +85,24 @@ describe("saisie à la main", () => {
   });
   it("D4.3, D4.5 : l'heure est toujours demandée ; « Autre » demande un motif écrit", () => {
     const champs = (reason: string) => renderToStaticMarkup(createElement(DepartureFields, { time: "", reason, other: "", onTime: () => undefined, onOther: () => undefined }));
-    expect(champs("Malade")).toMatch(/Heure du départ<input[^>]*type="time"/);
+    // 31/12/2026 (Pacifique) : deux listes à la place de l'horloge d'Android, qui dépassait de l'écran.
+    expect(champs("Malade")).toContain('aria-label="Heure du départ"');
+    expect(champs("Malade")).toMatch(/grid-cols-2.*Heure<select.*Minutes<select/s);
+    expect(champs("Malade")).not.toContain('type="time"');
     expect(champs("Malade")).not.toContain("Écrire le motif");
     expect(champs("Autre")).toContain("Écrire le motif<input");
+  });
+  it("heure : l'heure actuelle par défaut, jamais une heure future", () => {
+    expect(nowTime(new Date(2026, 11, 31, 9, 5))).toBe("09:05");
+    expect(isFutureDeparture("2026-12-31", "2026-12-31", "12:01", "12:00")).toBe(true);
+    expect(isFutureDeparture("2026-12-31", "2026-12-31", "12:00", "12:00")).toBe(false);
+    expect(isFutureDeparture("2026-12-30", "2026-12-31", "17:00", "12:00")).toBe(false);
+  });
+  it("écran ancien : le statut relu au serveur l'emporte sur celui gardé à l'écran", () => {
+    const fiche = (status: string) => ({ id: "f", studentId: "samuel", attendanceDate: "2026-12-31", status }) as never;
+    const garde = new Map([["samuel__2026-12-31", fiche("present")]]);
+    expect(markedStatuses([{ id: "samuel" }], "2026-12-31", garde, []).get("samuel")).toBe("present");
+    expect(markedStatuses([{ id: "samuel" }], "2026-12-31", garde, [fiche("absent")]).get("samuel")).toBe("absent");
   });
   it("message après l'enregistrement, accordé au nombre", () => {
     expect(savedDepartureMessage({ created: 3, existing: 1 })).toBe("3 départs enregistrés. 1 départ déjà noté, gardé tel quel.");

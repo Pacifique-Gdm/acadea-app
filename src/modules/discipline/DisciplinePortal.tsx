@@ -21,7 +21,7 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { completeDisciplineSanction, createDisciplineSanction, saveDisciplineAuditLog } from "../../services/discipline";
 import { markConversationUnreadCountRead, persistMessageWithConversation } from "../../services/conversations";
-import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
+import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch, readAttendanceRecords } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { requestStudentAbsenceNotices } from "../../services/provisioning";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
@@ -178,6 +178,8 @@ export function DisciplinePortal({
   useEffect(() => { if (!isRefreshing) attendanceWeekRequests.current.clear(); }, [isRefreshing]);
   const loadAttendanceWeekRef = useRef<(dates: string[]) => Promise<AttendanceRecord[]>>(async () => []);
   const stableLoadAttendanceWeek = useCallback((dates: string[]) => loadAttendanceWeekRef.current(dates), []);
+  const readAttendanceDayRef = useRef<(date: string, studentIds: string[]) => Promise<AttendanceRecord[]>>(async () => []);
+  const stableReadAttendanceDay = useCallback((date: string, studentIds: string[]) => readAttendanceDayRef.current(date, studentIds), []);
   const [classRecords, setClassRecords] = useState<SchoolClassRecord[]>([]);
   const [classesError, setClassesError] = useState("");
   useEffect(() => {
@@ -533,6 +535,17 @@ export function DisciplinePortal({
     return request;
   }
 
+  // Présence manuelle (31/12/2026) : les élèves de la classe sont relus à chaque ouverture, même un jour déjà chargé.
+  readAttendanceDayRef.current = readAttendanceDay;
+  async function readAttendanceDay(date: string, studentIds: string[]) {
+    if (!canUseFirestoreData()) return [];
+    const rows = disciplineAttendanceScope(user, await readAttendanceRecords(studentIds.map((id) => attendanceRecordId(school.id, year.id, id, date))), yearData.students);
+    const read = new Map(rows.map((record) => [record.id, record]));
+    const changed = rows.some((record) => latestAttendance.current.find((item) => item.id === record.id)?.status !== record.status);
+    if (changed) updateData({ attendance: [...latestAttendance.current.filter((record) => !read.has(record.id)), ...rows] }, { persist: false });
+    return rows;
+  }
+
   saveManualAttendanceRef.current = saveManualAttendance;
   async function saveManualAttendance(inputs: { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string }[]) {
     const now = new Date().toISOString();
@@ -770,6 +783,7 @@ export function DisciplinePortal({
             year={year}
             onSaveManualAttendance={stableSaveManualAttendance}
             onShowWeek={stableLoadAttendanceWeek}
+            onReadDay={stableReadAttendanceDay}
           />
           </div>
         )}

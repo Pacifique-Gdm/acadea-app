@@ -80,6 +80,14 @@ describe("départ noté à la main", () => {
     await expect(save(db, dd, {}, at("10:00"))).rejects.toMatchObject({ statusCode: 400 });
     await expect(save(fakeDb(Object.fromEntries(Object.entries(seed()).filter(([path]) => path !== "attendance/mireille"))).db, dd)).rejects.toMatchObject({ statusCode: 409 });
   });
+  it("écran ancien : élève présent à l'ouverture, devenu absent avant l'enregistrement : refusé, rien n'est écrit", async () => {
+    const { db, rows } = fakeDb(seed(record("jonathan", "present", "biometric")));
+    const path = [...rows.keys()].find((key) => key.startsWith("attendance/") && (rows.get(key) as { studentId?: string }).studentId === "jonathan")!;
+    rows.set(path, { ...rows.get(path)!, status: "absent" });
+    await expect(save(db, dd, { personIds: ["jonathan"] })).rejects.toMatchObject({ statusCode: 409 });
+    expect([...rows.keys()].some((key) => key.startsWith("staffAttendance/") || key.startsWith("notifications/"))).toBe(false);
+    expect(rows.get(path)).toMatchObject({ status: "absent" });
+  });
   it("D7 — pause, congé, jour sans cours : refusé, et aucun départ lu", async () => {
     const pause = { "schoolPauses/n": { schoolId: "a", name: "Vacances", ranges: [{ section: null, from: DAY, to: DAY }] } }, closed = { "attendanceSettings/attendance-settings__a__y": { ...year, schoolDays: ["monday"] } };
     const leave = { "staffLeaves/c": { schoolId: "a", personId: "caisse", type: "sickness", from: "2026-12-14", to: null } };

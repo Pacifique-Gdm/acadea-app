@@ -10,6 +10,8 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
 - PDF : le motif d'une absence ou d'un départ anticipé n'y est jamais écrit ; l'école le voit toujours à l'écran
 - Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+- Présence manuelle : les présences de la classe sont relues à chaque ouverture ; un écran resté ancien ne montre plus un faux statut
+- Heure du départ : deux listes, « Heure » et « Minutes », avec l'heure actuelle ; une heure future est refusée
 
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque

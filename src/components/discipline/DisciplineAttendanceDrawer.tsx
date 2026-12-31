@@ -55,6 +55,8 @@ type DisciplineAttendanceDrawerProps = {
   onSaveManualAttendance: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
   /** Lot lectures 2 : lit (si besoin) les présences d'une semaine plus ancienne que la fenêtre chargée au départ. */
   onShowWeek?: (dateKeys: string[]) => Promise<AttendanceRecord[]>;
+  /** Présence manuelle : relit au serveur les présences de ces élèves ce jour-là (31/12/2026). */
+  onReadDay?: (date: string, studentIds: string[]) => Promise<AttendanceRecord[]>;
   /** Point D (22/12/2026) : passages du terminal d'un jour (heure d'arrivée), lus par le serveur. Remplaçable pour les essais. */
   loadDayPassages?: (schoolId: string, date: string) => Promise<BiometricPassageRow[]>;
   /** 24/12/2026 : école connectée à un terminal ? Remplaçable pour les essais ; initialConnection évite la lecture. */
@@ -215,7 +217,7 @@ const noDepartures: DeparturesByDay = {};
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection, loadPresence = requestStudentPresence, initialPresence, loadDepartures = requestDepartures, initialDepartures, onSaveDeparture = recordManualDepartureRequest }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, onReadDay, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection, loadPresence = requestStudentPresence, initialPresence, loadDepartures = requestDepartures, initialDepartures, onSaveDeparture = recordManualDepartureRequest }: DisciplineAttendanceDrawerProps) {
   const compact = useCompactControls();
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
@@ -420,7 +422,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     return [...groups, ...groupStudents(sorted.filter((pupil) => !assigned.has(pupil.id)))];
   }, [allowedSections, classRecords, school.id, students, year.id]);
   const manualClass = manualClassGroups.find((group) => group.key === manualClassKey);
-  const loadManualDate = useMemo(() => (onShowWeek ? (date: string) => onShowWeek([date]) : undefined), [onShowWeek]);
+  const loadManualDate = useMemo(() => onReadDay ?? (onShowWeek ? (date: string) => onShowWeek([date]) : undefined), [onReadDay, onShowWeek]);
   const periodLabel = `${weekDates[0]?.toLocaleDateString("fr-FR") ?? ""} - ${weekDates[weekDates.length - 1]?.toLocaleDateString("fr-FR") ?? ""}`;
 
   useEffect(() => {

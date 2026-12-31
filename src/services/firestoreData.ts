@@ -1,6 +1,6 @@
 import { realtimeManagedCollections, type RealtimeManagedCollection } from "../utils/realtimeManagedCollections";
 import { isAdvisorRole } from "../utils/advisorRoles";
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocFromServer, getDocs, query, setDoc, where } from "firebase/firestore";
 import { deleteField, doc as fieldDoc, updateDoc, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../firebase";
 import { conditionalFirestoreWrite } from "./conditionalFirestoreWrite";
@@ -331,6 +331,18 @@ export function loadAttendanceWindow(filters: [string, unknown][], serverOnly = 
 export async function loadAttendanceDates(schoolId: string, schoolYearId: string, dates: readonly string[]) {
   if (!canUseFirestoreData()) return [];
   return loadAttendanceForDates([["schoolId", schoolId], ["schoolYearId", schoolYearId]], dates);
+}
+
+/** Présence manuelle : les fiches d'une classe un jour, lues au serveur, jamais dans la mémoire du téléphone (31/12/2026). */
+export async function readAttendanceRecords(ids: readonly string[]) {
+  if (!db || !canUseFirestoreData()) return [];
+  const rows = await Promise.all([...new Set(ids)].map(async (id) => {
+    const snapshot = await withFirestoreTimeout(getDocFromServer(doc(db!, "attendance", id)), "attendance").catch((error) => {
+      throw describeFirestoreError("attendance", error);
+    });
+    return snapshot.exists() ? [{ id, ...snapshot.data() } as AppData["attendance"][number]] : [];
+  }));
+  return rows.flat();
 }
 
 /** Identifiants de fiches de présence qui existent déjà (lecture une par une : peu de fiches à la fois). */

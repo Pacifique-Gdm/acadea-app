@@ -35,7 +35,7 @@ export function EarlyDeparturesList({ title, items, onCancel }: { title: string;
             <button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setAsking("")}>Garder</button>
             <button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void cancel(item)}><ButtonLoading busy={busy} label="Retrait…" shortLabel="Retrait…">Retirer</ButtonLoading></button>
           </ButtonBar>
-        </> : <button type="button" className="secondary-button justify-center justify-self-start" disabled={busy} onClick={() => { setError(null); setAsking(key); }}>Annuler ce départ</button>)}
+        </> : <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setError(null); setAsking(key); }}>Annuler ce départ</button>)}
       </li>; })}
     </ul>
   </section>;

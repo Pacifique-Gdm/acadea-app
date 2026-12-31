@@ -1,5 +1,5 @@
 // Présence manuelle exceptionnelle : textes et types partagés par la carte, le tiroir de la classe et leurs tests (23/12/2026).
-import type { AttendanceStatus } from "../../types";
+import type { AttendanceRecord, AttendanceStatus } from "../../types";
 import { countLabel, isPluralCount } from "../../utils/plural";
 
 export const MANUAL_REASONS = ["panne du terminal", "coupure d'électricité", "doigt blessé", "empreinte non reconnue", "élève non enrôlé", "autre"];
@@ -45,4 +45,13 @@ export function nextChecked(current: string[], action: CheckAction): string[] {
 /** « Enregistrer » n'est actif qu'avec au moins un élève coché, hors enregistrement ou chargement en cours. */
 export function canSaveManual(checkedCount: number, busy: boolean) {
   return checkedCount > 0 && !busy;
+}
+
+/** Statut déjà enregistré ce jour-là. La lecture du serveur l'emporte sur ce que l'écran gardait en mémoire (31/12/2026). */
+export function markedStatuses(students: readonly { id: string }[], date: string, known: ReadonlyMap<string, AttendanceRecord>, read: readonly AttendanceRecord[]) {
+  const fresh = new Map(read.map((record) => [`${record.studentId}__${record.attendanceDate}`, record]));
+  return new Map(students.flatMap(({ id }) => {
+    const record = fresh.get(`${id}__${date}`) ?? known.get(`${id}__${date}`);
+    return record ? [[id, record.status] as const] : [];
+  }));
 }

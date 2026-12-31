@@ -2,7 +2,7 @@
 // Tiroir pleine largeur : en-tête (classe, compteur, Tout cocher / Tout décocher) et pied (Annuler | Enregistrer) fixes,
 // seule la liste défile. Même règle d'enregistrement qu'avant : source « manuel », une présence par élève et par date,
 // une présence déjà enregistrée n'est jamais remplacée.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AttendanceRecord, AttendanceStatus, Student } from "../../types";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { BackLevel } from "../ui/drawerLevel";
@@ -13,8 +13,8 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
 import { checkManualDeparture, DEPARTURE_REASONS, departuresText, type EarlyDeparture } from "../../../api/_lib/earlyDeparture.js";
 import type { ManualDepartureInput, ManualDepartureResult } from "../../services/provisioning";
-import { DepartureFields } from "./DepartureFields";
-import { DEPARTURE_STATUS, MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, nextChecked, savedDepartureMessage, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
+import { DepartureFields, FUTURE_DEPARTURE, isFutureDeparture } from "./DepartureFields";
+import { DEPARTURE_STATUS, MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, checkedCountLabel, markedStatuses, nextChecked, savedDepartureMessage, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ButtonBar } from "../ui/ButtonBar";
@@ -35,8 +35,8 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   todayKey: string;
   /** Présences déjà connues, par « élève__date ». */
   existingRecords: Map<string, AttendanceRecord>;
-  /** Lit au besoin les présences d'un jour plus ancien que la fenêtre déjà chargée. */
-  loadDate?: (date: string) => Promise<AttendanceRecord[]>;
+  /** Relit au serveur les présences de ces élèves ce jour-là, à chaque ouverture : un écran ancien ne montre jamais un faux statut. */
+  loadDate?: (date: string, studentIds: string[]) => Promise<AttendanceRecord[]>;
   onSave: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -55,32 +55,27 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   const [other, setOther] = useState("");
   const [loadingDate, setLoadingDate] = useState(false);
   const [loaded, setLoaded] = useState<AttendanceRecord[]>([]);
+  /** Un refus à l'enregistrement relit le jour : l'écran montre alors le vrai statut. */
+  const [reading, setReading] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [reasonMissing, setReasonMissing] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
+  const idsKey = useMemo(() => students.map((student) => student.id).sort().join(","), [students]);
   useEffect(() => {
     if (!loadDate || !date) { setLoaded([]); return undefined; }
     let active = true;
     setLoadingDate(true);
-    loadDate(date)
+    loadDate(date, idsKey ? idsKey.split(",") : [])
       .then((rows) => { if (active) setLoaded(rows); })
       .catch((loadError) => { if (active) setError(loadErrorMessage(loadError)); })
       .finally(() => { if (active) setLoadingDate(false); });
     return () => { active = false; };
-  }, [date, loadDate]);
+  }, [date, idsKey, loadDate, reading]);
 
   /** Statut déjà enregistré ce jour-là pour chaque élève de la classe. */
-  const alreadyMarked = useMemo(() => {
-    const byId = new Map<string, AttendanceStatus>();
-    const fromLoad = new Map(loaded.map((record) => [`${record.studentId}__${record.attendanceDate}`, record]));
-    students.forEach((student) => {
-      const record = existingRecords.get(`${student.id}__${date}`) ?? fromLoad.get(`${student.id}__${date}`);
-      if (record) byId.set(student.id, record.status);
-    });
-    return byId;
-  }, [date, existingRecords, loaded, students]);
+  const alreadyMarked = useMemo(() => markedStatuses(students, date, existingRecords, loaded), [date, existingRecords, loaded, students]);
 
   const canMarkAbsent = absenceAllowed(date);
   useEffect(() => { if (!canMarkAbsent && ABSENCE_STATUSES.includes(status)) setStatus("present"); }, [canMarkAbsent, status]);
@@ -94,6 +89,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   const checkedSet = useMemo(() => new Set(checked), [checked]);
   const busy = saving || loadingDate;
 
+  const changeTime = useCallback((value: string) => { setTime(value); setError(""); }, []);
   function toggle(id: string) {
     setChecked((current) => nextChecked(current, { type: "toggle", id }));
   }
@@ -119,6 +115,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   async function saveDeparture() {
     const wanted = checkManualDeparture({ time, reason, other });
     if (wanted.error) { setError(wanted.error); return; }
+    if (isFutureDeparture(date, todayKey, time)) { setError(FUTURE_DEPARTURE); return; }
     if (!onSaveDeparture) return;
     setSaving(true);
     try {
@@ -126,6 +123,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       onClose();
     } catch (saveError) {
       setError(`${userFacingError(saveError, "Impossible d'enregistrer le départ.")} Les élèves restent cochés : réessayez.`);
+      setReading((count) => count + 1);
     } finally {
       setSaving(false);
     }
@@ -147,6 +145,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       onClose();
     } catch (saveError) {
       setError(`${userFacingError(saveError, "Impossible d'enregistrer la présence manuelle.")} Les élèves restent cochés : réessayez.`);
+      setReading((count) => count + 1);
     } finally {
       setSaving(false);
     }
@@ -236,7 +235,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
           {reasonMissing && <span className="text-xs font-semibold text-red-700">Choisissez le motif avant d'enregistrer.</span>}
         </label>
       </div>
-      {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={(value) => { setTime(value); setError(""); }} onOther={(value) => { setOther(value); setError(""); }} />}
+      {departing && <DepartureFields time={time} reason={reason} other={other} disabled={saving} onTime={changeTime} onOther={(value) => { setOther(value); setError(""); }} />}
       <p className="text-xs font-semibold text-slate-500">{departing ? "L'élève reste présent : son départ avant la fin des cours s'ajoute à sa présence. Un départ noté par erreur s'annule dans la liste des départs." : "Sans heure et sans retard. Source : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date."}</p>
       </>}
 

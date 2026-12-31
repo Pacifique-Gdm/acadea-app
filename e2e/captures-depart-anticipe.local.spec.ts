@@ -100,10 +100,14 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await page.getByLabel("Cocher Ilunga Kabeya Merveille").check();
     await page.getByLabel("Cocher Kasongo Mwamba David").check();
     await fields.getByLabel("Motif").selectOption("Renvoyé pour frais");
+    // 31/12/2026 : deux listes de même largeur ; une heure future est refusée.
+    const heure = page.getByLabel("Heure", { exact: true }), minutes = page.getByLabel("Minutes", { exact: true });
+    expect(Math.abs((await heure.boundingBox())!.width - (await minutes.boundingBox())!.width)).toBeLessThanOrEqual(1);
+    await heure.selectOption("23");
     await page.locator("[data-presence-manuelle-enregistrer]").click();
-    await expect(page.getByText("Indiquez l'heure du départ.")).toBeVisible();
-    await page.getByLabel("Heure du départ").fill("10:40");
-    await expect(page.getByText("Indiquez l'heure du départ.")).toHaveCount(0);
+    await expect(page.getByText("Choisissez une heure qui n'est pas dans le futur.")).toBeVisible();
+    await heure.selectOption("10"); await minutes.selectOption("40");
+    await expect(page.getByText("Choisissez une heure qui n'est pas dans le futur.")).toHaveCount(0);
     await page.locator("[data-depart-champs]").scrollIntoViewIfNeeded();
     await check(page, `${name}-2-saisie`);
     await fields.getByLabel("Motif").selectOption("Autre");
@@ -137,7 +141,7 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await page.locator("label").filter({ hasText: "Ngalula Kapinga Rose" }).getByRole("checkbox").check();
     await page.getByLabel(/^Motif/).selectOption("Autorisation");
     await expect(page.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
-    await page.getByLabel("Heure du départ").fill("11:15");
+    await page.getByLabel("Heure", { exact: true }).selectOption("11"); await page.getByLabel("Minutes", { exact: true }).selectOption("15");
     await check(page, `${name}-2-saisie`);
     await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(shown).toHaveCount(2);
@@ -146,12 +150,28 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     await check(page, `${name}-1-fiche`);
     // P8 : noté par erreur, retiré ; le départ vu par le terminal n'a pas de bouton.
     await expect(page.getByRole("button", { name: "Annuler ce départ" })).toHaveCount(1);
-    await page.getByRole("button", { name: "Annuler ce départ" }).click();
+    const large = page.getByRole("button", { name: "Annuler ce départ" });
+    expect(Math.abs((await large.boundingBox())!.width - (await large.locator("xpath=ancestor::li[1]").boundingBox())!.width)).toBeLessThanOrEqual(1);
+    await large.click();
     await check(page, `${name}-3-annuler`);
     await page.getByRole("button", { name: "Retirer", exact: true }).click();
     await expect(shown).toHaveText([A1040]);
   });
 }
+
+// 31/12/2026 (essai réel de Pacifique) : l'écran gardait « Présent » alors que l'élève était devenu absent.
+for (const [width, height] of [[320, 780], [390, 844], [1440, 900]] as const) test(`Écran ancien : présences relues à l'ouverture de la classe, ${width}`, async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript((relu) => { (window as unknown as { __relu: unknown }).__relu = relu; }, attendance.filter((item) => item.attendanceDate === DAY).map((item) => item.studentId === "p0" ? { ...item, status: "absent" } : item));
+  await open(page, "dd", "presences-eleves.html?ecran=semaine", width, height, "clair");
+  await page.getByLabel("Choisir une classe").selectOption("p", { timeout: 60_000 });
+  await page.locator("[data-presence-manuelle-champs]").getByLabel("Statut").selectOption("departure");
+  const ligne = page.locator("[data-presence-manuelle-eleve]").filter({ hasText: "Ilunga Kabeya Merveille" });
+  await expect(ligne).toContainText("Déjà marqué : Absent");
+  await expect(ligne.getByRole("checkbox")).toBeDisabled();
+  await expect(page.getByLabel("Cocher Kasongo Mwamba David")).toBeEnabled();
+  await check(page, `ecran-ancien-${width}`);
+});
 
 // Messages écrits par le vrai code du serveur : un départ d'hier et un membre du personnel vus par le terminal, deux enfants notés à la main.
 for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [390, 844, "clair"], [1440, 900, "clair"]] as const) for (const [uid, label] of [["parent", "parent"], ["dd", "directeur-discipline"], ["admin", "administrateur"]] as const)

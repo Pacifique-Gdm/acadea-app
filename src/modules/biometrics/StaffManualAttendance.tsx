@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading, StatusLoading } from "../../components/ui/ButtonLoading";
 import { BackLevel } from "../../components/ui/drawerLevel";
-import { DepartureFields } from "../../components/discipline/DepartureFields";
+import { DepartureFields, FUTURE_DEPARTURE, isFutureDeparture } from "../../components/discipline/DepartureFields";
 import { DEPARTURE_STATUS } from "../../components/discipline/manualAttendance";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel } from "../../utils/plural";
@@ -33,7 +33,8 @@ export function StaffManualAttendance({ rows, day, today, since, waiting = false
     : rows.filter((row) => !row.manual && row.state !== "on_leave");
   const chosen = checked.filter((id) => open.some((row) => row.person.personId === id));
   const text = reason === "Autre" ? other.trim() : reason;
-  const ready = departing ? !checkManualDeparture({ time, reason, other }).error : Boolean(status && status !== DEPARTURE_STATUS && text);
+  const future = departing && isFutureDeparture(day, today, time);
+  const ready = departing ? !future && !checkManualDeparture({ time, reason, other }).error : Boolean(status && status !== DEPARTURE_STATUS && text);
   const toggle = (id: string) => setChecked(chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]);
   return <div className="grid min-w-0 gap-4" data-staff-manual><BackLevel close={onCancel} />
     <h2>Présence manuelle</h2>
@@ -57,6 +58,7 @@ export function StaffManualAttendance({ rows, day, today, since, waiting = false
     {departing && <DepartureFields time={time} reason={reason} other={other} disabled={busy} onTime={setTime} onOther={setOther} />}
     {!departing && reason === "Autre" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Préciser le motif<input className="input min-w-0" maxLength={120} value={other} onChange={(event) => setOther(event.target.value)} /></label>}
     <p className="text-sm text-slate-600">{departing ? "La personne reste présente : son départ avant la fin de sa journée s'ajoute. Votre nom et le moment de la saisie sont gardés. Un départ noté par erreur s'annule dans la liste des départs." : "Sans heure et sans retard. Votre nom et le moment de la saisie sont gardés. Une fois enregistrée, une présence manuelle ne change plus."}</p>
+    {future && <p className="text-sm font-semibold text-red-700">{FUTURE_DEPARTURE}</p>}
     <ErrorNotice error={error} />
     <ButtonBar className="grid grid-cols-2 gap-2">
       <button type="button" className="secondary-button justify-center" disabled={busy} onClick={onCancel}>Annuler</button>
