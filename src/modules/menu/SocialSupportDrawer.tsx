@@ -1,3 +1,5 @@
+import { savedClassLabel, studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { PdfButton } from "../../components/ui/PdfButton";
 import { countLabel } from "../../utils/plural";
@@ -204,6 +206,7 @@ export function SocialSupportDrawer({
       y.schoolId === school.id &&
       y.status === "active",
   );
+  const schoolClasses = useSchoolClasses(scopeSchools?.length ? "" : school.id, year?.id);
   const currency = resolveSchoolYearCurrency(year, school);
   const money = (value: number) => formatCurrencyMoney(value, currency);
   const students = data.students.filter(
@@ -289,6 +292,11 @@ export function SocialSupportDrawer({
     !busy;
   // 01/12/2026 (1.52.1) : même règle qu'avant, sans erreur quand la date de fin manque.
   const status = (d: SupportDecision) => supportStatusLabel(d, years);
+  /** Classe complète de l'élève (« 1ère Sciences A ») s'il est toujours dans la classe de la décision, sinon la classe enregistrée. */
+  const supportClassLabel = (d: SupportDecision) => {
+    const pupil = data.students.find((item) => item.id === d.studentId && item.schoolId === d.schoolId && item.className === d.className);
+    return pupil ? studentClassLabel(pupil, scopedSchools.find((item) => item.id === d.schoolId), schoolClasses) : savedClassLabel(d.className);
+  };
   const filtered = decisions.filter((d) => {
     const text = [
       d.studentName,
@@ -473,6 +481,7 @@ export function SocialSupportDrawer({
                 data,
                 scopedSchools.length > 1 ? (d) => scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId : undefined,
                 people,
+                supportClassLabel,
               ),
         ],
       });
@@ -518,7 +527,7 @@ export function SocialSupportDrawer({
       )}
       {!readOnly && !editingDecision && (
         <div hidden={tab !== "Nouveau"} className="min-w-0">
-          <SocialSupportCreateForm key={createFormKey} students={students}
+          <SocialSupportCreateForm key={createFormKey} students={students} classLabel={(item) => studentClassLabel(item, school, schoolClasses)}
             feeTypes={data.feeTypes.filter((fee) => fee.schoolId === school.id && fee.schoolYearId === year?.id)}
             payments={data.payments} currency={currency} yearId={year?.id} yearName={year?.name} yearValid={!!yearValid}
             contextReady={contextReady} busy={busy} personnel={[...accounts, ...staff]} onConfirm={createBatch} />
@@ -916,7 +925,7 @@ export function SocialSupportDrawer({
               return (
               <article className="grid min-w-0 gap-2 rounded border p-3" key={d.id}>
                 <strong className="min-w-0 break-words">
-                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — <Matricule value={d.matricule} /> — {d.className}
+                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — <Matricule value={d.matricule} /> — {supportClassLabel(d)}
                 </strong>
                 <div className="flex min-w-0 flex-wrap gap-1 text-xs font-semibold">
                   <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportReasonLabel(d)}</span>

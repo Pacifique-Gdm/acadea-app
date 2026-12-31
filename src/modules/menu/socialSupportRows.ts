@@ -198,6 +198,7 @@ export function beneficiariesPdfTable(
   data: { students: Student[]; feeTypes: FeeType[]; payments: Payment[] },
   schoolName?: (decision: SupportDecision) => string,
   personnel: SupportPerson[] | null = null,
+  classLabel: (decision: SupportDecision) => string = (decision) => decision.className,
 ) {
   const headers = [...(schoolName ? ["Établissement"] : []), "Élève / classe", "Motif", "Nature de l’avantage", "Responsable", "Encaissé et soldes"];
   const widths = schoolName ? [12, 16, 12, 12, 16, 32] : [17, 13, 13, 20, 37];
@@ -206,7 +207,7 @@ export function beneficiariesPdfTable(
         const rows = supportFeeRows(d, data, { allFees: true });
         const cells = [
           ...(schoolName ? [escapePdfHtml(schoolName(d))] : []),
-          escapePdfHtml(`${d.studentName} / ${d.className}`),
+          escapePdfHtml(`${d.studentName} / ${classLabel(d)}`),
           escapePdfHtml(supportReasonLabel(d)),
           escapePdfHtml(supportNatureLabel(d)),
           escapePdfHtml(supportResponsiblePdfLabel(d, personnel)),

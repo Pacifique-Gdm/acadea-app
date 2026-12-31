@@ -34,7 +34,7 @@ import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } fro
 import { mergeMessagesById, mergeNotificationsById } from "../../utils/realtimeMerges";
 import { formatFrenchDay } from "../../utils/frenchDay";
 import { getStudentFeeSummaries } from "../../utils/studentFeeSummary";
-import { formatStudentClassName } from "../../utils/studentClasses";
+import { studentClassLabel } from "../../utils/studentClassLabel";
 import type { AppData, AppNotification, AppUser, AuditLog, FeeType, Message, ParentProfile, Payment, School, SchoolYear, Student, ValvePublication } from "../../types";
 import { formatMedicalRecordValue, medicalRecordSections } from "../secretary/medicalRecordFields";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
@@ -509,7 +509,7 @@ export function ParentPortal({
                         >
                           {student.nom} {student.postnom} {student.prenom}
                         </button>
-                        <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
+                        <p className="break-words text-sm text-slate-500">{studentClassLabel(student, school)} | {year.name}</p>
                       </div>
                     </div>
                     {feeSummaries.length === 0 && <p className="mt-4 text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
@@ -661,7 +661,7 @@ export function ParentPortal({
             <ErrorNotice error={parentMedicalError} onRetry={parentMedicalErrorRetry.retry} load="Les fiches médicales n'ont pas pu être chargées" />
             {yearData.students.map((student) => {
               const record = parentMedicalRecords.find((item) => item.studentId === student.id && item.schoolId === school.id && item.schoolYearId === year.id);
-              return <section key={student.id} className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-4"><div><h3>{student.nom} {student.postnom} {student.prenom}</h3><p className="note-titre">{formatStudentClassName(student)}</p></div>{record ? medicalRecordSections.map((section) => <section className="rounded border bg-white p-4" key={section.title}><h4>{section.title}</h4><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(record[field.key])}</dd></div>)}</dl></section>) : <p className="rounded border border-dashed bg-white p-4 text-sm text-slate-500">Aucune fiche médicale disponible pour cet enfant.</p>}</section>;
+              return <section key={student.id} className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-4"><div><h3>{student.nom} {student.postnom} {student.prenom}</h3><p className="note-titre">{studentClassLabel(student, school)}</p></div>{record ? medicalRecordSections.map((section) => <section className="rounded border bg-white p-4" key={section.title}><h4>{section.title}</h4><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(record[field.key])}</dd></div>)}</dl></section>) : <p className="rounded border border-dashed bg-white p-4 text-sm text-slate-500">Aucune fiche médicale disponible pour cet enfant.</p>}</section>;
             })}
           </div>
         </AdminDrawer>

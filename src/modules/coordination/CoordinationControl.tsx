@@ -13,7 +13,7 @@ import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { resolveExpenseCashierName, resolvePaymentCashierName } from "../../utils/finance";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
 import type { CoordinationStudentStatus } from "../../utils/coordinationSupervision";
-import { formatStudentClassName } from "../../utils/studentClasses";
+import { studentClassLabel } from "../../utils/studentClassLabel";
 import { SCOPE_FILTER_LABEL, SCOPE_FILTER_SELECT } from "./coordinationScopeFilters";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { CoordinationStudentRecord } from "./CoordinationStudentRecord";
@@ -22,7 +22,7 @@ import { buildCoordinationAmountOptions, loadCoordinationControlHistory, loadCoo
 import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory } from "../../utils/coordinationControlHistory";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
 import { formatCount } from "../../utils/numberFormat";
-import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { loadCoordinationStudentArrearsDetailsBatch } from "../../services/coordinationService";
 import type { HistoricalDebt } from "../../services/financialTransactions";
 import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
@@ -179,7 +179,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       await renderAcadPdfPreview({ vectorText: true, filename: `controle-arrieres-${contextSchool.id}.pdf`, title: "Rapport d'arriérés", school: coordinationPdfInstitution(coordination, contextSchool),
         subtitle: `École : ${contextSchool.name} | Critère : Arriérés ${arrearsCriterion[2] === "gte" ? "≥" : "<"} ${amountThreshold ? formatCurrencyMoney(Number(amountThreshold), resolveSchoolCurrency(contextSchool)) : "tous"}`,
         studentCount: exportRows.length,
-        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool), contextSchool),
+        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool), contextSchool, page.classes),
       });
       return;
     }
@@ -187,13 +187,15 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       // pdfTable protège déjà chaque cellule : une seconde protection affichait « &amp; » au lieu de « & » (17/12/2026).
       { header: "Élève", render: (row) => `${row.student.nom} ${row.student.prenom}` },
       { header: "École", render: (row) => schoolName(row.student.schoolId) },
-      // Classe et Option séparées, comme le « Rapport d’arriérés » (16/12/2026) ; « — » sans option.
-      { header: "Classe", render: (row) => row.student.className },
-      { header: "Option", render: (row) => arrearsPdfOption(row.student, schools.find((school) => school.id === row.student.schoolId)) },
+      { header: "Classe", render: (row) => classLabel(row.student) || "—", oneLine: true },
       { header: "Prévu", render: (row) => rowMoney(row.student, row.balance.expected), align: "right" },
       { header: "Payé", render: (row) => rowMoney(row.student, row.balance.paid), align: "right" },
       { header: "Solde", render: (row) => rowMoney(row.student, row.balance.remaining), align: "right" },
     ], exportRows, "Aucun élève ne correspond aux filtres.", { fitContent: true }))] });
+  }
+
+  function classLabel(student: Student) {
+    return studentClassLabel(student, schoolsById.get(student.schoolId), page.classes);
   }
 
   function operationSchool(operation: { schoolId: string }) {
@@ -252,7 +254,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     {loading && <LoadingSkeleton label={amountComparator && amountThreshold ? "Recherche des élèves…" : "Chargement du contrôle…"} shape="rows" />}
     <ErrorNotice error={loadError} onRetry={page.retry} load="Les données du contrôle n'ont pas pu être chargées" />
     {!historyKind && documentError && <ErrorNotice error={documentError} />}
-    {!loading && <div className="grid min-w-0 gap-3">{rows.map(({ student, balance, progress, feeSummaries }) => <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:justify-between"><div className="min-w-0"><button type="button" className="break-words text-left font-bold text-ink hover:text-blue-700 hover:underline" onClick={() => setSelectedStudentId(student.id)}>{student.nom} {student.prenom}</button><p className="break-words text-sm text-slate-500"><Matricule value={student.matricule} /> | {formatStudentClassName(student)} | {schoolName(student.schoolId)}</p></div><span className={`w-fit shrink-0 rounded px-2 py-1 text-xs font-semibold ${balance.expected > 0 && balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>{balance.expected > 0 && balance.remaining === 0 ? "En ordre" : "Non en ordre"}</span></div><div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"><Metric label="Prévu" value={rowMoney(student, balance.expected)}/><Metric label="Payé" value={rowMoney(student, balance.paid)}/><Metric label="Solde" value={rowMoney(student, balance.remaining)}/></div><div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-blue-700" style={{ width: `${progress}%` }}/></div>{feeSummaries.length === 0 && <p className="mt-2 text-xs text-slate-500">Aucun frais défini pour cette classe.</p>}</article>)}{rows.length === 0 && <p className="rounded bg-white p-5 text-sm text-slate-500">Aucune donnée de contrôle dans le périmètre sélectionné.</p>}</div>}
+    {!loading && <div className="grid min-w-0 gap-3">{rows.map(({ student, balance, progress, feeSummaries }) => <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:justify-between"><div className="min-w-0"><button type="button" className="break-words text-left font-bold text-ink hover:text-blue-700 hover:underline" onClick={() => setSelectedStudentId(student.id)}>{student.nom} {student.prenom}</button><p className="break-words text-sm text-slate-500"><Matricule value={student.matricule} /> | {classLabel(student)} | {schoolName(student.schoolId)}</p></div><span className={`w-fit shrink-0 rounded px-2 py-1 text-xs font-semibold ${balance.expected > 0 && balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>{balance.expected > 0 && balance.remaining === 0 ? "En ordre" : "Non en ordre"}</span></div><div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"><Metric label="Prévu" value={rowMoney(student, balance.expected)}/><Metric label="Payé" value={rowMoney(student, balance.paid)}/><Metric label="Solde" value={rowMoney(student, balance.remaining)}/></div><div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-blue-700" style={{ width: `${progress}%` }}/></div>{feeSummaries.length === 0 && <p className="mt-2 text-xs text-slate-500">Aucun frais défini pour cette classe.</p>}</article>)}{rows.length === 0 && <p className="rounded bg-white p-5 text-sm text-slate-500">Aucune donnée de contrôle dans le périmètre sélectionné.</p>}</div>}
     </div>
     <nav aria-label="Pagination du contrôle" className="flex flex-wrap items-center justify-between gap-2"><span>Page {formatCount(page.pageIndex + 1)} · {formatCount(rows.length)} élèves · 50 maximum par page</span><ButtonBar className="flex gap-2"><button type="button" className="secondary-button" disabled={loading || page.pageIndex === 0} onClick={page.previous}>Précédente</button><button type="button" className="secondary-button" disabled={loading || !page.hasNext} onClick={page.next}>Suivante</button></ButtonBar></nav>
     {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" onClose={() => { setHistoryKind(null); setDocumentError(""); }}>

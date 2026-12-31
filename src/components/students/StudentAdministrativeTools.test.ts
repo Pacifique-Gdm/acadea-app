@@ -13,8 +13,8 @@ describe("outils administratifs Élèves partagés", () => {
     expect(studentsModule).not.toContain("Importer les élèves d'une année archivée");
     expect(studentsModule).not.toContain("Tableau d'homogénéité d'âge");
     expect(studentsModule).toContain("Inscrire un élève");
-    // Petit lot n° 5 (Pacifique) : PDF en icône seule dans la ligne des filtres, nom lu « PDF » (29/12/2026) ; au téléphone, « PDF » écrit (24/12/2026).
-    expect(studentsModule).toContain('className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" iconOnly data-pdf-icone');
+    // 30/12/2026 (Pacifique) : icône et mot « PDF » dans la ligne des filtres, ordinateur et téléphone.
+    expect(studentsModule).toContain('className="pdf-export-button min-w-0 shrink-0 justify-center" busy');
     // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton, avec sa description.
     expect(studentsModule).toContain('busy={isExporting} busyLabel="Génération du PDF des élèves…" />');
     expect(studentsModule).toContain("<PdfButton");

@@ -22,10 +22,8 @@ describe.each([false, true])("élèves de l'année sélectionnée — coordinati
         updateData: vi.fn(), onOpenStudent: vi.fn(), uid: () => "unused", formatArchiveDate: () => "", capabilities }));
       expect(markup).toContain(`NOM-${year.id}`);
       expect(markup).not.toContain(`NOM-${year.id === "active" ? "archived" : "active"}`);
-      // Bouton PDF : nom lu « PDF », icône seule, téléphone compris (Pacifique, 29/12/2026) ; toujours là dans l'archive.
-      // 29/12/2026, accord de Pacifique « Oui, adapte-les » : seule la façon de reconnaître le bouton « PDF » change.
-      expect(markup).toContain('title="PDF" aria-label="PDF"');
-      expect(markup).toMatch(/aria-label="PDF"[^>]*><svg[^]*?<\/svg> <\/button>/); // aucun mot, même caché
+      // Bouton PDF : icône et mot « PDF » (Pacifique, 30/12/2026) ; toujours là dans l'archive. Seule la façon de le reconnaître change.
+      expect(markup).toMatch(/class="pdf-export-button[^>]*><svg[^]*?<\/svg> PDF<\/button>/);
       expect(markup).toContain("Date de naissance");
       expect(markup).not.toContain('<th class="px-3 py-3">Téléphone</th>');
       expect(markup).toContain("25/09/2012");

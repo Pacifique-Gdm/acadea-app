@@ -70,7 +70,7 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
           sectionLabel: section === "all" ? "Toutes les sections" : schoolSectionLabels[section],
           classLabel: classes.find((item) => item.id === className)?.name ?? "Toutes les classes",
           statusLabel: archiveStatus === "all" ? "Tous les statuts" : archiveStatus === "active" ? "Actifs" : "Archivés",
-        })} className="pdf-export-button justify-center" />
+        }, realtimeClasses)} className="pdf-export-button justify-center" />
       </div>
     </AdminDrawer>
   );

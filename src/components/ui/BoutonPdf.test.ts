@@ -19,9 +19,9 @@ describe("bouton « PDF »", () => {
     for (const path of ["src/modules/control/ControlModule.tsx", "src/modules/students/StudentsModule.tsx"]) {
       const source = read(path);
       const bar = source.slice(source.indexOf("data-page-line"));
-      // 18/12/2026 : chargement officiel dans le bouton. Petit lot n° 5 (Pacifique) : Élèves, icône seule (« PDF » lu seulement).
+      // 18/12/2026 : chargement officiel dans le bouton. 30/12/2026 (Pacifique) : Élèves, icône et mot « PDF ».
       // 24/12/2026 : dans Contrôle et Élèves, les boutons sont dans la barre commune (ButtonBar) ; « PDF » en reste le dernier.
-      const end = path.endsWith("StudentsModule.tsx") ? /<PdfButton [^\n]*iconOnly[^\n]*busy=\{isExporting\}[^\n]*\/>\n\s*<\/ButtonBar>$/ : /<PdfButton (?![^\n]*iconOnly)[^\n]*busy=\{pdfExporting\} \/>\n\s*<\/ButtonBar>$/;
+      const end = path.endsWith("StudentsModule.tsx") ? /<PdfButton (?![^\n]*iconOnly)[^\n]*busy=\{isExporting\}[^\n]*\/>\n\s*<\/ButtonBar>$/ : /<PdfButton (?![^\n]*iconOnly)[^\n]*busy=\{pdfExporting\} \/>\n\s*<\/ButtonBar>$/;
       expect(bar.slice(0, bar.indexOf("</div>\n        </div>")).trimEnd(), path).toMatch(end);
     }
   });

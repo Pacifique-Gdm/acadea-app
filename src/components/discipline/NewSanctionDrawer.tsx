@@ -21,6 +21,7 @@ type NewSanctionInput = {
 };
 
 type NewSanctionDrawerProps = {
+  classLabel: (student: Student) => string;
   students: Student[];
   sanctions: DisciplineSanction[];
   onCancel: () => void;
@@ -63,13 +64,7 @@ function studentName(student: Student) {
   return `${student.nom} ${student.postnom} ${student.prenom}`.replace(/\s+/g, " ").trim();
 }
 
-function classLabel(student: Pick<Student, "className" | "option">) {
-  const option = student.option?.trim();
-  if (!option) return student.className;
-  return `${student.className} ${option}`;
-}
-
-export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: NewSanctionDrawerProps) {
+export function NewSanctionDrawer({ classLabel, students, sanctions, onCancel, onSave }: NewSanctionDrawerProps) {
   const today = new Date().toISOString().slice(0, 10);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [studentSearch, setStudentSearch] = useState("");
@@ -115,7 +110,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
       ].join(" ").toLowerCase();
       return haystack.includes(normalizedSearch);
     });
-  }, [normalizedSearch, selectedStudentIds, sortedStudents]);
+  }, [classLabel, normalizedSearch, selectedStudentIds, sortedStudents]);
   const selectedStudentsWithActiveSanction = selectedStudents.filter((student) => activeSanctionStudentIds.has(student.id));
   const descriptionValidation = validateOtherSanctionDescriptions(reason, reasonDescription, sanctionType, sanctionDescription);
   const canSave = Boolean(selectedStudents.length > 0 && reason.trim() && sanctionType.trim() && !descriptionValidation.reasonError && !descriptionValidation.sanctionError && Number.isFinite(durationValue) && durationValue > 0 && startDate && expectedEndDate && !isSaving);

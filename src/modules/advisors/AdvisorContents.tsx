@@ -7,7 +7,7 @@ import { Fragment, useMemo, useState } from "react";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
-import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
+import { advisorStudentClassLabel, exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { School, SchoolYear } from "../../types";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
@@ -94,7 +94,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
     {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
       <p className="font-semibold text-ink">{student.name}</p>
-      <p className="text-sm text-slate-600">{[student.className, student.section, student.option, student.matricule && <>Matricule <Matricule value={student.matricule} /></>, sexLabel(student.gender)].filter(Boolean).map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}</p>
+      <p className="text-sm text-slate-600">{[advisorStudentClassLabel(student, pdf?.school), student.section, student.matricule && <>Matricule <Matricule value={student.matricule} /></>, sexLabel(student.gender)].filter(Boolean).map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}</p>
     </article>)}
     {shown.length > 300 && <p className="text-xs text-slate-500">Seuls les 300 premiers élèves sont affichés : précisez la recherche.</p>}
   </div>;

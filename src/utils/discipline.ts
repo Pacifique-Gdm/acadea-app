@@ -1,4 +1,5 @@
 import { countLabel } from "./plural";
+import { savedClassLabel } from "./studentClassLabel";
 import type { DisciplineSanction, Student } from "../types";
 
 export function disciplineStudentName(student: Student) {
@@ -17,7 +18,7 @@ export function disciplineClassName(student: Pick<Student, "className" | "option
 export function disciplineSignalBody(sanction: DisciplineSanction) {
   const lines = [
     `Élève : ${sanction.studentName}`,
-    `Classe : ${sanction.className}`,
+    `Classe : ${savedClassLabel(sanction.className)}`,
     `Motif : ${sanction.reason || "Non renseigné"}`,
     `Type de sanction : ${sanction.sanctionType || "Non renseigné"}`,
     `Description : ${sanction.description || "Non renseigné"}`,

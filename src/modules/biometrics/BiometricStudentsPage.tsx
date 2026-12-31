@@ -4,18 +4,20 @@ import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric, SHOW_CARD_UID } from "../../utils/biometrics";
-import { formatStudentClassName } from "../../utils/studentClasses";
-import type { Student } from "../../types";
+import { studentClassLabel } from "../../utils/studentClassLabel";
+import { useSchoolClasses } from "../../hooks/useSchoolClasses";
+import type { School, Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type BiometricMode = "fingerprints" | "cards";
 
-export function BiometricStudentsPage({ mode, students, loading, error, onBack }: { mode: BiometricMode; students: Student[]; loading: boolean; error: string; onBack: () => void }) {
+export function BiometricStudentsPage({ mode, school, schoolYearId, students, loading, error, onBack }: { mode: BiometricMode; school: School; schoolYearId: string; students: Student[]; loading: boolean; error: string; onBack: () => void }) {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const schoolClasses = useSchoolClasses(school.id, schoolYearId);
   const isFingerprintMode = mode === "fingerprints";
   useDrawerLevel({ back: onBack });
   const visibleStudents = useMemo(
@@ -58,7 +60,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
                   <tr key={student.id} className="cursor-pointer border-t border-slate-100 transition hover:bg-slate-50" onClick={() => setSelectedStudentId(student.id)}>
                     <td className="px-3 py-3 font-semibold text-ink">{student.nom} {student.postnom}</td>
                     <td className="px-3 py-3">{student.prenom}</td>
-                    <td className="px-3 py-3">{formatStudentClassName(student)}</td>
+                    <td className="px-3 py-3">{studentClassLabel(student, school, schoolClasses)}</td>
                     {!isFingerprintMode && SHOW_CARD_UID && <td className="px-3 py-3 font-mono" title="UID masqué">{maskCardUid(biometric.cardUid)}</td>}
                     <td className="px-3 py-3">{isFingerprintMode ? fingerprintStatusLabels[biometric.fingerprintStatus] : cardStatusLabels[biometric.cardStatus]}</td>
                     <td className="px-3 py-3">{formatBiometricDate(isFingerprintMode ? biometric.fingerprintUpdatedAt : biometric.cardUpdatedAt)}</td>
@@ -74,7 +76,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
           <div className="grid min-w-0 gap-4">
             <FormPanel title="Élève">
               <p className="font-semibold text-ink"><Matricule value={selectedStudent.matricule} /></p>
-              <p className="text-sm text-slate-500">{formatStudentClassName(selectedStudent)}</p>
+              <p className="text-sm text-slate-500">{studentClassLabel(selectedStudent, school, schoolClasses)}</p>
             </FormPanel>
             <ButtonBar className="grid gap-2" data-drawer-line>
               <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide">{isFingerprintMode ? <Fingerprint className="h-4 w-4" /> : <Radio className="h-4 w-4" />} {isFingerprintMode ? "Ajouter une empreinte" : "Associer une carte"}</button>
