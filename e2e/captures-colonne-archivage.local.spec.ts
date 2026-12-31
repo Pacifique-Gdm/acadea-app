@@ -38,20 +38,21 @@ test("liste des élèves : tout est dans « Statut », sans colonne « Archivage
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(`${origin}/`);
         await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click({ timeout: 90_000 });
-        const ligne = (nom: string) => page.locator("main table tbody tr", { hasText: nom });
+        // Le tableau des élèves seulement : à la Coordination, un autre tableau peut être dans la page.
+        const tableau = page.locator("main table").filter({ hasText: "Aaactif" });
+        const ligne = (nom: string) => tableau.locator("tbody tr", { hasText: nom });
         await expect(ligne("Aaactif")).toBeVisible({ timeout: 90_000 });
         for (const [width, height] of LARGEURS) {
           const ou = `${key}-${width}`;
           await page.setViewportSize({ width, height });
           await page.evaluate((type) => { Object.defineProperty(screen, "orientation", { configurable: true, get: () => ({ type: `${type}-primary`, angle: 0, addEventListener() {}, removeEventListener() {} }) }); dispatchEvent(new Event("resize")); }, height > width ? "portrait" : "landscape");
           await page.waitForTimeout(900);
-          const titres = (await page.locator("main table thead th").allTextContents()).map((text) => text.trim());
+          const titres = (await tableau.locator("thead th").allTextContents()).map((text) => text.trim());
           expect.soft(titres, `${ou} : plus de colonne « Archivage »`).not.toContain("Archivage");
           const cellule = (nom: string) => ligne(nom).locator("td").nth(titres.indexOf("Statut"));
           expect.soft(await cellule("Aaactif").innerText(), `${ou} : élève actif`).toBe("Actif");
           for (const [nom, motif] of [["Aabandon", "Abandon"], ["Aautre", LONG]]) expect.soft((await cellule(nom).innerText()).replace(/\s+/g, " "), `${ou} : ${nom}`).toBe(`Archivé ${motif} · 30/12/2026`);
-          const lu = await page.evaluate(() => {
-            const table = document.querySelector("main table")!;
+          const lu = await tableau.evaluate((table) => {
             return { page: document.documentElement.scrollWidth - innerWidth, colonnes: [...table.querySelectorAll("thead th")].map((th) => `${th.textContent} ${Math.round(th.getBoundingClientRect().width)}`),
               deborde: [...table.querySelectorAll<HTMLElement>("[data-statut-archive]")].filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > el.closest("td")!.getBoundingClientRect().right + 1).length };
           });
