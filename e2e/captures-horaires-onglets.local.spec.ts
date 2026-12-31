@@ -45,7 +45,10 @@ async function photo(page: Page, nom: string, width: number) {
 }
 /** La rangée « Voir l'horaire | Classe | PDF » : une ligne, tout visible en défilant, et pas de vide à droite. */
 async function rangee(page: Page, nom: string, width: number) {
-  const bar = page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") }), vu = await parcourirRangee(bar);
+  const bar = page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") });
+  // La mesure regarde ce qui est sous le doigt : la rangée doit être à l'écran (elle est plus bas avec les polices de GitHub).
+  await bar.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const vu = await parcourirRangee(bar);
   expect.soft(vu, `${nom} à ${width}`).toMatchObject({ jamaisEntiers: [], defauts: [], signe: true, boutons: ["Mode d’affichage", "Filtrer l’horaire", "PDF"] });
   const place = await bar.evaluate((node) => { const cadre = node.getBoundingClientRect(), boites = [...node.querySelectorAll("select, button")].map((el) => el.getBoundingClientRect()); return { vide: node.scrollWidth > node.clientWidth + 1 ? 0 : cadre.right - Math.max(...boites.map((box) => box.right)), hauteurs: Math.max(...boites.map((box) => box.height)) - Math.min(...boites.map((box) => box.height)), bas: Math.max(...boites.map((box) => box.bottom)) - Math.min(...boites.map((box) => box.bottom)) }; });
   expect.soft(Math.max(place.vide, place.hauteurs, place.bas), `${nom} à ${width} : largeur et hauteurs ${JSON.stringify(place)}`).toBeLessThanOrEqual(1);
