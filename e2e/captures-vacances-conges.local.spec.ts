@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { deleteSchoolLeave, readSchoolLeave, saveSchoolPause, saveStaffLeave } from "../api/_lib/schoolLeave.js";
@@ -233,3 +233,26 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
     await check(page, `horaire-${width}`);
   });
 }
+
+// Décision de Pacifique (31/12/2026) : aucun motif dans le PDF des congés ; à l'écran, l'Administrateur le voit toujours.
+test("PDF « Congés du personnel » : le vrai fichier, sans motif", async ({ page }) => {
+  test.setTimeout(180_000);
+  await mkdir(OUT, { recursive: true });
+  const { db } = await seeded();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await connect(page, db, "admin");
+  await page.goto("/e2e/fixtures/vacances-conges.html");
+  await page.getByRole("tab", { name: "Congés du personnel" }).click({ timeout: 60_000 });
+  await expect(page.getByText("Secrétaire · Autre : mariage")).toBeVisible();
+  // Ce qui est donné à fabriquer : le tableau du PDF, lu pendant sa préparation.
+  await page.evaluate(() => { const seen = ((window as unknown as { __pdf: string[] }).__pdf = []) as string[]; new MutationObserver(() => { const text = document.querySelector(".acadea-pdf")?.textContent; if (text) seen.push(text); }).observe(document.body, { childList: true, subtree: true }); });
+  await button(page, "PDF").click();
+  const link = page.locator(".acadea-pdf-viewer [data-pdf-download]");
+  await expect(link).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
+  const texts = await page.evaluate(() => (window as unknown as { __pdf: string[] }).__pdf);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const text of texts) expect(text).not.toMatch(/mariage|rendez-vous|motif/i);
+  expect(texts.at(-1)).toMatch(/Maternité/);
+  const bytes = await link.evaluate(async (el: HTMLAnchorElement) => [...new Uint8Array(await (await fetch(el.href)).arrayBuffer())]);
+  await writeFile(join(OUT, "conges-personnel.pdf"), Buffer.from(bytes));
+});
