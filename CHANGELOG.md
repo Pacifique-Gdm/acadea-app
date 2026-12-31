@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.110.4] — 2026-12-31 — Correction
+- Horaires : l'écran dit quelle version l'école suit, et « Publier » annonce la version qui sera remplacée tout de suite (boutons « Non » et « Oui, remplacer »)
+
 ## [1.110.3] — 2026-12-31 — Correction
 - La classe, l'option et la sous-classe s'écrivent dans une seule colonne « Classe » (« 1ère Sciences A »), sur tous les écrans et dans tous les PDF
 - Les PDF classés par classe suivent le niveau, l'option, la sous-classe, puis le nom de l'élève ; les colonnes gardent la même largeur sur toutes les pages

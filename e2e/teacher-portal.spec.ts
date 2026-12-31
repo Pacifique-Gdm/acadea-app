@@ -95,7 +95,7 @@ test.describe("Phase 3 — Espace Enseignant", () => {
         await directorPage.getByRole("button", { name: "Publier", exact: true }).click();
         const confirmation = directorPage.getByRole("dialog", { name: "Publier cet horaire ?" });
         const publicationStartedAt = Date.now();
-        await confirmation.getByRole("button", { name: "Publier", exact: true }).click();
+        await confirmation.getByRole("button", { name: /^(Publier|Oui, remplacer)$/ }).click();
         await expect(teacherSchedule).not.toHaveAttribute("data-active-schedule-id", previousScheduleId ?? "none", { timeout: 60_000 });
         console.log(`PHASE3_TEACHER_PROPAGATION_MS=${Date.now() - publicationStartedAt}`);
       }

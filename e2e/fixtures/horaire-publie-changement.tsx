@@ -1,5 +1,5 @@
 // Page d'essai locale (F1, 26/12/2026) : modifier un horaire publié, et le message reçu. Écrans réels, données fictives.
-// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu|bloque&theme=clair|sombre
+// ?ecran=horaire|message&compte=etudes|prefet|enseignant|parent&etat=libre|prevu|bloque&publie=groupe|ecole|sections|section-suit-ecole|aucun|chargement&theme=clair|sombre
 import { createRoot } from "react-dom/client";
 import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { MessageDrawerContent } from "../../src/components/messages/MessageDrawerContent";
@@ -12,12 +12,14 @@ import { startCoupureMots } from "../../src/utils/coupureMots";
 startCoupureMots();
 
 const params = new URLSearchParams(location.search), compte = params.get("compte") ?? "etudes", bloque = params.get("etat") === "bloque", prevu = bloque || params.get("etat") === "prevu";
+// « publie » : la version 7 est validée, prête à publier ; ce que l'école suit déjà change selon le cas.
+const publie = params.get("publie") ?? "", touteEcole = ["ecole", "sections"].includes(publie);
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
 const scope = { schoolId: "s", schoolYearId: "y", createdAt: "n", updatedAt: "n" };
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
 const school = { id: "s", name: "Complexe Scolaire Essai", educationLevels: ["Primaire", "CTEB", "Secondaire"], timeZone: "Africa/Kinshasa" } as unknown as School;
 const year = { id: "y", name: "2026-2027", schoolId: "s", startsAt: "2026-09-07", endsAt: "2027-07-02" } as unknown as SchoolYear;
-const user = { id: compte, role: compte === "parent" ? "parent" : compte === "enseignant" ? "teacher" : "study_director", schoolId: "s", name: "Essai", sectionIds: ["CTEB", "Secondaire"], ...(compte === "prefet" ? { functionName: "Préfet d'études" } : {}) } as unknown as AppUser;
+const user = { id: compte, role: compte === "parent" ? "parent" : compte === "enseignant" ? "teacher" : "study_director", schoolId: "s", name: "Essai", ...(touteEcole ? {} : { sectionIds: ["CTEB", "Secondaire"] }), ...(compte === "prefet" ? { functionName: "Préfet d'études" } : {}) } as unknown as AppUser;
 
 if (params.get("ecran") === "message") {
   const notifications = (window as unknown as { __messages: never[] }).__messages;
@@ -40,14 +42,19 @@ if (params.get("ecran") === "message") {
   const planned = { status: "VALID", activePublished: false, changeId: "ch", changeState: "scheduled", effectiveFrom: "2027-01-11", plannedHours: {}, changeNotices: { teachers: 1, parents: 23 }, validatedBy: "d", validatedAt: "2027-01-06T09:00:00.000Z" };
   // « bloque » : le Primaire a prévu de prendre l'heure que ce changement libère (lundi 07 h 30), donc on ne peut plus l'annuler.
   const primaire = { ...scope, id: "p5", name: "5ème Primaire", section: "Primaire", active: true, vacation: "morning" };
+  const pair = (number: number, extra = {}) => [version(`v${number}-c`, "CTEB", number, extra), version(`v${number}-s`, "Secondaire", number, extra)];
+  const whole = (number: number, extra = {}) => version(`e${number}`, "", number, { sectionId: undefined, sectionGroup: undefined, ...extra });
+  const valide = { status: "VALID", activePublished: false, publishedBy: undefined, publishedAt: undefined, validatedBy: "d", validatedAt: "2027-01-05T09:00:00.000Z" };
+  const aPublier: Record<string, unknown[]> = { groupe: [...pair(5), ...pair(7, valide)], aucun: pair(7, valide), chargement: [], ecole: [whole(5), whole(7, valide)],
+    sections: [...pair(5), version("p6", "Primaire", 6, { sectionGroup: undefined }), whole(7, valide)], "section-suit-ecole": [whole(5), ...pair(7, valide)] };
   const data = {
     teachers, classes, sourceClasses: bloque ? [...classes, primaire] : classes, students: [], subjects, rooms: [], assignments, titulars: [], availabilities: [], periods,
-    timetables: [version("v3-c", "CTEB", 3, { activePublished: false }), version("v3-s", "Secondaire", 3, { activePublished: false }), version("v4-c", "CTEB", 4, prevu ? { nextChange } : {}), version("v4-s", "Secondaire", 4, prevu ? { nextChange } : {}),
+    timetables: publie ? aPublier[publie] : [version("v3-c", "CTEB", 3, { activePublished: false }), version("v3-s", "Secondaire", 3, { activePublished: false }), version("v4-c", "CTEB", 4, prevu ? { nextChange } : {}), version("v4-s", "Secondaire", 4, prevu ? { nextChange } : {}),
       ...(prevu ? [version("v5-c", "CTEB", 5, { ...planned, replaces: ["v4-c"] }), version("v5-s", "Secondaire", 5, { ...planned, replaces: ["v4-s"] })] : []),
       ...(bloque ? [version("w1", "Primaire", 1, { sectionGroup: undefined }), version("w2", "Primaire", 2, { ...planned, sectionGroup: undefined, changeId: "autre", replaces: ["w1"] })] : [])],
-    timetableEntries: [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : []),
+    timetableEntries: publie ? [5, 7].flatMap((number) => [...entriesOf(`v${number}-c`, "c7"), ...entriesOf(`v${number}-s`, "h1"), ...entriesOf(`e${number}`, "c7"), ...entriesOf(`e${number}`, "h1")]) : [...entriesOf("v3-c", "c7", true), ...entriesOf("v3-s", "h1"), ...entriesOf("v4-c", "c7"), ...entriesOf("v4-s", "h1"), ...(prevu ? [...entriesOf("v5-c", "c7", true), ...entriesOf("v5-s", "h1")] : []),
       ...(bloque ? [["w1", 1], ["w2", 0]].map(([id, day]) => ({ ...scope, id: `${id}-1`, scheduleId: id, assignmentId: "z", teacherId: "kab", classId: "p5", subjectId: "math", dayOfWeek: DAYS[Number(day)], periodId: day ? "p5" : "p1", roomId: null, active: true })) : [])],
-    attendanceSettings: undefined, sectionScope: ["CTEB", "Secondaire"], error: "", studentsReady: true, generationReady: true, schedulesReady: true, workflowReady: true, titularsReady: true, retry: () => undefined,
+    attendanceSettings: undefined, sectionScope: touteEcole ? [] : ["CTEB", "Secondaire"], error: "", studentsReady: true, generationReady: true, schedulesReady: publie !== "chargement", workflowReady: true, titularsReady: true, retry: () => undefined,
   } as unknown as Parameters<typeof StudySchedulesModule>[0]["data"];
   createRoot(document.getElementById("root")!).render(<main className="min-h-screen bg-[#f6f8fb] px-3 py-5 sm:px-6"><StudySchedulesModule user={user} school={school} year={year} data={data} /></main>);
 }
