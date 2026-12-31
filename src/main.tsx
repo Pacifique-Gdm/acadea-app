@@ -14,11 +14,11 @@ import "./styles.css";
 import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
 import "./styles/barreUneLigne.css";
-import "./styles/pdfADroite.css";
 import "./styles/textesJustifies.css";
 import "./styles/titres.css";
 import "./styles/barreDuHaut.css";
 import "./styles/espaceGauche.css";
+import "./styles/ficheActions.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).

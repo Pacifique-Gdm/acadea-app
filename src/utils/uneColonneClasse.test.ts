@@ -189,7 +189,7 @@ describe("statistiques du Secrétaire", () => {
 });
 
 describe("fiche de l'élève dans Contrôle (école et Coordination)", () => {
-  const css = readFileSync("src/styles/pdfADroite.css", "utf8").replace(/\r\n/g, "\n");
+  const css = readFileSync("src/styles/ficheActions.css", "utf8").replace(/\r\n/g, "\n");
   const desktop = css.slice(css.indexOf("@media only screen and (min-width: 1024px)"));
   it("ordinateur : icône à gauche de la croix ; téléphone : rien ne change", () => {
     expect(desktop).toContain("[data-fiche-actions] { flex-direction: row-reverse;");
