@@ -90,7 +90,7 @@ export function PublishAtDateDrawer({ kind, base, source, sourceEntries, baseEnt
       <div className="grid min-w-0 gap-3 lg:grid-cols-2">{shown.map((change, index) => <div key={index} className="grid min-w-0 content-start gap-1 border-t border-slate-200 pt-2 text-sm"><h4>{subjectName(problem, change.subjectId)}</h4><span className="text-slate-600">{className(problem, change.classId)}</span>
         <dl className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1"><dt className="text-slate-500">Avant</dt><dd>{change.before ? momentText(change.before) : "Pas de cours"}</dd><dt className="text-slate-500">Après</dt><dd className="font-semibold">{change.after ? momentText(change.after) : "Pas de cours"}</dd></dl></div>)}</div>
       {changes.length > FIRST_CHANGES && <button type="button" className="secondary-button justify-center" onClick={() => setAll(!all)}>{all ? "Montrer moins" : `Voir les ${changes.length} heures`}</button>}</div>}
-    <Notice tone="info">{back ? <><h3>Ce qui se passe</h3><p>L’horaire en cours reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Les enseignants et les parents concernés reçoivent un message.</p></>
-      : <><h3>L’ancien horaire est gardé</h3><p>Il reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Vous pourrez y revenir facilement. Les enseignants et les parents concernés reçoivent un message.</p></>}</Notice>
+    <Notice tone="info">{back ? <><h3>Ce qui se passe</h3><p>L’horaire en cours reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Un message part aux personnes concernées.</p></>
+      : <><h3>L’ancien horaire est gardé</h3><p>Il reste valable jusqu’à la veille{dateError ? "" : `, ${longDay(dayBefore(from))}`}. Vous pourrez y revenir facilement. Un message part aux personnes concernées.</p></>}</Notice>
   </AdminDrawer>;
 }

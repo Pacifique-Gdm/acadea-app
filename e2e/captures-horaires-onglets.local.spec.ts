@@ -50,6 +50,8 @@ async function rangee(page: Page, nom: string, width: number) {
   await bar.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const vu = await parcourirRangee(bar);
   expect.soft(vu, `${nom} à ${width}`).toMatchObject({ jamaisEntiers: [], defauts: [], signe: true, boutons: ["Mode d’affichage", "Filtrer l’horaire", "PDF"] });
+  // Ordinateur : « PDF » garde la largeur de son texte, les filtres remplissent le reste.
+  if (width >= 640) expect.soft((await bar.locator(".pdf-export-button").boundingBox())!.width, `${nom} à ${width} : largeur de « PDF »`).toBeLessThan(120);
   const place = await bar.evaluate((node) => { const cadre = node.getBoundingClientRect(), boites = [...node.querySelectorAll("select, button")].map((el) => el.getBoundingClientRect()); return { vide: node.scrollWidth > node.clientWidth + 1 ? 0 : cadre.right - Math.max(...boites.map((box) => box.right)), hauteurs: Math.max(...boites.map((box) => box.height)) - Math.min(...boites.map((box) => box.height)), bas: Math.max(...boites.map((box) => box.bottom)) - Math.min(...boites.map((box) => box.bottom)) }; });
   expect.soft(Math.max(place.vide, place.hauteurs, place.bas), `${nom} à ${width} : largeur et hauteurs ${JSON.stringify(place)}`).toBeLessThanOrEqual(1);
 }

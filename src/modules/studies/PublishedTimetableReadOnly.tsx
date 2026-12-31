@@ -106,8 +106,8 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
         <ButtonBar className="flex min-w-0 items-stretch gap-2">
           <select className="input min-w-max flex-1 text-sm" aria-label="Type de filtre" value={view?.filters.type ?? "class"} onChange={(event) => updateFilters({ type: event.target.value as PublishedTimetableFilterType, value: "" })}><option value="class">Par classe</option><option value="teacher">Par enseignant</option><option value="day">Par jour</option></select>
           <select className="input min-w-max flex-1 text-sm" aria-label="Valeur du filtre" value={view?.filters.value ?? ""} onChange={(event) => updateFilters({ type: view?.filters.type ?? "class", value: event.target.value })}><option value="">Tous</option>{view?.choices[view.filters.type].map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-          <button type="button" className="secondary-button button-text min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => updateFilters(emptyPublishedTimetableFilters)}>Réinitialiser</button>
-          <PdfButton className="pdf-export-button button-text min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => view && void exportPublishedTimetablePdf({ school, year, rows: view.rows, filters: view.filters })} />
+          <button type="button" className="secondary-button button-text !grow-0 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => updateFilters(emptyPublishedTimetableFilters)}>Réinitialiser</button>
+          <PdfButton className="pdf-export-button button-text !grow-0 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" onClick={() => view && void exportPublishedTimetablePdf({ school, year, rows: view.rows, filters: view.filters })} />
         </ButtonBar>
       </div>
       {hasHours && <div className="p-2 sm:p-3"><TimetableLegend free={value?.rows.some((row) => row.kind === "free")} /></div>}
