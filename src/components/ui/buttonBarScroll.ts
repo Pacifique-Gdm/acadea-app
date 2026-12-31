@@ -38,9 +38,11 @@ function reservePlace(bar: HTMLElement) {
     shown.setAttribute("label", text);
     select.style.setProperty("min-width", "0", "important");
     select.style.setProperty("width", "max-content", "important");
+    select.style.setProperty("flex", "none", "important"); // tablette et ordinateur : la place libre de la rangée ne compte pas
     const width = select.getBoundingClientRect().width;
     if (label === null) shown.removeAttribute("label"); else shown.setAttribute("label", label);
     select.style.removeProperty("width");
+    select.style.removeProperty("flex");
     select.style.removeProperty("min-width");
     if (width <= 1) continue; // barre pas encore affichée : on mesurera quand elle aura une largeur
     select.dataset.reserved = text;
