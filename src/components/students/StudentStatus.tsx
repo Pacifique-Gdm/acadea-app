@@ -7,7 +7,7 @@ import { isArchivedStudent } from "../../utils/studentUtils";
 export function StudentStatus({ student, archivedAt }: { student: Student; archivedAt: string }) {
   if (!isArchivedStudent(student)) return <span className="inline-block whitespace-nowrap rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Actif</span>;
   const day = archivedAt.split(" à")[0];
-  return <div className="max-w-[260px] text-xs" data-statut-archive>
+  return <div className="min-w-[10rem] max-w-[260px] text-xs" data-statut-archive>
     <span className="inline-block whitespace-nowrap rounded bg-slate-200 px-2 py-1 font-semibold text-slate-700">Archivé</span>
     <span className="mt-1 block whitespace-normal break-words text-slate-600">{student.exitReasonDetails || student.exitReason || "Motif non renseigné"}{day && <> · <span className="whitespace-nowrap">{day}</span></>}</span>
   </div>;

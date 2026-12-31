@@ -14,6 +14,10 @@ test("liste des élèves : tout est dans « Statut », sans colonne « Archivage
   test.setTimeout(1_800_000);
   if (process.env.VITE_FIREBASE_PROJECT_ID !== "demo-acadea" || process.env.ACADEA_E2E_LOCAL_EMULATORS !== "YES") test.skip(true, "Émulateurs locaux seulement.");
   await mkdir(OUT, { recursive: true });
+  // Site encore froid : la première page est préparée avant toute connexion.
+  const froid = await browser.newPage();
+  await froid.goto(`${origin}/login`, { timeout: 280_000 }); await froid.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
+  await froid.close();
   const f = fixture();
   await seed(f);
   const mesures: Record<string, unknown> = {};
@@ -25,7 +29,11 @@ test("liste des élèves : tout est dans « Statut », sans colonne « Archivage
       await f.put(`students/${id}`, { ...modele, id, matricule: `ESSAI-ARCH-${index}`, postnom: "Fictif", prenom: "Élève", sortName: `${extra.nom.toLowerCase()} fictif eleve`, ...extra });
     }
     for (const key of CLES) {
-      const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
+      let session: Awaited<ReturnType<typeof f.session>> | undefined;
+      for (let essai = 1; !session; essai += 1) {
+        try { session = await f.session(browser, key, {}, undefined, (target) => serveApi(target)); } catch (error) { if (essai >= 3) throw error; }
+      }
+      const { page, context } = session;
       try {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(`${origin}/`);
@@ -60,6 +68,5 @@ test("liste des élèves : tout est dans « Statut », sans colonne « Archivage
     }
   } finally {
     await writeFile(`${OUT}/mesures-archivage.json`, JSON.stringify(mesures, null, 1));
-    await f.cleanup();
   }
 });
