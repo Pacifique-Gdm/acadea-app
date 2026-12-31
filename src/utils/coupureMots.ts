@@ -13,7 +13,7 @@ export function etiquetteCourte(texte: string | null | undefined, noteSousTitre 
     || (net.length <= 60 && /^[^:]+:\s*\S*\d\S*(?:\s\S{1,4})?$/.test(net));
 }
 
-const FAIT = "(?:(?:ajout|modifi|valid|cré|publi|enregistr|refus|supprim|annul|envoy|corrig|sign|archiv|approuv|demand|génér|clôtur|import|restaur|décid|trait|encaiss|activ|désactiv|bloqu|débloqu|command|pay|exécut|calcul)é|saisi|reçu|établi|ouvert|fermé)(?:e|s|es)?";
+const FAIT = "(?:(?:ajout|modifi|valid|cré|publi|enregistr|refus|supprim|annul|envoy|corrig|sign|archiv|approuv|demand|génér|clôtur|import|restaur|décid|trait|encaiss|activ|désactiv|bloqu|débloqu|command|pay|exécut|calcul|prépar|commenc)é|saisi|reçu|établi|ouvert|fermé)(?:e|s|es)?";
 const LIGNE_INFO = new RegExp(`^(?:${FAIT}\\s*(?::\\s*)?(?:par|le)\\s|(?:[\\p{L}’']+\\s+){0,3}${FAIT}\\s*(?::.{0,40}?|par\\s.{1,80}?)?,?\\s*le\\s+\\d|(?:dernière\\s+)?(?:modification|mise à jour)\\s*(?::\\s*)?(?:par|le)\\s)`, "iu");
 
 /** Petite ligne d'information « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (exception de Pacifique, 25/12/2026) :

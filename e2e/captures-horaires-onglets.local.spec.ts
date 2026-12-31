@@ -155,9 +155,11 @@ for (const [width, height] of TAILLES) {
       const carte = page.getByRole("listitem").filter({ hasText: note });
       await expect(carte).toHaveCount(1);
       await expect(carte.getByText(etiquette, { exact: true })).toBeVisible();
+      await expect(carte.getByText(/^Préparé par/)).toHaveCSS("text-align", /^(left|start)$/);
       await photo(page, nom, width);
       await carte.getByRole("button", { name: "Regarder" }).click();
       await expect(page.getByText(note, { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Horaire préparé le lundi 28/12/2026" })).toBeVisible();
       await expect(bouton(page, "Reprendre cet horaire")).toHaveCount(0);
       await photo(page, `${nom}-ouvert`, width);
     }
