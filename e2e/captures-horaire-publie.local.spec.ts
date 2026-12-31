@@ -123,10 +123,10 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
 
 const moment = (startTime: string, endTime: string) => ({ day: "monday", startTime, endTime });
 const change = { classId: "c7", subjectId: "math", teacherBefore: "kab", teacherAfter: "kab", before: moment("07:30", "08:20"), after: moment("11:10", "12:00") };
-const subjects = new Map([["math", { name: "Mathématiques" }]]), classes = new Map([["c7", { id: "c7", name: "7ème EB" }]]);
+const subjects = new Map([["math", { name: "Mathématiques" }]]), classes = new Map([["c7", { id: "c7", name: "7ème CTEB" }]]);
 const messages = {
   enseignant: teacherNotice({ changes: [change], teacherIds: ["kab"], effectiveFrom: "2027-01-11", subjects, classes } as never),
-  parent: parentNotice({ children: [{ name: "Grâce ILUNGA", className: "7ème EB", changes: [change] }], effectiveFrom: "2027-01-11", subjects } as never),
+  parent: parentNotice({ children: [{ name: "Grâce ILUNGA", className: "7ème CTEB", changes: [change] }], effectiveFrom: "2027-01-11", subjects } as never),
 };
 for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] as const) for (const compte of ["enseignant", "parent"] as const) test(`message, ${compte}, ${theme}, ${width}`, async ({ page }) => {
   test.setTimeout(120_000);
@@ -141,4 +141,25 @@ for (const [width, height] of TAILLES) for (const theme of ["clair", "sombre"] a
   if (compte === "parent") { expect(await page.locator("body").innerText()).not.toMatch(/KABEYA/); await expect(button(page, "Ouvrir mon horaire")).toHaveCount(0); }
   else await expect(button(page, "Ouvrir mon horaire").first()).toBeVisible();
   await shot(page, `message-${compte}-${theme}-${width}`);
+});
+
+// Pacifique, 31/12/2026 : plus de 5 cours changés = message court ; dans Acadéa, ce qui change se lit tout de suite.
+const nombreux = (count: number) => Array.from({ length: count }, (_, index) => ({ ...change, before: { day: ["monday", "tuesday", "wednesday", "thursday", "friday"][index % 5], startTime: index < 5 ? "07:30" : "08:20", endTime: index < 5 ? "08:20" : "09:10" }, after: { day: ["monday", "tuesday", "wednesday", "thursday", "friday"][index % 5], startTime: index < 5 ? "11:10" : "12:00", endTime: index < 5 ? "12:00" : "12:50" } }));
+for (const [width, height] of TAILLES) for (const compte of ["enseignant", "parent"] as const) test(`message de 5, 6 et 9 cours, ${compte}, ${width}`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await mkdir(OUT, { recursive: true }); await page.setViewportSize({ width, height });
+  for (const count of [5, 6, 9]) {
+    const common = { effectiveFrom: "2027-01-11", subjects };
+    const notice = (compte === "enseignant" ? teacherNotice({ ...common, changes: nombreux(count), teacherIds: ["kab"], classes } as never) : parentNotice({ ...common, children: [{ name: "Grâce ILUNGA", className: "7ème CTEB", changes: nombreux(count) }] } as never)) as unknown as Record<string, unknown>;
+    expect(notice.body === "Un nouvel horaire commence le lundi 11/01/2027. Ouvrez Acadéa pour le voir.").toBe(count > 5);
+    const rows = [{ schoolId: "s", schoolYearId: "y", recipientUserId: compte, type: "timetable_change", createdAt: "2027-01-06T09:00:00.000Z", read: false, id: "n1", event: "timetable_changed", title: notice.title, body: notice.body, timetableChange: { blocks: notice.blocks, closing: notice.closing, signature: notice.signature } }];
+    await page.addInitScript((items) => { (window as unknown as { __messages: unknown }).__messages = items; }, rows);
+    await page.goto(`/e2e/fixtures/horaire-publie-changement.html?ecran=message&compte=${compte}&nombre=${count}`);
+    await expect(page.getByText("Avant :")).toHaveCount(5, { timeout: 45_000 });
+    await shot(page, `message-${count}-cours-${compte}-${width}`);
+    const autres = page.getByRole("button", { name: /^Voir l/ });
+    await expect(autres).toHaveCount(count > 5 ? 1 : 0);
+    if (count > 5) { await autres.click(); await expect(page.getByText("Avant :")).toHaveCount(count); await shot(page, `message-${count}-cours-${compte}-${width}-tout`); }
+    if (compte === "parent") expect(await page.locator("body").innerText()).not.toMatch(/KABEYA/);
+  }
 });

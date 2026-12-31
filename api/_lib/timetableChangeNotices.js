@@ -17,6 +17,14 @@ const classLabel = (item) => item ? operationalClassLabel(item) : "Classe";
 
 const noticeBody = (blocks, closing) => [...blocks.flatMap((block) => [block.intro, ...block.items.map((item) => `${item.label}\nAvant : ${item.before}\nAprès : ${item.after}`)]), closing, SIGNATURE].join("\n\n");
 
+/** Pacifique, 31/12/2026 : plus de 5 cours changés pour une personne = message court ; le détail reste gardé avec le message et se lit dans Acadéa. */
+const DETAILED_UP_TO = 5;
+const withLength = (notice, start) => {
+  if (notice.blocks.reduce((sum, block) => sum + block.items.length, 0) <= DETAILED_UP_TO) return notice;
+  const body = `Un nouvel horaire commence le ${start}. Ouvrez Acadéa pour le voir.`;
+  return { ...notice, body, push: { ...notice.push, body } };
+};
+
 /** Message d'un enseignant : ses cours seulement. */
 export function teacherNotice({ changes, teacherIds, effectiveFrom, subjects, classes }) {
   const items = changes.flatMap((change) => {
@@ -28,7 +36,7 @@ export function teacherNotice({ changes, teacherIds, effectiveFrom, subjects, cl
   if (!items.length) return null;
   const start = longDay(effectiveFrom), closing = `Vos autres cours ne changent pas. Jusqu’au ${longDay(dayBefore(effectiveFrom))}, suivez votre horaire actuel.`;
   const blocks = [{ intro: items.length === 1 ? `Un de vos cours change à partir du ${start}.` : `${items.length} de vos cours changent à partir du ${start}.`, items }];
-  return { title: `Votre horaire change le ${start}`, blocks, closing, signature: SIGNATURE, body: noticeBody(blocks, closing), push: { title: "Votre horaire change", body: `Le nouvel horaire commence le ${start}. Ouvrez Acadéa pour voir vos cours.` } };
+  return withLength({ title: `Votre horaire change le ${start}`, blocks, closing, signature: SIGNATURE, body: noticeBody(blocks, closing), push: { title: "Votre horaire change", body: `Le nouvel horaire commence le ${start}. Ouvrez Acadéa pour voir vos cours.` } }, start);
 }
 
 /** Message d'un parent : ses enfants réunis, une partie par classe. Jamais le nom d'un enseignant. children : [{ name, className, changes }]. */
@@ -47,7 +55,7 @@ export function parentNotice({ children, effectiveFrom, subjects }) {
   }));
   const closing = `Les autres cours ne changent pas. Jusqu’au ${longDay(dayBefore(effectiveFrom))}, l’horaire actuel reste le même.`;
   // Sur l'écran verrouillé : ni le nom de l'enfant, ni sa classe.
-  return { title: `Horaire de ${total > 1 ? "vos enfants" : "votre enfant"} : changement le ${start}`, blocks, closing, signature: SIGNATURE, body: noticeBody(blocks, closing), push: { title: "Changement d’horaire", body: `Le nouvel horaire commence le ${start}. Ouvrez Acadéa pour le détail.` } };
+  return withLength({ title: `Horaire de ${total > 1 ? "vos enfants" : "votre enfant"} : changement le ${start}`, blocks, closing, signature: SIGNATURE, body: noticeBody(blocks, closing), push: { title: "Changement d’horaire", body: `Le nouvel horaire commence le ${start}. Ouvrez Acadéa pour le détail.` } }, start);
 }
 
 /** Heures écrites dans cet horaire : les nouvelles s'il est encore prévu, sinon celles de sa publication. */

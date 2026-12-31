@@ -25,29 +25,44 @@ export function hintRoom(visibleWidth: number, items: BarEdges[], rem: number) {
   return (visibleWidth + rem - whole[whole.length - 1].right) / (2 * whole.length);
 }
 
-/** Place réservée d'une liste (« data-reserve » : son plus long texte attendu, par exemple « Tous (0000) »). La barre donne
- * tout de suite cette largeur : le nombre ou l'année qui arrive plus tard ne pousse rien. Le texte est mesuré par la liste
+/** Place réservée d'une liste (« data-reserve » : son plus long texte attendu, par exemple « Tous (0000) »). La liste a tout de
+ * suite cette largeur : le nombre ou l'année qui arrive plus tard ne pousse rien. Le texte est mesuré par la liste
  * elle-même, le temps d'une mesure (attribut « label » du choix affiché, que React n'utilise pas), sans rien montrer. */
+function reserveSelect(select: HTMLSelectElement) {
+  const text = select.dataset.reserve ?? "", shown = select.options[select.selectedIndex], size = parseFloat(getComputedStyle(select).fontSize);
+  if (!text || !shown || !(size > 0) || select.dataset.reserved === text) return;
+  const label = shown.getAttribute("label");
+  shown.setAttribute("label", text);
+  select.style.setProperty("min-width", "0", "important");
+  select.style.setProperty("width", "max-content", "important");
+  select.style.setProperty("flex", "none", "important"); // la place libre de la rangée ne compte pas
+  const width = select.getBoundingClientRect().width;
+  if (label === null) shown.removeAttribute("label"); else shown.setAttribute("label", label);
+  select.style.removeProperty("flex");
+  select.style.removeProperty("width");
+  select.style.removeProperty("min-width");
+  if (width <= 1) return; // liste pas encore affichée : on mesurera quand elle aura une largeur
+  select.dataset.reserved = text;
+  select.style.setProperty("--field-min", `${Math.ceil(width / size * 100) / 100}em`); // en « em » : suit le texte agrandi
+}
+
+/** Au téléphone, la barre mesure ses listes elle-même, sans sa marge « --bar-room ». */
 function reservePlace(bar: HTMLElement) {
   const room = bar.style.getPropertyValue("--bar-room"), left = bar.scrollLeft;
   bar.style.setProperty("--bar-room", "0px");
-  for (const select of bar.querySelectorAll<HTMLSelectElement>("select[data-reserve]")) {
-    const text = select.dataset.reserve ?? "", shown = select.options[select.selectedIndex], size = parseFloat(getComputedStyle(select).fontSize);
-    if (!shown || !(size > 0) || select.dataset.reserved === text) continue;
-    const label = shown.getAttribute("label");
-    shown.setAttribute("label", text);
-    select.style.setProperty("min-width", "0", "important");
-    select.style.setProperty("width", "max-content", "important");
-    const width = select.getBoundingClientRect().width;
-    if (label === null) shown.removeAttribute("label"); else shown.setAttribute("label", label);
-    select.style.removeProperty("width");
-    select.style.removeProperty("min-width");
-    if (width <= 1) continue; // barre pas encore affichée : on mesurera quand elle aura une largeur
-    select.dataset.reserved = text;
-    select.style.setProperty("--field-min", `${Math.ceil(width / size * 100) / 100}em`); // en « em » : suit le texte agrandi
-  }
+  bar.querySelectorAll<HTMLSelectElement>("select[data-reserve]").forEach(reserveSelect);
   bar.style.setProperty("--bar-room", room || "0px");
   if (bar.scrollLeft !== left) bar.scrollLeft = left;
+}
+
+/** Tablette et ordinateur (31/12/2026) : la rangée n'a pas de barre qui mesure ; chaque liste « data-reserve » porte
+ * « ref={reserveRef} » et garde sa place dès le premier affichage (rangeesUneLigne.css). */
+export function reserveRef(select: HTMLSelectElement | null) {
+  if (!select) return;
+  const measure = () => { if (!matchMedia("(max-width: 639.98px)").matches) reserveSelect(select); };
+  measure();
+  if (typeof MutationObserver !== "undefined") new MutationObserver(measure).observe(select, { attributes: true, attributeFilter: ["data-reserve"] });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(measure).observe(select);
 }
 
 /** Suit une barre : place réservée, et bouton coupé au bord quand d'autres suivent. Rend la fonction qui arrête.

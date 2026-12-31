@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { executeStudyPeriodMutation } from "../../api/_lib/studyPeriodMutations.js";
 import { applyDueTimetableChanges, executeTimetableChange } from "../../api/_lib/timetableChange.js";
+import { parentNotice } from "../../api/_lib/timetableChangeNotices.js";
 import { executeTimetableWorkflow } from "../../api/_lib/timetableWorkflow.js";
 import { loadPresenceContext } from "../../api/_lib/presenceDay.js";
 
@@ -95,6 +96,45 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
     await db.doc("timetables/pub").update({ "nextChange.noticesPending": true });
     await tick(NOW);
     expect(await notices()).toHaveLength(2);
+  });
+
+  // Pacifique, 31/12/2026 : 5 cours changés ou moins = détail ; plus de 5 = message court, le détail se lit dans Acadéa.
+  const SHORT = "Un nouvel horaire commence le lundi 11/01/2027. Ouvrez Acadéa pour le voir.";
+  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+  async function publishMany(count: number) {
+    const before = [...DAYS.map((day) => [day, "p1"]), ["tuesday", "p2"]].slice(0, count), after = [...DAYS.map((day) => [day, "p3"]), ["tuesday", "p4"]].slice(0, count);
+    const batch = db.batch();
+    batch.set(db.doc("schedulePeriods/p4"), period("p4", 4)); batch.update(db.doc("pedagogicalAssignments/a1"), { weeklyPeriods: count });
+    before.slice(1).forEach(([day, periodId], index) => batch.set(db.doc(`timetableEntries/pub-1-${index}`), { ...entry("c7", "a1", "t1", "math", periodId), dayOfWeek: day }));
+    await batch.commit();
+    return publish([...after.map(([day, periodId], index) => ({ sessionId: `a1__${index}`, day, periodIds: [periodId] })), ...same.slice(1)]);
+  }
+  const coursesOf = (item: Record<string, any>) => item.timetableChange.blocks.flatMap((block: { items: unknown[] }) => block.items); // eslint-disable-line @typescript-eslint/no-explicit-any
+  it.each([5, 6])("message : %i cours changés, enseignant et parent, une seule fois même si l'envoi est relancé", async (count) => {
+    await expect(publishMany(count)).resolves.toMatchObject({ notices: { teachers: 1, parents: 1 } });
+    const sent = await notices(), [parent, teacher] = sent;
+    expect(sent.map((item) => item.recipientUserId)).toEqual(["pa7", "u1"]);
+    for (const item of sent) {
+      expect(coursesOf(item)).toHaveLength(count);
+      if (count > 5) { expect(item.body).toBe(SHORT); expect(item.pushBody).toBe(SHORT); }
+      else { expect(item.body).toContain("Avant : "); expect(item.body).toContain("Après : "); expect(item.pushBody).not.toBe(SHORT); }
+      expect(`${item.pushTitle} ${item.pushBody}`).not.toMatch(/ILUNGA|Grâce|7ème|KABEYA/);
+    }
+    expect(JSON.stringify(parent)).not.toMatch(/KABEYA|MBUYI|NTUMBA/);
+    expect(parent.timetableChange.blocks[0].intro).toContain("Grâce ILUNGA");
+    expect(teacher.timetableChange.blocks[0].intro).toContain(`${count} de vos cours changent`);
+    // Envoi relancé : rien en double ; un message perdu est écrit seul.
+    const again = async () => { await db.doc("timetables/pub").update({ "nextChange.noticesPending": true }); await tick(NOW); };
+    await again(); expect(await notices()).toEqual(sent);
+    await db.doc(`notifications/${parent.id}`).delete();
+    await again(); expect((await notices()).map((item) => [item.id, item.body])).toEqual(sent.map((item) => [item.id, item.body]));
+  });
+  it("message d'un parent : les cours de tous ses enfants comptent ensemble, deux enfants de la même classe une seule fois", () => {
+    const changes = (count: number) => DAYS.slice(0, count).map((day) => ({ subjectId: "math", before: { day, startTime: "08:00", endTime: "09:00" }, after: null }));
+    const child = (name: string, className: string, count: number) => ({ name, className, changes: changes(count) });
+    const body = (children: unknown[]) => parentNotice({ children, effectiveFrom: START, subjects: new Map() } as never)!.body;
+    expect(body([child("Grâce", "7ème CTEB", 3), child("Paul", "8ème CTEB", 3)])).toBe(SHORT);
+    expect(body([child("Grâce", "7ème CTEB", 5), child("Paul", "7ème CTEB", 5)])).toContain("Avant : ");
   });
 
   it("l'ancien horaire reste le vrai jusqu'à la veille ; à minuit, heure de l'école, le nouveau le remplace une seule fois", async () => {

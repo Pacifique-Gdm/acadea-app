@@ -220,7 +220,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   return <section className="grid gap-4">
     <SectionTitle title="Courriers" subtitle="Courriers administratifs entrants et sortants." />
     <ErrorNotice error={loadError} onRetry={retryLoad} load="Les courriers n'ont pas pu être chargés" />{message && <p className="rounded border border-slate-200 bg-white p-3 text-sm">{message}</p>}
-    <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]">
+    <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]" data-une-ligne>
       {phone && searchField}
       <ButtonBar phoneOnly><button type="button" className="primary-button justify-center whitespace-nowrap px-3" disabled={!canManage} onClick={() => { setEditing(null); setInput(initialInput); setSelectedDirection(""); setFormOpen(true); }}><Plus className="h-4 w-4" /> Nouveau courrier</button>{phone && pdfButton}
       {!phone && searchField}

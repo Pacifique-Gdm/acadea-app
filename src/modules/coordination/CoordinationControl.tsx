@@ -260,7 +260,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" onClose={() => { setHistoryKind(null); setDocumentError(""); }}>
       <DrawerVerticalScrollBar />
       {/* Téléphone (24/12/2026) : les filtres et « PDF » dans la barre commune. Ordinateur : la liste, École, les dates et l'export sur une seule ligne. */}
-      <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 lg:flex lg:items-end lg:pr-2" data-control-history-filters>
+      <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 lg:flex lg:items-end lg:pr-2" data-control-history-filters data-une-ligne>
         <ButtonBar phoneOnly>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Type d'historique<select aria-label="Type d'historique" className="input" value={historyKind} onChange={(event) => setHistoryKind(event.target.value as HistoryKind)}><option value="payments">Paiements</option><option value="expenses">Dépenses</option><option value="cashInflows">Autres entrées</option><option value="payroll">Salaire / Prime</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>

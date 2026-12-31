@@ -74,13 +74,18 @@ for (const [width, height] of TAILLES) {
     await bouton(page, "Publier").click();
     const fenetre = page.getByRole("dialog", { name: /Publier cet horaire/ });
     await expect(fenetre.getByText(/Le nouvel horaire commence le lundi 11\/01\/2027/)).toBeVisible();
-    await expect(fenetre.getByText("Il sert jusqu’au 10/01/2027.")).toBeVisible();
+    await expect(fenetre.getByText("Il reste valable jusqu’au dimanche 10/01/2027. Vous pourrez y revenir.")).toBeVisible();
     await expect(fenetre.locator("[data-what-changes]")).toContainText("Jean KABEYA");
     await photo(page, "3-publier", width);
     const boites = await Promise.all(["Non", "Oui, publier"].map((nom) => fenetre.getByRole("button", { name: nom, exact: true }).boundingBox()));
     expect(Math.abs(boites[0]!.width - boites[1]!.width), "boutons de largeur égale").toBeLessThanOrEqual(1);
     await fenetre.locator("[data-drawer-body]").evaluate((node) => node.scrollTo(0, node.scrollHeight));
     await photo(page, "3-publier-bas", width);
+    // Deux phrases à comparer par Pacifique : la sienne (celle de l'écran), puis une plus courte, posée seulement pour l'image.
+    const cadre = fenetre.getByText("Il reste valable jusqu’au dimanche 10/01/2027. Vous pourrez y revenir."), phrase = await cadre.innerText();
+    await cadre.evaluate((node) => { node.textContent = "Il sert jusqu’au 10/01/2027. Vous pourrez y revenir."; });
+    await photo(page, "3-publier-bas-phrase-courte", width);
+    await page.getByRole("dialog").locator("p").filter({ hasText: "Il sert jusqu’au" }).evaluate((node, text) => { node.textContent = text; }, phrase);
     // Aujourd'hui est refusé avant tout envoi.
     await fenetre.locator("[data-drawer-body]").evaluate((node) => node.scrollTo(0, 0));
     await fenetre.getByLabel("Date de départ").first().fill("06012027");
