@@ -33,6 +33,7 @@ import { ButtonLoading, StatusLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { reserveRef } from "../../components/ui/buttonBarScroll";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -348,7 +349,7 @@ export function StudentsModule({
             </div>
           )}
           {!onPhone && searchField}
-          <select data-reserve={studentStatusReserve(archiveFilter)} value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
+          <select ref={reserveRef} data-reserve={studentStatusReserve(archiveFilter)} value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             {/* Ordre voulu partout : Tous, Actifs, Archivés, Filles, Garçons. */}
             {studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}
           </select>
@@ -373,7 +374,7 @@ export function StudentsModule({
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
-          <select data-reserve="Aucune option" value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
+          <select ref={reserveRef} data-reserve={phone ? "Aucune option" : "Aucune option disponible"} value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">{filterOptionChoices.length ? phone ? "Options" : "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
