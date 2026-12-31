@@ -20,23 +20,35 @@
   /* À côté d'un filtre, un bouton garde la largeur de son texte. Une rangée de boutons seuls se partage la largeur. */
   :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line]:not([data-button-bar] *)):has(select, input) :is(button, .pdf-export-button):not(div > button:only-child, label *) { flex-grow: 0 !important; }
   /* Listes, dates et recherches : la valeur choisie et le texte d'aide se lisent en entier. */
-  :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line], [data-button-bar]:not(td *)) :is(select, input:not([type="checkbox"], [type="radio"], [type="file"])) { field-sizing: content; min-width: max-content; }
+  :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line], [data-button-bar]:not(td *)) :is(select, input:not([type="checkbox"], [type="radio"], [type="file"])):not([data-button-bar] [data-drawer-panel] *) { field-sizing: content; min-width: max-content; }
   /* Une longue recherche ne pousse pas les autres filtres hors de l'écran. */
   :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line], [data-drawer-line-group], [data-button-bar]:not(td *)) > :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]), label:has(> input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]))) { max-width: max(55vw, 100% - 8rem) !important; }
   :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line]) > div > button:only-child { width: 100%; height: 100%; }
   /* Un nom écrit au-dessus d'un filtre : tout est aligné en bas, avec des cases de même hauteur. */
   :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line]:not([data-button-bar] *)):has(label.grid) { align-items: flex-end; }
+  :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line]:not([data-button-bar] *)):has(label.grid) :is(button, select, input):not(label.flex *) { height: 2.5rem; min-height: 0; }
   :root:root:root [data-drawer-line] :is(button, select, input):not(label.flex *) { height: 2.5rem; min-height: 0; }
   :root:root:root [data-drawer-line] label.flex:has(> input) { height: 2.5rem; padding-top: 0; padding-bottom: 0; }
   :root:root:root :is([data-page-line], [data-barre-haut], [data-accueil-filtres], [data-social-filters], [data-sanctions-barre], [data-une-ligne], [data-drawer-line]) :is(button, select, input, a, label):focus-visible { outline-offset: -2px; }
 
-  /* Barre commune posée en grille (« grid ») : parts égales tant que chaque texte tient, sinon la barre défile. */
-  :root:root [data-button-bar].grid:not(td *) { display: flex; flex-wrap: nowrap; align-items: stretch; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  /* Barre commune posée en grille (« grid ») : parts égales tant que chaque texte tient, sinon la barre défile. Avec des filtres, les
+     boutons gardent la largeur de leur texte et les filtres remplissent le reste. */
+  :root:root [data-button-bar].grid:not(td *) { grid-template: none !important; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); align-items: stretch; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
   :root:root [data-button-bar].grid:not(td *) [data-bar-group] { display: contents; }
   :root:root [data-button-bar].grid:not(td *) > :not(.sr-only, [data-bar-group]),
-  :root:root [data-button-bar].grid:not(td *) [data-bar-group] > :not(.sr-only, [data-bar-group]) { flex: 1 1 0; width: auto; min-width: max-content; white-space: nowrap; }
-  :root:root [data-button-bar].grid:not(td *):has(select, input) :is(button, .pdf-export-button):not(div > button:only-child, label *) { flex: 0 0 auto; }
-  :root:root [data-button-bar].grid:not(td *):has(label.grid) { align-items: flex-end; }
-  :root:root [data-button-bar].grid:not(td *):has(label.grid) :is(button, select, input:not([type="checkbox"], [type="radio"])) { height: 2.5rem; min-height: 0; }
+  :root:root [data-button-bar].grid:not(td *) [data-bar-group] > :not(.sr-only, [data-bar-group]) { grid-area: auto; width: auto; min-width: max-content; white-space: nowrap; }
+  :root:root [data-button-bar].grid:not(td *):has(> :is(select, input, label), > * > :is(select, input, label), > * > * > :is(select, input)) { display: flex; flex-wrap: nowrap; }
+  :root:root [data-button-bar].grid:not(td *):has(> :is(select, input, label), > * > :is(select, input, label), > * > * > :is(select, input)) > :not(.sr-only, [data-bar-group]),
+  :root:root [data-button-bar].grid:not(td *):has(> :is(select, input, label), > * > :is(select, input, label), > * > * > :is(select, input)) > [data-bar-group] > :not(.sr-only, [data-bar-group]) { flex: 1 0 auto; }
+  :root:root [data-button-bar].grid:not(td *):has(> :is(select, input, label), > * > :is(select, input, label), > * > * > :is(select, input)) > :is(button, .pdf-export-button),
+  :root:root [data-button-bar].grid:not(td *):has(> :is(select, input, label), > * > :is(select, input, label), > * > * > :is(select, input)) > [data-bar-group] > :is(button, .pdf-export-button) { flex: 0 0 auto; }
+  :root:root [data-button-bar].grid:not(td *):has(> label.grid, > * > label.grid) { align-items: flex-end; }
+  :root:root [data-button-bar].grid:not(td *):has(> label.grid, > * > label.grid) :is(button, select, input:not([type="checkbox"], [type="radio"])):not([data-button-bar] [data-drawer-panel] *) { height: 2.5rem; min-height: 0; }
   :root:root [data-button-bar].grid:not(td *) :is(button, a, select, input, label):focus-visible { outline-offset: -2px; }
+  /* Tiroir ouvert depuis une barre (« Partager » une rubrique) : ses textes passent à la ligne. */
+  :root:root [data-button-bar] [data-drawer-panel] { white-space: normal; }
+}
+/* Téléphone : un bouton posé dans un cadre (menu « Statut », « Partager ») a la même hauteur que ses voisins, 40 px. */
+@media screen and (max-width: 639.98px) {
+  :root [data-button-bar] > div > button:only-of-type { min-height: 2.5rem; }
 }

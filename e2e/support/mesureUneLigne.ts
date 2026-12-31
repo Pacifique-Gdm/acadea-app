@@ -29,7 +29,7 @@ export function lireRangees(): Rangee[] {
       if (dans instanceof HTMLSelectElement || dans instanceof HTMLInputElement) {
         // Texte montré par la case (choix affiché, ou texte d'aide) comparé à la place entre ses marges ; 14 px pour la flèche d'une liste.
         const texte = dans instanceof HTMLSelectElement ? dans.selectedOptions[0]?.textContent ?? "" : dans.type === "date" ? "" : dans.value || dans.placeholder, s = getComputedStyle(dans);
-        const crayon = document.createElement("canvas").getContext("2d")!; crayon.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const crayon = document.createElement("canvas").getContext("2d")!; const police = dans instanceof HTMLInputElement && !dans.value ? getComputedStyle(dans, "::placeholder") : s; crayon.font = `${police.fontWeight} ${police.fontSize} ${police.fontFamily}`;
         const place = dans.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (dans instanceof HTMLSelectElement && s.appearance !== "none" ? 14 : 0);
         return texte && crayon.measureText(propre(texte)).width > place + 3 ? [`${nom(dans)} (texte)`] : [];
       }

@@ -309,7 +309,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport, startUnregis
 
     {active === "numbers" && <div data-tab-panel="numbers">
       <Card flushOnPhone title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
-        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2" data-une-ligne>
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
           <ButtonBar phoneOnly>
           <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"} data-reserve={filter ? undefined : students ? `Toutes mes classes (0000${peopleUnit})` : `Toutes les fonctions (000${peopleUnit})`}>
