@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.111.0] — 2026-12-31 — Fonctionnalité
+- Horaires : trois onglets (En cours, En préparation, Historique) ; un horaire préparé se publie à une date, l'ancien reste valable jusqu'à la veille et on peut y revenir
+
 ## [1.110.4] — 2026-12-31 — Correction
 - Horaires : l'écran dit quelle version l'école suit, et « Publier » annonce la version qui sera remplacée tout de suite (boutons « Non » et « Oui, remplacer »)
 
