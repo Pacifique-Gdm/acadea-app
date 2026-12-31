@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ButtonBar } from "./ButtonBar";
-import { fadeWidth, hiddenSides, hintRoom, scrollToShow } from "./buttonBarScroll";
+import { hintRoom, scrollToShow } from "./buttonBarScroll";
 // 29/12/2026 (Pacifique) : un seul bouton « PDF » partagé (PdfButton), icône et mot « PDF », jamais « Télécharger ».
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
@@ -30,8 +30,10 @@ describe("une ligne, même police, au téléphone seulement", () => {
     expect(block).toContain("grid-auto-columns: minmax(max-content, 1fr) !important");
     expect(block).toContain("min-width: var(--button-min, max-content) !important");
   });
-  it("un fondu montre qu'il reste des boutons, à droite, à gauche ou des deux côtés", () => {
-    for (const side of ["right", "left", "left right"]) expect(block).toContain(`[data-button-bar][data-more="${side}"] { -webkit-mask-image:`);
+  it("aucun fondu ni bouton fixé : la rangée défile en entier (Pacifique, 30/12/2026)", () => {
+    const styles = (readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".css")).map((path) => read(join("src", path))).join("\n");
+    for (const rule of styles.replace(/\/\*[\s\S]*?\*\//g, "").split("}").filter((item) => /data-button-bar|data-bar-group/.test(item))) expect(rule).not.toMatch(/mask|sticky|position:\s*(absolute|fixed)|data-more/);
+    expect(read("src/components/ui/buttonBarScroll.ts")).not.toMatch(/data-more|--fade|sticky/);
   });
   it("listes, dates et champs : même police, valeur entière, jamais écrasés", () => {
     expect(block).toContain(':root [data-button-bar] :is(button, a, label, select, input, [role="button"]),');
@@ -73,23 +75,6 @@ describe("composant", () => {
   it("« phoneOnly » : hors du téléphone, les boutons restent directement dans leur parent", () => {
     expect(renderToStaticMarkup(createElement(ButtonBar, { phoneOnly: true, className: "mt-3" }, button("A")))).toBe('<button type="button">A</button>');
   });
-  it("dit de quel côté il reste des boutons", () => {
-    expect(hiddenSides(0, 300, 300)).toBe("");
-    expect(hiddenSides(0, 300, 301)).toBe("");
-    expect(hiddenSides(0, 300, 480)).toBe("right");
-    expect(hiddenSides(90, 300, 480)).toBe("left right");
-    expect(hiddenSides(180, 300, 480)).toBe("left");
-  });
-  it("pâlit seulement le bouton coupé par le bord ; un bouton entier garde son texte net", () => {
-    const bar = { left: 0, right: 200 };
-    // Le bouton coupé montre 60 px : fondu normal ; 20 px : le fondu s'arrête à lui.
-    expect(fadeWidth(bar, [{ left: 0, right: 130 }, { left: 140, right: 260 }], "right", 16)).toBe(32);
-    expect(fadeWidth(bar, [{ left: 0, right: 172 }, { left: 180, right: 260 }], "right", 16)).toBe(20);
-    // Bouton entier au bord, le suivant tout à fait caché : seulement la marge du bouton.
-    expect(fadeWidth(bar, [{ left: 0, right: 198 }, { left: 206, right: 260 }], "right", 16)).toBe(10);
-    expect(fadeWidth(bar, [{ left: -90, right: -8 }, { left: 0, right: 150 }], "left", 16)).toBe(8);
-    expect(fadeWidth(bar, [{ left: -90, right: 40 }, { left: 48, right: 150 }], "left", 16)).toBe(32);
-  });
   it("la barre se devine toujours : un bouton est coupé par le bord dès que d'autres sont cachés", () => {
     // Dernier bouton visible fini juste au bord (195 sur 200) : 2 boutons élargis de 2 × 5,25 px, le deuxième dépasse d'un « rem ».
     expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 195 }, { left: 203, right: 260 }], 16)).toBe(5.25);
@@ -97,9 +82,12 @@ describe("composant", () => {
     expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 200 }], 16)).toBe(0);
     // Coupé de 8 px seulement alors qu'un autre bouton suit : cela ne se voit pas assez.
     expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 208 }, { left: 216, right: 260 }], 16)).toBe(2);
-    expect(hintRoom(200, [{ left: 0, right: 195 }, { left: 203, right: 260 }], 16)).toBe(0);
+    // Un seul bouton visible : jamais élargi au-delà de la barre ; il se serre pour laisser voir le début du suivant (30/12/2026).
+    expect(hintRoom(200, [{ left: 0, right: 195 }, { left: 203, right: 260 }], 16)).toBe(-4);
+    expect(hintRoom(200, [{ left: 0, right: 169 }, { left: 177, right: 260 }], 16)).toBe(0);
+    expect(hintRoom(200, [{ left: 0, right: 180 }, { left: 188, right: 260 }], 16)).toBe(-2);
   });
-  it("se place pour montrer le bouton choisi en entier, hors du fondu", () => {
+  it("se place pour montrer le bouton choisi en entier, avec une marge", () => {
     const bar = { left: 20, right: 300 };
     expect(scrollToShow(bar, { left: 100, right: 180 }, 32)).toBe(0);
     expect(scrollToShow(bar, { left: 290, right: 370 }, 32)).toBe(102);

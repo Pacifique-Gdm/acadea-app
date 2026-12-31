@@ -76,7 +76,7 @@ function layout(page: Page, selector: string) {
   });
 }
 
-/** Fait défiler la barre jusqu'à chaque bouton : il doit être vu en entier, texte net (hors du fondu), et la barre reste dans la carte. */
+/** Fait défiler la barre jusqu'à chaque bouton : il doit être vu en entier, sans aucun fondu, et la barre reste dans la carte. */
 function defilement(page: Page, carte: string, barre: string) {
   return page.locator(`${carte} ${barre}`).evaluate(async (bar, selecteur) => {
     const cadre = bar.closest(selecteur)!.getBoundingClientRect();
@@ -87,12 +87,9 @@ function defilement(page: Page, carte: string, barre: string) {
       bar.scrollLeft += (place.left + place.right - avant.left - avant.right) / 2;
       await new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)));
       const vue = bar.getBoundingClientRect(), box = button.getBoundingClientRect();
-      const range = document.createRange(); range.selectNodeContents(button);
-      const text = range.getBoundingClientRect(), cotes = (bar.getAttribute("data-more") ?? "").split(" ");
-      const fondu = (cote: string) => cotes.includes(cote) ? parseFloat((bar as HTMLElement).style.getPropertyValue(`--fade-${cote}`)) : 0;
       if (vue.left < cadre.left - 0.5 || vue.right > cadre.right + 0.5) defauts.push("la barre sort de la carte");
       if (box.left < vue.left - 1 || box.right > vue.right + 1) defauts.push(`${button.textContent} : jamais entier`);
-      if (text.left < vue.left + fondu("left") - 1 || text.right > vue.right - fondu("right") + 1) defauts.push(`${button.textContent} : texte pâli`);
+      if (getComputedStyle(bar).maskImage !== "none") defauts.push(`${button.textContent} : texte pâli`);
     }
     bar.scrollLeft = depart;
     return { boutons: [...bar.querySelectorAll("button")].map((button) => button.textContent?.trim()), defauts };
