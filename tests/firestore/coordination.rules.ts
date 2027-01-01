@@ -192,6 +192,23 @@ describe("SEC — isolation Coordination", () => {
     await assertFails(setDoc(doc(db, "subCoordinationSchools", "sub-a__school-a"), { active: false }, { merge: true }));
   });
 
+  // Oui de Pacifique (31/12/2026) : le motif d'archivage est montré dans la liste de la Coordination et de la Sous-coordination,
+  // pour leurs écoles seulement, sans aucun nouveau droit pour les autres rôles.
+  it("motif d'archivage d'un élève : lu par la Coordination et la Sous-coordination dans leurs écoles seulement", async () => {
+    for (const [id, schoolId] of [["parti-a", schoolA], ["parti-b", schoolB], ["parti-c", schoolC]]) await seed(`students/${id}`, { id, schoolId, schoolYearId: "year-a", section: "Primaire", status: "TRANSFERRED", exitReason: "Abandon", exitReasonDetails: "Abandon", deletedAt: "2026-12-30" });
+    const lire = (db: ReturnType<typeof database>, id: string) => getDoc(doc(db, "students", id));
+    await assertSucceeds(lire(database("coord-a"), "parti-a"));
+    await assertFails(lire(database("coord-a"), "parti-b"));
+    await assertSucceeds(lire(subDatabase(), "parti-a"));
+    await assertFails(lire(subDatabase(), "parti-c"));
+    await assertFails(lire(database("coord-x", "coord-other"), "parti-a"));
+    for (const role of ["super_admin", "teacher", "pedagogical_advisor", "orientation_advisor"]) {
+      const claims = role === "super_admin" ? { role } : { role, schoolId: schoolA };
+      await seed(`users/lecteur-${role}`, { id: `lecteur-${role}`, ...claims, status: "active", active: true });
+      await assertFails(lire(environment.authenticatedContext(`lecteur-${role}`, claims).firestore(), "parti-a"));
+    }
+  });
+
   it("retire immédiatement l'accès quand la relation devient inactive", async () => {
     const db = subDatabase();
     await assertSucceeds(getDoc(doc(db, "students", "student-a")));

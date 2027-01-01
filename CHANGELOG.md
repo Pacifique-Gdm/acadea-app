@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.110.6] — 2026-12-31 — Correction
+- Page Élèves : la colonne « Archivage » disparaît ; « Statut » dit « Actif », ou « Archivé » avec le motif et la date dessous, aussi dans la liste de la Coordination
+
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
 
