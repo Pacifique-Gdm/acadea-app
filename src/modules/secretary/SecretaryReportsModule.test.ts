@@ -19,9 +19,8 @@ describe("formulaire Nouveau rapport", () => {
   it("enregistre et réinitialise Heure de début et Heure de fin", () => {
     expect(source).toContain("Heure de début");
     expect(source).toContain("Heure de fin");
-    expect(source).toContain('onInput={(event) => setStartTime(event.currentTarget.value)}');
-    expect(source).toContain('onInput={(event) => setEndTime(event.currentTarget.value)}');
-    expect(source).toContain('type="time"');
+    expect(source).toContain('<HourMinuteSelect optional legend="Heure de début" value={startTime} disabled={readOnly} onChange={setStartTime} />');
+    expect(source).toContain('<HourMinuteSelect optional legend="Heure de fin" value={endTime} disabled={readOnly} onChange={setEndTime} />');
     expect(source).toContain("startTime, endTime");
     expect(source).toContain('setStartTime("")');
     expect(source).toContain('setEndTime("")');

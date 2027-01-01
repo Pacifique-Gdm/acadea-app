@@ -15,7 +15,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "components/discipline/AttendanceSettingsDrawer": [
         "case {schoolDaySet.has(day)}",
-        "bouton Réinitialiser ${attendanceSchoolDayLabel · date Heure limite ${attendanceSchoolDayLabels",
       ],
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
@@ -24,8 +23,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "champ jj/mm/aaaa",
       ],
       "modules/meetings/MeetingForm": [
-        "champ jj/mm/aaaa · date {startTime} · date {endTime}",
-        "date {startTime} · date {endTime}",
         "case {chosen.includes(person.userId)}",
       ],
       "modules/leave/SchoolLeaveForms": [
@@ -37,7 +34,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/biometrics/StaffSchedulePage": [
         "case {days.includes(key)}",
-        "date {from} · date {to}",
       ],
       "components/discipline/NewSanctionDrawer": [
         "date {startDate} · champ {duration}",
@@ -140,9 +136,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "texte {sections[key] ?? \"\"} · texte {editableSections[key] ?? \"\"}",
         "texte {original} · texte {editableProposal}",
       ],
-      "modules/secretary/SecretaryReportsModule": [
-        "date {startTime} · date {endTime}",
-      ],
       "modules/secretary/SignatoriesEditor": [
         "champ Noms · champ Fonction · bouton Supprimer ${item.name || \"ce signataire\"",
       ],
@@ -152,7 +145,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/studies/StudyPeriodsModule": [
         "liste Vacation · liste Jours concernés",
-        "date Heure de début · date Heure de fin",
         "case {selectedIds.includes(item.id)}",
         "liste ${operationalClassLabel(item)} — ${DAY_L",
       ],
@@ -161,12 +153,8 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "liste Taille du bloc ${index + 1} · bouton Supprimer le bloc ${index + 1}",
         "champ {renamedSubject} · champ Confirmation du renommage",
       ],
-      "modules/studies/TeacherAvailabilityDrawer": [
-        "date Début ${DAY_LABELS[day]} ${index + 1} · date Fin ${DAY_LABELS[day]} ${index + 1} · bouton Retirer la plage ${DAY_LABELS[day]} ${in",
-      ],
       "modules/teacher/TeacherAvailabilityRequestsDrawer": [
-        "date {date} · liste {type} · date {start} · date {end} · texte {reason}",
-        "date {start} · date {end}",
+        "date {date} · liste {type} · texte {reason}",
       ],
       "modules/teacher/TeacherDocumentsDrawer": [
         "liste {assignmentId} · liste {category} · champ Titre * · champ Chapitre ou thème · texte Description · bouton Ajouter le document",
