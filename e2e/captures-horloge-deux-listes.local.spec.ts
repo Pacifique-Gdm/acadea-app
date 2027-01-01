@@ -6,6 +6,7 @@ import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.
 // 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans. Composants réels, données fictives.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "horloge-deux-listes");
+test.describe.configure({ timeout: 120_000 });
 type Row = Record<string, unknown>;
 const ALL_MINUTES = ["", ...Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"))];
 
