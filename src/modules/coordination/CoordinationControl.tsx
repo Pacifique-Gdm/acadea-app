@@ -41,6 +41,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Matricule } from "../../components/ui/Matricule";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -264,8 +265,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
         <ButtonBar phoneOnly>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Type d'historique<select aria-label="Type d'historique" className="input" value={historyKind} onChange={(event) => setHistoryKind(event.target.value as HistoryKind)}><option value="payments">Paiements</option><option value="expenses">Dépenses</option><option value="cashInflows">Autres entrées</option><option value="payroll">Salaire / Prime</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
-        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date fin<input type="date" aria-label="Date fin historique" className="input min-w-0" value={historyEnd} onChange={(event) => setHistoryEnd(event.target.value)}/></label>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date début<FrenchDateField filter aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(value) => setHistoryStart(value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date fin<FrenchDateField filter aria-label="Date fin historique" className="input min-w-0" value={historyEnd} onChange={(value) => setHistoryEnd(value)} /></label>
         <PdfButton className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)} busy={pdfExporting} />
         </ButtonBar>
       </div>

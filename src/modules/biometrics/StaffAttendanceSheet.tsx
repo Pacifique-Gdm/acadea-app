@@ -23,6 +23,7 @@ import { StaffManualAttendance } from "./StaffManualAttendance";
 import { buildStaffDaySheet, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, terminalAlertText, weekdayDayText, type DaySheetRow } from "./presenceDesk";
 import { useNarrowPhone } from "../../hooks/useSmallPhone";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
 const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—";
@@ -115,7 +116,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
 
   if (manualOpen && overview) return <StaffManualAttendance rows={dayRows} waiting={!fresh && !loadError} day={day} today={today} since={connection?.since} busy={manualBusy} error={manualError ?? loadError} onDay={setDate} onCancel={() => { setManualError(null); setManualOpen(false); }} onSave={(value) => void saveManual(value)} />;
 
-  const dayField = <input className="input w-full min-w-0 md:order-2" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />;
+  const dayField = <FrenchDateField filter boxClassName="w-full md:order-2" value={day} max={today} onChange={(value) => setDate(value || today)} aria-label="Jour" />;
   return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
     <div className="grid min-w-0 gap-2 md:grid-cols-[minmax(0,2fr)_auto_minmax(0,1fr)_minmax(0,1fr)]">
       <label className="relative min-w-0">

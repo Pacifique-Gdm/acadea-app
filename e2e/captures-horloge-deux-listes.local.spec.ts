@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
 
-// 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans. Composants réels, données fictives.
+// 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans, et toutes les dates
+// s'écrivent « jj/mm/aaaa ». Composants réels, données fictives.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "horloge-deux-listes");
 test.describe.configure({ timeout: 120_000 });
@@ -31,18 +32,22 @@ async function open(page: Page, ecran: string, width: number, height: number, th
   await page.setViewportSize({ width, height });
   await page.goto(`/e2e/fixtures/horloge-deux-listes.html?ecran=${ecran}&theme=${theme}${more}`);
 }
-async function check(page: Page, name: string, target?: Locator) {
+async function check(page: Page, name: string, target?: Locator, hours = true) {
   await target?.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
     const groups = [...document.querySelectorAll("[data-heure-minutes]")].filter((item) => item.getBoundingClientRect().width > 0);
-    return { clocks: document.querySelectorAll('input[type="time"]').length, groups: groups.length, over: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText,
+    return { clocks: document.querySelectorAll('input[type="time"]').length, groups: groups.length, dates: document.querySelectorAll('input[type="date"]').length,
+      wide: groups.map((item) => item.querySelector("select")!.getBoundingClientRect().width).filter((width) => width > 105 || width < 72), over: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText,
       wrong: groups.flatMap((item) => { const [left, right] = [...item.querySelectorAll("select")].map((list) => list.getBoundingClientRect());
         return left!.width < 56 || Math.abs(left!.width - right!.width) > 1 || Math.abs(left!.top - right!.top) > 1 || left!.left < 0 || right!.right > innerWidth ? [`${item.getAttribute("aria-label")} ${left!.width} ${right!.width} ${right!.right}`] : []; }) };
   });
   expect(seen.clocks, `${name} : plus d'horloge`).toBe(0);
-  expect(seen.groups, `${name} : deux listes`).toBeGreaterThan(0);
+  if (hours) expect(seen.groups, `${name} : deux listes`).toBeGreaterThan(0);
+  expect(seen.dates, `${name} : jamais le champ de date du navigateur`).toBe(0);
+  // Tablette et ordinateur : 6,5 rem au plus (104 px), 4,5 rem au moins.
+  if (page.viewportSize()!.width >= 640) expect(seen.wide, `${name} : largeur des listes d'heure`).toEqual([]);
   expect(seen.wrong, `${name} : listes de même largeur, dans l'écran`).toEqual([]);
   expect(seen.over, `${name} : rien ne dépasse`).toBeLessThanOrEqual(0);
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|lateAfter|own_hours|TIME_RANGE|\d{4}-\d{2}-\d{2}/);
@@ -84,7 +89,12 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect(monday).toBeVisible({ timeout: 60_000 });
     await shows(monday, "07", "43"); // l'heure enregistrée, à la minute près
     await startsEmpty(tuesday);
+    // Les deux choix de la semaine tiennent en entier, sans défiler.
+    const week = page.getByRole("button", { name: "6 jours par semaine" });
+    await expect(week).toBeVisible();
+    expect(await week.evaluate((item) => { const bar = item.parentElement!; return bar.scrollWidth - bar.clientWidth; })).toBeLessThanOrEqual(1);
     await check(page, `1-reglages-${size}`, monday);
+    if (width < 640) { await week.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, `1-semaine-${size}.png`) }); }
     // Une moitié d'heure n'est jamais enregistrée.
     await button(page, "Enregistrer les paramètres").click();
     await expect.poll(async () => (await sent(page)).length).toBe(1);
@@ -122,6 +132,8 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect(page.getByText("Indiquez l'heure de début et l'heure de fin.")).toBeVisible();
     expect(await sent(page)).toEqual([]);
     await choose(group(page, "Début"), "10:20"); await choose(group(page, "Fin"), "11:59");
+    // Sur ordinateur, la case de la date est à la hauteur des listes d'heure.
+    if (width >= 640) expect(Math.abs((await page.getByLabel("Date", { exact: true }).boundingBox())!.y - (await hour(group(page, "Début")).boundingBox())!.y)).toBeLessThanOrEqual(3);
     await check(page, `3-reunion-${size}`, group(page, "Début"));
     await button(page, "Enregistrer").click();
     expect(await sent(page)).toMatchObject([{ startTime: "10:20", endTime: "11:59" }]);
@@ -138,13 +150,33 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await button(page, "Modifier").first().click({ timeout: 60_000 });
     await shows(group(page, "Nouveau début"), "07", "30"); await shows(group(page, "Nouvelle fin"), "08", "20");
     await choose(group(page, "Nouveau début"), "07:36");
+    const notice = page.locator("[data-testid=period-hour-editor] .acadea-notice__text");
+    await notice.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, `5-cadre-${size}.png`) });
+    // Seul cadre dont les mots se coupent : au téléphone, un mot passe vraiment à la ligne après un tiret.
+    if (width === 320) expect(await notice.evaluate((box) => {
+      let cuts = 0;
+      for (const part of box.querySelectorAll("p")) { const text = part.firstChild as Text; for (let at = text.data.indexOf("\u00AD"); at >= 0; at = text.data.indexOf("\u00AD", at + 1)) {
+        const before = document.createRange(), after = document.createRange(); before.setStart(text, at - 1); before.setEnd(text, at); after.setStart(text, at + 1); after.setEnd(text, at + 2);
+        if ([...after.getClientRects()].at(-1)!.top > before.getClientRects()[0]!.top + 2) cuts += 1;
+      } }
+      return cuts;
+    })).toBeGreaterThan(0);
     await check(page, `5-heure-utilisee-${size}`, group(page, "Nouvelle fin"));
     await button(page, "Annuler").click();
     await button(page, "Modifier").nth(1).click();
     await shows(group(page, "Heure de début"), "08", "23"); await shows(group(page, "Heure de fin"), "09", "07");
+    const editor = page.getByTestId("period-editor");
+    await expect(editor.getByLabel("Nom de la période")).toHaveValue("Deuxième heure"); await expect(editor.getByLabel("Ordre dans la vacation")).toHaveValue("2");
+    for (const name of ["Vacation", "Jours", "Type"]) await expect(editor.locator("label, span").filter({ hasText: new RegExp(`^${name}`) }).first()).toBeVisible();
     await check(page, `5-periode-${size}`, group(page, "Heure de fin"));
     await button(page, "Annuler").click();
-    await page.getByLabel(/7ème EB/).first().check();
+    // Sans classe cochée : les deux boutons répondent, rien ne s'ouvre, la phrase s'affiche.
+    const refusal = page.getByText("Choisissez d’abord au moins une classe."), add = button(page, "Ajouter une période"), vacations = button(page, "Enregistrer les vacations sélectionnées");
+    await expect(add).toBeEnabled(); await expect(vacations).toBeEnabled();
+    await add.click(); await expect(refusal).toHaveCount(1); await expect(editor).toHaveCount(0);
+    await vacations.click(); await expect(refusal).toHaveCount(2);
+    await check(page, `5-sans-classe-${size}`, add, false);
+    await page.getByLabel(/7ème EB/).first().check(); await expect(refusal).toHaveCount(0);
     await button(page, "Ajouter une période").click();
     await startsEmpty(group(page, "Heure de début"));
     await open(page, "periode", width, height, theme, "&lecture=1");
@@ -172,5 +204,66 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await startsEmpty(group(page, "Heure de début"));
     await choose(group(page, "Heure de début"), "10:00"); await choose(group(page, "Heure de fin"), "12:45");
     await check(page, `7-demande-${size}`, group(page, "Heure de fin"));
+  });
+  test(`8. Argent, autre entrée, ${size}`, async ({ page }) => {
+    // Ce que l'écran envoie au serveur, sans serveur.
+    await page.route((url) => url.pathname.endsWith("/src/services/financialTransactions.ts"), async (route) => {
+      const response = await route.fetch(), source = await response.text();
+      expect(source).toContain("function createCashInflowTransaction(");
+      await route.fulfill({ response, body: `${source.replace("function createCashInflowTransaction(", "function envoiReel(")}\nexport async function createCashInflowTransaction(input) { window.__enregistre.push(input); return { id: "i", ...input }; }`.replace("export function envoiReel(", "function envoiReel(") });
+    });
+    await open(page, "recette", width, height, theme);
+    const date = page.getByLabel("Date de l'entrée");
+    await expect(date).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/, { timeout: 60_000 });
+    await page.getByLabel("Montant").fill("25"); await page.getByLabel("Provenance des fonds").fill("Amis de l'école"); await page.getByLabel("Mode de paiement").fill("Espèces"); await page.getByLabel("Description").fill("Don pour la bibliothèque");
+    // Date incomplète : dite sous la case, et rien ne part.
+    await date.press("End"); await date.press("Backspace"); await date.press("Backspace"); await date.press("Tab");
+    await expect(page.getByText("Date incomplète : elle n'est pas prise en compte. Écrivez jj/mm/aaaa.")).toBeVisible();
+    await check(page, `8-recette-incomplete-${size}`, date, false);
+    await page.locator("form button[type=submit]").click();
+    expect(await sent(page)).toEqual([]);
+    await date.press("Control+A"); await date.press("Backspace"); await date.pressSequentially("08122026");
+    await expect(date).toHaveValue("08/12/2026");
+    await check(page, `8-recette-${size}`, date, false);
+    await page.locator("form button[type=submit]").click();
+    await expect.poll(() => sent(page)).toMatchObject([{ entryDate: "2026-12-08", amount: 25 }]);
+  });
+  test(`9. Argent, rapport financier, ${size}`, async ({ page }) => {
+    await open(page, "rapports", width, height, theme);
+    const from = page.getByLabel("Date début"), to = page.getByLabel("Date fin");
+    await from.fill("08122026", { timeout: 60_000 }); await to.fill("08122026");
+    await expect(page.getByText("Ilunga Paul").first()).toBeVisible(); await expect(page.getByText("Mbuyi Jeanne")).toHaveCount(0);
+    // Une date incomplète ne change pas le filtre : l'ancienne est réécrite, avec le message.
+    await from.press("End"); await from.press("Backspace"); await expect(page.getByText("Ilunga Paul").first()).toBeVisible(); await from.press("Tab");
+    await expect(from).toHaveValue("08/12/2026"); await expect(page.getByText(/^Date incomplète/)).toBeVisible();
+    await page.screenshot({ path: join(OUT, `9-rapports-message-${size}.png`) });
+    await from.fill("07122026"); await expect(page.getByText("Mbuyi Jeanne").first()).toBeVisible(); await expect(page.getByText(/^Date incomplète/)).toHaveCount(0);
+    await check(page, `9-rapports-${size}`, from, false);
+  });
+  test(`10. Date d'une sanction et calendrier, ${size}`, async ({ page }) => {
+    await open(page, "sanction", width, height, theme);
+    const date = page.getByLabel("Date de début");
+    await date.fill("2026-12-24", { timeout: 60_000 }); await expect(date).toHaveValue("24/12/2026"); // date remplie « aaaa-mm-jj »
+    await check(page, `10-sanction-${size}`, date, false);
+    // Le calendrier de l'appareil s'ouvre, sur la même date, et sa réponse s'écrit en français.
+    await page.evaluate(() => { HTMLInputElement.prototype.showPicker = function () { document.title = `calendrier ${this.type} ${this.value}`; }; });
+    await date.locator("xpath=..").getByTitle("Ouvrir le calendrier").click();
+    await expect(page).toHaveTitle("calendrier date 2026-12-24");
+    await page.locator('[data-date-fr] input[type="date"]').evaluate((input: HTMLInputElement) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "2027-01-15"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+    await expect(date).toHaveValue("15/01/2027");
+  });
+  test(`11. Dates de l'Accueil, ${size}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    await page.setViewportSize({ width, height });
+    await page.goto("/e2e/fixtures/accueil-icones.html");
+    if (theme === "sombre") await page.evaluate(() => document.documentElement.classList.add("dark"));
+    for (const name of ["Date de début", "Date de fin"]) {
+      const date = page.getByLabel(name, { exact: true });
+      await date.fill("08122026", { timeout: 60_000 });
+      await expect(date).toHaveValue("08/12/2026");
+      // La date se lit en entier, sans passer sous le petit calendrier.
+      expect(await date.evaluate((input: HTMLInputElement) => input.scrollWidth - input.clientWidth), name).toBeLessThanOrEqual(1);
+    }
+    await check(page, `11-accueil-${size}`, page.getByLabel("Date de début", { exact: true }), false);
   });
 }

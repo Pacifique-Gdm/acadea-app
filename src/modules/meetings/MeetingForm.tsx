@@ -5,7 +5,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { FrenchDateField } from "../../components/ui/FrenchDateField";
-import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
+import { HOUR_PAIR, HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { Notice } from "../../components/ui/Notice";
 import type { DirectionMeeting, DirectionMeetings, MeetingAudience, MeetingCourses, MeetingInput } from "../../services/staffMeetings";
 import { busyText, teacherCountText } from "./meetingView";
@@ -80,9 +80,9 @@ export function MeetingForm({ meeting, view, busy, error, hidden = false, onCanc
 
   return <form className={`mx-auto w-full min-w-0 max-w-2xl gap-4 ${hidden ? "hidden" : "grid"}`} data-meeting-form noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) submit(); }}>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">Titre<input className="input min-w-0" maxLength={80} value={title} placeholder="Ex. : Conseil des titulaires" onChange={(event) => change(setTitle)(event.target.value)} /></label>
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className="grid min-w-0 gap-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-end">
       <FrenchDateField label="Date" value={date} onChange={change(setDate)} />
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2" data-meeting-hours>
+      <div className={HOUR_PAIR} data-meeting-hours>
         <HourMinuteSelect optional legend="Début" value={startTime} onChange={change(setStart)} />
         <HourMinuteSelect optional legend="Fin" value={endTime} onChange={change(setEnd)} />
       </div>

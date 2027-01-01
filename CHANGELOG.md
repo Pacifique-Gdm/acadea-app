@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.110.6] — 2027-01-01 — Correction
+- Heures : deux listes, « Heure » et « Minutes », remplacent l'horloge du téléphone dans 7 écrans ; une heure absente reste vide (« -- »)
+- Présence manuelle d'un jour de plus de 31 jours : l'enregistrement n'est plus refusé, et une présence existante n'est jamais remplacée
+- Dates : « jj/mm/aaaa » partout, avec un petit calendrier ; une date incomplète n'est jamais prise en compte et le dit
+- Périodes : un nom au-dessus de chaque champ ; sans classe cochée, les boutons disent quoi faire
+
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
 

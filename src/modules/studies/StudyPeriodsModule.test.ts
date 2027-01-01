@@ -46,3 +46,28 @@ describe("Périodes & tranches horaires — présentation", () => {
     expect(source).toContain('value={dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)}');
   });
 });
+
+describe("Périodes : boutons sans classe cochée et nom de chaque champ (01/01/2027)", () => {
+  const source = readFileSync(new URL("./StudyPeriodsModule.tsx", import.meta.url), "utf8");
+  const between = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+
+  it("sans classe cochée, les deux boutons répondent : rien n'est enregistré ni ouvert, la phrase s'affiche", () => {
+    expect(source).toContain('const NO_CLASS = "Choisissez d’abord au moins une classe.";');
+    const save = between("async function saveClassVacations()", "setBusy(true)");
+    expect(save).toContain("if (!selectedClasses.length) return setVacationError(NO_CLASS);");
+    expect(save).not.toContain("await ");
+    const add = between("function add()", "function edit(");
+    expect(add.indexOf("if (!selectedClasses.length) return setAddError(NO_CLASS);")).toBeLessThan(add.indexOf("edit();"));
+    expect(add).toContain("if (!selectedClasses.length)");
+  });
+  it("les deux boutons ne sont bloqués que pendant un enregistrement", () => {
+    expect(source).not.toContain("disabled={!selectedClasses.length}");
+    expect(source).not.toContain("busy || !selectedClasses.length");
+    expect(source).toContain("disabled={busy} onClick={add}>Ajouter une période</button>");
+    expect(source).toContain("disabled={busy} onClick={() => void saveClassVacations()}");
+  });
+  it("un nom au-dessus de chaque champ de la période", () => {
+    const editor = between('data-testid="period-editor"', "MODIFIER CETTE PÉRIODE");
+    for (const name of ["Vacation", "Jours", "Nom de la période", "Ordre dans la vacation", "Type"]) expect(editor, name).toMatch(new RegExp(`<label className=\\{FIELD\\}>${name}<(select|input)`));
+  });
+});

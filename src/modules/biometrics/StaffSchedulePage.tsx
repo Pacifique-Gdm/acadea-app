@@ -6,7 +6,7 @@ import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { BackLevel } from "../../components/ui/drawerLevel";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
+import { HOUR_PAIR, HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { requestStaffSchedule, saveStaffScheduleRequest, type StaffScheduleFunction, type StaffScheduleRule, type StaffScheduleView } from "../../services/provisioning";
 import { hourText } from "../../utils/schoolTime.js";
@@ -107,7 +107,7 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
     <div className="grid min-w-0 gap-2">
       {choice("full_day", view.fullDay?.hours ? `${hoursText(view.fullDay.hours)}, selon les heures de cours de l'école.` : "De la première à la dernière heure de cours de l'école.", workDays)}
       {choice("own_hours", "Une heure d'arrivée et une heure de fin.", <>
-        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+        <div className={`mt-3 ${HOUR_PAIR}`}>
           <HourMinuteSelect optional legend="Arrivée" value={from} onChange={(value) => { setFrom(value); setError(null); }} />
           <HourMinuteSelect optional legend="Fin" value={to} onChange={(value) => { setTo(value); setError(null); }} />
         </div>{workDays}</>)}

@@ -7,6 +7,7 @@ import { BackLevel } from "../../components/ui/drawerLevel";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel } from "../../utils/plural";
 import { outcomeLabel, personFunction, type DaySheetRow } from "./presenceDesk";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 const REASONS = ["Terminal en panne", "Oubli de pointer", "Empreinte ou carte non reconnue", "Malade", "Absence non justifiée", "Autre"];
 
@@ -40,7 +41,7 @@ export function StaffManualAttendance({ rows, day, today, since, waiting = false
       {rows.length === 0 && <p className="p-3 text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}
     </div>
     <div className="grid min-w-0 items-start gap-3 md:grid-cols-3">
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Jour concerné<input className="input min-w-0" type="date" value={day} max={today} min={since ?? undefined} onChange={(event) => event.target.value && onDay(event.target.value)} />{waiting && <StatusLoading label="Chargement…" className="text-sm text-slate-600" />}</label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Jour concerné<FrenchDateField filter className="input min-w-0" value={day} max={today} min={since ?? undefined} onChange={(value) => value && onDay(value)} />{waiting && <StatusLoading label="Chargement…" className="text-sm text-slate-600" />}</label>
       <label className="grid min-w-0 gap-1 text-sm font-semibold">Statut<select className="input min-w-0" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="">Choisir</option><option value="present">Présent</option><option value="absent">Absent</option></select></label>
       <label className="grid min-w-0 gap-1 text-sm font-semibold">Motif (obligatoire)<select className="input min-w-0" value={reason} onChange={(event) => setReason(event.target.value)}><option value="">Choisir</option>{REASONS.map((item) => <option key={item}>{item}</option>)}</select></label>
     </div>

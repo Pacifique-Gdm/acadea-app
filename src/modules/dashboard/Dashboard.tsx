@@ -44,6 +44,7 @@ import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { espacesInsecables } from "../../utils/espacesInsecables";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 type DashboardData = {
   students: Student[];
@@ -576,21 +577,21 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             ))}
           </select>
           <div data-testid="dashboard-date-field" className="dashboard-date-field">
-            <input
+            <FrenchDateField
+              filter
               aria-label="Date de début"
               value={startDate}
-              onChange={(event) => updateDashboardDateFilter("start", event.target.value)}
-              type="date"
+              onChange={(value) => updateDashboardDateFilter("start", value)}
               max={today}
               className="dashboard-date-input"
             />
           </div>
           <div data-testid="dashboard-date-field" className="dashboard-date-field">
-            <input
+            <FrenchDateField
+              filter
               aria-label="Date de fin"
               value={endDate}
-              onChange={(event) => updateDashboardDateFilter("end", event.target.value)}
-              type="date"
+              onChange={(value) => updateDashboardDateFilter("end", value)}
               max={today}
               className="dashboard-date-input"
             />

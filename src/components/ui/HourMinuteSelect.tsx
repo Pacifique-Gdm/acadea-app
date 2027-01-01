@@ -10,6 +10,9 @@ const MINUTES = Array.from({ length: 60 }, (_, index) => pad(index));
 /** L'heure de l'appareil, « 10:40 ». */
 export const nowTime = (now = new Date()) => `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
+/** Début et fin : l'un sous l'autre au téléphone ; côte à côte ensuite, à gauche, sans s'étirer sur tout l'écran. */
+export const HOUR_PAIR = "grid min-w-0 gap-3 sm:grid-cols-[repeat(2,minmax(0,14rem))]";
+
 const NOTHING = { hour: "", minute: "" };
 
 /**

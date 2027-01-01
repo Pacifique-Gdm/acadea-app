@@ -1,10 +1,13 @@
-// Page d'essai locale (01/01/2027) : l'heure en deux listes « Heure » et « Minutes » dans 7 écrans. Composants réels, données fictives.
-// ?ecran=reglages|personnel|reunion|rapport|periode|disponibilites|demande&theme=clair|sombre ; &lecture=1 : réglages en lecture seule.
+// Page d'essai locale (01/01/2027) : l'heure en deux listes dans 7 écrans, et la date « jj/mm/aaaa » (recette, rapport financier, sanction). Composants réels, données fictives.
+// ?ecran=reglages|personnel|reunion|rapport|periode|disponibilites|demande|recette|rapports|sanction&theme=clair|sombre ; &lecture=1 : réglages en lecture seule.
 import { createRoot } from "react-dom/client";
 import { AttendanceSettingsDrawer } from "../../src/components/discipline/AttendanceSettingsDrawer";
+import { NewSanctionDrawer } from "../../src/components/discipline/NewSanctionDrawer";
+import { OtherCashInflowForm } from "../../src/components/finance/OtherCashInflowForm";
 import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { StaffSchedulePage } from "../../src/modules/biometrics/StaffSchedulePage";
 import { MeetingForm } from "../../src/modules/meetings/MeetingForm";
+import { ReportsModule } from "../../src/modules/reports/ReportsModule";
 import { SecretaryReportsModule } from "../../src/modules/secretary/SecretaryReportsModule";
 import { StudyPeriodsModule } from "../../src/modules/studies/StudyPeriodsModule";
 import { TeacherAvailabilityDrawer } from "../../src/modules/studies/TeacherAvailabilityDrawer";
@@ -18,9 +21,11 @@ import "../../src/styles.css";
 import "../../src/styles/lot2-fenetres.css";
 import "../../src/styles/lateral.css";
 import "../../src/styles/barreUneLigne.css";
+import "../../src/styles/rangeesUneLigne.css";
 import "../../src/styles/textesJustifies.css";
 import "../../src/styles/titres.css";
 import "../../src/styles/barreDuHaut.css";
+import "../../src/styles/ficheActions.css";
 import "../../src/styles/espaceGauche.css";
 
 startCoupureMots();
@@ -41,6 +46,9 @@ const study = { classes: [{ ...scope, id: "c7", name: "7ème EB", section: "CTEB
   timetableEntries: [{ ...scope, id: "e1", scheduleId: "v1", classId: "c7", periodId: "p1", dayOfWeek: "monday" }], attendanceSettings: undefined, sectionScope: params.get("lecture") ? ["CTEB"] : [] } as unknown as Parameters<typeof StudyPeriodsModule>[0]["data"];
 const meetings = { sections: ["Primaire"], wholeSchool: true, people: [{ userId: "t1", name: "Mbuyi Kalala Jeanne", sections: ["Primaire"] }] } as unknown as DirectionMeetings;
 const availabilities = [["d1", "07:35", "09:10"], ["d2", "10:05", "11:55"]].map(([id, startTime, endTime]) => ({ id, ...scope, teacherId: "t", dayOfWeek: "monday", status: "available", active: true, startTime, endTime })) as unknown as TeacherAvailability[];
+const student = { id: "e", ...scope, nom: "KABEYA", postnom: "MWAMBA", prenom: "Aline", className: "4ème Primaire" };
+const money = { students: [student], parents: [], feeTypes: [], expenses: [], cashInflows: [],
+  payments: [["2026-12-07", "REC-VEILLE"], ["2026-12-08", "REC-JOUR"]].map(([paidAt, receiptNumber]) => ({ id: receiptNumber, ...scope, studentId: "e", feeTypeId: "f", feeName: "Minerval", amount: 10, currency: "USD", paidAt, receiptNumber, cashierName: paidAt === "2026-12-08" ? "Ilunga Paul" : "Mbuyi Jeanne" })) } as unknown as Parameters<typeof ReportsModule>[0]["yearData"];
 
 const screens: Record<string, () => React.ReactNode> = {
   reglages: () => <AttendanceSettingsDrawer school={school} year={year} user={user("discipline_director", params.get("lecture") ? ["Primaire"] : [])} students={[]} settings={settings} onSave={async (next) => { sent.push(next); }} />,
@@ -50,5 +58,8 @@ const screens: Record<string, () => React.ReactNode> = {
   periode: () => <AdminDrawer title="Périodes & tranches horaires" shortTitle="Périodes" width="full" onClose={close}><StudyPeriodsModule user={user("study_director")} school={school} year={year} data={study} /></AdminDrawer>,
   disponibilites: () => <TeacherAvailabilityDrawer user={user("study_director")} teacher={teacher} year={year} items={availabilities} schoolDays={["monday", "tuesday"]} onClose={close} />,
   demande: () => <TeacherAvailabilityRequestsDrawer user={user("teacher")} weeklyClosed={false} school={school} year={year} teacher={teacher} onClose={close} timetable={{ entries: [], periods: [], className: () => "", subject: () => "" }} />,
+  recette: () => <AdminDrawer title="Autres entrées" onClose={close}><OtherCashInflowForm year={year} onRecorded={() => undefined} /></AdminDrawer>,
+  rapports: () => <ReportsModule yearData={money} school={{ ...school, currency: "USD" } as School} year={{ ...year, currency: "USD" } as SchoolYear} />,
+  sanction: () => <NewSanctionDrawer classLabel="4ème Primaire" students={[student] as unknown as Parameters<typeof NewSanctionDrawer>[0]["students"]} sanctions={[]} onCancel={close} onSave={async (input: unknown) => { sent.push(input); }} />,
 };
 createRoot(document.getElementById("root")!).render(<main className="grid min-h-screen min-w-0 content-start gap-4 bg-[#f6f8fb] px-3 py-5 sm:px-6">{screens[params.get("ecran") ?? ""]?.()}</main>);

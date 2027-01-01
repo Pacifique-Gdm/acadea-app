@@ -16,8 +16,14 @@ import { hourRangeText, hourText } from "../../utils/schoolTime.js";
 import { plannedPeriod } from "./periodHours";
 import { ButtonLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
-import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
+import { HOUR_PAIR, HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
+import { avecCoupures } from "../../utils/coupureMots";
 import { LateLimitAlerts, useLateLimits } from "../../components/discipline/LateLimitAlerts";
+
+/** Cadre « Cette heure est utilisée… » : seul texte d'Acadéa dont les mots peuvent être coupés (Pacifique, 01/01/2027). */
+const cut = (text: string) => avecCoupures(text, "heure uti-li-sée ho-raire pu-blié va-li-dé com-mune toute école cou-vre chan-ger pou-vez pro-chain pren-dra nou-velle gar-de an-cienne jus-qu pro-chaine pu-bli-ca-tion en-core de-vra gé-né-ré nou-veau");
+const FIELD = "grid min-w-0 content-start gap-1 text-sm font-semibold";
+const NO_CLASS = "Choisissez d’abord au moins une classe.";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
@@ -38,6 +44,8 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const [dayScope, setDayScope] = useState<"weekdays" | "saturday">("weekdays");
   const [error, setError] = useState("");
   const [vacationError, setVacationError] = useState("");
+  // Bouton « Ajouter une période » touché sans classe cochée : rien ne s'ouvre, la phrase le dit.
+  const [addError, setAddError] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [dayDraft, setDayDraft] = useState<Record<string, Partial<Record<StudyDay, StudyDayVacation>>>>({});
   const [vacationConfirmation, setVacationConfirmation] = useState("");
@@ -68,7 +76,19 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const visiblePairs = (pairs: string[]) => limitedScope ? pairs.filter((pair) => visibleClassIds.has(pair.split("|")[0])) : pairs;
   const sorted = data.periods.filter((item) => !limitedScope || !item.targetPairs?.length || visiblePairs(item.targetPairs).length > 0).sort((a, b) => (a.vacation ?? "morning").localeCompare(b.vacation ?? "morning") || (a.dayScope ?? "weekdays").localeCompare(b.dayScope ?? "weekdays") || a.order - b.order || a.startTime.localeCompare(b.startTime));
 
+  function selectClasses(next: string[]) {
+    setSelectedIds(next);
+    if (next.length) { setAddError(""); setVacationError((current) => current === NO_CLASS ? "" : current); }
+  }
+
+  function add() {
+    if (busy) return;
+    if (!selectedClasses.length) return setAddError(NO_CLASS);
+    edit();
+  }
+
   function edit(item?: SchedulePeriod) {
+    setAddError("");
     setEditing(item); setLabel(item?.label ?? ""); const planned = item && plannedPeriod(item); setStart(planned?.startTime ?? ""); setEnd(planned?.endTime ?? "");
     setOrder(String(item?.order ?? sorted.filter((current) => (current.vacation ?? "morning") === vacation && (current.dayScope ?? "weekdays") === dayScope).length + 1));
     setType(item?.type ?? "course"); setVacation(item?.vacation ?? "morning"); setDayScope(item?.dayScope ?? "weekdays"); setError(""); setConfirmation(""); setSuccess(""); setDeactivating(undefined); setEditorOpen(true);
@@ -105,7 +125,8 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   }
 
   async function saveClassVacations() {
-    if (busy || !selectedClasses.length) return setVacationError("Sélectionnez au moins une classe opérationnelle.");
+    if (busy) return;
+    if (!selectedClasses.length) return setVacationError(NO_CLASS);
     const replacing = selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0);
     if (replacing && vacationConfirmation !== "REMPLACER LES VACATIONS") return setVacationError("Saisissez exactement « REMPLACER LES VACATIONS » avant de remplacer une configuration particulière.");
     if (selectedClasses.some((item) => classHasEstablishedEntries(item.id))) return setVacationError("Un horaire validé ou publié utilise une classe sélectionnée. Ses vacations ne peuvent pas être modifiées ici.");
@@ -121,10 +142,10 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const commonHour = Boolean(editing && limitedScope && !editing.targetPairs);
   const hourEditor = editorOpen && editingUsed && editing && <form data-testid="period-hour-editor" className="grid min-w-0 gap-3 rounded border bg-white p-2 sm:p-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <Notice tone="wait">
-      <p>{usedWithStatus(editing.id, "PUBLISHED") ? "Cette heure est utilisée dans l’horaire publié." : "Cette heure est utilisée dans un horaire déjà validé ou publié."}</p>
-      {commonHour ? <p>Elle est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.</p> : <>
-        {usedWithStatus(editing.id, "PUBLISHED") && <p>Vous pouvez la changer : le prochain horaire prendra la nouvelle heure. L’horaire publié garde l’ancienne jusqu’à la prochaine publication.</p>}
-        {usedWithStatus(editing.id, "VALID") && <p>Un horaire validé mais pas encore publié devra être généré et validé de nouveau.</p>}
+      <p>{cut(usedWithStatus(editing.id, "PUBLISHED") ? "Cette heure est utilisée dans l’horaire publié." : "Cette heure est utilisée dans un horaire déjà validé ou publié.")}</p>
+      {commonHour ? <p>{cut("Elle est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.")}</p> : <>
+        {usedWithStatus(editing.id, "PUBLISHED") && <p>{cut("Vous pouvez la changer : le prochain horaire prendra la nouvelle heure. L’horaire publié garde l’ancienne jusqu’à la prochaine publication.")}</p>}
+        {usedWithStatus(editing.id, "VALID") && <p>{cut("Un horaire validé mais pas encore publié devra être généré et validé de nouveau.")}</p>}
       </>}
     </Notice>
     <div className="grid grid-cols-2 gap-2">
@@ -140,12 +161,12 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   </form>;
 
   const editor = editorOpen && <div data-testid="period-editor" className="grid min-w-0 gap-3 rounded border bg-white p-4">
-    <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>
+    <div className="grid gap-3 sm:grid-cols-2"><label className={FIELD}>Vacation<select className="input font-normal" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select></label>{editing && !editing.targetPairs ? <label className={FIELD}>Jours<select className="input font-normal" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select></label> : <div className={FIELD}><span>Jours</span><p className="text-sm font-normal text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p></div>}</div>
     {!editing && <p className="text-sm text-slate-600">Une seule période sera créée pour tout le groupe {studyVacationLabels[vacation]} sélectionné.</p>}
-    <input className="input" placeholder="Libellé" value={label} onChange={(event) => setLabel(event.target.value)} />
-    <div className="grid gap-2 sm:grid-cols-2"><HourMinuteSelect optional legend="Heure de début" value={start} onChange={setStart} /><HourMinuteSelect optional legend="Heure de fin" value={end} onChange={setEnd} /></div>
-    <input className="input" aria-label="Ordre" type="number" min="1" value={order} onChange={(event) => setOrder(event.target.value)} />
-    <select className="input" value={type} onChange={(event) => setType(event.target.value as SchedulePeriod["type"])}><option value="course">Cours</option><option value="break">Pause</option><option value="recess">Récréation</option></select>
+    <label className={FIELD}>Nom de la période<input className="input font-normal" placeholder="Ex. : Première heure" value={label} onChange={(event) => setLabel(event.target.value)} /></label>
+    <div className={HOUR_PAIR}><HourMinuteSelect optional legend="Heure de début" value={start} onChange={setStart} /><HourMinuteSelect optional legend="Heure de fin" value={end} onChange={setEnd} /></div>
+    <label className={FIELD}>Ordre dans la vacation<input className="input font-normal" type="number" min="1" value={order} onChange={(event) => setOrder(event.target.value)} /></label>
+    <label className={FIELD}>Type<select className="input font-normal" value={type} onChange={(event) => setType(event.target.value as SchedulePeriod["type"])}><option value="course">Cours</option><option value="break">Pause</option><option value="recess">Récréation</option></select></label>
     {editing && <label className="grid gap-1 text-sm font-semibold">Saisissez exactement «&nbsp;MODIFIER CETTE PÉRIODE&nbsp;»<input className="input" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>}
     <ErrorNotice error={error} onRetry={() => void save()} />
     <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement de la période…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></ButtonBar>
@@ -157,12 +178,12 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     {success && <Notice tone="info" role="status">{success}</Notice>}
     <div className="grid gap-3 rounded border bg-white p-3">
       <h3>Classes et vacations par jour</h3>
-      <ButtonBar className={`grid gap-2 ${allClassesLabel ? "grid-cols-2" : ""}`} data-period-class-choices>{allClassesLabel && <button type="button" className="secondary-button min-w-0 justify-center" onClick={() => setSelectedIds(periodClasses.map((item) => item.id))}>{allClassesLabel}</button>}<button type="button" className="secondary-button min-w-0 justify-center" onClick={() => setSelectedIds([])}>Aucune classe</button></ButtonBar>
-      <div className="grid gap-2 sm:grid-cols-2">{periodClasses.map((item) => <label key={item.id} className="flex items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />{operationalClassLabel(item)}</label>)}</div>
+      <ButtonBar className={`grid gap-2 ${allClassesLabel ? "grid-cols-2" : ""}`} data-period-class-choices>{allClassesLabel && <button type="button" className="secondary-button min-w-0 justify-center" onClick={() => selectClasses(periodClasses.map((item) => item.id))}>{allClassesLabel}</button>}<button type="button" className="secondary-button min-w-0 justify-center" onClick={() => setSelectedIds([])}>Aucune classe</button></ButtonBar>
+      <div className="grid gap-2 sm:grid-cols-2">{periodClasses.map((item) => <label key={item.id} className="flex items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(event) => selectClasses(event.target.checked ? [...selectedIds, item.id] : selectedIds.filter((id) => id !== item.id))} />{operationalClassLabel(item)}</label>)}</div>
       {selectedClasses.map((item) => <div key={item.id} className="grid gap-2 rounded border border-slate-200 p-3"><p className="font-semibold">{operationalClassLabel(item)}</p><div className="grid gap-2 sm:grid-cols-2">{classDays(item).map((day) => <label key={day} className="grid gap-1 text-sm">{DAY_LABELS[day]}<select className="input" aria-label={`${operationalClassLabel(item)} — ${DAY_LABELS[day]}`} value={dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)} onChange={(event) => setDayDraft((current) => ({ ...current, [item.id]: { ...current[item.id], [day]: event.target.value as StudyDayVacation } }))}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option><option value="full">Journée complète</option><option value="none">Pas de cours</option></select></label>)}</div>{classHasEstablishedEntries(item.id) && <Notice tone="wait" role="alert">Horaire validé ou publié : classe non modifiable.</Notice>}</div>)}
       {selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0) && <label className="grid gap-1 text-sm">Remplacement d’une configuration particulière : saisissez « REMPLACER LES VACATIONS »<input className="input" value={vacationConfirmation} onChange={(event) => setVacationConfirmation(event.target.value)} /></label>}
-      <ErrorNotice error={vacationError} onRetry={() => void saveClassVacations()} />
-      <ButtonBar phoneOnly><button type="button" className="primary-button w-full justify-center" disabled={busy || !selectedClasses.length} onClick={() => void saveClassVacations()}><ButtonLoading busy={busy} label="Enregistrement des vacations…" shortLabel="Enregistrement…">{"Enregistrer les vacations sélectionnées"}</ButtonLoading></button></ButtonBar>
+      <ErrorNotice error={vacationError} onRetry={vacationError === NO_CLASS ? undefined : () => void saveClassVacations()} />
+      <ButtonBar phoneOnly><button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={() => void saveClassVacations()}><ButtonLoading busy={busy} label="Enregistrement des vacations…" shortLabel="Enregistrement…">{"Enregistrer les vacations sélectionnées"}</ButtonLoading></button></ButtonBar>
     </div>
     {selectedClasses.length > 0 && <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
       <h3>Groupes de périodes pour les classes sélectionnées</h3>
@@ -172,7 +193,8 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       }).join("\u00a0; ") || "Aucun couple classe/jour"}</p>)}
     </div>}
     {!editing && editor}
-    <button type="button" className="primary-button w-full justify-center" disabled={!selectedClasses.length} onClick={() => edit()}>Ajouter une période</button>
+    <ErrorNotice error={addError} />
+    <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={add}>Ajouter une période</button>
     <div className="grid gap-3">{sorted.map((item) => <article className="grid min-w-0 gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={item.id}>
       <p className="font-bold text-ink">{studyVacationLabels[item.vacation ?? "morning"]}</p>
       <p className="font-semibold">{item.label}</p>

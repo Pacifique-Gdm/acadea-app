@@ -46,6 +46,7 @@ import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
 import { usePhone } from "../../hooks/useSmallPhone";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 type View = "list" | "form" | "stats";
 
@@ -415,10 +416,10 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
           <div className="grid gap-3">
             <label className="grid gap-1 text-sm font-medium text-slate-700">Début
-              <input className="input" type="date" value={draft.startDate} onChange={(event) => setDraft({ ...draft, startDate: event.target.value })} />
+              <FrenchDateField value={draft.startDate} onChange={(value) => setDraft({ ...draft, startDate: value })} />
             </label>
             <label className="grid gap-1 text-sm font-medium text-slate-700">Fin (incluse)
-              <input className="input" type="date" value={draft.endDate} onChange={(event) => setDraft({ ...draft, endDate: event.target.value })} />
+              <FrenchDateField value={draft.endDate} onChange={(value) => setDraft({ ...draft, endDate: value })} />
             </label>
           </div>
           <p className="-mt-2 text-xs font-semibold text-slate-600">Dates à l'heure de Kinshasa pour toutes les écoles. La bannière commence le jour de début à 00 h 00 et disparaît le lendemain de la date de fin à 00 h 00 ; l'en-tête de l'école revient seul.</p>

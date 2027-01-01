@@ -10,7 +10,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
-import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
+import { HOUR_PAIR, HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 
 /** `key` : suit la plage à l'écran quand une autre est retirée ; jamais enregistrée. */
 type Range = { key: string; startTime: string; endTime: string };
@@ -90,7 +90,7 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.wholeDay} onChange={(event) => updateDay(day, (current) => ({ ...current, wholeDay: event.target.checked, ranges: event.target.checked ? [] : current.ranges }))} />Toute la journée</label>
             {!draft.wholeDay && <div className="grid min-w-0 gap-2">
               {draft.ranges.map((range, index) => <div key={range.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                <div className={HOUR_PAIR}>
                   <HourMinuteSelect optional legend="Début" label={`Début ${DAY_LABELS[day]} ${index + 1}`} value={range.startTime} onChange={(value) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, startTime: value } : item) }))} />
                   <HourMinuteSelect optional legend="Fin" label={`Fin ${DAY_LABELS[day]} ${index + 1}`} value={range.endTime} onChange={(value) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, endTime: value } : item) }))} />
                 </div>
