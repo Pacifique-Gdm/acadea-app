@@ -157,6 +157,8 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await shows(group(page, "Début Lundi 1"), "07", "35"); await shows(group(page, "Fin Lundi 2"), "11", "55");
     await button(page, "Ajouter une plage").first().click();
     await startsEmpty(group(page, "Début Lundi 3"));
+    // Sur ordinateur, le rappel sous « Début » ne décale pas les listes de « Fin ».
+    if (width >= 640) expect(Math.abs((await hour(group(page, "Début Lundi 3")).boundingBox())!.y - (await hour(group(page, "Fin Lundi 3")).boundingBox())!.y)).toBeLessThanOrEqual(1);
     await check(page, `6-disponibilites-${size}`, group(page, "Début Lundi 1"));
     // Retirer la première plage : les autres gardent leurs heures, la plage à moitié remplie aussi.
     await button(page, "Retirer la plage Lundi 1").click();
