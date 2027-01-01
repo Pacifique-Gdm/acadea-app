@@ -537,11 +537,10 @@ export function DisciplinePortal({
     const now = new Date().toISOString();
     const existingAttendanceIds = new Set(data.attendance.map((item) => item.id));
     // Lot lectures 2 : une fiche plus ancienne que la fenêtre chargée n'est pas en mémoire. On vérifie son existence
-    // par son identifiant avant de créer : une fiche existante n'est jamais écrasée.
-    const unknownOldIds = inputs.filter((input) => !attendanceDateInWindow(input.attendanceDate))
-      .map((input) => attendanceRecordId(school.id, year.id, input.studentId, input.attendanceDate))
-      .filter((id) => !existingAttendanceIds.has(id));
-    if (unknownOldIds.length && canUseFirestoreData()) (await existingAttendanceRecordIds(unknownOldIds)).forEach((id) => existingAttendanceIds.add(id));
+    // par une recherche avant de créer : une fiche existante n'est jamais écrasée.
+    const unknownOld = inputs.filter((input) => !attendanceDateInWindow(input.attendanceDate)
+      && !existingAttendanceIds.has(attendanceRecordId(school.id, year.id, input.studentId, input.attendanceDate)));
+    if (unknownOld.length && canUseFirestoreData()) (await existingAttendanceRecordIds(school.id, year.id, unknownOld)).forEach((id) => existingAttendanceIds.add(id));
     const existingNotificationIds = new Set(data.notifications.map((item) => item.id));
     const records: AttendanceRecord[] = [];
     const notifications: AppNotification[] = [];

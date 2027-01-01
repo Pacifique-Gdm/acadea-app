@@ -17,6 +17,7 @@ import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
+import { HourMinuteSelect } from "../ui/HourMinuteSelect";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -544,11 +545,10 @@ function ScheduleGrid({
               </button>}
               <span>{attendanceSchoolDayLabels[day]}</span>
             </span>
-            <label className="grid gap-1 text-xs font-semibold text-slate-500">
-              Heure limite
-              <input type="time" value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} onChange={(event) => onChange(day, "lateAfter", event.target.value)} disabled={readOnly} className="input" aria-label={`Heure limite ${attendanceSchoolDayLabels[day]}`} />
+            <div className="grid min-w-0 gap-1 text-xs font-semibold text-slate-500">
+              <HourMinuteSelect optional legend="Heure limite" label={`Heure limite ${attendanceSchoolDayLabels[day]}`} value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} disabled={readOnly} onChange={(value) => onChange(day, "lateAfter", value)} />
               {hours?.(day) && <span className="font-normal">{hours(day)}</span>}
-            </label>
+            </div>
           </div>
           {!readOnly && resetTarget?.day === day && (
             <section className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
