@@ -1,6 +1,7 @@
 import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppUser, School, SchoolYear } from "../../types";
+import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { SecretaryReportsModule } from "./SecretaryReportsModule";
 import { SecretaryCorrespondenceModule } from "./SecretaryCorrespondenceModule";
 import { OutgoingCorrespondenceForm } from "./OutgoingCorrespondenceForm";
@@ -48,7 +49,8 @@ describe.each([
   it("verrouille aussi un formulaire rapport déjà ouvert dans une archive", () => {
     state.values.set(2, true);
     const elements = descendants(SecretaryReportsModule({ user, school, year }));
-    const fields = elements.filter(element => ["input", "textarea", "select"].includes(String(element.type)) && element.props.className === "input");
+    const fields = elements.filter(element => ["input", "textarea", "select"].includes(String(element.type)) && element.props.className === "input" || element.type === HourMinuteSelect);
+    expect(fields.filter(element => element.type === HourMinuteSelect)).toHaveLength(2);
     expect(fields.length).toBeGreaterThan(3);
     expect(fields.every(element => element.props.disabled === true)).toBe(true);
     expect(elements.find(element => element.type === SecretaryDocumentFormActions)?.props.disabled).toBe(true);

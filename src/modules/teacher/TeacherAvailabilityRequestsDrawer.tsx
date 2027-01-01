@@ -3,6 +3,7 @@ import { AdminDrawer, ButtonLoading, LoadingSkeleton } from "../../components/ui
 import { WEEKLY_CLOSED_TEACHER } from "../../../api/_lib/unavailabilityCourses.js";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { Notice } from "../../components/ui/Notice";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { formatDateAtHour } from "../../utils/roleLabels";
@@ -69,7 +70,7 @@ export function TeacherAvailabilityRequestsDrawer({ user, school, year, teacher,
       {closedNotice && <Notice tone="wait" role="status">{WEEKLY_CLOSED_TEACHER}</Notice>}
       <label className="grid gap-1 text-sm font-semibold">Date<input className="input" type="date" min={availabilityToday(school.timeZone)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold">Type d’indisponibilité<select className="input" value={type} onChange={(e) => setType(e.target.value as AvailabilityRequestType)}><option value="FULL_DAY">Journée complète</option><option value="TIME_RANGE">Plage horaire</option></select></label>
-      {type === "TIME_RANGE" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-sm font-semibold">Heure de début<input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></label><label className="grid gap-1 text-sm font-semibold">Heure de fin<input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label></div>}
+      {type === "TIME_RANGE" && <div className="grid min-w-0 gap-3 sm:grid-cols-2"><HourMinuteSelect optional legend="Heure de début" value={start} onChange={setStart} /><HourMinuteSelect optional legend="Heure de fin" value={end} onChange={setEnd} /></div>}
       <label className="grid gap-1 text-sm font-semibold">Motif<textarea className="input min-h-24" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <p className="text-sm text-slate-600">Maladie, maternité, accident ou deuil : c’est un congé. Prévenez l’Administrateur ou le Secrétaire.</p>
       {preview && <Notice tone="info" role="status">{preview}</Notice>}

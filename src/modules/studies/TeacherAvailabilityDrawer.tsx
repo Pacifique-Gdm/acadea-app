@@ -10,8 +10,10 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 
-type Range = { startTime: string; endTime: string };
+/** `key` : suit la plage à l'écran quand une autre est retirée ; jamais enregistrée. */
+type Range = { key: string; startTime: string; endTime: string };
 type EditableStatus = "available" | "rest";
 type DayDraft = { status: EditableStatus; wholeDay: boolean; ranges: Range[]; legacyUnavailable: boolean };
 
@@ -19,7 +21,7 @@ function initialDrafts(teacherId: string, items: TeacherAvailability[], schoolDa
   return Object.fromEntries(schoolDays.map((day): [StudyDay, DayDraft] => {
     const active = items.filter((item) => item.teacherId === teacherId && item.dayOfWeek === day && item.active);
     const available = active.filter((item) => item.status === "available");
-    const ranges = available.flatMap((item) => item.startTime && item.endTime ? [{ startTime: item.startTime, endTime: item.endTime }] : []);
+    const ranges = available.flatMap((item) => item.startTime && item.endTime ? [{ key: crypto.randomUUID(), startTime: item.startTime, endTime: item.endTime }] : []);
     return [day, {
       status: active.some((item) => item.status === "rest") ? "rest" : "available",
       wholeDay: ranges.length === 0,
@@ -58,7 +60,7 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
         days: schoolDays.map((day) => ({
           dayOfWeek: day,
           status: drafts[day].status,
-          ranges: drafts[day].status === "rest" || drafts[day].wholeDay ? [] : drafts[day].ranges,
+          ranges: drafts[day].status === "rest" || drafts[day].wholeDay ? [] : drafts[day].ranges.map(({ startTime, endTime }) => ({ startTime, endTime })),
         })),
         existing: items,
       });
@@ -87,12 +89,14 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
           {draft.status === "available" && <>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.wholeDay} onChange={(event) => updateDay(day, (current) => ({ ...current, wholeDay: event.target.checked, ranges: event.target.checked ? [] : current.ranges }))} />Toute la journée</label>
             {!draft.wholeDay && <div className="grid min-w-0 gap-2">
-              {draft.ranges.map((range, index) => <div key={`${day}-${index}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-                <input aria-label={`Début ${DAY_LABELS[day]} ${index + 1}`} className="input min-w-0 max-w-full" type="time" value={range.startTime} onChange={(event) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, startTime: event.target.value } : item) }))} />
-                <input aria-label={`Fin ${DAY_LABELS[day]} ${index + 1}`} className="input min-w-0 max-w-full" type="time" value={range.endTime} onChange={(event) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, endTime: event.target.value } : item) }))} />
+              {draft.ranges.map((range, index) => <div key={range.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                  <HourMinuteSelect optional legend="Début" label={`Début ${DAY_LABELS[day]} ${index + 1}`} value={range.startTime} onChange={(value) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, startTime: value } : item) }))} />
+                  <HourMinuteSelect optional legend="Fin" label={`Fin ${DAY_LABELS[day]} ${index + 1}`} value={range.endTime} onChange={(value) => updateDay(day, (current) => ({ ...current, ranges: current.ranges.map((item, itemIndex) => itemIndex === index ? { ...item, endTime: value } : item) }))} />
+                </div>
                 <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded border border-slate-200" aria-label={`Retirer la plage ${DAY_LABELS[day]} ${index + 1}`} onClick={() => updateDay(day, (current) => ({ ...current, ranges: current.ranges.filter((_, itemIndex) => itemIndex !== index) }))}><Trash2 className="h-4 w-4" /></button>
               </div>)}
-              <button type="button" className="secondary-button justify-center" onClick={() => updateDay(day, (current) => ({ ...current, ranges: [...current.ranges, { startTime: "", endTime: "" }] }))}><Plus className="h-4 w-4" />Ajouter une plage</button>
+              <button type="button" className="secondary-button justify-center" onClick={() => updateDay(day, (current) => ({ ...current, ranges: [...current.ranges, { key: crypto.randomUUID(), startTime: "", endTime: "" }] }))}><Plus className="h-4 w-4" />Ajouter une plage</button>
             </div>}
           </>}
         </fieldset>;

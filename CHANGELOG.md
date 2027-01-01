@@ -3,6 +3,20 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.111.1] — 2027-01-01 — Correction
+- Heures : deux listes, « Heure » et « Minutes », remplacent l'horloge du téléphone dans 7 écrans ; une heure absente reste vide (« -- »)
+- Présence manuelle d'un jour de plus de 31 jours : l'enregistrement n'est plus refusé, et une présence existante n'est jamais remplacée
+
+## [1.111.0] — 2026-12-31 — Fonctionnalité
+- Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
+- Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
+- Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
+- Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
+- PDF : le motif d'une absence ou d'un départ anticipé n'y est jamais écrit ; l'école le voit toujours à l'écran
+- Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+- Présence manuelle : les présences de la classe sont relues à chaque ouverture ; un écran resté ancien ne montre plus un faux statut
+- Heure du départ : deux listes, « Heure » et « Minutes », avec l'heure actuelle ; une heure future est refusée
+
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
 
