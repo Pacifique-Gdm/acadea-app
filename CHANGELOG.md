@@ -3,8 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.111.0] — 2026-12-31 — Fonctionnalité
+## [1.111.0] — 2027-01-01 — Fonctionnalité
 - Horaires : trois onglets (En cours, En préparation, Historique) ; un horaire préparé se publie à une date, l'ancien reste valable jusqu'à la veille et on peut y revenir
+- Génération : une classe du matin et de l'après-midi peut avoir des blocs de cours ; une très grande école est générée plus vite et a plus de temps
+
+## [1.110.6] — 2026-12-31 — Correction
+- Page Élèves : la colonne « Archivage » disparaît ; « Statut » dit « Actif », ou « Archivé » avec le motif et la date dessous, aussi dans la liste de la Coordination
 
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
