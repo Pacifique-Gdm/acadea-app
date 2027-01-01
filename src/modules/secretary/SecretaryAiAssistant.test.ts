@@ -24,7 +24,7 @@ describe("assistant IA du Secrétaire", () => {
 
   it("bloque l'interface et explique la désactivation avant d'afficher toute action IA", () => {
     expect(component).toContain('currentAiAssistant?.enabled !== true');
-    expect(component).toContain("L’Assistant IA n’est pas activé pour votre établissement. Veuillez contacter votre administrateur.");
+    expect(component).toContain("L’Assistant IA n’est pas activé. Contactez votre administrateur.");
     expect(component.indexOf("if (currentAiAssistant?.enabled !== true) return")).toBeLessThan(component.indexOf('disabled={usageLoading || limitReached}'));
   });
 

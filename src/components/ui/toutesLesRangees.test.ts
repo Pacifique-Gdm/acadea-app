@@ -19,14 +19,17 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
       ],
+      "components/ui/FrenchDateField": [
+        "champ {name} · bouton \"Ouvrir le calendrier\" · date {parseStudentBirthDateInput(text) || \"\"}",
+      ],
       "modules/absence/AbsenceFields": [
-        "champ jj/mm/aaaa",
+        "date {value.from} · date {value.to}",
       ],
       "modules/meetings/MeetingForm": [
         "case {chosen.includes(person.userId)}",
       ],
       "modules/leave/SchoolLeaveForms": [
-        "champ jj/mm/aaaa",
+        "date {value.from} · date {value.to}",
         "case {checked}",
       ],
       "modules/biometrics/StaffManualAttendance": [
@@ -100,7 +103,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/menu/PersonnelDrawerContent": [
         "champ {value}",
-        "champ {value} · champ jj/mm/aaaa",
+        "champ {value} · date {profileForm.engagementDate ?? \"\"}",
         "champ {value}",
         "champ {value}",
       ],
@@ -121,7 +124,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "liste {SEND_TO_LABEL} · liste {question} · champ Rechercher par nom ou fonction · bouton Retirer ${recipient.name} · case {selectedIds.includes(recipient.uid)} · liste {schoolCategoryQuestion(\"parents\")}",
       ],
       "modules/secretary/OutgoingCorrespondenceForm": [
-        "liste {value} · champ {value}",
+        "liste {value} · champ {value} · date {date}",
         "liste {value} · champ {value} · texte {value}",
         "liste {value} · champ {value}",
         "champ {value} · bouton Ajouter · champ Intitulé · champ Nombre d’exemplaires · case {entry.includeInPdf} · bouton Retirer",
