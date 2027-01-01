@@ -75,7 +75,8 @@ export function leavePdfSection(view: Pick<SchoolLeaveView, "pauses" | "leaves">
     { header: "N°", render: (_row: StaffLeaveCard, index) => index + 1, align: "center" },
     { header: "Nom", render: (row: StaffLeaveCard) => row.personName },
     { header: "Fonction", render: (row: StaffLeaveCard) => row.personFunction },
-    { header: (view.leaves ?? []).some((row) => row.type) ? "Type et motif" : "Type", render: (row: StaffLeaveCard) => (row.kind ? `${leaveTypeText(row)}, ${hoursText(row)}` : leaveTypeText(row)) },
+    // Décision de Pacifique (31/12/2026) : jamais de motif dans un PDF ; le type seul, le motif reste à l'écran.
+    { header: "Type", render: (row: StaffLeaveCard) => { const type = leaveTypeText({ type: row.type, kind: row.kind }); return row.kind ? `${type}, ${hoursText(row)}` : type; } },
     { header: "Du", render: (row: StaffLeaveCard) => frenchDay(row.from), align: "center" },
     { header: "Au", render: (row: StaffLeaveCard) => (row.to ? frenchDay(row.to) : "pas encore fixée"), align: "center" },
     { header: "Jours", render: (row: StaffLeaveCard) => daysCell(row.status), align: "center" },
