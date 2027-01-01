@@ -90,9 +90,9 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
   return `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}`;
 }
 
-/** Statut : « En retard » et « Absent(e) » en rouge. */
+/** Statut : « En retard » et « Absent(e) » en rouge. Saisie manuelle signalée sans son motif : jamais de motif dans un PDF (Pacifique, 31/12/2026). */
 export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual">) {
-  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? ` (manuelle : ${row.manual.reason})` : ""}`;
+  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? " (manuelle)" : ""}`;
   return row.state === "late" || row.state === "absent" ? redText(label) : label;
 }
 

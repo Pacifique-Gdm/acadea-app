@@ -5,6 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.110.6] — 2026-12-31 — Correction
 - PDF « Congés du personnel » : la colonne « Type » ne montre plus aucun motif ; à l'écran, rien ne change
+- PDF « Présence du personnel » : une saisie manuelle est signalée sans son motif ; à l'écran, rien ne change
 
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
