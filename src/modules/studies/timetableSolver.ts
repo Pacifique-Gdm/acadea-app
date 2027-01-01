@@ -7,6 +7,9 @@ import { assignmentsShareStudents, normalizedAssignmentScope } from "./studyCour
 import { assignmentUsesDistinctBlockDays, canonicalAssignmentBlockSizes, MAX_ASSIGNMENT_BLOCK_SIZE, validateAssignmentSessionPattern } from "./assignmentSessionPattern";
 
 export const DEFAULT_MAX_SAME_ASSIGNMENT_PERIODS_PER_DAY = 2;
+/** Temps laissé à la génération selon les heures à placer : 5 s au moins, comme avant, 20 s au plus (56 classes sur un appareil lent). */
+export const generationTimeLimit = (assignments: readonly Pick<PedagogicalAssignment, "weeklyPeriods" | "active">[]) =>
+  Math.min(20_000, Math.max(5_000, 20 * assignments.reduce((total, item) => total + (item.active ? item.weeklyPeriods : 0), 0)));
 export interface SolverFailure { assignmentId:string; teacherId:string; classId:string; subjectId:string; required:number; availableCapacity:number; reason:string; }
 export interface SolverResult { success:boolean; entries:TimetableEntry[]; failures:SolverFailure[]; statistics:{exploredBranches:number;backtracks:number;maxDepth:number;durationMs:number;timedOut:boolean}; }
 export interface TimetableSolverOptions { maxBranches?:number; timeoutMs?:number; baselineEntries?:TimetableEntry[]; fixedEntries?:TimetableEntry[]; preferredMorningAssignmentIds?:string[]; /** Place des heures libres : petit coût (sous 1) qui départage des places équivalentes. */ freeHourCost?:(assignment:PedagogicalAssignment,day:StudyDay,periodIds:readonly string[])=>number; }

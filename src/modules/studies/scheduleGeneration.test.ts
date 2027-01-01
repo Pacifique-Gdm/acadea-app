@@ -4,11 +4,11 @@ import { prepareIncrementalFixedEntries } from "./incrementalSchedule";
 import { availability, course, faultsOf, halfDay, problemOf, realisticSchool, schoolClass, SIX_DAYS, WEEK } from "./scheduleGenerationCases";
 import { validateTimetable, type ScheduleProblem } from "./scheduleValidation";
 import type { BlockedHours, StudyDay, StudyDayVacation } from "./studyTypes";
-import { DeterministicTimetableSolver } from "./timetableSolver";
+import { DeterministicTimetableSolver, generationTimeLimit } from "./timetableSolver";
 
 // Pacifique, 01/01/2027 : la génération prouvée cas par cas. « faultsOf » est un contrôle écrit à part, qui ne reprend rien du générateur.
 const solve = (problem: ScheduleProblem, options = {}) => new DeterministicTimetableSolver().solve(problem, { timeoutMs: 30_000, maxBranches: 100_000, ...options });
-/** Le passage d'un bloc par-dessus la récréation est permis aujourd'hui ; la question est posée à Pacifique. */
+/** Un bloc peut passer par-dessus la récréation : décision de Pacifique, 01/01/2027. */
 const faults = (problem: ScheduleProblem, entries: Parameters<typeof faultsOf>[1]) => faultsOf(problem, entries).filter((item) => !item.startsWith("bloc coupé par la récréation"));
 const good = (problem: ScheduleProblem, options = {}) => {
   const result = solve(problem, options);
@@ -34,6 +34,19 @@ describe("génération de l'horaire : chaque cas", () => {
     expect(result.success).toBe(true);
     expect(result.entries).toHaveLength(752);
     expect(result.statistics.backtracks).toBe(0);
+    expect(faults(problem, result.entries)).toEqual([]);
+  }, 90_000);
+
+  it("temps laissé : 5 secondes comme avant pour une petite école, plus pour une grande, 20 secondes au plus", () => {
+    const limit = (copies: number) => generationTimeLimit(realisticSchool(copies).assignments);
+    expect(generationTimeLimit([])).toBe(5_000);
+    expect([limit(1), limit(2), limit(4)]).toEqual([7_520, 15_040, 20_000]);
+  });
+
+  it("très grande école de 56 classes et 1504 heures : tous les cours placés, aucune faute", () => {
+    const problem = realisticSchool(4), result = solve(problem);
+    expect(result.success).toBe(true);
+    expect(result.entries).toHaveLength(1504);
     expect(faults(problem, result.entries)).toEqual([]);
   }, 90_000);
 

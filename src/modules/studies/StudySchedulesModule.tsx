@@ -10,7 +10,7 @@ import { getActiveSchedulePersonnel } from "./studyPersonnel";
 import { getActiveCoursePeriods, schedulePeriodLabel, sortTimetableEntriesForDisplay, studyDayLabel } from "./studySchedule";
 import { resolveAllAttendanceSchoolDays } from "../../utils/attendance";
 import { classesWithSectionSchoolDays, operationalClassLabel } from "./studyScope";
-import { DeterministicTimetableSolver } from "./timetableSolver";
+import { DeterministicTimetableSolver, generationTimeLimit } from "./timetableSolver";
 import { publishTimetable, saveGeneratedGroupTimetable, saveGeneratedTimetable, revalidateSavedTimetable, validateSavedTimetable } from "./studyService";
 import { scheduleEntryDescription, validateTimetable } from "./scheduleValidation";
 import type { useStudyData } from "./useStudyData";
@@ -255,7 +255,9 @@ export function StudySchedulesModule({ user, school, year, data, refreshToken = 
       const baseline = sectionContext ? basis.filter((item) => scopedAssignmentIds.has(item.assignmentId)) : basis;
       const fixedEntries = mode === "incremental" ? prepareIncrementalFixedEntries(scheduleProblem, baseline) : undefined;
       // La place choisie est une préférence : si le moteur n'y arrive pas avec elle, il recommence sans elle.
-      const solveOptions = { timeoutMs: 5000, maxBranches: 100000, baselineEntries: mode === "incremental" ? baseline : undefined, fixedEntries };
+      // Le calcul occupe l'écran : on lui laisse d'abord afficher l'attente.
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const solveOptions = { timeoutMs: generationTimeLimit(scheduleProblem.assignments), maxBranches: 100000, baselineEntries: mode === "incremental" ? baseline : undefined, fixedEntries };
       const preferred = solver.solve(scheduleProblem, { ...solveOptions, freeHourCost: freeHourCost(scheduleProblem, hourBlocks.placement) });
       const solved = preferred.success ? preferred : solver.solve(scheduleProblem, solveOptions);
       const result = solved.success ? { ...solved, entries: improveFreeHourPlacement(scheduleProblem, solved.entries, hourBlocks.placement, { fixedIds: new Set((fixedEntries ?? []).map((item) => item.id)), check: (items) => checkTimetable(items).valid }) } : solved;
