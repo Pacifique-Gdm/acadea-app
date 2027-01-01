@@ -189,6 +189,16 @@ describe("rouge, « Absent » des jours passés, titre jamais seul (22/12/2026, 
     expect(html).toContain("color: #b91c1c");
   });
 
+  // Pacifique, 31/12/2026 : aucun motif dans un PDF. À l'écran, le motif reste visible.
+  it("personnel : une saisie manuelle est signalée dans le PDF, sans son motif", () => {
+    const [row] = buildDaySheet([teacher], []).rows, manual = { reason: "opération du genou", byName: null };
+    for (const [state, word] of [["present", "Présent"], ["absent", "Absent"]] as const) {
+      const html = staffAttendancePdfSection([], [{ ...row, state, manual }]);
+      expect(html).toContain(`${word} (manuelle)`);
+      expect(html).not.toMatch(/opération|genou|motif/i);
+    }
+  });
+
   it("règle unique : une présence ou un passage passe avant « Absent » ; une pause efface absence et retard", () => {
     expect(weeklyCellText({ status: "present", source: "biometric" } as AttendanceRecord, undefined, "absent")).toBe("Présent");
     expect(weeklyCellText(undefined, [student("07:20", "present")], "absent")).toBe(h("07 h 20"));

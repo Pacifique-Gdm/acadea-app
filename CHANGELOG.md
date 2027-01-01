@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.110.7] — 2027-01-01 — Correction
+- PDF « Congés du personnel » : la colonne « Type » ne montre plus aucun motif ; à l'écran, rien ne change
+- PDF « Présence du personnel » : une saisie manuelle est signalée sans son motif ; à l'écran, rien ne change
+
 ## [1.110.6] — 2026-12-31 — Correction
 - Page Élèves : la colonne « Archivage » disparaît ; « Statut » dit « Actif », ou « Archivé » avec le motif et la date dessous, aussi dans la liste de la Coordination
 
