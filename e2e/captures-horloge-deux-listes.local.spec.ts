@@ -1,0 +1,173 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
+
+// 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans. Composants réels, données fictives.
+test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
+const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "horloge-deux-listes");
+type Row = Record<string, unknown>;
+const ALL_MINUTES = ["", ...Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"))];
+
+const group = (root: Page | Locator, name: string, rank = 0) => root.getByRole("group", { name, exact: true }).nth(rank);
+const hour = (box: Locator) => box.getByLabel("Heure", { exact: true });
+const minutes = (box: Locator) => box.getByLabel("Minutes", { exact: true });
+async function shows(box: Locator, h: string, m: string) { await expect(hour(box)).toHaveValue(h); await expect(minutes(box)).toHaveValue(m); }
+async function choose(box: Locator, time: string) { await hour(box).selectOption(time.slice(0, 2)); await minutes(box).selectOption(time.slice(3)); await shows(box, time.slice(0, 2), time.slice(3)); }
+/** Heure absente : « -- » des deux côtés, toutes les minutes proposées, et une moitié d'heure est signalée. */
+async function startsEmpty(box: Locator) {
+  await shows(box, "", "");
+  expect(await minutes(box).locator("option").evaluateAll((items) => items.map((item) => (item as HTMLOptionElement).value))).toEqual(ALL_MINUTES);
+  await expect(hour(box).locator("option")).toHaveCount(25);
+  await hour(box).selectOption("08");
+  await expect(box.getByText("Choisissez aussi les minutes.")).toBeVisible();
+  await shows(box, "08", "");
+}
+const sent = (page: Page) => page.evaluate(() => (window as unknown as { __enregistre: Row[] }).__enregistre);
+
+async function open(page: Page, ecran: string, width: number, height: number, theme: string, more = "") {
+  await mkdir(OUT, { recursive: true });
+  await page.setViewportSize({ width, height });
+  await page.goto(`/e2e/fixtures/horloge-deux-listes.html?ecran=${ecran}&theme=${theme}${more}`);
+}
+async function check(page: Page, name: string, target?: Locator) {
+  await target?.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(OUT, `${name}.png`) });
+  const seen = await page.evaluate(() => {
+    const groups = [...document.querySelectorAll("[data-heure-minutes]")].filter((item) => item.getBoundingClientRect().width > 0);
+    return { clocks: document.querySelectorAll('input[type="time"]').length, groups: groups.length, over: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText,
+      wrong: groups.flatMap((item) => { const [left, right] = [...item.querySelectorAll("select")].map((list) => list.getBoundingClientRect());
+        return left!.width < 56 || Math.abs(left!.width - right!.width) > 1 || Math.abs(left!.top - right!.top) > 1 || left!.left < 0 || right!.right > innerWidth ? [`${item.getAttribute("aria-label")} ${left!.width} ${right!.width} ${right!.right}`] : []; }) };
+  });
+  expect(seen.clocks, `${name} : plus d'horloge`).toBe(0);
+  expect(seen.groups, `${name} : deux listes`).toBeGreaterThan(0);
+  expect(seen.wrong, `${name} : listes de même largeur, dans l'écran`).toEqual([]);
+  expect(seen.over, `${name} : rien ne dépasse`).toBeLessThanOrEqual(0);
+  expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|lateAfter|own_hours|TIME_RANGE|\d{4}-\d{2}-\d{2}/);
+}
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Base en mémoire fictive pour le VRAI code du serveur des horaires du personnel. */
+async function serveStaff(page: Page) {
+  const year = { schoolId: "a", schoolYearId: "y" };
+  const rows = new Map<string, Row>(Object.entries({
+    "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Primaire"] },
+    "users/admin": { role: "school_admin", name: "Kasongo Mwamba Alice", gender: "F", schoolId: "a", status: "active" }, "users/caisse": { role: "cashier", name: "Ilunga Tshibanda Paul", gender: "M", schoolId: "a", status: "active" },
+    "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
+  }));
+  const snap = (path: string) => ({ exists: rows.has(path), id: path.split("/").pop(), ref: { path }, data: () => rows.get(path) });
+  const doc = (path: string) => ({ path, get: async () => snap(path) });
+  const query = (name: string, filters: [string, unknown][]): unknown => ({ where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]), limit: () => query(name, filters), doc: () => doc(`${name}/auto-${rows.size}`),
+    get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }) });
+  const write = (ref: { path: string }, data: Row) => { rows.set(ref.path, data); };
+  const db = { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path: string }) => snap(ref.path), set: write, create: write }) };
+  await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
+    const response = await route.fetch(), source = await response.text();
+    expect(source).toContain("async function provisionSchoolAccount(");
+    await route.fulfill({ response, body: `${source.replace("async function provisionSchoolAccount(", "async function provisionSchoolAccountServeur(")}\nasync function provisionSchoolAccount(input) { const r = await fetch("/__serveur", { method: "POST", body: JSON.stringify(input) }); const p = await r.json(); if (!r.ok) throw new Error(p.error); return p; }` });
+  });
+  await page.route("**/__serveur", async (route) => {
+    const { action, ...body } = route.request().postDataJSON() as Row;
+    const run = (action === "save-staff-schedule" ? saveStaffSchedule : readStaffSchedule) as unknown as (input: unknown) => Promise<unknown>;
+    try { await route.fulfill({ json: await run({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body, nowMs: Date.parse("2026-12-15T09:00:00Z") }) }); }
+    catch (error) { const failure = error as { statusCode?: number; message: string }; await route.fulfill({ status: failure.statusCode ?? 500, json: { error: failure.message } }); }
+  });
+}
+
+for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"], [390, 844, "clair"], [1440, 900, "clair"]] as const) {
+  const size = `${width}-${theme}`;
+  test(`1. Réglages de présence, ${size}`, async ({ page }) => {
+    await open(page, "reglages", width, height, theme);
+    const monday = group(page, "Heure limite Lundi"), tuesday = group(page, "Heure limite Mardi");
+    await expect(monday).toBeVisible({ timeout: 60_000 });
+    await shows(monday, "07", "43"); // l'heure enregistrée, à la minute près
+    await startsEmpty(tuesday);
+    await check(page, `1-reglages-${size}`, monday);
+    // Une moitié d'heure n'est jamais enregistrée.
+    await button(page, "Enregistrer les paramètres").click();
+    await expect.poll(async () => (await sent(page)).length).toBe(1);
+    expect((await sent(page))[0]!.defaultSchedule).toEqual({ monday: { lateAfter: "07:43" } });
+    await choose(tuesday, "08:07");
+    await hour(monday).selectOption("");
+    await button(page, "Enregistrer les paramètres").click();
+    await expect.poll(async () => (await sent(page)).length).toBe(2);
+    expect((await sent(page))[1]!.defaultSchedule).toEqual({ tuesday: { lateAfter: "08:07" } });
+    await open(page, "reglages", width, height, theme, "&lecture=1");
+    await expect(hour(group(page, "Heure limite Lundi"))).toBeDisabled({ timeout: 60_000 });
+    await expect(minutes(group(page, "Heure limite Lundi"))).toBeDisabled();
+    await shows(group(page, "Heure limite Lundi"), "07", "43");
+  });
+  test(`2. Horaires du personnel, ${size}`, async ({ page }) => {
+    await serveStaff(page);
+    await open(page, "personnel", width, height, theme);
+    await page.locator("[data-schedule-row]").filter({ hasText: "Caissier" }).click({ timeout: 60_000 });
+    await page.getByLabel(/^Heures propres/).check();
+    await startsEmpty(group(page, "Arrivée"));
+    await expect(button(page, "Enregistrer")).toBeDisabled();
+    await choose(group(page, "Arrivée"), "08:05"); await choose(group(page, "Fin"), "15:25");
+    await check(page, `2-personnel-${size}`, group(page, "Fin"));
+    await button(page, "Enregistrer").click();
+    await expect(page.locator("[data-schedule-row]").filter({ hasText: "Caissier" })).toContainText(/08\sh\s05\s–\s15\sh\s25/);
+    await page.locator("[data-schedule-row]").filter({ hasText: "Caissier" }).click();
+    await shows(group(page, "Arrivée"), "08", "05"); await shows(group(page, "Fin"), "15", "25");
+  });
+  test(`3. Nouvelle réunion, ${size}`, async ({ page }) => {
+    await open(page, "reunion", width, height, theme);
+    await page.getByLabel("Titre").fill("Conseil des titulaires", { timeout: 60_000 });
+    await page.getByLabel("Date", { exact: true }).fill("17122026");
+    await startsEmpty(group(page, "Début"));
+    await button(page, "Enregistrer").click();
+    await expect(page.getByText("Indiquez l'heure de début et l'heure de fin.")).toBeVisible();
+    expect(await sent(page)).toEqual([]);
+    await choose(group(page, "Début"), "10:20"); await choose(group(page, "Fin"), "11:59");
+    await check(page, `3-reunion-${size}`, group(page, "Début"));
+    await button(page, "Enregistrer").click();
+    expect(await sent(page)).toMatchObject([{ startTime: "10:20", endTime: "11:59" }]);
+  });
+  test(`4. Nouveau rapport, ${size}`, async ({ page }) => {
+    await open(page, "rapport", width, height, theme);
+    await button(page, "Nouveau rapport").click({ timeout: 60_000 });
+    await startsEmpty(group(page, "Heure de début"));
+    await choose(group(page, "Heure de début"), "14:00"); await choose(group(page, "Heure de fin"), "15:10");
+    await check(page, `4-rapport-${size}`, group(page, "Heure de fin"));
+  });
+  test(`5. Heures de cours, ${size}`, async ({ page }) => {
+    await open(page, "periode", width, height, theme);
+    await button(page, "Modifier").first().click({ timeout: 60_000 });
+    await shows(group(page, "Nouveau début"), "07", "30"); await shows(group(page, "Nouvelle fin"), "08", "20");
+    await choose(group(page, "Nouveau début"), "07:36");
+    await check(page, `5-heure-utilisee-${size}`, group(page, "Nouvelle fin"));
+    await button(page, "Annuler").click();
+    await button(page, "Modifier").nth(1).click();
+    await shows(group(page, "Heure de début"), "08", "23"); await shows(group(page, "Heure de fin"), "09", "07");
+    await check(page, `5-periode-${size}`, group(page, "Heure de fin"));
+    await button(page, "Annuler").click();
+    await page.getByLabel(/7ème EB/).first().check();
+    await button(page, "Ajouter une période").click();
+    await startsEmpty(group(page, "Heure de début"));
+    await open(page, "periode", width, height, theme, "&lecture=1");
+    await button(page, "Modifier").first().click({ timeout: 60_000 });
+    for (const name of ["Nouveau début", "Nouvelle fin"]) { await expect(hour(group(page, name))).toBeDisabled(); await expect(minutes(group(page, name))).toBeDisabled(); }
+  });
+  test(`6. Disponibilités d'un enseignant, ${size}`, async ({ page }) => {
+    await open(page, "disponibilites", width, height, theme);
+    await expect(group(page, "Début Lundi 1")).toBeVisible({ timeout: 60_000 });
+    await shows(group(page, "Début Lundi 1"), "07", "35"); await shows(group(page, "Fin Lundi 2"), "11", "55");
+    await button(page, "Ajouter une plage").first().click();
+    await startsEmpty(group(page, "Début Lundi 3"));
+    await check(page, `6-disponibilites-${size}`, group(page, "Début Lundi 1"));
+    // Retirer la première plage : les autres gardent leurs heures, la plage à moitié remplie aussi.
+    await button(page, "Retirer la plage Lundi 1").click();
+    await shows(group(page, "Début Lundi 1"), "10", "05"); await shows(group(page, "Fin Lundi 1"), "11", "55");
+    await shows(group(page, "Début Lundi 2"), "08", "");
+  });
+  test(`7. Demande d'indisponibilité, ${size}`, async ({ page }) => {
+    await open(page, "demande", width, height, theme);
+    await button(page, "Nouvelle demande").click({ timeout: 60_000 });
+    await page.getByLabel("Type d’indisponibilité").selectOption("TIME_RANGE");
+    await startsEmpty(group(page, "Heure de début"));
+    await choose(group(page, "Heure de début"), "10:00"); await choose(group(page, "Heure de fin"), "12:45");
+    await check(page, `7-demande-${size}`, group(page, "Heure de fin"));
+  });
+}

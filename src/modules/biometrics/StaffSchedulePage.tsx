@@ -6,6 +6,7 @@ import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { BackLevel } from "../../components/ui/drawerLevel";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { requestStaffSchedule, saveStaffScheduleRequest, type StaffScheduleFunction, type StaffScheduleRule, type StaffScheduleView } from "../../services/provisioning";
 import { hourText } from "../../utils/schoolTime.js";
@@ -106,9 +107,9 @@ function ScheduleEditor({ schoolId, view, target, onClose, onSaved }: { schoolId
     <div className="grid min-w-0 gap-2">
       {choice("full_day", view.fullDay?.hours ? `${hoursText(view.fullDay.hours)}, selon les heures de cours de l'école.` : "De la première à la dernière heure de cours de l'école.", workDays)}
       {choice("own_hours", "Une heure d'arrivée et une heure de fin.", <>
-        <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Arrivée<input className="input min-w-0" type="time" value={from} onChange={(event) => { setFrom(event.target.value); setError(null); }} /></label>
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin<input className="input min-w-0" type="time" value={to} onChange={(event) => { setTo(event.target.value); setError(null); }} /></label>
+        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+          <HourMinuteSelect optional legend="Arrivée" value={from} onChange={(value) => { setFrom(value); setError(null); }} />
+          <HourMinuteSelect optional legend="Fin" value={to} onChange={(value) => { setTo(value); setError(null); }} />
         </div>{workDays}</>)}
       {choice("manual_only", "Ni retard ni absence calculés : sentinelle, vigile, gardien, agent de sécurité.")}
     </div>

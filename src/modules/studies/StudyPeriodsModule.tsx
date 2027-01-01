@@ -16,6 +16,7 @@ import { hourRangeText, hourText } from "../../utils/schoolTime.js";
 import { plannedPeriod } from "./periodHours";
 import { ButtonLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { LateLimitAlerts, useLateLimits } from "../../components/discipline/LateLimitAlerts";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
@@ -131,8 +132,8 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       <label className="grid min-w-0 gap-1 text-sm font-semibold"><span className="whitespace-nowrap">Fin actuelle</span><output className="input min-w-0">{hourText(editing.endTime)}</output></label>
     </div>
     <div className="grid gap-2">
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouveau début<input className="input min-w-0" type="time" disabled={commonHour} value={start} onChange={(event) => { setError(""); setStart(event.target.value); }} /></label>
-      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouvelle fin<input className="input min-w-0" type="time" disabled={commonHour} value={end} onChange={(event) => { setError(""); setEnd(event.target.value); }} /></label>
+      <HourMinuteSelect optional legend="Nouveau début" disabled={commonHour} value={start} onChange={(value) => { setError(""); setStart(value); }} />
+      <HourMinuteSelect optional legend="Nouvelle fin" disabled={commonHour} value={end} onChange={(value) => { setError(""); setEnd(value); }} />
     </div>
     <ErrorNotice error={error} />
     <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="submit" className="primary-button justify-center" disabled={busy || commonHour}><ButtonLoading busy={busy} label="Enregistrement de l’heure…" shortLabel="Enregistrement…">{"Changer l’heure"}</ButtonLoading></button></ButtonBar>
@@ -142,7 +143,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>
     {!editing && <p className="text-sm text-slate-600">Une seule période sera créée pour tout le groupe {studyVacationLabels[vacation]} sélectionné.</p>}
     <input className="input" placeholder="Libellé" value={label} onChange={(event) => setLabel(event.target.value)} />
-    <div className="grid gap-2 sm:grid-cols-2"><input className="input" aria-label="Heure de début" type="time" value={start} onChange={(event) => setStart(event.target.value)} /><input className="input" aria-label="Heure de fin" type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></div>
+    <div className="grid gap-2 sm:grid-cols-2"><HourMinuteSelect optional legend="Heure de début" value={start} onChange={setStart} /><HourMinuteSelect optional legend="Heure de fin" value={end} onChange={setEnd} /></div>
     <input className="input" aria-label="Ordre" type="number" min="1" value={order} onChange={(event) => setOrder(event.target.value)} />
     <select className="input" value={type} onChange={(event) => setType(event.target.value as SchedulePeriod["type"])}><option value="course">Cours</option><option value="break">Pause</option><option value="recess">Récréation</option></select>
     {editing && <label className="grid gap-1 text-sm font-semibold">Saisissez exactement «&nbsp;MODIFIER CETTE PÉRIODE&nbsp;»<input className="input" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>}
