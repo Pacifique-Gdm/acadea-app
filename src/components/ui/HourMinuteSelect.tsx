@@ -27,7 +27,7 @@ export function HourMinuteSelect({ legend, label = legend, value, optional = fal
     if (time !== value) onChange(time);
   };
   const missing = !disabled && Boolean(hour) !== Boolean(minute);
-  return <div role="group" aria-label={label} className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600" data-heure-minutes>
+  return <div role="group" aria-label={label} className="grid min-w-0 content-start gap-1 text-sm font-semibold text-slate-600" data-heure-minutes>
     <span>{legend}</span>
     <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
       <label className="grid min-w-0 gap-1 text-xs">Heure<select aria-label="Heure" className="input min-w-0 w-full" value={hour} disabled={disabled} onChange={(event) => pick({ hour: event.target.value, minute })}>{optional && <option value="">--</option>}{HOURS.map((item) => <option key={item}>{item}</option>)}</select></label>
