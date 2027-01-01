@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getDocs } from "firebase/firestore";
 import type { AppUser } from "../types";
+import { attendanceRecordId } from "../utils/attendance";
 
 // Lot lectures 2, étape 6 : les présences ne sont plus lues pour toute l'année.
 type Query = { path: string; constraints: Array<{ field: string; op: string; value: unknown }> };
@@ -88,11 +90,24 @@ describe("lot lectures 2 — présences : fenêtre de 31 jours au lieu de toute 
   });
 
   it("l'enregistrement manuel à une date ancienne vérifie l'existence de la fiche avant de la créer", async () => {
-    calls.getDoc.mockImplementation(async (reference: { id: string }) => ({ exists: () => reference.id === "fiche-existante" }));
-    await expect(existingAttendanceRecordIds(["fiche-existante", "fiche-nouvelle"])).resolves.toEqual(new Set(["fiche-existante"]));
+    const id = attendanceRecordId("school-a", "year-a", "eleve-existant", "2026-09-07");
+    vi.mocked(getDocs).mockImplementationOnce(async (request) => { calls.queries.push(request as unknown as Query); return { docs: [{ id, data: () => ({ studentId: "eleve-existant", attendanceDate: "2026-09-07" }) }], metadata: { fromCache: false } } as never; });
+    await expect(existingAttendanceRecordIds("school-a", "year-a", ["eleve-existant", "eleve-nouveau"].map((studentId) => ({ studentId, attendanceDate: "2026-09-07" })))).resolves.toEqual(new Set([id]));
+    // Par recherche, jamais fiche par fiche : les règles refusent la lecture d'une fiche qui n'existe pas.
+    expect(calls.getDoc).not.toHaveBeenCalled();
+    expect(attendanceQueries()[0]!.constraints).toEqual([{ field: "schoolId", op: "==", value: "school-a" }, { field: "schoolYearId", op: "==", value: "year-a" }, { field: "attendanceDate", op: "in", value: ["2026-09-07"] }, { field: "studentId", op: "in", value: ["eleve-existant", "eleve-nouveau"] }]);
+    // Une réponse qui ne vient pas du serveur arrête l'enregistrement.
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [], metadata: { fromCache: true } } as never);
+    await expect(existingAttendanceRecordIds("school-a", "year-a", [{ studentId: "eleve-nouveau", attendanceDate: "2026-09-07" }])).rejects.toThrow();
+    // Une panne de lecture l'arrête aussi : jamais « aucune fiche » par erreur.
+    vi.mocked(getDocs).mockRejectedValueOnce(Object.assign(new Error("panne"), { code: "unavailable" }));
+    await expect(existingAttendanceRecordIds("school-a", "year-a", [{ studentId: "eleve-nouveau", attendanceDate: "2026-09-07" }])).rejects.toThrow();
     const portal = readFileSync(new URL("../modules/discipline/DisciplinePortal.tsx", import.meta.url), "utf8");
     const save = portal.slice(portal.indexOf("async function saveManualAttendance("), portal.indexOf("persistFirestorePatch({ attendance: records"));
-    expect(save).toContain("(await existingAttendanceRecordIds(unknownOldIds)).forEach((id) => existingAttendanceIds.add(id));");
-    expect(save.indexOf("existingAttendanceRecordIds(unknownOldIds)")).toBeLessThan(save.indexOf("if (existingAttendanceIds.has(recordId))"));
+    expect(save).toContain("(await existingAttendanceRecordIds(school.id, year.id, unknownOld)).forEach((id) => existingAttendanceIds.add(id));");
+    expect(save.indexOf("existingAttendanceRecordIds(school.id, year.id, unknownOld)")).toBeLessThan(save.indexOf("if (existingAttendanceIds.has(recordId))"));
+    // Fiche existante : comptée et passée, avant toute création.
+    expect(save).toMatch(/if \(existingAttendanceIds\.has\(recordId\)\) \{\s*existing \+= 1;\s*continue;\s*\}/);
+    expect(save.indexOf("if (existingAttendanceIds.has(recordId))")).toBeLessThan(save.indexOf("records.push(record)"));
   });
 });
