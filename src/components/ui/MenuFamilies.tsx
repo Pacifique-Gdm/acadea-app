@@ -128,6 +128,7 @@ function scrollerTop(scroller: HTMLElement) {
  * `footer` (bouton Déconnexion et version) vient juste après la dernière famille (11/12/2026, Pacifique : aucun vide,
  * nulle part). Plus aucun espace ajouté en bas : la famille ouverte monte seulement autant que la page le permet.
  * `ready` à faux : la liste n'est pas encore connue en entier ; elle arrivera d'un seul coup (26/12/2026, aucune famille ne descend).
+ * 02/01/2027 : « Déconnexion » arrive avec elle, à sa place ; posé sous le bloc d'attente, plus court, il descendait (595 → 804 px).
  */
 export function MenuFamilies({ families, initialOpen = [], footer, ready = true }: { families: MenuFamily[]; initialOpen?: string[]; footer?: ReactNode; ready?: boolean }) {
   const [query, setQuery] = useState("");
@@ -155,7 +156,6 @@ export function MenuFamilies({ families, initialOpen = [], footer, ready = true 
 
   if (!ready) return <div className="grid min-w-0 gap-3" data-menu-waiting>
     <LoadingSkeleton label="Chargement du Menu…" shape="rows" />
-    {footer ? <div className="min-w-0" data-menu-footer>{footer}</div> : null}
   </div>;
 
   return <div ref={rootRef} className="grid min-w-0 gap-3" data-menu-families>

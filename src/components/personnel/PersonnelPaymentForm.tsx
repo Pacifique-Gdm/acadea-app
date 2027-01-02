@@ -17,6 +17,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 const today = () => {
   const date = new Date();
@@ -49,6 +50,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
   const [advances, setAdvances] = useState<PersonnelPayment[]>([]);
   const [recoveries, setRecoveries] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorLoad, setErrorLoad] = useState("");
@@ -156,21 +158,25 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     finally { busyRef.current = false; setBusy(false); }
   }
 
+  // 02/01/2027 : le formulaire arrive d'un seul coup, une fois le personnel, la répartition et le solde connus (ou refusés).
+  // Avant, leurs blocs d'attente étaient au-dessus des champs : tout remontait quand ils partaient. L'envoi était déjà bloqué jusque-là.
+  const ready = shown || !loading && !cashLoading && Boolean(spend.options || spend.error);
+  if (ready && !shown) setShown(true);
+  if (!ready) return <LoadingSkeleton label="Chargement du personnel…" shape="rows" count={6} />;
   return <form className="grid min-w-0 gap-3 text-sm" data-form-grid onSubmit={(event) => void submit(event)}>
     <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={(value) => { setAllocationRubricId(value); setAllocationSubRubricId(""); }} spend={spend}/>
     <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0}/>
-    {loading && <LoadingSkeleton label="Chargement du personnel…" shape="rows" />}
     <label className="grid gap-1 font-semibold">Bénéficiaire<select className="input min-w-0" value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}><option value="">Choisir un personnel</option>{personnel.map((item) => <option key={item.id} value={item.id}>{item.name} — {payrollJobTitleText(item.jobTitle, item.hasAccount, item.jobTitle === "study_director" ? item.studyFunction ?? "" : undefined)}</option>)}</select></label>
     <label className="grid gap-1 font-semibold">Nature<select className="input" value={kind} onChange={(event) => { setKind(event.target.value as PersonnelPayment["kind"]); setRecoveries({}); }}><option value="salary">Salaire</option><option value="bonus">Prime</option><option value="advance">Versement d'une avance</option></select></label>
     {kind !== "advance" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 font-semibold">Mois concerné<select className="input min-w-0" value={month} onChange={(event) => setMonth(Number(event.target.value))}>{months.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label><label className="grid gap-1 font-semibold">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>}
-    <label className="grid gap-1 font-semibold">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)}/></label>
+    <label className="grid gap-1 font-semibold">Date réelle du paiement<FrenchDateField value={paidAt} onChange={(value) => setPaidAt(value)} /></label>
     <label className="grid gap-1 font-semibold">{kind === "advance" ? "Avance versée" : kind === "salary" ? "Salaire brut" : "Prime brute"}<MoneyInput value={gross} onChange={setGross}/></label>
     {kind !== "advance" && <>
       <section className="grid gap-2 rounded border border-slate-200 p-3"><h3>Avances récupérables : {format(recoverable)}</h3>{advances.map((advance) => <div key={advance.id} className="grid min-w-0 gap-2 border-t pt-2"><label className="flex items-start gap-2"><input type="checkbox" checked={recoveries[advance.id] !== undefined} disabled={advance.currency !== currency} onChange={(event) => setRecoveries((current) => { const next = { ...current }; if (event.target.checked) next[advance.id] = String(remainingMoney(advance.amount, advance.recoveredAmount)); else delete next[advance.id]; return next; })}/><span>{advance.reference} — {historyDay(advance.paidAt)} — solde {formatCurrencyMoney(remainingMoney(advance.amount, advance.recoveredAmount), advance.currency)}{advance.currency !== currency ? " (devise incompatible)" : ""}</span></label>{recoveries[advance.id] !== undefined && <label className="grid gap-1">Montant à récupérer<MoneyInput value={recoveries[advance.id]} onChange={(value) => setRecoveries((current) => ({ ...current, [advance.id]: value }))}/></label>}</div>)}{advances.length === 0 && <p>Aucune avance récupérable.</p>}</section>
       <label className="grid gap-1 font-semibold">Autre retenue<MoneyInput value={deduction} onChange={setDeduction}/></label>
       {Number(deduction || 0) > 0 && <label className="grid gap-1 font-semibold">Motif de retenue<input className="input" value={deductionReason} onChange={(event) => setDeductionReason(event.target.value)}/></label>}
       <label className="grid gap-1 font-semibold">CNSS (saisie manuelle)<MoneyInput value={cnss} onChange={setCnss}/></label>
-      <label className="grid gap-1 font-semibold">Impôt (saisie manuelle)<MoneyInput value={tax} onChange={setTax}/></label>
+      <label className="grid gap-1 font-semibold" data-form-alone={Number(deduction || 0) > 0 ? undefined : ""}>Impôt (saisie manuelle)<MoneyInput value={tax} onChange={setTax}/></label>
       <p>Total des avances récupérées : {format(recoveryTotal)}</p>
     </>}
     <label className="grid gap-1 font-semibold">Description<textarea className="input min-h-20" value={description} onChange={(event) => setDescription(event.target.value)}/></label>

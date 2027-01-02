@@ -1,6 +1,7 @@
 import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppUser, School, SchoolYear } from "../../types";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 import { HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { SecretaryReportsModule } from "./SecretaryReportsModule";
 import { SecretaryCorrespondenceModule } from "./SecretaryCorrespondenceModule";
@@ -60,7 +61,7 @@ describe.each([
     state.values.set(7, true);
     state.values.set(9, "incoming");
     const elements = descendants(SecretaryCorrespondenceModule({ user, school, year }));
-    const fields = elements.filter(element => element.type === "input" && (element.props.type === "date" || element.props.type === "file" || ["Objet", "Expéditeur", "Destinataire"].includes(String(element.props.placeholder))));
+    const fields = elements.filter(element => element.type === FrenchDateField || element.type === "input" && (element.props.type === "file" || ["Objet", "Expéditeur", "Destinataire"].includes(String(element.props.placeholder))));
     expect(fields).toHaveLength(5);
     expect(fields.every(element => element.props.disabled === true)).toBe(true);
     expect(elements.some(element => element.type === "button" && element.props.type === "submit")).toBe(false);

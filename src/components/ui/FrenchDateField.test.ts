@@ -40,16 +40,18 @@ describe("champ de date « jj/mm/aaaa »", () => {
     expect(html).toContain('title="Ouvrir le calendrier"');
     expect(show({})).toContain('placeholder="jj/mm/aaaa"');
   });
-  it("plus aucun écran n'a le champ de date du navigateur, sauf trois qui attendent l'accord de Pacifique", () => {
+  it("plus aucun écran n'a le champ de date du navigateur", () => {
     const files = readdirSync(root, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".tsx"));
     expect(files.length).toBeGreaterThan(100);
-    expect(files.filter((file) => read(file).includes('type="date"')).sort()).toEqual(["components/personnel/PersonnelPaymentForm.tsx", "components/ui/FrenchDateField.tsx", "modules/reports/ReportsModule.tsx", "modules/secretary/SecretaryCorrespondenceModule.tsx"]);
+    expect(files.filter((file) => read(file).includes('type="date"'))).toEqual(["components/ui/FrenchDateField.tsx"]);
   }, 60_000);
   it("écrans d'argent : la valeur reçue va telle quelle là où elle allait ; une date vide y reste refusée", () => {
     const money: [string, string[]][] = [
       ["components/finance/OtherCashInflowForm.tsx", ["value={entryDate} onChange={(value) => setEntryDate(value)}", "if (!entryDate ||"]],
+      ["components/personnel/PersonnelPaymentForm.tsx", ["value={paidAt} onChange={(value) => setPaidAt(value)}", "|| !paidAt ||"]],
       ["components/personnel/PersonnelPayrollHistory.tsx", ["value={paidAt} onChange={(value) => setPaidAt(value)}", "|| !paidAt ||"]],
       ["modules/control/ControlModule.tsx", ["value={warningDeadline} onChange={setWarningDeadline}", "|| !warningDeadline)"]],
+      ["modules/reports/ReportsModule.tsx", ["filter value={startDate} onChange={setStartDate}", "filter value={endDate} onChange={setEndDate}", "payment.paidAt >= startDate && payment.paidAt <= endDate"]],
       ["modules/menu/FeeAllocationDrawer.tsx", ["filter value={filter.from} onChange={(value) => setFilter({ ...filter, from: value })}", "filter value={filter.to} onChange={(value) => setFilter({ ...filter, to: value })}"]],
     ];
     for (const [file, parts] of money) for (const part of parts) expect(read(file), file).toContain(part);

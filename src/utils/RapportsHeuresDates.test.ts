@@ -61,14 +61,14 @@ describe("Rapports", () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-07T23:30:00.000Z"));
     expect(new Date().getHours()).toBe(0);
     const html = renderToStaticMarkup(createElement(ReportsModule, { yearData, school, year }));
-    expect(html.match(/type="date"[^>]*value="2026-12-08"/g)).toHaveLength(2);
+    expect(html.match(/placeholder="jj\/mm\/aaaa"[^>]*value="08\/12\/2026"/g)).toHaveLength(2);
     expect(html).not.toContain("VEILLE");
   });
 
   it("toutes les lignes sont en jour/mois/année ; les champs de saisie gardent leur valeur", () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-08T10:00:00.000Z"));
     const html = renderToStaticMarkup(createElement(ReportsModule, { yearData, school, year }));
-    expect(html.match(/08\/12\/2026/g)).toHaveLength(5);
+    expect(html.replace(/<input[^>]*>/g, "").match(/08\/12\/2026/g)).toHaveLength(5);
     expect(html.replace(/<input[^>]*>/g, "")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });

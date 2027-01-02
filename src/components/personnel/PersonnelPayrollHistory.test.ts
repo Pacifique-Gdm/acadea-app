@@ -34,7 +34,7 @@ describe("historique Salaire / Prime", () => {
     expect(read("./PersonnelPaymentHistory.tsx")).toContain("Payé le {historyDay(payment.paidAt)}");
     const form = read("./PersonnelPaymentForm.tsx");
     expect(form).toContain("— {historyDay(advance.paidAt)} —");
-    expect(form).toContain('type="date" value={paidAt}');
+    expect(form).toContain('<FrenchDateField value={paidAt} onChange={(value) => setPaidAt(value)} />');
   });
   it("renomme seulement Coordination et place l'export après Date fin", () => {
     expect(coordination).toContain('<option value="payroll">Salaire / Prime</option>');

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.111.4] — 2027-01-02 — Correction
+- Dates « jj/mm/aaaa » dans la paie, le rapport financier et le courrier ; plus rien ne bouge au chargement de la paie, des courriers et de « Déconnexion » dans le Menu
+
 ## [1.111.3] — 2027-01-02 — Correction
 - Classe sans heure d'arrivée (ni classe, ni section, ni vacation, ni règle générale) : plus aucun message de départ anticipé, de verdict ou de liste ; seul le Directeur de discipline est prévenu de régler l'heure
 
