@@ -31,6 +31,26 @@ describe("Limite de retard par vacation", () => {
     // Une limite juste avant le début des cours reste valable.
     expect(limit({ sectionSchedule: { Secondaire: at("12:50") } }, "1ère Humanité")).toBe("12:50");
   });
+  it("ordre de Pacifique (02/01/2027) : classe, section, vacation, règle générale ; l'ancien format suit le même ordre", () => {
+    const primary = "1ère année primaire", own = { className: primary, section: "Primaire", day: "monday", shift: { vacation: "morning", start: "07:30" } };
+    const levels: [string, Row, Row][] = [
+      ["class", { classSchedule: { [primary]: at("07:31") } }, { classLateAfter: { [primary]: "07:41" } }],
+      ["section", { sectionSchedule: { Primaire: at("07:32") } }, { sectionLateAfter: { Primaire: "07:42" } }],
+      ["vacation", { vacationSchedule: { morning: at("07:33") } }, {}],
+      ["school", { defaultSchedule: at("07:34") }, { defaultLateAfter: "07:44" }],
+    ];
+    const pickFrom = (rows: [string, Row, Row][], format: (row: [string, Row, Row]) => Row) => pickLateLimit(Object.assign({}, ...rows.map(format)), own as never);
+    levels.forEach(([source], index) => {
+      const rest = levels.slice(index);
+      // Un niveau sans heure passe au suivant ; les deux formats ensemble : le nouveau d'abord.
+      expect(pickFrom(rest, (row) => row[1])).toMatchObject({ source, lateAfter: `07:3${index + 1}` });
+      expect(pickFrom(rest, (row) => ({ ...row[2], ...row[1] }))).toMatchObject({ source, lateAfter: `07:3${index + 1}` });
+    });
+    // Ancienne heure de classe ou de section, règle générale du nouveau format : la plus précise gagne.
+    expect(pickLateLimit({ classLateAfter: { [primary]: "07:41" }, sectionSchedule: { Primaire: at("07:32") }, defaultSchedule: at("07:34") }, own as never)).toMatchObject({ source: "class", lateAfter: "07:41" });
+    expect(pickLateLimit({ sectionLateAfter: { Primaire: "07:42" }, vacationSchedule: { morning: at("07:33") }, defaultSchedule: at("07:34") }, own as never)).toMatchObject({ source: "section", lateAfter: "07:42" });
+    expect(pickLateLimit({}, own as never)).toEqual({ lateAfter: null, source: null, ignored: null });
+  });
   it("sans classe reconnue ni réglage par vacation : comme avant", () => {
     expect(limit({ defaultSchedule: at("07:30") }, "Classe inconnue")).toBe("07:30");
   });
