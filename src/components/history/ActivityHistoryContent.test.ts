@@ -64,9 +64,9 @@ describe("Historique responsive", () => {
         { id: "yesterday", schoolId: "school-a", actorId: user.id, actorName: user.name, action: "Activité de la veille", createdAt: yesterday.toISOString() },
       ],
     } }));
-    const today = todayAt(12, 0); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    expect(markup).toContain(`aria-label="Début de la période" class="input min-w-0 max-w-full" value="${iso}"`);
-    expect(markup).toContain(`aria-label="Fin de la période" class="input min-w-0 max-w-full" value="${iso}"`);
+    const today = todayAt(12, 0); const day = `${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`;
+    expect(markup.match(/<input[^>]*aria-label="Début de la période"[^>]*>/)?.[0]).toContain(`value="${day}"`);
+    expect(markup.match(/<input[^>]*aria-label="Fin de la période"[^>]*>/)?.[0]).toContain(`value="${day}"`);
     expect(markup).toContain("Activité du jour");
     expect(markup).not.toContain("Activité de la veille");
   }, 15_000);

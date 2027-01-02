@@ -1,3 +1,4 @@
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfButton } from "../../components/ui/PdfButton";
 import { ReliefTable } from "../dashboard/AccueilRelief";
@@ -289,7 +290,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   function drawerToolbar(): ReactNode {
     if (drawer === "fees") return <SchoolPdfControls schools={schools} schoolId={drawerSchoolId} user={user} onSchoolChange={setDrawerSchoolId} onExport={() => void exportPdf("fees")}/>;
     if (drawer === "finance") {
-      const dates = <><input className="input min-w-0 w-full" data-line="date" aria-label="Date de début" type="date" max={localDate()} value={from} onChange={(event) => updateFinancialDate("from", event.target.value)} /><input className="input min-w-0 w-full" data-line="date" aria-label="Date de fin" type="date" max={localDate()} value={to} onChange={(event) => updateFinancialDate("to", event.target.value)} /></>;
+      const dates = <><FrenchDateField filter className="input min-w-0 w-full" data-line="date" aria-label="Date de début" max={localDate()} value={from} onChange={(value) => updateFinancialDate("from", value)} /><FrenchDateField filter className="input min-w-0 w-full" data-line="date" aria-label="Date de fin" max={localDate()} value={to} onChange={(value) => updateFinancialDate("to", value)} /></>;
       return <div className="grid min-w-0 gap-2" data-drawer-line><SchoolPdfControls schools={schools} schoolId={drawerSchoolId} user={user} onSchoolChange={setDrawerSchoolId} onExport={() => void exportPdf("finance")} phoneFilters={phone ? dates : undefined}/>{!phone && <div className="grid min-w-0 gap-2 sm:grid-cols-2" data-drawer-line-group>{dates}</div>}</div>;
     }
     if (drawer === "personnel") {
@@ -349,7 +350,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
         <label className="grid min-w-0 gap-1 font-semibold">École actuelle<input className="input min-w-0 w-full" value={schoolName(selectedPersonnel.schoolId)} disabled /></label>
         <label className="grid min-w-0 gap-1 font-semibold">École de destination<select className="input min-w-0 w-full" value={transferForm.destinationSchoolId} onChange={(event) => setTransferForm({ ...transferForm, destinationSchoolId: event.target.value, confirmation: "" })} disabled={transferBusy}><option value="">Sélectionner une école</option>{transferDestinations.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, transferDestinations)}</option>)}</select></label>
         {transferForm.destinationSchoolId && <Notice tone="info">{schoolName(selectedPersonnel.schoolId)} → {schoolName(transferForm.destinationSchoolId)}</Notice>}
-        <label className="grid min-w-0 gap-1 font-semibold">Date de mutation<input className="input min-w-0 w-full" type="date" value={transferForm.mutationDate} onChange={(event) => setTransferForm({ ...transferForm, mutationDate: event.target.value })} disabled={transferBusy} /></label>
+        <label className="grid min-w-0 gap-1 font-semibold">Date de mutation<FrenchDateField className="input min-w-0 w-full" value={transferForm.mutationDate} onChange={(value) => setTransferForm({ ...transferForm, mutationDate: value })} disabled={transferBusy} /></label>
         <label className="grid min-w-0 gap-1 font-semibold">Motif<textarea className="input min-h-24 min-w-0 w-full" maxLength={1000} value={transferForm.reason} onChange={(event) => setTransferForm({ ...transferForm, reason: event.target.value })} disabled={transferBusy} /></label>
         <label className="grid min-w-0 gap-1 font-semibold">Saisissez exactement «&nbsp;{PERSONNEL_TRANSFER_CONFIRMATION}&nbsp;»<input className="input min-w-0 w-full" autoComplete="off" spellCheck={false} value={transferForm.confirmation} onChange={(event) => setTransferForm({ ...transferForm, confirmation: event.target.value })} disabled={transferBusy || !transferForm.destinationSchoolId} /></label>
       </div>

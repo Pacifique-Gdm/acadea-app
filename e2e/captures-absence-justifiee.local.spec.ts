@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { enrollmentId } from "../api/_lib/biometricSync.js";
 import { readStudentAbsences, saveStudentAbsence } from "../api/_lib/studentAbsence.js";
+import { readDepartures } from "../api/_lib/manualDeparture.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
 // 29/12/2026 (Pacifique) : « Absence justifiée ». Les écrans réels parlent au VRAI code du serveur, sur une base en mémoire fictive.
@@ -71,7 +72,7 @@ async function seeded() {
   return { ...base, students, last, save };
 }
 type Base = Awaited<ReturnType<typeof seeded>>;
-const ACTIONS = { "student-absences": readStudentAbsences, "save-student-absence": saveStudentAbsence, "student-presence": readStudentPresence } as const;
+const ACTIONS = { "student-absences": readStudentAbsences, "save-student-absence": saveStudentAbsence, "student-presence": readStudentPresence, "early-departures": readDepartures } as const;
 /** Le vrai fichier est gardé ; seul l'appel au serveur est remplacé, erreurs comprises. */
 async function open(page: Page, base: Base, uid: string, query: string, { width, height }: { width: number; height: number }) {
   await page.setViewportSize({ width, height });

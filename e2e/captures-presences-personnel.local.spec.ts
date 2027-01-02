@@ -1,8 +1,9 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { readBiometricOverview } from "../api/_lib/biometricSync.js";
 import { recordStaffManualAttendance } from "../api/_lib/staffManualAttendance.js";
+import { readDepartures } from "../api/_lib/manualDeparture.js";
 import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
 
 // 25/12/2026 (Pacifique) : présences du personnel. Les écrans réels parlent au VRAI code du serveur, sur une base en mémoire fictive.
@@ -40,7 +41,7 @@ const seeded = () => fakeDb({
   "biometricTerminalCoverage/t": { terminalId: "t", schoolId: "a", covered: [{ from: "2026-12-10T06:00:00.000Z", to: `${DAY}T17:20:00.000Z` }], unreachable: [], state: "ok" },
   "biometricPassages/1": passage("caisse", "07:55"), "biometricPassages/2": passage("sec", "07:41"), "biometricPassages/3": passage("garde", "18:05"),
 });
-const ACTIONS = { "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "biometric-overview": readBiometricOverview, "record-staff-manual-attendance": recordStaffManualAttendance } as const;
+const ACTIONS = { "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "biometric-overview": readBiometricOverview, "record-staff-manual-attendance": recordStaffManualAttendance, "early-departures": readDepartures } as const;
 const call = (db: unknown, action: keyof typeof ACTIONS, body: Row, nowMs = NOW) => ACTIONS[action]({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body: { schoolId: "a", ...body }, nowMs } as never) as Promise<unknown>;
 
 /** Le vrai fichier est gardé ; seul l'appel au serveur est remplacé, erreurs comprises. */
@@ -230,3 +231,28 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
     await check(page, `super-admin-terminaux-${width}`);
   });
 }
+
+// Décision de Pacifique (31/12/2026) : aucun motif dans le PDF des présences ; à l'écran, l'Administrateur le voit toujours.
+test("PDF « Présence du personnel » : le vrai fichier, sans motif", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { db } = seeded();
+  await call(db, "save-staff-schedule", { functionName: "Caissier", rule: { mode: "own_hours", start: "08:00", end: "15:00" } });
+  await open(page, db, "fiche", 1440, 900, "clair");
+  await button(page, "Présence manuelle").click({ timeout: 60_000 });
+  await page.locator("label").filter({ hasText: "Mutombo Banza Pierre" }).getByRole("checkbox").check();
+  await page.getByLabel("Statut").selectOption("present");
+  await page.getByLabel(/^Motif/).selectOption("Oubli de pointer");
+  await button(page, "Enregistrer").click();
+  await expect(page.getByText(/Oubli de pointer/).filter({ visible: true }).first()).toBeVisible();
+  // Ce qui est donné à fabriquer : le tableau du PDF, lu pendant sa préparation.
+  await page.evaluate(() => { const seen = ((window as unknown as { __pdf: string[] }).__pdf = []) as string[]; new MutationObserver(() => { const text = document.querySelector(".acadea-pdf")?.textContent; if (text) seen.push(text); }).observe(document.body, { childList: true, subtree: true }); });
+  await page.locator("[data-pdf-du-jour]").click();
+  const link = page.locator(".acadea-pdf-viewer [data-pdf-download]");
+  await expect(link).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
+  const texts = await page.evaluate(() => (window as unknown as { __pdf: string[] }).__pdf);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const text of texts) expect(text).not.toMatch(/oubli|motif/i);
+  expect(texts.at(-1)).toContain("(manuelle)");
+  const bytes = await link.evaluate(async (el: HTMLAnchorElement) => [...new Uint8Array(await (await fetch(el.href)).arrayBuffer())]);
+  await writeFile(join(OUT, "presence-personnel.pdf"), Buffer.from(bytes));
+});

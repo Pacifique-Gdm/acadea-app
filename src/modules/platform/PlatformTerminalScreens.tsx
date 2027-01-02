@@ -17,6 +17,7 @@ import { dateHourText } from "../../utils/schoolTime.js";
 import { Pill } from "../biometrics/PresenceDeskPage";
 import { clockText, dayText, driftText, schoolToday, schoolZoneLabel, verificationLabel, type Tone } from "../biometrics/presenceDesk";
 import { BarGroup, ButtonBar } from "../../components/ui/ButtonBar";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 type SchoolChoice = { id: string; name: string };
 
@@ -107,7 +108,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
       </label>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
         Date
-        <input type="date" className="input min-w-0" value={date} max={schoolToday()} onChange={(event) => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setDate(event.target.value); }} data-platform-passages-date />
+        <FrenchDateField filter className="input min-w-0" value={date} max={schoolToday()} onChange={(value) => { if (/^\d{4}-\d{2}-\d{2}$/.test(value)) setDate(value); }} data-platform-passages-date />
       </label>
     </BarGroup>
     <BarGroup className="grid min-w-0 grid-cols-2 gap-2">

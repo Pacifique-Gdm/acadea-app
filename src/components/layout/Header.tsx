@@ -61,6 +61,7 @@ type HeaderProps = {
   onOpenUnregisteredStudents?: () => void;
   onOpenStudentAbsences?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
+  onOpenDepartures?: () => void;
 };
 
 export function Header({
@@ -88,6 +89,7 @@ export function Header({
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
+  onOpenDepartures,
   onOpenStudentAbsences,
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
@@ -317,6 +319,10 @@ export function Header({
             onOpenPublishedGrades={onOpenPublishedGrades ? (studentId, slot) => {
               (onCloseNotifications ?? onToggleNotifications)();
               onOpenPublishedGrades(studentId, slot);
+            } : undefined}
+            onOpenDepartures={onOpenDepartures ? () => {
+              (onCloseNotifications ?? onToggleNotifications)();
+              onOpenDepartures();
             } : undefined}
           />
         </MessagingDrawerShell>

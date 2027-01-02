@@ -21,6 +21,8 @@ import type { School, SchoolYear } from "../../types";
 import { createdByLabel, day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
 import { ButtonLoading } from "../../components/ui";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
+import { ActionError } from "../../components/ui/ActionError";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -137,17 +139,16 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     const alreadySent = Boolean(editing.sentAt);
     return <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
       {page && <PageTitle title={editing.id ? "Modifier la fiche de visite" : "Nouvelle fiche de visite"}>{backCross(askCloseForm)}</PageTitle>}
-      <ErrorNotice error={saveError} />
       {!overview && <ErrorNotice error={ownOverview.error} fallback="Classes indisponibles." onRetry={ownOverview.retry} load="Les classes n'ont pas pu être chargées" />}
       <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <label className={fieldClass}>Classe<select className="input" required disabled={alreadySent} value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(formOverview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className={fieldClass}>Enseignant<select className="input" disabled={alreadySent} value={editing.input.teacherId} onChange={(event) => set({ teacherId: event.target.value, subjectId: "" })}><option value="">Non précisé</option>{choices.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}{alreadySent && !choices.teachers.some((item) => item.id === editing.input.teacherId) && <option value={editing.input.teacherId}>{value?.visits.find((visit) => visit.id === editing.id)?.teacherName || "Enseignant"}</option>}</select></label>
         <label className={fieldClass}>Cours<select className="input" value={editing.input.subjectId} onChange={(event) => set({ subjectId: event.target.value })}><option value="">Non précisé</option>{choices.subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className={fieldClass}>Date de la visite<input className="input" type="date" required value={editing.input.visitDate} onChange={(event) => set({ visitDate: event.target.value })} /></label>
+        <label className={fieldClass}>Date de la visite<FrenchDateField required value={editing.input.visitDate} onChange={(value) => set({ visitDate: value })} /></label>
         <label className={fieldClass}>Points forts<textarea className="input min-h-20" maxLength={2000} value={editing.input.strengths} onChange={(event) => set({ strengths: event.target.value })} /></label>
         <label className={fieldClass}>À améliorer<textarea className="input min-h-20" maxLength={2000} value={editing.input.improvements} onChange={(event) => set({ improvements: event.target.value })} /></label>
         <label className={fieldClass}>Conseils<textarea className="input min-h-20" maxLength={2000} value={editing.input.advice} onChange={(event) => set({ advice: event.target.value })} /></label>
-        <label className={fieldClass}>Date de la prochaine visite<input className="input" type="date" value={editing.input.nextVisitDate} onChange={(event) => set({ nextVisitDate: event.target.value })} /></label>
+        <label className={fieldClass}>Date de la prochaine visite<FrenchDateField value={editing.input.nextVisitDate} onChange={(value) => set({ nextVisitDate: value })} /></label>
       </div>
       {alreadySent
         ? <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">Fiche déjà envoyée à l'enseignant le {day(editing.sentAt)} : il verra vos changements. L'enseignant ne peut plus être changé.</p>
@@ -160,6 +161,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
           ? <><VisitButton onClick={askCloseForm} disabled={saving}>Annuler</VisitButton><VisitButton primary type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton></>
           : <><VisitButton type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton><VisitButton primary icon={Send} disabled={saving || !editing.input.classId || !editing.input.teacherId} onClick={() => void submit(true)}>Envoyer</VisitButton></>}
       </TwoButtons>
+      <ActionError error={saveError} />
     </form>;
   }
 

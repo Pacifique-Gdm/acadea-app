@@ -15,7 +15,7 @@ startCoupureMots(); // Comme le vrai site : textes justifiés.
 
 const params = new URLSearchParams(location.search);
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
-declare global { interface Window { __donnees: { students: Student[]; attendance: AttendanceRecord[]; classes: SchoolClassRecord[]; settings: AttendanceSettings; notifications?: AppNotification[] } } }
+declare global { interface Window { __relu?: AttendanceRecord[]; __donnees: { students: Student[]; attendance: AttendanceRecord[]; classes: SchoolClassRecord[]; settings: AttendanceSettings; notifications?: AppNotification[] } } }
 const school = { id: "a", name: "Complexe Scolaire Essai", schoolType: "Primaire et Secondaire", educationLevels: ["Primaire", "Secondaire"], timeZone: "Africa/Kinshasa" } as unknown as School;
 const year = { id: "y", name: "2026-2027", schoolId: "a" } as unknown as SchoolYear;
 const { students, attendance, classes, settings } = window.__donnees;
@@ -26,5 +26,6 @@ createRoot(document.getElementById("root")!).render(<main className="grid min-w-
       yearData={{ auditLogs: [], messages: [], notifications: window.__donnees.notifications ?? [], parents: [], students, users: [] }} roleLabels={{} as Record<AppUser["role"], string>} onOpenArrivalTime={() => undefined} onOpenUnregisteredStudents={() => undefined} />
     : params.get("ecran") === "reglages"
     ? <AttendanceSettingsDrawer school={school} year={year} user={{ id: "dd", name: "Directeur Fictif", role: "discipline_director", schoolId: "a", sectionIds: [] } as unknown as AppUser} students={students} settings={settings} onSave={async () => undefined} />
-    : <DisciplineAttendanceDrawer students={students} attendance={attendance} classRecords={classes} settings={settings} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []} />}
+    : <DisciplineAttendanceDrawer students={students} attendance={attendance} classRecords={classes} settings={settings} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []}
+      onReadDay={window.__relu ? async () => window.__relu! : undefined} />}
 </main>);

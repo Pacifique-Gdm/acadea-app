@@ -19,9 +19,15 @@ describe("textes de « Vacances et congés » (maquette acceptée le 25/12/2026)
     expect(traceText("Ajouté", { name: "Mukendi Alain", function: "Administrateur" }, "2026-12-15T23:30:00Z", "Africa/Lubumbashi")).toBe("Ajouté par Mukendi Alain, Administrateur, le 16/12/2026");
     expect(parentPauseText({ section: "Primaire", from: "2026-12-24", to: "2027-01-04", resume: "2027-01-05" })).toBe("Du 24/12/2026 au 04/01/2027, reprise le 05/01/2027");
   });
-  it("PDF : le type et le motif seulement s'ils ont été envoyés par le serveur", () => {
+  // Décision de Pacifique (31/12/2026) : plus aucun motif dans le PDF ; avant, « Maladie : opération » y était écrit.
+  it("PDF : le type seulement s'il a été envoyé par le serveur, jamais le motif ; type, dates et statut gardés", () => {
     const pdf = (item: StaffLeaveCard) => JSON.stringify(leavePdfSection({ pauses: [], leaves: [item] }, "leaves"));
-    expect(pdf(leave({ type: "sickness", reason: "opération" }))).toContain("Maladie : opération");
+    for (const [item, type] of [[leave({ type: "sickness", reason: "opération" }), "Maladie"], [leave({ type: "other", reason: "opération" }), "Autre"], [{ ...unavailable, reason: "opération" }, "Indisponibilité, de 10:00 à 12:00"]] as const) {
+      const text = pdf(item);
+      expect(text).not.toMatch(/opération|motif/i);
+      for (const kept of [`>${type}<`, "08/01/2027", ">Statut<", ">Type<"]) expect(text.replace(/\\n\s*/g, "")).toContain(kept);
+    }
+    expect(leaveTypeText(leave({ type: "sickness", reason: "opération" }))).toBe("Maladie : opération"); // à l'écran, comme avant
     expect(pdf(leave())).toContain("En congé");
     expect(pdf(leave())).not.toContain("motif");
     expect(pdf(unavailable)).toContain("Indisponibilité, de 10:00 à 12:00");

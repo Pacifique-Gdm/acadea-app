@@ -1,3 +1,4 @@
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 import { countLabel } from "../../utils/plural";
 import { PdfButton } from "../../components/ui/PdfButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -352,7 +353,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
       </ButtonBar>
       {/* F2 (27/11/2026) : le bouton direct « Partie 2 — cas sociaux » (doublon) est retiré ; la partie 2 s'ouvre depuis le détail d'une rubrique. */}
     </div>
-    {filter.kind === "period" && filter.value === "custom" && <ButtonBar className="flex flex-wrap gap-2" data-drawer-line-group><label className="grid gap-1 text-sm" data-line="date">Du<input className="input" type="date" value={filter.from} onChange={(event) => setFilter({ ...filter, from: event.target.value })}/></label><label className="grid gap-1 text-sm" data-line="date">Au<input className="input" type="date" value={filter.to} onChange={(event) => setFilter({ ...filter, to: event.target.value })}/></label></ButtonBar>}
+    {filter.kind === "period" && filter.value === "custom" && <ButtonBar className="flex flex-wrap gap-2" data-drawer-line-group><label className="grid gap-1 text-sm" data-line="date">Du<FrenchDateField filter value={filter.from} onChange={(value) => setFilter({ ...filter, from: value })} /></label><label className="grid gap-1 text-sm" data-line="date">Au<FrenchDateField filter value={filter.to} onChange={(value) => setFilter({ ...filter, to: value })} /></label></ButtonBar>}
     </div>
     {filter.kind === "period" && <p className="text-xs text-slate-600">Prévu total de l’année active, indépendamment des dates sélectionnées. Encaissé sur la période : dates de comptabilisation. Le disponible cumule toutes les écritures jusqu’à sa fin, ouverture incluse.</p>}
     {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}

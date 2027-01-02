@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
 import { enrollmentId, readBiometricConnection, readBiometricOverview } from "../api/_lib/biometricSync.js";
 import { arrivalTimeText, correctionText, familyVerdictText, missingListText, reminderText, terminalBackText, terminalDownText } from "../api/_lib/presenceVerdict.js";
+import { readDepartures } from "../api/_lib/manualDeparture.js";
 import { readStudentPresence } from "../api/_lib/studentPresence.js";
 
 // 25/12/2026 (Pacifique) : présence des élèves et limite de retard par vacation. Écrans réels, VRAI code du serveur, base fictive.
@@ -42,7 +43,7 @@ const query = (name: string, filters: [string, unknown][]): unknown => ({
   get: async () => ({ docs: Object.keys(rows).filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows[key][field] === value)).map(snap) }),
 });
 const db = { doc: (path: string) => ({ path, get: async () => snap(path) }), collection: (name: string) => query(name, []) };
-const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "biometric-overview": readBiometricOverview, "attendance-limits": readAttendanceLimits } as const;
+const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "biometric-overview": readBiometricOverview, "attendance-limits": readAttendanceLimits, "early-departures": readDepartures } as const;
 
 async function open(page: Page, ecran: string, width: number, height: number, theme: string, nowMs = NOW, notifications: Row[] = [], role = "discipline_director") {
   await mkdir(OUT, { recursive: true });

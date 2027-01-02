@@ -86,10 +86,13 @@ export function resolveAttendanceDaySchedule(student: Student, settings: Attenda
 
   if (schoolDay) {
     if (!resolveAttendanceSchoolDays(settings, section).includes(schoolDay)) return undefined;
+    // Même ordre que le serveur (attendanceLimits.js) : une ancienne heure de classe ou de section passe avant la règle générale.
     const classSchedule = settings.classSchedule?.[classKey]?.[schoolDay];
     if (classSchedule?.lateAfter || classSchedule?.normalArrival) return classSchedule;
+    if (settings.classLateAfter?.[classKey]) return { lateAfter: settings.classLateAfter[classKey] };
     const sectionSchedule = settings.sectionSchedule?.[section]?.[schoolDay];
     if (sectionSchedule?.lateAfter || sectionSchedule?.normalArrival) return sectionSchedule;
+    if (settings.sectionLateAfter?.[section]) return { lateAfter: settings.sectionLateAfter[section] };
     const defaultSchedule = settings.defaultSchedule?.[schoolDay];
     if (defaultSchedule?.lateAfter || defaultSchedule?.normalArrival) return defaultSchedule;
   }

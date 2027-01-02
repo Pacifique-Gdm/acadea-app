@@ -12,6 +12,7 @@ import { userSectionIds } from "../utils/userSections";
 import { disciplineAttendanceScope, disciplineParentScope, disciplineSanctionScope, disciplineStudentScope, hasDeclaredSections } from "../utils/disciplineSectionScope";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../utils/schoolOptions";
 import { completeParentProfile } from "../utils/completeParentProfile";
+import { attendanceRecordId } from "../utils/attendance";
 
 type CollectionKey = keyof AppData;
 type PersistableItem = { id: string };
@@ -306,12 +307,12 @@ export function attendanceDateInWindow(dateKey: string, today = new Date()) {
 }
 
 /** Présences de dates précises : `attendanceDate in [...]`, au plus 30 dates par requête (limite de Firestore). */
-async function loadAttendanceForDates(filters: [string, unknown][], dates: readonly string[], serverOnly = false, deadline = true) {
+async function loadAttendanceForDates(filters: [string, unknown][], dates: readonly string[], serverOnly = false, deadline = true, studentIds?: readonly string[]) {
   if (!db || dates.length === 0) return [];
   const batches: string[][] = [];
   for (let index = 0; index < dates.length; index += FIRESTORE_IN_LIMIT) batches.push(dates.slice(index, index + FIRESTORE_IN_LIMIT));
   const rows = await Promise.all(batches.map(async (batch) => {
-    const constraints = [...filters.map(([field, value]) => where(field, "==", value)), where("attendanceDate", "in", batch)];
+    const constraints = [...filters.map(([field, value]) => where(field, "==", value)), where("attendanceDate", "in", batch), ...(studentIds ? [where("studentId", "in", studentIds)] : [])];
     const operation = getDocs(query(collection(db!, "attendance"), ...constraints));
     const snapshot = await (deadline ? withFirestoreTimeout(operation, "attendance") : operation).catch((error) => {
       throw describeFirestoreError("attendance", error);
@@ -333,17 +334,25 @@ export async function loadAttendanceDates(schoolId: string, schoolYearId: string
   return loadAttendanceForDates([["schoolId", schoolId], ["schoolYearId", schoolYearId]], dates);
 }
 
-/** Identifiants de fiches de présence qui existent déjà (lecture une par une : peu de fiches à la fois). */
-export async function existingAttendanceRecordIds(ids: readonly string[]) {
-  const existing = new Set<string>();
-  if (!db || !canUseFirestoreData()) return existing;
-  await Promise.all([...new Set(ids)].map(async (id) => {
-    const snapshot = await withFirestoreTimeout(getDoc(doc(db!, "attendance", id)), "attendance").catch((error) => {
-      throw describeFirestoreError("attendance", error);
-    });
-    if (snapshot.exists()) existing.add(id);
-  }));
-  return existing;
+/**
+ * Présence manuelle : les fiches de ces élèves un jour, confirmées par le serveur, jamais la mémoire du téléphone (31/12/2026).
+ * Par recherche, pas fiche par fiche : les règles refusent la lecture d'une fiche qui n'existe pas encore.
+ */
+export async function readAttendanceDay(schoolId: string, schoolYearId: string, date: string, studentIds: readonly string[]) {
+  if (!canUseFirestoreData()) return [];
+  const ids = [...new Set(studentIds)], lots = Array.from({ length: Math.ceil(ids.length / FIRESTORE_IN_LIMIT) }, (_, index) => ids.slice(index * FIRESTORE_IN_LIMIT, (index + 1) * FIRESTORE_IN_LIMIT));
+  const base: [string, unknown][] = [["schoolId", schoolId], ["schoolYearId", schoolYearId]];
+  return (await Promise.all(lots.map((lot) => loadAttendanceForDates(base, [date], true, true, lot)))).flat();
+}
+
+/**
+ * Identifiants des fiches de présence qui existent déjà, une recherche par jour (01/01/2027) : lue fiche par fiche, une fiche qui
+ * n'existe pas était refusée par les règles et l'enregistrement d'un jour de plus de 31 jours échouait. Une panne arrête l'enregistrement.
+ */
+export async function existingAttendanceRecordIds(schoolId: string, schoolYearId: string, wanted: readonly { studentId: string; attendanceDate: string }[]) {
+  const dates = [...new Set(wanted.map((item) => item.attendanceDate))];
+  const rows = await Promise.all(dates.map((date) => readAttendanceDay(schoolId, schoolYearId, date, wanted.filter((item) => item.attendanceDate === date).map((item) => item.studentId))));
+  return new Set(rows.flat().flatMap((record) => [record.id, attendanceRecordId(schoolId, schoolYearId, record.studentId, record.attendanceDate)]));
 }
 
 async function loadAttendanceCollection(filters: [string, unknown][]) {

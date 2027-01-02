@@ -20,9 +20,12 @@ export function pickLateLimit(settings, { className, option, section, day, shift
   const classKey = option ? `${className}__${option}` : className;
   const vacation = shift?.vacation === "full" ? "morning" : shift?.vacation;
   const candidates = [
-    ["class", pick(settings?.classSchedule?.[classKey]?.[day])], ["section", pick(settings?.sectionSchedule?.[section]?.[day])],
-    ["vacation", vacation ? pick(settings?.vacationSchedule?.[vacation]?.[day]) : null], ["school", pick(settings?.defaultSchedule?.[day])],
-    ["class", settings?.classLateAfter?.[classKey]], ["section", settings?.sectionLateAfter?.[section]], ["school", settings?.defaultLateAfter],
+    // Ordre de Pacifique (02/01/2027) : classe, section, vacation, règle générale. À chaque niveau, l'ancien format suit le nouveau :
+    // une ancienne heure de classe passe avant la règle générale.
+    ["class", pick(settings?.classSchedule?.[classKey]?.[day])], ["class", settings?.classLateAfter?.[classKey]],
+    ["section", pick(settings?.sectionSchedule?.[section]?.[day])], ["section", settings?.sectionLateAfter?.[section]],
+    ["vacation", vacation ? pick(settings?.vacationSchedule?.[vacation]?.[day]) : null],
+    ["school", pick(settings?.defaultSchedule?.[day])], ["school", settings?.defaultLateAfter],
   ];
   let ignored = null;
   for (const [source, time] of candidates) {

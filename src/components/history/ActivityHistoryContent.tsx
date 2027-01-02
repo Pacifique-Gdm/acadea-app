@@ -1,3 +1,4 @@
+import { FrenchDateField } from "../ui/FrenchDateField";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, Banknote, Bell, Clock3, MessageSquare, Search, ShieldCheck, UserPen } from "lucide-react";
 import type { AppData, AppUser, AuditLog } from "../../types";
@@ -152,11 +153,11 @@ export function ActivityHistoryContent({
         </label>
         <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="date">
           Du
-          <input type="date" aria-label="Début de la période" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="input min-w-0 max-w-full" />
+          <FrenchDateField filter aria-label="Début de la période" value={fromDate} onChange={(value) => setFromDate(value)} className="input min-w-0 max-w-full" />
         </label>
         <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="date">
           Au
-          <input type="date" aria-label="Fin de la période" value={toDate} onChange={(event) => setToDate(event.target.value)} className="input min-w-0 max-w-full" />
+          <FrenchDateField filter aria-label="Fin de la période" value={toDate} onChange={(value) => setToDate(value)} className="input min-w-0 max-w-full" />
         </label>
         </>}
       </ButtonBar>}

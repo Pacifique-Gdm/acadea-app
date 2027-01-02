@@ -39,6 +39,8 @@ function wording(root: ts.Node, shown: boolean) {
 
 function kindOf(el: El): Kind | "" {
   const tag = tagOf(el), name = attr(el, "className");
+  // Champ de date commun sans nom au-dessus : il remplace un simple <input type="date"> (01/01/2027).
+  if (tag === "FrenchDateField" && !attr(el, "label")) return "date";
   if (tag === "PdfButton") return "pdf";
   if (/^(button|IconButton|IconHintButton)$/.test(tag) || /"(button|tab)"/.test(attr(el, "role"))) return isDownload(el) ? "pdf" : "bouton";
   if (tag === "select") return "liste";
@@ -117,6 +119,8 @@ export function scan(sources: Record<string, string>) {
   const controls = ({ node, file, repeated, seen }: Out, depth = 0, stack: string[] = []): Control[] => {
     const kind = kindOf(node);
     if (kind) return [{ kind, node, repeated }];
+    // La case et son petit calendrier sont UN contrôle, une date.
+    if (tagOf(node) === "FrenchDateField") return [{ kind: "date", node, repeated }];
     const tag = tagOf(node), own = kids(node, file, seen, repeated).flatMap((child) => controls(child, depth, stack));
     if (!/^[A-Z]\w*$/.test(tag) || tag === "ButtonBar" || stack.includes(tag) || depth > 3) return own;
     const defs = shared.get(tag) ?? [], def = defs.find((item) => item.file === file) ?? defs[0];
