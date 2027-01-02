@@ -57,6 +57,15 @@
   /* Tiroir ouvert depuis une barre (« Partager » une rubrique) : ses textes passent à la ligne. */
   :root:root [data-button-bar] [data-drawer-panel] { white-space: normal; }
 }
+/* Téléphone, seule exception (Pacifique, 02/01/2027) : un bouton seul dans sa barre, trop long à 320 px (« Enregistrer les vacations
+   sélectionnées », Périodes), s'écrit sur deux lignes, centré. Rien ne défile ; s'il tient, il reste sur une ligne. */
+@media screen and (max-width: 639.98px) {
+  :root:root [data-button-bar]:has(> [data-deux-lignes]:only-child) { grid-auto-columns: minmax(0, 1fr) !important; }
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child { --button-min: 0px; height: auto !important; text-align: center; }
+  /* Pendant l'enregistrement, le texte caché garde sa place (ButtonLoading) : le bouton ne change pas de taille. */
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child,
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child > span > span:first-child { white-space: normal !important; }
+}
 /* Téléphone : un bouton posé dans un cadre (menu « Statut », « Partager ») a la même hauteur que ses voisins, 40 px. */
 @media screen and (max-width: 639.98px) {
   :root [data-button-bar] > :is(div, span) > button:only-of-type { min-height: 2.5rem; }

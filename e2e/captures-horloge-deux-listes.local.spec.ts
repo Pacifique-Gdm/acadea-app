@@ -177,6 +177,17 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect(add).toBeEnabled(); await expect(vacations).toBeEnabled();
     await add.click(); await expect(refusal).toHaveCount(1); await expect(editor).toHaveCount(0);
     await vacations.click(); await expect(refusal).toHaveCount(2);
+    // Le texte entier tient dans son bouton (deux lignes à 320), et sa barre ne défile pas.
+    if (width < 640) {
+      const fit = await vacations.evaluate((node) => {
+        const box = node.getBoundingClientRect(), range = document.createRange(), bar = node.closest("[data-button-bar]")!; range.selectNodeContents(node);
+        const lines = [...range.getClientRects()].filter((line) => line.width > 1);
+        return { inside: lines.length > 0 && lines.every((line) => line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom), rows: new Set(lines.map((line) => Math.round(line.top))).size, over: bar.scrollWidth - bar.clientWidth, tall: bar.scrollHeight - bar.clientHeight };
+      });
+      expect(fit.inside, "texte entier dans le bouton").toBe(true); expect(fit.over).toBeLessThanOrEqual(0); expect(fit.tall).toBeLessThanOrEqual(0);
+      if (width === 320) expect(fit.rows, "deux lignes à 320").toBe(2);
+    }
+    await vacations.scrollIntoViewIfNeeded();
     await check(page, `5-sans-classe-${size}`, add, false);
     await page.getByLabel(/7ème EB/).first().check(); await expect(refusal).toHaveCount(0);
     await button(page, "Ajouter une période").click();
