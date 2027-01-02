@@ -33,6 +33,7 @@ const seed = (extra: Record<string, Row> = {}, until = at("18:00")): Record<stri
   "classes/p": { ...year, name: "1ère année primaire", vacation: "morning" }, "classes/s": { ...year, name: "1ère Humanité", vacation: "afternoon" },
   "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
   "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
+  "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30", classLateAfter: { "1ère Humanité": "13:00" } },
   ...student("mat", "1ère année primaire"), ...student("vu", "1ère année primaire"), ...student("soir", "1ère Humanité"),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },
   "biometricPassages/ancien": { schoolId: "a", terminalId: "t", receivedAt: "2026-12-10T06:00:00Z" }, // premier vrai passage
@@ -60,7 +61,7 @@ describe("Présence des élèves", () => {
     expect(await week(pause, at("17:10"))).toEqual({ mat: "paused", vu: "present", soir: "absent" });
   });
   it("heures de cours pas réglées, ou école sans terminal : jamais « Absent »", async () => {
-    expect(await week({ "schedulePeriods/m": { ...year, active: false } }, at("17:10"))).toMatchObject({ mat: "to_verify", soir: "absent" });
+    expect(await week({ "schedulePeriods/m": { ...year, active: false }, "attendanceSettings/attendance-settings__a__y": year }, at("17:10"))).toMatchObject({ mat: "to_verify", soir: "absent" });
     expect(await week({ "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "revoked" } }, at("17:10"))).toMatchObject({ mat: "waiting" });
   });
   it("samedi : cours seulement pour les sections où il est réglé ; ailleurs, jamais « Absent »", async () => {

@@ -40,7 +40,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
   "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
   "schedulePeriods/r": { ...year, startTime: "09:40", endTime: "10:00", type: "recess", active: true, vacation: "morning", dayScope: "weekdays" },
-  "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30" },
+  "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30", classLateAfter: { [SECONDARY]: "13:00" } },
   ...card("mireille"), ...card("jonathan"),
   ...pupil("mireille", "Mireille", "F", PRIMARY), ...parent("par-mireille", ["mireille"]), ...pupil("jonathan", "Jonathan", "M", PRIMARY), ...parent("par-jonathan", ["jonathan"]),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: "2026-12-15T07:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/k": { schoolId: "a", terminalId: "t", status: "active" },

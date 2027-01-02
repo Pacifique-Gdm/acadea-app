@@ -6,7 +6,7 @@ import { listDeskPeople, resolveSchoolTimeZone, wallTimeToInstant } from "./biom
 import { departureMessage, staffDepartureMessage } from "./earlyDeparture.js";
 import { familiesOf, firstNameOf, writePresenceNotices } from "./familyNotices.js";
 import { addDays, schoolToday } from "./leaveRules.js";
-import { readManualDepartures, staffDepartures, studentDepartures } from "./manualDeparture.js";
+import { departureAnnounced, readManualDepartures, staffDepartures, studentDepartures } from "./manualDeparture.js";
 import { countedTime, loadPresenceContext, studentSection } from "./presenceDay.js";
 import { staffOf } from "./presenceRound.js";
 import { STAFF_ATTENDANCE } from "./staffManualAttendance.js";
@@ -93,7 +93,7 @@ export async function sendTerminalDepartures({ db, schoolId, school, schoolYearI
     const gone = known.length ? staffDepartures(context, { date, people: known, ...both(workers) }) : new Map();
     // Déjà noté à la main : les messages sont partis à ce moment-là (P7), et celui qui l'a noté n'est jamais prévenu.
     const seenByTerminal = (found, id) => found.get(id)?.[0].source === "terminal";
-    sent += (await writeDepartureNotices({ db, schoolId, school, yearId, date, nowMs, students: students.filter(({ id }) => seenByTerminal(left, id)).map((student) => ({ student, ...left.get(student.id)[0] })),
+    sent += (await writeDepartureNotices({ db, schoolId, school, yearId, date, nowMs, students: students.filter((student) => seenByTerminal(left, student.id) && departureAnnounced(context, date, student)).map((student) => ({ student, ...left.get(student.id)[0] })),
       staff: known.filter(({ personId }) => seenByTerminal(gone, personId)).map((person) => ({ personId: person.personId, name: person.name, time: gone.get(person.personId)[0].time })) })).sent;
   }
   return { sent };

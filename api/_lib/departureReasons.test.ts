@@ -25,6 +25,7 @@ const seed = (): Record<string, Row> => ({
   ...account("dd", "discipline_director", { sectionIds: ["Primaire"] }), ...account("admin", "school_admin"), ...account("caisse", "cashier"), ...account("sec", "secretary"), ...account("prof", "teacher"),
   ...account("mere", "parent", { parentId: "p1" }), ...account("autre", "parent", { parentId: "p2" }), "parents/p1": { schoolId: "a", studentIds: ["mireille", "jonathan"] }, "parents/p2": { schoolId: "a", studentIds: ["grace"] },
   "classes/p": { ...year, name: "1ère année primaire", section: "Primaire", vacation: "morning" }, "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
+  "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30" },
   ...pupil("mireille", "Mireille", "F", "p1"), ...pupil("jonathan", "Jonathan", "M", "p1"), ...pupil("grace", "Grâce", "F", "p2"),
   "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: `${DAY}T17:00:00Z`, firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
 });

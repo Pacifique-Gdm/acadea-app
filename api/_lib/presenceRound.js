@@ -46,6 +46,11 @@ const unique = (values) => [...new Set(values)].sort();
 export const recheckPath = (schoolId) => `${TERMINAL_COVERAGE}/presence-recheck__${part(schoolId)}`;
 
 const emptyDay = () => ({ lists: [], verdicts: [], reminded: [], skipped: [], unsetTold: false, open: false, triedAt: null });
+/**
+ * Règle de Pacifique (02/01/2027) : aucune heure d'arrivée pour une classe (ni classe, ni section, ni vacation, ni règle générale) =
+ * aucune notification pour elle, même si ses heures de cours sont connues. Seul le rappel « Heure d'arrivée à régler » part.
+ */
+const silentWithoutArrival = (line) => (line.arrival ? line : { ...line, rollCallMs: null, verdictMs: null });
 /** Classes qui ont cours à cet instant. */
 const during = (lines, ms) => (lines ?? []).filter((line) => line.startMs <= ms && ms < line.endMs);
 /**
@@ -61,7 +66,7 @@ function dueWork({ linesByDate, days, outage, today, nowMs, isDown, allBack, rec
     const done = days[date] ?? emptyDay();
     if (date === today) {
       work.lists = lines.filter((line) => line.rollCallMs !== null && line.verdictMs !== null && line.rollCallMs <= nowMs && nowMs < line.verdictMs && !done.lists.includes(line.rollCallAt));
-      // V6 : ni horaire ni heure d'arrivée : rappel une fois par jour de cours.
+      // V6 : aucune heure d'arrivée : rappel une fois par jour de cours.
       if (!done.unsetTold) work.unset = now.filter((line) => line.verdictMs === null);
     }
     const passed = lines.filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs);
@@ -120,7 +125,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
   rules.periodsOn = await readPeriodsOn({ db, schoolId, yearId, ...rules });
   const prior = stateSnapshot.exists ? stateSnapshot.data() : null, since = prior?.since ?? today;
   const dates = Array.from({ length: DAYS_BACK + 1 }, (_, index) => addDays(today, index - DAYS_BACK)).filter((date) => date >= since && absenceCountedOn(connection, date));
-  const linesByDate = new Map(dates.map((date) => [date, classLines({ ...rules, date })]));
+  const linesByDate = new Map(dates.map((date) => [date, classLines({ ...rules, date }).map(silentWithoutArrival)]));
   // Premier tour de l'école : ce qui est déjà passé aujourd'hui ne part pas, jamais de vieux messages.
   const old = (linesByDate.get(today) ?? []).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs - 2 * RETRY_MS);
   const skipped = unique(old.map((line) => line.verdictAt)), first = { schoolId, since: today, days: { [today]: { ...emptyDay(), verdicts: skipped, skipped, triedAt: new Date(nowMs).toISOString() } } };
@@ -181,7 +186,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
           const groups = new Map();
           for (const student of students) {
             const { line } = perDate.get(today).states.get(student.id);
-            if (!line?.works || !inGroup(line) || !covers(studentSection(student) ?? line.section)) continue;
+            if (!line?.works || !line.arrival || !inGroup(line) || !covers(studentSection(student) ?? line.section)) continue;
             const key = line.schoolClass.id, group = groups.get(key) ?? { name: className(line.schoolClass), total: 0, missing: [] };
             group.total += 1;
             if (chosen(student)) group.missing.push(fullName(student));
@@ -209,7 +214,7 @@ export async function runPresenceRound({ db, schoolId, school: known, nowMs = Da
         for (const date of work.verdictDates) {
           const { records, states: seen } = perDate.get(date), passed = linesByDate.get(date).filter((line) => line.verdictMs !== null && line.verdictMs <= nowMs);
           const verdicts = new Map(students.map((student) => {
-            const { line, state, arrivedAt, unregistered } = seen.get(student.id), verdictMs = line?.verdictAt ? instantOf(date, line.verdictAt, timeZone) : null;
+            const { line, state, arrivedAt, unregistered } = seen.get(student.id), verdictMs = line?.arrival && line.verdictAt ? instantOf(date, line.verdictAt, timeZone) : null;
             return [student.id, { verdictMs, verdictAt: line?.verdictAt ?? null, unregistered: Boolean(unregistered), time: arrivedAt, verdict: studentVerdict({ record: records.get(student.id), state, works: Boolean(line?.works && verdictMs !== null), passed: verdictMs !== null && verdictMs <= nowMs }) }];
           }));
           // Un élève pas encore enregistré n'attend rien du terminal : seule la présence manuelle compte.
