@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
+import { outilBarres } from "./support/controleBarres";
 
 // 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans, et toutes les dates
 // s'écrivent « jj/mm/aaaa ». Composants réels, données fictives.
@@ -32,6 +33,8 @@ async function open(page: Page, ecran: string, width: number, height: number, th
   await page.setViewportSize({ width, height });
   await page.goto(`/e2e/fixtures/horloge-deux-listes.html?ecran=${ecran}&theme=${theme}${more}`);
 }
+/** La mesure de « boutons-stables » sur ces écrans : listes d'heure et bouton sur deux lignes. */
+const bars = (page: Page) => page.evaluate(`(() => { window.__espace ||= { origin: () => "" }; (${outilBarres.toString()})(); return window.__barres().defauts.filter((item) => /Heure \\| Minutes|Enregistrer les vacations/.test(item.texte)).map((item) => [item.sorte, item.texte, item.detail].join(" : ")); })()`) as Promise<string[]>;
 async function check(page: Page, name: string, target?: Locator, hours = true) {
   await target?.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
@@ -50,6 +53,7 @@ async function check(page: Page, name: string, target?: Locator, hours = true) {
   if (page.viewportSize()!.width >= 640) expect(seen.wide, `${name} : largeur des listes d'heure`).toEqual([]);
   expect(seen.wrong, `${name} : listes de même largeur, dans l'écran`).toEqual([]);
   expect(seen.over, `${name} : rien ne dépasse`).toBeLessThanOrEqual(0);
+  expect(await bars(page), `${name} : barres de boutons`).toEqual([]);
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|lateAfter|own_hours|TIME_RANGE|\d{4}-\d{2}-\d{2}/);
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -185,7 +189,16 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
         return { inside: lines.length > 0 && lines.every((line) => line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom), rows: new Set(lines.map((line) => Math.round(line.top))).size, over: bar.scrollWidth - bar.clientWidth, tall: bar.scrollHeight - bar.clientHeight };
       });
       expect(fit.inside, "texte entier dans le bouton").toBe(true); expect(fit.over).toBeLessThanOrEqual(0); expect(fit.tall).toBeLessThanOrEqual(0);
-      if (width === 320) expect(fit.rows, "deux lignes à 320").toBe(2);
+      if (width === 320) {
+        expect(fit.rows, "deux lignes à 320").toBe(2);
+        // Preuve : vraiment coupé, en largeur ou en hauteur, ce bouton est refusé.
+        for (const cut of [["white-space", "nowrap"], ["height", "24px"]]) {
+          await vacations.evaluate((node, [name, value]) => { node.style.setProperty(name!, value!, "important"); if (name === "height") node.style.setProperty("min-height", "0", "important"); }, cut);
+          expect((await bars(page)).join(), cut.join(" ")).toContain("coupé : Enregistrer les vacations");
+          await vacations.evaluate((node) => node.removeAttribute("style"));
+        }
+        expect(await bars(page)).toEqual([]);
+      }
     }
     await vacations.scrollIntoViewIfNeeded();
     await check(page, `5-sans-classe-${size}`, add, false);
