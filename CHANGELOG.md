@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.111.3] — 2027-01-02 — Correction
+- Classe sans heure d'arrivée (ni classe, ni section, ni vacation, ni règle générale) : plus aucun message de départ anticipé, de verdict ou de liste ; seul le Directeur de discipline est prévenu de régler l'heure
+
 ## [1.111.2] — 2027-01-02 — Correction
 - Heure d'arrivée : toujours classe, section, vacation puis règle générale, aussi pour les anciens réglages ; le rappel dit « Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence »
 
