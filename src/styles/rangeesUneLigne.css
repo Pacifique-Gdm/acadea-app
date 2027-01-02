@@ -52,10 +52,20 @@
   :root:root [data-button-bar].grid:not(td *):has(> label.grid, > * > label.grid) :is(button, select, input:not([type="checkbox"], [type="radio"])):not([data-button-bar] [data-drawer-panel] *) { height: 2.5rem; min-height: 0; }
   :root:root [data-button-bar].grid:not(td *) :is(button, a, select, input, label):focus-visible { outline-offset: -2px; }
   /* Heures en deux listes (HourMinuteSelect, 01/01/2027) : à gauche, 6,5 rem chacune au plus ; elles se serrent dans un tiroir étroit. */
-  :root:root:root:root [data-heure-minutes] > [data-button-bar].grid > label { flex: 0 1 6.5rem !important; min-width: 0 !important; }
+  :root:root:root:root [data-heure-minutes] > [data-button-bar].grid { width: 100%; max-width: 13.5rem; }
+  :root:root:root:root [data-heure-minutes] > [data-button-bar].grid > label { flex: 1 1 0 !important; min-width: 0 !important; }
   :root:root:root:root [data-heure-minutes] > [data-button-bar].grid > label > select { width: 100%; min-width: 0; field-sizing: fixed; }
   /* Tiroir ouvert depuis une barre (« Partager » une rubrique) : ses textes passent à la ligne. */
   :root:root [data-button-bar] [data-drawer-panel] { white-space: normal; }
+}
+/* Téléphone, seule exception (Pacifique, 02/01/2027) : un bouton seul dans sa barre, trop long à 320 px (« Enregistrer les vacations
+   sélectionnées », Périodes), s'écrit sur deux lignes, centré. Rien ne défile ; s'il tient, il reste sur une ligne. */
+@media screen and (max-width: 639.98px) {
+  :root:root [data-button-bar]:has(> [data-deux-lignes]:only-child) { grid-auto-columns: minmax(0, 1fr) !important; }
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child { --button-min: 0px; height: auto !important; text-align: center; }
+  /* Pendant l'enregistrement, le texte caché garde sa place (ButtonLoading) : le bouton ne change pas de taille. */
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child,
+  :root:root [data-button-bar] > [data-deux-lignes]:only-child > span > span:first-child { white-space: normal !important; }
 }
 /* Téléphone : un bouton posé dans un cadre (menu « Statut », « Partager ») a la même hauteur que ses voisins, 40 px. */
 @media screen and (max-width: 639.98px) {

@@ -133,7 +133,7 @@ export function missingListText(classes, unregistered = []) {
   };
 }
 /** V6 : ni horaire ni heure d'arrivée : aucun verdict possible, le Directeur de discipline règle l'heure. classes : leurs noms. */
-export const arrivalTimeText = (classes) => `L'heure d'arrivée n'est pas réglée pour ${classes.length > 5 ? `${classes.length} classes` : classes.join(", ")}. Réglez-la : sans elle, aucun verdict ni message aux parents.`;
+export const arrivalTimeText = (classes) => `Aucune heure d'arrivée pour ${classes.length > 5 ? `${classes.length} classes` : classes.join(", ")}. Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence.`;
 /** 5.8 : relance, tant que la présence manuelle n'est pas faite. */
 export function reminderText(classes) {
   const count = classes.reduce((total, item) => total + item.missing.length, 0), start = `${pupils(count)} « À vérifier » : faites la présence manuelle maintenant.`;

@@ -4,6 +4,7 @@ import type { AppData, AppNotification, AppUser, AuditLog, Message, ParentProfil
 import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../utils/administrativeSender";
 import { MessageReplyBox } from "./MessageReplyBox";
 import { MessageAttachments } from "./MessageAttachments";
+import { DepartureReason } from "./DepartureReason";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { SenderNameAndFunction } from "./SenderNameAndFunction";
 import { NotificationCard } from "./NotificationCard";
@@ -67,6 +68,7 @@ export function MessageDrawerContent({
   onOpenArrivalTime,
   onOpenUnregisteredStudents,
   onOpenPublishedGrades,
+  onOpenDepartures,
   onOpenStudentAbsences,
 }: {
   user: AppUser;
@@ -88,6 +90,7 @@ export function MessageDrawerContent({
   onOpenUnregisteredStudents?: () => void;
   onOpenStudentAbsences?: () => void;
   onOpenPublishedGrades?: (studentId: string, slot: NonNullable<AppNotification["slot"]>) => void;
+  onOpenDepartures?: () => void;
 }) {
   const focusedMessageRef = useRef<HTMLDivElement | null>(null);
   const isParent = user.role === "parent";
@@ -334,6 +337,7 @@ export function MessageDrawerContent({
       // Fiche de visite : toucher n'importe où sur le message l'ouvre ; le bouton (clavier, lecteur d'écran) passe par le même clic.
       <NotificationCard category={notificationCategory(item.notification)} title={item.title} unread={item.unread} senderLabel={item.notificationSenderLabel}
         body={item.notification.timetableChange ? <TimetableChangeNotice change={item.notification.timetableChange} /> : wholeHours(item.preview)} date={formatFeedDate(item.createdAt)} onOpen={openVisit}>
+        {user.role === "parent" && item.notification.event === "student_early_departure" && Boolean(item.notification.departuresWithReason?.length) && <DepartureReason notification={item.notification} />}
         <ButtonBar phoneOnly className="mt-3">
         {item.notification.type === "timetable_change" && user.role === "teacher" && onOpenSchedule && (
           <button type="button" className="secondary-button mt-3" onClick={onOpenSchedule}>Ouvrir mon horaire</button>
@@ -355,6 +359,9 @@ export function MessageDrawerContent({
         )}
         {item.notification.type === "grade_publication" && user.role === "parent" && item.notification.studentId && item.notification.slot && onOpenPublishedGrades && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenPublishedGrades(item.notification.studentId!, item.notification.slot!)}>Ouvrir les cotes de mon enfant</button>
+        )}
+        {(item.notification.event === "student_early_departure" || item.notification.event === "staff_early_departure") && onOpenDepartures && (
+          <button type="button" className="secondary-button mt-3" onClick={onOpenDepartures}>Voir les départs</button>
         )}
         </ButtonBar>
       </NotificationCard>

@@ -55,7 +55,11 @@ export function outilBarres() {
       // « Supp. », « Modif. » : un mot coupé par un point. Les phrases (cartes, lignes de liste) finissent par un point, pas un bouton.
       if (nom.length <= 28 && !/^(lun|mar|mer|jeu|ven|sam|dim)\. \d/i.test(nom) && r.height <= 60 && /(^|\s)[A-Za-zÀ-ÿ]{2,}\.(\s|$)/.test(nom)) add("abrégé", el, nom, "");
       if (!rects.length) continue;
-      if (el.closest("[data-button-bar]") && (rects.some((x) => x.left < r.left - 1 || x.right > r.right + 1) || (phone && Math.max(...rects.map((x) => x.top)) - Math.min(...rects.map((x) => x.top)) > 10))) add("coupé", el, nom, "");
+      // Seule exception (Pacifique, 02/01/2027) : [data-deux-lignes], bouton seul dans sa barre, peut s'écrire sur deux lignes au téléphone.
+      // Son texte doit alors être entier dans le bouton, en hauteur aussi, et sa barre ne défile pas.
+      const barre = el.closest("[data-button-bar]"), deux = phone && barre && el.matches("[data-deux-lignes]");
+      const debordeDeux = deux && (rects.some((x) => x.top < r.top - 1 || x.bottom > r.bottom + 1) || barre.scrollWidth > barre.clientWidth + 1 || barre.scrollHeight > barre.clientHeight + 1);
+      if (barre && (rects.some((x) => x.left < r.left - 1 || x.right > r.right + 1) || debordeDeux || (phone && !deux && Math.max(...rects.map((x) => x.top)) - Math.min(...rects.map((x) => x.top)) > 10))) add("coupé", el, nom, "");
       const icon = [...el.querySelectorAll("svg")].find(shown);
       if (!icon || r.height > 60 || el.hasAttribute("aria-haspopup") || el.hasAttribute("aria-expanded") || s.textAlign === "left" || s.justifyContent === "space-between") continue;
       const i = icon.getBoundingClientRect(), left = Math.min(...rects.map((x) => x.left)), right = Math.max(...rects.map((x) => x.right));

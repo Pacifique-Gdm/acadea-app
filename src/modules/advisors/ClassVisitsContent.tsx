@@ -22,6 +22,7 @@ import { createdByLabel, day, downloadClassVisitPdf, replyStampLabel, visitDateL
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
 import { ButtonLoading } from "../../components/ui";
 import { FrenchDateField } from "../../components/ui/FrenchDateField";
+import { ActionError } from "../../components/ui/ActionError";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -138,7 +139,6 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     const alreadySent = Boolean(editing.sentAt);
     return <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
       {page && <PageTitle title={editing.id ? "Modifier la fiche de visite" : "Nouvelle fiche de visite"}>{backCross(askCloseForm)}</PageTitle>}
-      <ErrorNotice error={saveError} />
       {!overview && <ErrorNotice error={ownOverview.error} fallback="Classes indisponibles." onRetry={ownOverview.retry} load="Les classes n'ont pas pu être chargées" />}
       <div className="grid min-w-0 gap-3 lg:grid-cols-2">
         <label className={fieldClass}>Classe<select className="input" required disabled={alreadySent} value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(formOverview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -161,6 +161,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
           ? <><VisitButton onClick={askCloseForm} disabled={saving}>Annuler</VisitButton><VisitButton primary type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton></>
           : <><VisitButton type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton><VisitButton primary icon={Send} disabled={saving || !editing.input.classId || !editing.input.teacherId} onClick={() => void submit(true)}>Envoyer</VisitButton></>}
       </TwoButtons>
+      <ActionError error={saveError} />
     </form>;
   }
 

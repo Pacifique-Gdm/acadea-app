@@ -425,11 +425,25 @@ describe("Réponses définitives de Pacifique (V1 à V8)", () => {
     const { db, round, texts, notes, verdicts } = school({ ...NO_HOURS, "attendanceSettings/attendance-settings__a__y": year });
     await round("08:00"); await round("08:10"); await round("11:50"); await round("15:00");
     expect(Object.keys(texts("arrival_time_missing")).sort()).toEqual(["dd", "dp", "ds"]); expect(notes("arrival_time_missing")).toHaveLength(3);
-    expect(texts("arrival_time_missing").dp).toBe("L'heure d'arrivée n'est pas réglée pour 1ère année primaire. Réglez-la : sans elle, aucun verdict ni message aux parents.");
+    expect(texts("arrival_time_missing").dp).toBe("Aucune heure d'arrivée pour 1ère année primaire. Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence.");
     expect(verdicts()).toEqual({});
     const week = await readStudentPresence({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body: { schoolId: "a", schoolYearId: "y", dates: [DAY] }, nowMs: at("12:00") } as never) as { groups: { students: string[]; days: Record<string, string> }[] };
     expect(week.groups.find((group) => group.students.includes("jonathan"))?.days[DAY]).toBe("to_verify");
     await round("08:00", { day: "2026-12-16" }); expect(notes("arrival_time_missing")).toHaveLength(6);
+  });
+  it("rappel d'heure d'arrivée (02/01/2027) : seulement quand AUCUN niveau ne donne d'heure, règle générale comprise", async () => {
+    const week = (time: string) => Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((day) => [day, { lateAfter: time }]));
+    const primary = "1ère année primaire";
+    const told = async (settings: Record<string, unknown>) => {
+      const { round, texts } = school({ ...NO_HOURS, "attendanceSettings/attendance-settings__a__y": { ...year, ...settings } });
+      await round("08:00"); return texts("arrival_time_missing").dp;
+    };
+    expect(await told({ classSchedule: { [primary]: week("07:30") } }), "classe réglée").toBeUndefined();
+    expect(await told({ sectionSchedule: { Primaire: week("07:30") } }), "seulement la section").toBeUndefined();
+    expect(await told({ vacationSchedule: { morning: week("07:30") } }), "seulement la vacation").toBeUndefined();
+    expect(await told({ defaultSchedule: week("07:30") }), "seulement la règle générale").toBeUndefined();
+    expect(await told({ classLateAfter: { [primary]: "07:30" } }), "ancien format").toBeUndefined();
+    expect(await told({}), "rien du tout").toBe("Aucune heure d'arrivée pour 1ère année primaire. Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence.");
   });
   it("V7 — coupure de moins de 15 minutes : verdict normal si TOUTES les données sont reçues ; sinon, ou si elle est longue, « À vérifier »", async () => {
     const after = async (minutes: number, until: string) => {
