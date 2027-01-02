@@ -6,7 +6,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.110.8] — 2027-01-01 — Correction
 - Heures : deux listes, « Heure » et « Minutes », remplacent l'horloge du téléphone dans 7 écrans ; une heure absente reste vide (« -- »)
 - Présence manuelle d'un jour de plus de 31 jours : l'enregistrement n'est plus refusé, et une présence existante n'est jamais remplacée
-- Dates : « jj/mm/aaaa » partout, avec un petit calendrier ; une date incomplète n'est jamais prise en compte et le dit
+- Dates : « jj/mm/aaaa » avec un petit calendrier (paie, rapport financier et courrier : plus tard) ; une date incomplète n'est jamais prise en compte et le dit
 - Périodes : un nom au-dessus de chaque champ ; sans classe cochée, les boutons disent quoi faire
 
 ## [1.110.7] — 2027-01-01 — Correction
