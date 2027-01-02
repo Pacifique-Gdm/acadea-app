@@ -33,19 +33,21 @@ const timesOf = (passages, personId) => passages.filter((passage) => passage.per
 function studentDay(context, date, student) {
   const schoolClass = studentClass(context, student), section = studentSection(student), base = context.classes.find((item) => item.id === schoolClass?.parentClassId) ?? schoolClass;
   const { day, line } = classPresence(context, { date, schoolClass, section, passages: [] });
-  if (line) return { day: { works: line.works, paused: line.paused, hours: line.hours }, end: line.endAt };
+  if (line) return { day: { works: line.works, paused: line.paused, hours: line.hours }, end: line.endAt, arrivalSet: Boolean(line.arrival) };
   // Élève sans classe connue : sa limite de retard + 5 h (D3.3).
   const { lateAfter } = pickLateLimit(context.settings, { className: base?.name ?? student.className, option: student.option, section, day: weekDayOf(date), shift: studentShift(context, student, date) });
-  return { day, end: classEnd(day.hours, lateAfter) };
+  return { day, end: classEnd(day.hours, lateAfter), arrivalSet: Boolean(lateAfter) };
 }
+/** Aucune heure d'arrivée pour sa classe : son départ est gardé, mais aucun message ne part (Pacifique, 02/01/2027). */
+export const departureAnnounced = (context, date, student) => studentDay(context, date, student).arrivalSet;
 
 /** Élèves : Map élève → départs du jour. records : leurs fiches de présence ; manual : départs notés à la main. */
 export function studentDepartures(context, { date, students, passages, records, manual }) {
   const counted = absenceCountedOn(context.connection, date), recordOf = new Map((records ?? []).map((item) => [item.studentId, item]));
   const manualOf = new Map((manual ?? []).filter((item) => item.personType === "student").map((item) => [item.personId, item]));
   return new Map(students.map((student) => {
-    const record = recordOf.get(student.id), byHand = record?.source === "manual";
-    return [student.id, earlyDepartures({ counted, ...studentDay(context, date, student), times: timesOf(passages, student.id), manual: manualOf.get(student.id),
+    const record = recordOf.get(student.id), byHand = record?.source === "manual", { day, end } = studentDay(context, date, student);
+    return [student.id, earlyDepartures({ counted, day, end, times: timesOf(passages, student.id), manual: manualOf.get(student.id),
       presence: byHand ? presenceOf(record.status, record.recordedAt, date, context) : undefined })];
   }).filter(([, departures]) => departures.length));
 }
@@ -199,7 +201,7 @@ export async function recordManualDeparture({ db, caller, body, nowMs = Date.now
   // Le départ est enregistré : un message en échec ne l'annule pas.
   const created = people.filter((person) => saved.createdIds.includes(person.id));
   await writeDepartureNotices({ db, schoolId, school, yearId, date, by: actor.uid, corrected: new Set(corrected), nowMs,
-    ...(actor.teachers ? { staff: created.map(({ id, name }) => ({ personId: id, name, time: checked.time })) } : { students: created.map(({ student }) => ({ student, ...checked })) }) })
+    ...(actor.teachers ? { staff: created.map(({ id, name }) => ({ personId: id, name, time: checked.time })) } : { students: created.filter(({ student }) => departureAnnounced(context, date, student)).map(({ student }) => ({ student, ...checked })) }) })
     .catch((error) => console.error("Messages de départ anticipé non envoyés.", error instanceof Error ? error.message : error));
   return saved;
 }

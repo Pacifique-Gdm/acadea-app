@@ -35,6 +35,7 @@ const seed = (extra: Record<string, Row> = {}): Record<string, Row> => ({
   "timetables/h": { ...year, status: "PUBLISHED", activePublished: true }, "timetableEntries/1": { ...year, scheduleId: "h", teacherId: "tp", classId: "p", periodId: "m1", dayOfWeek: "tuesday", active: true },
   "classes/p": { ...year, name: "1ère année primaire", section: "Primaire", vacation: "morning" }, "classes/s": { ...year, name: "1ère Humanité", section: "Secondaire", vacation: "afternoon" },
   "schedulePeriods/m1": period("07:30", "09:00", "morning"), "schedulePeriods/m2": period("11:40", "12:30", "morning"), "schedulePeriods/a1": period("13:00", "17:00", "afternoon"),
+  "attendanceSettings/attendance-settings__a__y": { ...year, defaultLateAfter: "07:30", classLateAfter: { "1ère Humanité": "13:00" } },
   ...pupil("mireille", "Mireille", "F", "p1", "11"), ...pupil("jonathan", "Jonathan", "M", "p1", "12"), ...parent("p1", ["mireille", "jonathan"]),
   ...pupil("grace", "Grâce", "F", "p2", "13"), ...parent("p2", ["grace"]), ...pupil("soir", "Ruth", "F", "p3", "14", "1ère Humanité"), ...parent("p3", ["soir"]),
   "biometricTerminals/t": { schoolId: "a", serialNumber: "SN-A-001", status: "connected", lastSyncAt: "2026-12-14T17:00:00Z", firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z", sure: true } },
