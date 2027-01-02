@@ -76,7 +76,7 @@ describe("Heure du verdict (5)", () => {
   it("V7 — seules les coupures d'au moins 15 minutes restent", () => { expect(longCuts([{ from: 0, to: 14 * 60_000 }, { from: 0, to: 15 * 60_000 }])).toEqual([{ from: 0, to: 15 * 60_000 }]); });
   it("V1 et V6 — textes de la correction et du rappel de l'heure", () => {
     expect(correctionText([{ firstName: "Mireille", sex: "F", verdict: "present" }] as never)).toBe("Correction — Mireille est présente aujourd'hui.");
-    expect(arrivalTimeText(["1ère Primaire"])).toBe("L'heure d'arrivée n'est pas réglée pour 1ère Primaire. Réglez-la : sans elle, aucun verdict ni message aux parents.");
+    expect(arrivalTimeText(["1ère Primaire"])).toBe("Aucune heure d'arrivée pour 1ère Primaire. Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence.");
     expect(arrivalTimeText(["1", "2", "3", "4", "5", "6"])).toContain("pour 6 classes.");
   });
   it("V3 — deux listes séparées ; beaucoup d'élèves : le nombre, et l'écran donne la liste ; aucun nom sur l'écran verrouillé", () => {
