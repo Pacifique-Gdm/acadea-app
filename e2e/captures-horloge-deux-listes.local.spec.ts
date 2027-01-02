@@ -230,6 +230,18 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await page.locator("form button[type=submit]").click();
     await expect.poll(() => sent(page)).toMatchObject([{ entryDate: "2026-12-08", amount: 25 }]);
   });
+  test(`9. Argent, rapport financier, ${size}`, async ({ page }) => {
+    await open(page, "rapports", width, height, theme);
+    const from = page.getByLabel("Date début"), to = page.getByLabel("Date fin");
+    await from.fill("08122026", { timeout: 60_000 }); await to.fill("08122026");
+    await expect(page.getByText("Ilunga Paul").first()).toBeVisible(); await expect(page.getByText("Mbuyi Jeanne")).toHaveCount(0);
+    // Une date incomplète ne change pas le filtre : l'ancienne est réécrite, avec le message.
+    await from.press("End"); await from.press("Backspace"); await expect(page.getByText("Ilunga Paul").first()).toBeVisible(); await from.press("Tab");
+    await expect(from).toHaveValue("08/12/2026"); await expect(page.getByText(/^Date incomplète/)).toBeVisible();
+    await page.screenshot({ path: join(OUT, `9-rapports-message-${size}.png`) });
+    await from.fill("07122026"); await expect(page.getByText("Mbuyi Jeanne").first()).toBeVisible(); await expect(page.getByText(/^Date incomplète/)).toHaveCount(0);
+    await check(page, `9-rapports-${size}`, from, false);
+  });
   test(`10. Date d'une sanction et calendrier, ${size}`, async ({ page }) => {
     await open(page, "sanction", width, height, theme);
     const date = page.getByLabel("Date de début");
