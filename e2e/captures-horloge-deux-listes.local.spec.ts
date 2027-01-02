@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readStaffSchedule, saveStaffSchedule } from "../api/_lib/staffSchedule.js";
 import { outilBarres } from "./support/controleBarres";
+import { releverMouvements, suivreBoutons } from "./support/mouvements";
 
 // 01/01/2027 : l'horloge d'Android est remplacée par deux listes « Heure » et « Minutes » dans 7 écrans, et toutes les dates
 // s'écrivent « jj/mm/aaaa ». Composants réels, données fictives.
@@ -56,6 +57,18 @@ async function check(page: Page, name: string, target?: Locator, hours = true) {
   expect(await bars(page), `${name} : barres de boutons`).toEqual([]);
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|lateAfter|own_hours|TIME_RANGE|\d{4}-\d{2}-\d{2}/);
 }
+/** Une fonction de l'application répond sur place : sans serveur, et ce qui lui est envoyé est gardé pour l'essai. */
+async function answer(page: Page, file: string, name: string, body: string) {
+  await page.route((url) => url.pathname.endsWith(`/src/services/${file}.ts`), async (route) => {
+    const response = await route.fetch(), source = await response.text(), start = `export async function ${name}(`;
+    expect(source).toContain(start);
+    await route.fulfill({ response, body: `${source.replace(start, `async function ${name}Reel(`)}\nexport async function ${name}(...sent) { ${body} }` });
+  });
+}
+/** La date entière se lit dans sa case, sans passer sous le petit calendrier. */
+const whole = async (date: Locator) => expect(await date.evaluate((input: HTMLInputElement) => input.scrollWidth - input.clientWidth), "date entière").toBeLessThanOrEqual(1);
+/** Aucun champ ni bouton n'a bougé sans geste depuis l'ouverture (même mesure que « boutons-stables »). */
+const still = async (page: Page) => expect((await releverMouvements(page)).map((item) => `${item.sorte} ${item.avant} → ${item.apres} : ${item.de} → ${item.a}`)).toEqual([]);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Base en mémoire fictive pour le VRAI code du serveur des horaires du personnel. */
@@ -255,6 +268,7 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect.poll(() => sent(page)).toMatchObject([{ entryDate: "2026-12-08", amount: 25 }]);
   });
   test(`9. Argent, rapport financier, ${size}`, async ({ page }) => {
+    await page.addInitScript(`(${suivreBoutons.toString()})();`);
     await open(page, "rapports", width, height, theme);
     const from = page.getByLabel("Date début"), to = page.getByLabel("Date fin");
     await from.fill("08122026", { timeout: 60_000 }); await to.fill("08122026");
@@ -265,6 +279,52 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await page.screenshot({ path: join(OUT, `9-rapports-message-${size}.png`) });
     await from.fill("07122026"); await expect(page.getByText("Mbuyi Jeanne").first()).toBeVisible(); await expect(page.getByText(/^Date incomplète/)).toHaveCount(0);
     await check(page, `9-rapports-${size}`, from, false);
+    await whole(from); await whole(to); await still(page);
+  });
+  test(`12. Argent, paie du personnel, ${size}`, async ({ page }) => {
+    await page.addInitScript(`(${suivreBoutons.toString()})();`);
+    await answer(page, "feeAllocation", "allocationRequest", `return { operational: false, required: false, rubrics: [] };`);
+    await answer(page, "serverRequest", "postFinancial", `const [body] = sent; if (!body.action.startsWith("list-")) window.__enregistre.push(body);
+      const payload = { "list-payroll-personnel": { personnel: [{ id: "p", name: "Mbuyi Kalala Jeanne", jobTitle: "teacher", hasAccount: true }] }, "list-payroll-advances": { advances: [] },
+        "list-payroll-cash-balance": { schoolId: "a", schoolYearId: "y", currency: "USD", availableCents: 90000, receivedCents: 90000, spentCents: 0 }, "create-personnel-payment": { payment: { id: "s1", reference: "PAI-0001" } } }[body.action];
+      return { response: { ok: true, status: 200 }, payload };`);
+    await open(page, "paie", width, height, theme);
+    const date = page.getByLabel("Date réelle du paiement");
+    await expect(date).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/, { timeout: 60_000 });
+    await expect(page.getByText("Solde disponible")).toBeVisible();
+    await page.getByLabel("Bénéficiaire").selectOption("p"); await page.getByLabel("Salaire brut").fill("125.5");
+    // Date incomplète : dite sous la case, et aucun paiement ne part.
+    await date.press("End"); await date.press("Backspace"); await date.press("Backspace"); await date.press("Tab");
+    await expect(page.getByText(/^Date incomplète/)).toBeVisible();
+    await check(page, `12-paie-incomplete-${size}`, date, false);
+    await button(page, "Enregistrer le paiement personnel").click();
+    expect(await sent(page)).toEqual([]);
+    await date.press("Control+A"); await date.press("Backspace"); await date.pressSequentially("08122026");
+    await expect(date).toHaveValue("08/12/2026"); await expect(page.getByText(/^Date incomplète/)).toHaveCount(0);
+    await check(page, `12-paie-${size}`, date, false);
+    await whole(date); await still(page);
+    await button(page, "Enregistrer le paiement personnel").click();
+    await expect.poll(() => sent(page)).toMatchObject([{ action: "create-personnel-payment", paidAt: "2026-12-08", amount: 125.5 }]);
+  });
+  test(`13. Courrier entrant, ${size}`, async ({ page }) => {
+    await page.addInitScript(`(${suivreBoutons.toString()})();`);
+    await answer(page, "secretaryCorrespondence", "createCorrespondence", `window.__enregistre.push(sent[0].input); return { id: "c", referenceNumber: "COR-2026-0001", ...sent[0].input };`);
+    await open(page, "courrier", width, height, theme);
+    await button(page, "Nouveau courrier").click({ timeout: 60_000 });
+    await page.getByLabel("Type de courrier").selectOption("incoming");
+    for (const [name, value] of [["Objet", "Visite de l'inspecteur"], ["Expéditeur", "Sous-division de l'enseignement"], ["Destinataire", "Direction de l'école"]]) await page.getByPlaceholder(name!, { exact: true }).fill(value!);
+    const date = page.getByPlaceholder("jj/mm/aaaa");
+    await date.press("End"); await date.press("Backspace"); await date.press("Tab");
+    await expect(page.getByText(/^Date incomplète/)).toBeVisible();
+    await check(page, `13-courrier-incomplete-${size}`, date, false);
+    await button(page, "Enregistrer").click();
+    expect(await sent(page)).toEqual([]);
+    await date.press("Control+A"); await date.press("Backspace"); await date.pressSequentially("08122026");
+    await expect(date).toHaveValue("08/12/2026");
+    await check(page, `13-courrier-${size}`, date, false);
+    await whole(date); await still(page);
+    await button(page, "Enregistrer").click();
+    await expect.poll(() => sent(page)).toMatchObject([{ direction: "incoming", date: "2026-12-08" }]);
   });
   test(`10. Date d'une sanction et calendrier, ${size}`, async ({ page }) => {
     await open(page, "sanction", width, height, theme);
@@ -297,5 +357,18 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await page.screenshot({ path: join(OUT, `11-accueil-message-${size}.png`) });
     await from.fill("07122026"); await expect(page.getByText(/^Date incomplète/)).toHaveCount(0);
     await check(page, `11-accueil-${size}`, page.getByLabel("Date de début", { exact: true }), false);
+  });
+  test(`14. Menu du Conseiller pédagogique, ${size}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    await page.addInitScript(`(${suivreBoutons.toString()})();`);
+    await page.setViewportSize({ width, height });
+    await page.goto("/e2e/fixtures/menu-familles-roles.html?connecte=1&role=pedagogical_advisor");
+    await button(page, "Menu").first().click({ timeout: 60_000 });
+    // La réponse sur la Répartition des frais tarde : « Déconnexion » arrive directement à sa place.
+    await expect(page.locator("[data-menu-family-list]")).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(600);
+    expect((await releverMouvements(page)).filter((item) => /Déconnexion/.test(item.avant + item.apres))).toEqual([]);
+    await button(page, "Déconnexion").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(OUT, `14-menu-${size}.png`) });
   });
 }

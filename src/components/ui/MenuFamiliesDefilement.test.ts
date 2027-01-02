@@ -23,4 +23,11 @@ describe("Menu : défilement vers la famille ouverte", () => {
     const html = renderToStaticMarkup(createElement(MenuFamilies, { families: [{ id: "ecole", title: "École et organisation", subtitle: "Réglages.", icon: Building2, colorClass: "bg-ink", tools: [] }] }));
     expect(html).toContain('<div class="grid min-w-0 gap-2.5" data-menu-family-list="true">');
   });
+
+  it("liste pas encore connue : « Déconnexion » n'est pas montré à une place qui changerait, il arrive avec les familles", () => {
+    const show = (ready: boolean) => renderToStaticMarkup(createElement(MenuFamilies, { ready, footer: "Déconnexion", families: [{ id: "ecole", title: "École et organisation", subtitle: "Réglages.", icon: Building2, colorClass: "bg-ink", tools: [] }] }));
+    expect(show(false)).toContain("Chargement du Menu…");
+    expect(show(false)).not.toContain("Déconnexion");
+    expect(show(true)).toMatch(/data-menu-family="ecole".*data-menu-footer="true">Déconnexion/);
+  });
 });

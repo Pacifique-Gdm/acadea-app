@@ -1,13 +1,15 @@
-// Page d'essai locale (01/01/2027) : l'heure en deux listes dans 7 écrans, et la date « jj/mm/aaaa » (recette, rapport financier, sanction). Composants réels, données fictives.
-// ?ecran=reglages|personnel|reunion|rapport|periode|disponibilites|demande|recette|rapports|sanction&theme=clair|sombre ; &lecture=1 : réglages en lecture seule.
+// Page d'essai locale (01/01/2027) : l'heure en deux listes dans 7 écrans, et la date « jj/mm/aaaa » (recette, paie, rapport financier, courrier, sanction). Composants réels, données fictives.
+// ?ecran=reglages|personnel|reunion|rapport|periode|disponibilites|demande|recette|paie|rapports|courrier|sanction&theme=clair|sombre ; &lecture=1 : réglages en lecture seule.
 import { createRoot } from "react-dom/client";
 import { AttendanceSettingsDrawer } from "../../src/components/discipline/AttendanceSettingsDrawer";
 import { NewSanctionDrawer } from "../../src/components/discipline/NewSanctionDrawer";
 import { OtherCashInflowForm } from "../../src/components/finance/OtherCashInflowForm";
+import { PersonnelPaymentForm } from "../../src/components/personnel/PersonnelPaymentForm";
 import { AdminDrawer } from "../../src/components/ui/AdminDrawer";
 import { StaffSchedulePage } from "../../src/modules/biometrics/StaffSchedulePage";
 import { MeetingForm } from "../../src/modules/meetings/MeetingForm";
 import { ReportsModule } from "../../src/modules/reports/ReportsModule";
+import { SecretaryCorrespondenceModule } from "../../src/modules/secretary/SecretaryCorrespondenceModule";
 import { SecretaryReportsModule } from "../../src/modules/secretary/SecretaryReportsModule";
 import { StudyPeriodsModule } from "../../src/modules/studies/StudyPeriodsModule";
 import { TeacherAvailabilityDrawer } from "../../src/modules/studies/TeacherAvailabilityDrawer";
@@ -59,6 +61,8 @@ const screens: Record<string, () => React.ReactNode> = {
   disponibilites: () => <TeacherAvailabilityDrawer user={user("study_director")} teacher={teacher} year={year} items={availabilities} schoolDays={["monday", "tuesday"]} onClose={close} />,
   demande: () => <TeacherAvailabilityRequestsDrawer user={user("teacher")} weeklyClosed={false} school={school} year={year} teacher={teacher} onClose={close} timetable={{ entries: [], periods: [], className: () => "", subject: () => "" }} />,
   recette: () => <AdminDrawer title="Autres entrées" onClose={close}><OtherCashInflowForm year={year} onRecorded={() => undefined} /></AdminDrawer>,
+  paie: () => <AdminDrawer title="Salaire / Prime" onClose={close}><PersonnelPaymentForm school={{ ...school, currency: "USD" } as School} year={{ ...year, currency: "USD" } as SchoolYear} /></AdminDrawer>,
+  courrier: () => <SecretaryCorrespondenceModule user={user("secretary")} school={school} year={year} />,
   rapports: () => <ReportsModule yearData={money} school={{ ...school, currency: "USD" } as School} year={{ ...year, currency: "USD" } as SchoolYear} />,
   sanction: () => <NewSanctionDrawer classLabel="4ème Primaire" students={[student] as unknown as Parameters<typeof NewSanctionDrawer>[0]["students"]} sanctions={[]} onCancel={close} onSave={async (input: unknown) => { sent.push(input); }} />,
 };
