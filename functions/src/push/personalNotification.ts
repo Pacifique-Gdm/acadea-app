@@ -18,7 +18,7 @@ const TTL_SECONDS = 28 * 24 * 60 * 60;
 
 export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course" | "timetable_changed" | "timetable_change_cancelled" | "presence" | "staff_meeting";
 /** 26/12/2026 : messages du tour des présences et du départ anticipé, écrits par le serveur seulement (un compte précis, jamais un rôle). */
-const PRESENCE_EVENTS = ["attendance_verdict", "arrival_time_missing", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure"];
+const PRESENCE_EVENTS = ["attendance_verdict", "arrival_time_missing", "terminal_down", "terminal_back", "roll_call_list", "roll_call_reminder", "student_early_departure", "staff_early_departure"];
 type NotificationValue = Record<string, unknown>;
 type UserRecord = { id: string; role?: string; status?: string; active?: boolean; archivedAt?: unknown; schoolId?: string; coordinationId?: string };
 type TokenRecord = { id: string; token?: string; userId?: string; active?: boolean };

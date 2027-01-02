@@ -11,6 +11,8 @@ import { saveOfflineContext } from "../../src/services/offlineQueue";
 import type { PlatformTerminalRow } from "../../src/services/provisioning";
 import type { School } from "../../src/types";
 import "../../src/styles.css";
+import "../../src/styles/textesJustifies.css";
+import "../../src/styles/titres.css";
 
 const params = new URLSearchParams(location.search);
 if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
