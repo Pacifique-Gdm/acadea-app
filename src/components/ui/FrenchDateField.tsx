@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import "../../styles/champDate.css";
 import { deleteStudentBirthDateInput, formatStudentBirthDateInput, guideStudentBirthDateInput, parseStudentBirthDateInput } from "../../utils/studentBirthDate";
 
 // 19/12/2026 (lot « Petits défauts », demande de Pacifique) : une date se tape « jj/mm/aaaa », comme la date de

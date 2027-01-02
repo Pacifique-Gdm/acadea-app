@@ -22,7 +22,6 @@ import { frenchLongDate } from "../../utils/frenchDate";
 import { ButtonLoading, LoadingSkeleton } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { usePhone } from "../../hooks/useSmallPhone";
-import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 const initialInput = { direction: "incoming" as CorrespondenceDirection, date: new Date().toISOString().slice(0, 10), subject: "", sender: "", recipient: "", content: "", copiePourInformation: "", status: "received" as CorrespondenceStatus };
 
@@ -236,7 +235,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
       {!editing && <label className="mb-4 grid gap-1 text-sm"><span>Type de courrier</span><select className="input" value={selectedDirection} disabled={readOnly} onChange={(event) => { const nextDirection = event.target.value as "" | CorrespondenceDirection; setSelectedDirection(nextDirection); if (nextDirection) setInput({ ...input, direction: nextDirection, copiePourInformation: "" }); setFile(null); }}><option value="" disabled>Sélectionner le type</option><option value="incoming">Entrant</option><option value="outgoing">Sortant</option></select></label>}
       {(editing || selectedDirection) && (input.direction === "outgoing" ? <OutgoingCorrespondenceForm user={user} users={users} school={school} year={year} people={people} current={editing} busy={busy} onCancel={() => setFormOpen(false)} onSave={saveOutgoing} onPreview={printCorrespondence} /> : <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {editing && <p className="font-semibold">{editing.referenceNumber}</p>}
-      <FrenchDateField value={input.date} disabled={readOnly} onChange={(value) => setInput({ ...input, date: value })} />
+      <input className="input" type="date" value={input.date} disabled={readOnly} onChange={(event) => setInput({ ...input, date: event.target.value })} />
       <input className="input" placeholder="Objet" value={input.subject} disabled={readOnly} onChange={(event) => setInput({ ...input, subject: event.target.value })} />
       <input className="input" placeholder="Expéditeur" value={input.sender} disabled={readOnly} onChange={(event) => setInput({ ...input, sender: event.target.value })} />
       <input className="input" placeholder="Destinataire" value={input.recipient} disabled={readOnly} onChange={(event) => setInput({ ...input, recipient: event.target.value })} />

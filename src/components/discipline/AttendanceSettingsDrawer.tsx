@@ -313,10 +313,10 @@ export function AttendanceSettingsDrawer({
         </div>
         <ButtonBar className="grid gap-2 sm:grid-cols-2">
           <button onClick={() => applyWeekMode("5")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "5" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
-            <span>5 jours<span className="max-[379px]:sr-only"> par semaine</span></span>
+            <span>5 jours<span className="max-[429px]:sr-only"> par semaine</span></span>
           </button>
           <button onClick={() => applyWeekMode("6")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "6" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
-            <span>6 jours<span className="max-[379px]:sr-only"> par semaine</span></span>
+            <span>6 jours<span className="max-[429px]:sr-only"> par semaine</span></span>
           </button>
         </ButtonBar>
         {schoolDaysChangeTarget && (

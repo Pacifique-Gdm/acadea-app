@@ -2,7 +2,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { PdfButton } from "../../components/ui/PdfButton";
 import { useEffect, useMemo, useState } from "react";
 import { useResolvedExpenseCurrencies } from "../../hooks/useResolvedExpenseCurrencies";
-import { FormPanel, Metric } from "../../components/ui";
+import { Field, FormPanel, Metric } from "../../components/ui";
 import { exportReportPdf } from "../../utils/reportPdf";
 import { loadReportClassContext } from "../../services/reportClassContext";
 import { isFormerStudentPaymentOfYear } from "../../utils/dashboardStats";
@@ -24,7 +24,6 @@ import { getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { historyDay } from "../../utils/auditLabels";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonBar } from "../../components/ui/ButtonBar";
-import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 type ReportsYearData = {
   students: Student[];
@@ -107,8 +106,8 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <ButtonBar className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Date début<FrenchDateField filter value={startDate} onChange={setStartDate} /></label>
-          <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Date fin<FrenchDateField filter value={endDate} onChange={setEndDate} /></label>
+          <Field label="Date début" value={startDate} onChange={setStartDate} type="date" />
+          <Field label="Date fin" value={endDate} onChange={setEndDate} type="date" />
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Section
             <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as "all" | SchoolSection)} className="input">

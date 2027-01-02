@@ -1,3 +1,6 @@
+/* Ici et non dans le composant : des essais assemblent les écrans sans feuille de style. */
+@import "./styles/champDate.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
