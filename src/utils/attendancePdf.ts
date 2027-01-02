@@ -4,6 +4,7 @@
 // le style plus lisible (lignes visibles, colonne N° au minimum, en-tête compact) est ajouté ici, seulement pour elles.
 import type { AttendanceRecord, AttendanceStatus, Student } from "../types";
 import { sexLabel } from "./sexLabel";
+import { departuresText, type EarlyDeparture } from "../../api/_lib/earlyDeparture.js";
 import type { BiometricPassageRow, StudentDayState } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
@@ -19,15 +20,26 @@ const RED_CLOSE = "\uE001";
 // Totaux en gras : même moyen que le rouge.
 const BOLD_OPEN = "\uE002";
 const BOLD_CLOSE = "\uE003";
+/**
+ * Règle de Pacifique (30/12/2026) : le motif d'une absence ou d'un départ anticipé n'est jamais dans un PDF ; il reste à l'écran.
+ * Seule l'heure est acceptée ici : le motif n'arrive même pas jusqu'au texte du PDF.
+ */
+export type PdfDeparture = Pick<EarlyDeparture, "time">;
+const departurePdfText = (departures: readonly PdfDeparture[] | null | undefined) => departuresText((departures ?? []).map(({ time }) => ({ time, reason: null })));
 /** Repère des lignes de totaux du PDF. */
 export const TOTAL_CLASS = "presence-pdf-total";
 export const redText = (text: string) => `${RED_OPEN}${text}${RED_CLOSE}`;
 export const RED_CLASS = "presence-pdf-rouge";
+/** Départ anticipé (26/12/2026) : sur sa propre ligne sous l'arrivée, avec retour à la ligne permis dans la colonne d'un jour. */
+const LEFT_OPEN = "\uE004";
+const LEFT_CLOSE = "\uE005";
 export function applyRedText(html: string) {
-  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>").replaceAll(BOLD_OPEN, `<strong class="${TOTAL_CLASS}">`).replaceAll(BOLD_CLOSE, "</strong>");
+  return html.replaceAll(RED_OPEN, `<span class="${RED_CLASS}">`).replaceAll(RED_CLOSE, "</span>")
+    .replaceAll(LEFT_OPEN, `<span class="presence-pdf-depart">`).replaceAll(LEFT_CLOSE, "</span>")
+    .replaceAll(BOLD_OPEN, `<strong class="${TOTAL_CLASS}">`).replaceAll(BOLD_CLOSE, "</strong>");
 }
 /** Texte de la case sans les marques du rouge (pour les tests et la lecture). */
-export const plainCellText = (text: string) => text.replace(/[\uE000-\uE003]/g, "");
+export const plainCellText = (text: string) => text.replace(/[\uE000-\uE005]/g, "");
 
 /**
  * Titre de classe jamais seul en bas d'une page : le cadre du titre réserve, sans rien décaler, la place de
@@ -57,6 +69,8 @@ export const presencePdfStyles = `<style>
   .acadea-pdf .presence-pdf .presence-pdf-note { margin: 3px 0 0; color: #334155; font-size: 9.5px; }
   .acadea-pdf .presence-pdf.pdf-section { margin-bottom: 10px; }
   .acadea-pdf .presence-pdf.pdf-section h2 { margin-bottom: 4px; }
+  .acadea-pdf .presence-pdf td .cell-inner:has(.presence-pdf-depart) { flex-direction: column; justify-content: center; }
+  .acadea-pdf .presence-pdf td .presence-pdf-depart { display: block; white-space: normal; font-size: 0.9em; }
   .acadea-pdf .presence-pdf .presence-pdf-rouge { color: #b91c1c; font-weight: 700; }
 </style>`;
 
@@ -91,9 +105,10 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
 }
 
 /** Statut : « En retard » et « Absent(e) » en rouge. Saisie manuelle signalée sans son motif : jamais de motif dans un PDF (Pacifique, 31/12/2026). */
-export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual">) {
+export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual" | "departures">) {
   const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? " (manuelle)" : ""}`;
-  return row.state === "late" || row.state === "absent" ? redText(label) : label;
+  // D8.4 (26/12/2026) : le départ s'ajoute à l'état, l'heure seulement.
+  return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departurePdfText(row.departures)}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -157,8 +172,8 @@ export const weekTotals = (days: (DayTotals | null)[]) => days.reduce<DayTotals>
 const redStatus = (status: AttendanceStatus, text: string) => status === "absent" || status === "late" ? redText(text) : text;
 
 /**
- * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Le départ
- * est reporté à 2027. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
+ * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » en rouge si l'arrivée est en retard. Un départ
+ * anticipé s'ajoute à part (weeklyAttendancePdfSections, departuresOf). Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
  * Sans passage lisible, le libellé de la présence enregistrée (rouge si Absent ou Retard). Sans rien du tout : l'état du
  * serveur (« Absent » en rouge seulement à l'heure du verdict), sinon « — ».
  */
@@ -189,9 +204,11 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
   studentName: (student: S) => string;
   records: Map<string, AttendanceRecord>;
   passages: Map<string, BiometricPassageRow[]>;
+  /** D8.3 (26/12/2026) : départs anticipés de l'élève ce jour-là, écrits sous son arrivée, sans motif. */
+  departuresOf?: (studentId: string, date: string) => readonly PdfDeparture[] | undefined;
   legend?: string;
 }) {
-  const { groups, days, studentName, records, passages, stateOf, legend = weeklyLegend } = options;
+  const { groups, days, studentName, records, passages, stateOf, departuresOf, legend = weeklyLegend } = options;
   const bold = (text: string | number) => `${BOLD_OPEN}${text}${BOLD_CLOSE}`;
   return groups.map((group, index) => {
     // Un passage lu au terminal compte comme une présence, même si sa fiche n'est pas encore écrite.
@@ -211,7 +228,10 @@ export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Stude
             ...(group.subclasses ? [{ header: "Sous-classe", render: (row: S | TotalRow) => cell(row, (student) => group.subclasses?.get(student.id) ?? "—", () => ""), align: "center" as const }] : []),
             ...days.map((day, dayIndex) => ({
               header: day.label,
-              render: (row: S | TotalRow) => cell(row, (student) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe), ({ total }) => bold(totals[dayIndex]?.[total] ?? "—")),
+              render: (row: S | TotalRow) => cell(row, (student) => {
+                const left = departurePdfText(departuresOf?.(student.id, day.key));
+                return `${weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), stateOf?.(student.id, day.key), student.sexe)}${left ? `${LEFT_OPEN}${left}${LEFT_CLOSE}` : ""}`;
+              }, ({ total }) => bold(totals[dayIndex]?.[total] ?? "—")),
               align: "center" as const,
             })),
           ] as PdfTableColumn<S | TotalRow>[],
