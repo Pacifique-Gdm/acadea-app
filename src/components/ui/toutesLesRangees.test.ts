@@ -10,7 +10,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
   {
     reason: "Écran Horaires (maquette acceptée le 31/12/2026) : quatre étapes numérotées, deux cartes à choisir et des messages empilés, chacun avec son propre bouton ; ce ne sont pas des rangées.",
     rows: {
-      "modules/studies/PublishAtDateDrawer": ["champ jj/mm/aaaa · bouton Montrer moins Voir les … heures"],
+      "modules/studies/PublishAtDateDrawer": ["date {from} · bouton Montrer moins Voir les … heures"],
       "modules/studies/StudySchedulesModule": [
         "liste Section de l’horaire · liste Horaire affiché · bouton Voir l’horaire en cours Voir le nouvel h · bouton Annuler ce changement · bouton Revenir à l’ancien horaire · bouton {studyDayLabel(item)}",
         "bouton Refaire · bouton Vérifier · bouton Valider · bouton Publier",
