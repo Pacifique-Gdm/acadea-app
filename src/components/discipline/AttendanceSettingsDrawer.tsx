@@ -17,6 +17,7 @@ import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
+import { HourMinuteSelect } from "../ui/HourMinuteSelect";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -312,10 +313,10 @@ export function AttendanceSettingsDrawer({
         </div>
         <ButtonBar className="grid gap-2 sm:grid-cols-2">
           <button onClick={() => applyWeekMode("5")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "5" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
-            5 jours par semaine
+            <span>5 jours<span className="max-[429px]:sr-only"> par semaine</span></span>
           </button>
           <button onClick={() => applyWeekMode("6")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "6" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
-            6 jours par semaine
+            <span>6 jours<span className="max-[429px]:sr-only"> par semaine</span></span>
           </button>
         </ButtonBar>
         {schoolDaysChangeTarget && (
@@ -538,17 +539,17 @@ function ScheduleGrid({
       {days.map((day) => (
         <div key={day} className="grid gap-2">
           <div className="grid gap-2 rounded border border-slate-200 bg-white p-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center">
-            <span className="inline-flex min-w-0 items-center gap-2 text-sm font-bold text-slate-600">
+            {/* Hauteurs gardées : le bouton rond et les heures de cours arrivent après coup, rien ne descend (02/01/2027). */}
+            <span className="inline-flex min-h-7 min-w-0 items-center gap-2 text-sm font-bold text-slate-600">
               {!readOnly && <button onClick={() => onReset(day)} type="button" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-mint hover:text-mint" aria-label={`Réinitialiser ${attendanceSchoolDayLabels[day]}`}>
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>}
               <span>{attendanceSchoolDayLabels[day]}</span>
             </span>
-            <label className="grid gap-1 text-xs font-semibold text-slate-500">
-              Heure limite
-              <input type="time" value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} onChange={(event) => onChange(day, "lateAfter", event.target.value)} disabled={readOnly} className="input" aria-label={`Heure limite ${attendanceSchoolDayLabels[day]}`} />
-              {hours?.(day) && <span className="font-normal">{hours(day)}</span>}
-            </label>
+            <div className="grid min-w-0 gap-1 text-xs font-semibold text-slate-500">
+              <HourMinuteSelect optional legend="Heure limite" label={`Heure limite ${attendanceSchoolDayLabels[day]}`} value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} disabled={readOnly} onChange={(value) => onChange(day, "lateAfter", value)} />
+              {hours && <span className="min-h-4 font-normal">{hours(day)}</span>}
+            </div>
           </div>
           {!readOnly && resetTarget?.day === day && (
             <section className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

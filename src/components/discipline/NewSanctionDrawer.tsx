@@ -8,6 +8,7 @@ import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
 import { Matricule } from "../ui/Matricule";
 import { ButtonBar } from "../ui/ButtonBar";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 type NewSanctionInput = {
   students: Student[];
@@ -247,7 +248,7 @@ export function NewSanctionDrawer({ classLabel, students, sanctions, onCancel, o
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Date de début
-            <input value={startDate} onChange={(event) => setStartDate(event.target.value)} type="date" className="input" />
+            <FrenchDateField value={startDate} onChange={(value) => setStartDate(value)} />
           </label>
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Durée en jours

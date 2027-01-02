@@ -12,6 +12,7 @@ import { userSectionIds } from "../utils/userSections";
 import { disciplineAttendanceScope, disciplineParentScope, disciplineSanctionScope, disciplineStudentScope, hasDeclaredSections } from "../utils/disciplineSectionScope";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../utils/schoolOptions";
 import { completeParentProfile } from "../utils/completeParentProfile";
+import { attendanceRecordId } from "../utils/attendance";
 
 type CollectionKey = keyof AppData;
 type PersistableItem = { id: string };
@@ -344,17 +345,14 @@ export async function readAttendanceDay(schoolId: string, schoolYearId: string, 
   return (await Promise.all(lots.map((lot) => loadAttendanceForDates(base, [date], true, true, lot)))).flat();
 }
 
-/** Identifiants de fiches de présence qui existent déjà (lecture une par une : peu de fiches à la fois). */
-export async function existingAttendanceRecordIds(ids: readonly string[]) {
-  const existing = new Set<string>();
-  if (!db || !canUseFirestoreData()) return existing;
-  await Promise.all([...new Set(ids)].map(async (id) => {
-    const snapshot = await withFirestoreTimeout(getDoc(doc(db!, "attendance", id)), "attendance").catch((error) => {
-      throw describeFirestoreError("attendance", error);
-    });
-    if (snapshot.exists()) existing.add(id);
-  }));
-  return existing;
+/**
+ * Identifiants des fiches de présence qui existent déjà, une recherche par jour (01/01/2027) : lue fiche par fiche, une fiche qui
+ * n'existe pas était refusée par les règles et l'enregistrement d'un jour de plus de 31 jours échouait. Une panne arrête l'enregistrement.
+ */
+export async function existingAttendanceRecordIds(schoolId: string, schoolYearId: string, wanted: readonly { studentId: string; attendanceDate: string }[]) {
+  const dates = [...new Set(wanted.map((item) => item.attendanceDate))];
+  const rows = await Promise.all(dates.map((date) => readAttendanceDay(schoolId, schoolYearId, date, wanted.filter((item) => item.attendanceDate === date).map((item) => item.studentId))));
+  return new Set(rows.flat().flatMap((record) => [record.id, attendanceRecordId(schoolId, schoolYearId, record.studentId, record.attendanceDate)]));
 }
 
 async function loadAttendanceCollection(filters: [string, unknown][]) {

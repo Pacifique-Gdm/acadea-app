@@ -22,6 +22,8 @@ import { createdByLabel, downloadOrientationNotePdf } from "./visitDisplay";
 import { DeleteQuestion, Pill, TwoButtons, VisitButton, visitArticle } from "./VisitUi";
 import type { VisitPdfContext } from "./ClassVisitsContent";
 import { ButtonLoading } from "../../components/ui";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
+import { ActionError } from "../../components/ui/ActionError";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -112,16 +114,16 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
     <Notice tone="wait">{direction
       ? "Note confidentielle · visible par vous, le Conseiller d'orientation de la section et l'administrateur\u00a0; jamais par les enseignants ni les parents."
       : "Note confidentielle · visible par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents."}</Notice>
-    <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">
       <label className={fieldClass}>Élève<input className="input" placeholder="Nom, matricule ou classe" value={studentSearch} onChange={(event) => { setStudentSearch(event.target.value); set({ studentId: "" }); }} /></label>
       <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} load="Les élèves n'ont pas pu être chargés" />
       {editing.input.studentId ? <p className="text-sm text-slate-700">Choisi : <strong>{editing.studentLabel}</strong></p> : matches.map((student) => <button key={student.id} type="button" className="secondary-button justify-start text-left" onClick={() => { set({ studentId: student.id }); setEditing((current) => current && { ...current, studentLabel: `${student.name} · ${advisorStudentClassLabel(student)}` }); }}>{student.name} · {advisorStudentClassLabel(student)}</button>)}
     </div>}
-    <label className={fieldClass}>Date<input className="input" type="date" required value={editing.input.noteDate} onChange={(event) => set({ noteDate: event.target.value })} /></label>
+    <label className={fieldClass}>Date<FrenchDateField required value={editing.input.noteDate} onChange={(value) => set({ noteDate: value })} /></label>
     <label className={fieldClass}>Type<select className="input" value={editing.input.kind} onChange={(event) => set({ kind: event.target.value as OrientationNoteInput["kind"] })}>{Object.entries(NOTE_KIND_LABELS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
     <label className={fieldClass}>Note<textarea className="input min-h-32" required maxLength={4000} value={editing.input.content} onChange={(event) => set({ content: event.target.value })} /></label>
     <button type="submit" className="primary-button justify-center disabled:opacity-50" disabled={saving || !editing.input.studentId || !editing.input.content.trim()}><ButtonLoading busy={saving} label="Enregistrement de la note…" shortLabel="Enregistrement…">{"Enregistrer la note"}</ButtonLoading></button>
+    <ActionError error={saveError} />
   </form>;
 
   return <div className="grid gap-3">

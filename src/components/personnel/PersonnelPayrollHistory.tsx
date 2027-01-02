@@ -15,6 +15,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
@@ -135,7 +136,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
       <span data-texte>Bénéficiaire : {editTarget.beneficiaryName} · Fonction : {payrollJobTitleText(editTarget.beneficiaryJobTitle, editTarget.beneficiaryHasAccount)} · École : {schools.find((item) => item.id === editTarget.schoolId)?.name}</span>
       <span>Nature : {editTarget.kind === "salary" ? "Salaire" : "Prime"} · Référence : {editTarget.reference} · Devise : {editTarget.currency}</span>
       <div className="grid grid-cols-2 gap-2"><label className="grid gap-1">Mois concerné<select className="input min-w-0" value={periodMonth} onChange={(event) => setPeriodMonth(Number(event.target.value))}>{months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></label><label className="grid gap-1">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>
-      <label className="grid gap-1">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} /></label>
+      <label className="grid gap-1">Date réelle du paiement<FrenchDateField value={paidAt} onChange={(value) => setPaidAt(value)} /></label>
       <label className="grid gap-1">{editTarget.kind === "salary" ? "Salaire brut" : "Prime brute"}<MoneyInput value={nextAmount} onChange={setNextAmount} /></label>
       <section className="grid gap-1 rounded border border-slate-200 p-3"><strong>Avances récupérées : {formatCurrencyMoney(editTarget.recoveredAmount, editTarget.currency)}</strong>{editTarget.recoveries.map((line) => <span key={line.advanceId}>{line.reference} — {formatCurrencyMoney(line.amount, editTarget.currency)}</span>)}<p className="text-xs text-slate-500">Les avances déjà imputées ne peuvent pas être modifiées sans réconciliation comptable.</p></section>
       <label className="grid gap-1">Autre retenue<MoneyInput value={deduction} onChange={setDeduction} /></label>

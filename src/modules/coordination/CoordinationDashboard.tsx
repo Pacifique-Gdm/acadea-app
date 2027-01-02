@@ -39,6 +39,7 @@ import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 import { reserveRef } from "../../components/ui/buttonBarScroll";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 function dateKey(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -310,8 +311,8 @@ export function CoordinationDashboard({
         <ButtonBar phoneOnly className="col-span-full">
         <select ref={reserveRef} data-reserve="Toutes les écoles (000)" className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"}{firstLoad ? " (…)" : ` (${formatCount(schools.length)})`}</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select>
         <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input" aria-label="Filtrer par section"><option value="all">Toutes les sections</option>{sectionChoices.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>
-        <input value={typedStartDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
-        <input value={typedEndDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />
+        <FrenchDateField filter value={typedStartDate} onChange={(value) => updateDate("start", value)} max={today} aria-label="Date de début" />
+        <FrenchDateField filter value={typedEndDate} onChange={(value) => updateDate("end", value)} max={today} aria-label="Date de fin" />
         <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint lg:w-auto">Réinitialiser</button>
         <PdfButton onClick={() => void exportPdf()} disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full lg:w-auto" />
         </ButtonBar>

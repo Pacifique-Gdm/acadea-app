@@ -29,6 +29,8 @@
 /* Case à cocher et champs dans un message : jamais justifiés. */
 .acadea-notice__text label { text-align: left; }
 
+/* Seule exception (Pacifique, 01/01/2027) : le cadre « Cette heure est utilisée… » (Études, Périodes), à l'espace laid à 320 px, porte des
+   tirets invisibles écrits dans le texte (coupureMots.ts, avecCoupures). « manual » les montre ; rien n'est coupé automatiquement. */
 /* Jamais de coupure automatique des mots, sur aucun écran ; un nom ou un matricule n'est jamais coupé, même par un tiret caché. */
 :root { -webkit-hyphens: manual; hyphens: manual; }
 .sans-coupure, [data-matricule] { -webkit-hyphens: none; hyphens: none; }

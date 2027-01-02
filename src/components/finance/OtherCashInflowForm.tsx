@@ -7,6 +7,7 @@ import type { CashInflow, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ButtonLoading } from "../ui";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 const categories: CashInflow["category"][] = ["Subvention", "Don", "Autres"];
 
@@ -68,7 +69,7 @@ export function OtherCashInflowForm({ year, onRecorded }: { year: SchoolYear; on
       <MoneyInput value={amount} onChange={setAmount} disabled={saving} className="input w-full" />
     </label>
     <label className="grid gap-1 text-sm font-semibold">Date de l'entrée
-      <input aria-label="Date de l'entrée" type="date" className="input w-full" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} disabled={saving} required />
+      <FrenchDateField aria-label="Date de l'entrée" className="input w-full" value={entryDate} onChange={(value) => setEntryDate(value)} disabled={saving} required />
     </label>
     <label className="grid gap-1 text-sm font-semibold">Provenance des fonds
       <input aria-label="Provenance des fonds" className="input w-full" maxLength={200} value={source} onChange={(event) => setSource(event.target.value)} disabled={saving} required />

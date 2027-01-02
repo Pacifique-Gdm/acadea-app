@@ -18,6 +18,7 @@ import { DEPARTURE_STATUS, MANUAL_REASONS, MANUAL_STATUSES, canSaveManual, check
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ButtonBar } from "../ui/ButtonBar";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 function fullName(student: Student) {
   return [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim();
@@ -213,7 +214,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       <div className="grid min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-3 md:grid-cols-3" data-presence-manuelle-champs>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Date
-          <input value={date} onChange={(event) => setDate(event.target.value)} className="input min-w-0" max={todayKey} type="date" disabled={saving} />
+          <FrenchDateField filter value={date} onChange={(value) => setDate(value)} className="input min-w-0" max={todayKey} disabled={saving} />
           {/* 26/12/2026 (Pacifique) : les élèves déjà connus restent affichés pendant la lecture du jour, jamais de lignes grises. */}
           {loadingDate && <StatusLoading label="Chargement des présences du jour…" className="text-sm text-slate-600" />}
         </label>
