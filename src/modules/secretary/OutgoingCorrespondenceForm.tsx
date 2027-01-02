@@ -11,8 +11,8 @@ import { normalizeCorrespondenceSignatories, prepareReportSignatories, type Repo
 import { SignatoriesEditor } from "./SignatoriesEditor";
 import { SecretaryDocumentFormActions } from "./SecretaryDocumentFormActions";
 import { CORRESPONDENCE_DELIVERY_MODES } from "./correspondenceOptions";
-import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { FrenchDateField } from "../../components/ui/FrenchDateField";
+import { ActionError } from "../../components/ui/ActionError";
 
 const today = () => new Date().toISOString().slice(0, 10);
 export const DEFAULT_OUTGOING_ISSUE_PLACE = "Kinshasa / RDC";
@@ -92,7 +92,6 @@ export function OutgoingCorrespondenceForm({ user, school, year, people, current
   function applyAiSections(generated: Record<string, string>) { Object.entries(generated).forEach(([key, value]) => acceptAi(key, value)); }
 
   return <form className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void act("draft"); }}>
-    <ErrorNotice error={error} />
     {!locked && <div className="flex justify-end"><SecretaryAiAssistant user={user} people={people} schoolId={school.id} academicYearId={year.id} documentId={current?.id} documentType="outgoing_correspondence" documentCategory="courrier" documentTypeLabel={correspondenceTypeLabel} documentDate={date} schoolName={school.name} academicYearName={year.name} sections={aiSections} sectionLabels={aiSectionLabels} aiAssistant={school.aiAssistant} onAccept={acceptAi} onApplySections={applyAiSections} /></div>}
     <fieldset disabled={Boolean(locked) || busy} className="grid gap-5 disabled:opacity-75">
       <FormSection title="1. Identification"><Select label="Type de courrier *" value={outgoing.correspondenceType} onChange={(value) => set("correspondenceType", value as OutgoingCorrespondenceData["correspondenceType"])} options={correspondenceTypes} />{outgoing.correspondenceType === "other" && <Field label="Préciser le type de courrier *" value={outgoing.customCorrespondenceType ?? ""} onChange={(value) => set("customCorrespondenceType", value)} />}<ReadOnly label="Référence du courrier" value={current?.referenceNumber ?? "Attribuée lors de l’enregistrement"} /><label className="grid min-w-0 gap-1 text-sm"><span>{"Date du courrier\u00a0*"}</span><FrenchDateField value={date} onChange={setDate} /></label><Field label="Lieu d’émission *" value={outgoing.issuePlace} onChange={(value) => set("issuePlace", value)} /><ReadOnly label="Année scolaire" value={year.name} /></FormSection>
@@ -106,6 +105,7 @@ export function OutgoingCorrespondenceForm({ user, school, year, people, current
     </fieldset>
     <PdfSettingsFields value={pdfSettings} onChange={(settings) => { setDirty(true); setPdfSettings(settings); }} disabled={Boolean(locked) || busy} />
     <SecretaryDocumentFormActions generateLabel={current ? "Enregistrer" : "Générer courrier"} busyLabel={current ? "Enregistrement du courrier…" : "Génération du courrier…"} busyShortLabel={current ? "Enregistrement…" : "Génération…"} busy={busy} disabled={Boolean(locked)} onCancel={cancel} onGenerate={() => void (current ? act(current.status) : generate())} />
+    <ActionError error={error} />
   </form>;
 }
 

@@ -539,7 +539,8 @@ function ScheduleGrid({
       {days.map((day) => (
         <div key={day} className="grid gap-2">
           <div className="grid gap-2 rounded border border-slate-200 bg-white p-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:items-center">
-            <span className="inline-flex min-w-0 items-center gap-2 text-sm font-bold text-slate-600">
+            {/* Hauteurs gardées : le bouton rond et les heures de cours arrivent après coup, rien ne descend (02/01/2027). */}
+            <span className="inline-flex min-h-7 min-w-0 items-center gap-2 text-sm font-bold text-slate-600">
               {!readOnly && <button onClick={() => onReset(day)} type="button" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-mint hover:text-mint" aria-label={`Réinitialiser ${attendanceSchoolDayLabels[day]}`}>
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>}
@@ -547,7 +548,7 @@ function ScheduleGrid({
             </span>
             <div className="grid min-w-0 gap-1 text-xs font-semibold text-slate-500">
               <HourMinuteSelect optional legend="Heure limite" label={`Heure limite ${attendanceSchoolDayLabels[day]}`} value={schedule[day]?.lateAfter ?? schedule[day]?.normalArrival ?? ""} disabled={readOnly} onChange={(value) => onChange(day, "lateAfter", value)} />
-              {hours?.(day) && <span className="font-normal">{hours(day)}</span>}
+              {hours && <span className="min-h-4 font-normal">{hours(day)}</span>}
             </div>
           </div>
           {!readOnly && resetTarget?.day === day && (

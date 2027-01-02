@@ -96,7 +96,7 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
                 </div>
                 <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded border border-slate-200" aria-label={`Retirer la plage ${DAY_LABELS[day]} ${index + 1}`} onClick={() => updateDay(day, (current) => ({ ...current, ranges: current.ranges.filter((_, itemIndex) => itemIndex !== index) }))}><Trash2 className="h-4 w-4" /></button>
               </div>)}
-              <button type="button" className="secondary-button justify-center" onClick={() => updateDay(day, (current) => ({ ...current, ranges: [...current.ranges, { key: crypto.randomUUID(), startTime: "", endTime: "" }] }))}><Plus className="h-4 w-4" />Ajouter une plage</button>
+              <button type="button" className={`secondary-button justify-center ${draft.ranges.length ? "mt-4" : ""}`} onClick={() => updateDay(day, (current) => ({ ...current, ranges: [...current.ranges, { key: crypto.randomUUID(), startTime: "", endTime: "" }] }))}><Plus className="h-4 w-4" />Ajouter une plage</button>
             </div>}
           </>}
         </fieldset>;

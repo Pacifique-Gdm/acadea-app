@@ -152,7 +152,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
       <label className="grid min-w-0 gap-1 text-sm font-semibold"><span className="whitespace-nowrap">Début actuel</span><output className="input min-w-0">{hourText(editing.startTime)}</output></label>
       <label className="grid min-w-0 gap-1 text-sm font-semibold"><span className="whitespace-nowrap">Fin actuelle</span><output className="input min-w-0">{hourText(editing.endTime)}</output></label>
     </div>
-    <div className="grid gap-2">
+    <div className={`${HOUR_PAIR} pb-3`}>
       <HourMinuteSelect optional legend="Nouveau début" disabled={commonHour} value={start} onChange={(value) => { setError(""); setStart(value); }} />
       <HourMinuteSelect optional legend="Nouvelle fin" disabled={commonHour} value={end} onChange={(value) => { setError(""); setEnd(value); }} />
     </div>
