@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { AppData, AppNotification, AppUser, AuditLog, Message, ParentProfile, School, Student } from "../../types";
 import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../utils/administrativeSender";
@@ -42,11 +42,16 @@ type MessageFeedItem = {
 
 type FeedItem = NotificationFeedItem | MessageFeedItem;
 
-/** Changement d'horaire (F1) : chaque cours avec sa place d'avant et sa nouvelle place. */
+/** Changement d'horaire (F1) : chaque cours avec sa place d'avant et sa nouvelle place. Les 5 premiers d'abord, les autres d'un clic (31/12/2026). */
+const FIRST_COURSES = 5;
 function TimetableChangeNotice({ change }: { change: NonNullable<AppNotification["timetableChange"]> }) {
-  return <div className="mt-1 grid min-w-0 gap-2 text-sm text-slate-600">{change.blocks.map((block) => <div key={block.intro} className="grid min-w-0 gap-2"><p>{block.intro}</p>
+  const [all, setAll] = useState(false);
+  const total = change.blocks.reduce((sum, block) => sum + block.items.length, 0), others = total - FIRST_COURSES;
+  const shown = all ? change.blocks : change.blocks.map((block, index) => ({ ...block, items: block.items.slice(0, Math.max(0, FIRST_COURSES - change.blocks.slice(0, index).reduce((sum, item) => sum + item.items.length, 0))) }));
+  return <div className="mt-1 grid min-w-0 gap-2 text-sm text-slate-600">{shown.map((block) => <div key={block.intro} className="grid min-w-0 gap-2"><p>{block.intro}</p>
     {block.items.map((item, index) => <div key={`${item.label}|${index}`} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-white p-2"><div className="break-words font-semibold text-ink">{item.label}</div>
       <div className="break-words">Avant&nbsp;: {item.before}</div><div className="break-words font-semibold text-ink">Après&nbsp;: {item.after}</div></div>)}</div>)}
+    {others > 0 && <button type="button" className="secondary-button justify-center" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Voir moins" : others === 1 ? "Voir l’autre cours" : `Voir les ${others} autres cours`}</button>}
     {change.closing && <p>{change.closing}</p>}{change.signature && <div>{change.signature}</div>}</div>;
 }
 

@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.112.0] — 2027-01-02 — Fonctionnalité
+- Horaires : trois onglets (En cours, En préparation, Historique) ; un horaire préparé se publie à une date, l'ancien reste valable jusqu'à la veille et on peut y revenir
+- Génération : une classe du matin et de l'après-midi peut avoir des blocs de cours ; une très grande école est générée plus vite et a plus de temps
+
 ## [1.111.2] — 2027-01-02 — Correction
 - Heure d'arrivée : toujours classe, section, vacation puis règle générale, aussi pour les anciens réglages ; le rappel dit « Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence »
 

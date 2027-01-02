@@ -121,6 +121,7 @@ test.describe("PR #28 : Horaires authentifiés sur émulateurs", () => {
     const director = await login(browser, directorUid);
     try {
       await director.page.getByRole("button", { name: "Horaires", exact: true }).click();
+      await director.page.getByRole("tab", { name: "En préparation" }).click();
       await expect(director.page.getByRole("heading", { name: "Horaires" })).toBeVisible();
       await expect(director.page.getByRole("button", { name: "Valider", exact: true })).toBeDisabled();
       await expect(director.page.getByRole("button", { name: "Vérifier", exact: true })).toBeEnabled({ timeout: 20_000 });
@@ -158,6 +159,7 @@ test.describe("PR #28 : Horaires authentifiés sur émulateurs", () => {
     const director = await login(browser, directorUid);
     try {
       await director.page.getByRole("button", { name: "Horaires", exact: true }).click();
+      await director.page.getByRole("tab", { name: "En préparation" }).click();
       await expect(director.page.getByRole("button", { name: "Vérifier", exact: true })).toBeEnabled({ timeout: 30_000 });
       await director.page.getByRole("button", { name: "Vérifier", exact: true }).click();
       await expect(director.page.getByText("Horaire invalide")).toBeVisible();

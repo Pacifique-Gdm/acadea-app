@@ -8,7 +8,7 @@ import { GradingApiError } from "./teacherGrading.js";
 import { blocksDocumentPath } from "./timetableBlocks.js";
 import { departureError, shortDay } from "./timetableChangeDates.js";
 import { sendCancelNotices, sendChangeNotices } from "./timetableChangeNotices.js";
-import { digest, newHoursOf, readTimetableSources, requireStudyScope, requireTimetableAuthority, rows, sectionValidationContext, timetableAuthority, timetableProblem } from "./timetableWorkflow.js";
+import { digest, digestEntries, newHoursOf, readTimetableSources, requireStudyScope, requireTimetableAuthority, rows, sectionValidationContext, timetableAuthority, timetableDigest, timetableProblem } from "./timetableWorkflow.js";
 import { activePublishedTimetables, applyNextHours, applyPlacements, buildSessions, checkChange, classSectionResolver, clashesWithoutChange, groupMembers, operationalClassLabel, readyToPublish, scheduledTimetables, scopeSections, sectionScheduleProblem, sessionEntries, sessionsToPlace, timetableGroup, timetableHourPlan, timetableSection, waitingClashText } from "./timetableValidationBundle.js";
 
 const fail = (status, code, message, extra = {}) => { throw Object.assign(new GradingApiError(status, code, message), extra); };
@@ -91,6 +91,8 @@ async function publishChange({ db, caller, body, nowMs }) {
     // Version à reprendre : de cette école, de cette année et du même périmètre.
     const restored = restoreIds.map((item) => schedules.find((schedule) => schedule.id === item));
     if (restored.some((item) => !item || !groupSections.includes(timetableSection(item)) && (section || timetableSection(item)))) fail(409, "failed-precondition", "Cette ancienne version ne peut pas être reprise ici.");
+    // 31/12/2026 : comme « Publier » tout de suite, un horaire préparé doit d'abord être validé. Un ancien horaire publié se reprend comme avant.
+    if (restored.some((item) => !["VALID", "PUBLISHED"].includes(item.status))) fail(409, "not-validated", "Cet horaire n’est pas encore validé. Validez-le avant de le publier.");
     const sourceIds = restoreIds.length ? restoreIds : members.map((item) => item.id);
     // Le changement que l'on remplace ne compte plus dans les contrôles.
     const others = schedules.filter((item) => !previousChange || item.changeId !== previousChange.changeId);
@@ -103,6 +105,12 @@ async function publishChange({ db, caller, body, nowMs }) {
       reader.collection("timetableEntries").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("scheduleId", "in", sourceIds).get().then(rows),
       ...(groupSections.length ? groupSections : [null]).map((item) => reader.doc(statePath(schoolId, schoolYearId, item)).get()),
     ]);
+    // Horaire préparé : même empreinte que « Publier » tout de suite. Une donnée changée depuis « Valider » arrête tout, sans rien écrire.
+    if (restored.some((item) => item.status === "VALID")) {
+      const checked = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, sections: groupSections, schedules, classes: problem.classes, problem }) : undefined;
+      const now = timetableDigest({ problem: checked?.problem ?? problem, entries: digestEntries(sourceEntries), sectionContext: checked });
+      if (restored.some((item) => item.validationDigest !== now)) fail(409, "stale-timetable", "Des données ont changé depuis la vérification. Vérifiez et validez à nouveau cet horaire, puis publiez-le.");
+    }
     const sessions = applyPlacements(buildSessions(context.problem, sourceEntries.filter((item) => item.active !== false)).sessions, placements);
     if (!sessions) fail(409, "stale-timetable", "Les attributions ont changé pendant votre travail. Fermez, rouvrez « Modifier » et vérifiez les cours.");
     const report = checkChange(context, sessions), waiting = sessionsToPlace(sessions).length;

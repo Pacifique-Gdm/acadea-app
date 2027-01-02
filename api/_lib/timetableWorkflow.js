@@ -95,6 +95,10 @@ export async function sectionValidationContext({ reader, schoolId, schoolYearId,
   return { ...scoped, stateSnapshot };
 }
 
+/** Empreinte de « Valider » : les données, les cours, et les horaires des autres sections. Une seule recette pour « Publier », tout de suite ou à une date. */
+export const timetableDigest = ({ problem, entries, sectionContext }) => digest(sectionContext ? { problem, entries, foreignEntries: sectionContext.foreignEntries } : { problem, entries });
+export const digestEntries = (entries) => entries.filter((item) => item.active !== false).sort((a, b) => a.id.localeCompare(b.id));
+
 /** All source queries, even empty ones, and the per-year publication lock are
  * read in the SAME serializable server transaction. No client source is trusted.
  * Bounded reads fail closed; maxAttempts=1 exposes contention instead of silently
@@ -106,6 +110,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       || typeof expectedUpdatedAt !== "string" || expectedUpdatedAt.length > 100) fail(400, "invalid-argument", "Demande d’horaire invalide.");
   if (caller.role !== "study_director" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Périmètre pédagogique non autorisé.");
   const publishing = action === "timetable-publish";
+  // 31/12/2026 : des données ont changé après « Valider » : l'écran demande de valider à nouveau, avec exactement les mêmes contrôles.
+  const again = action === "timetable-validate" && body.again === true;
+  const { sourceFingerprint } = body;
+  if (sourceFingerprint !== undefined && !/^v1-[0-9a-f]{16}$/.test(sourceFingerprint ?? "")) fail(400, "invalid-argument", "Demande d’horaire invalide.");
   return runPublicationTransaction(db, async (transaction) => {
     const reader = publicationReader(db, transaction);
     const [actorSnapshot, schoolSnapshot, yearSnapshot, scheduleSnapshot, stateSnapshot, blocksSnapshot] = await Promise.all([
@@ -138,7 +146,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     if (schedule[operationField] === requestId && schedule[`${operationField}Actor`] === caller.uid && schedule.status === targetStatus) {
       return { ok: true, status: schedule.status, replayed: true };
     }
-    if (schedule.status !== (publishing ? "VALID" : "DRAFT") || schedule.updatedAt !== expectedUpdatedAt) {
+    if (schedule.status !== (publishing || again ? "VALID" : "DRAFT") || schedule.updatedAt !== expectedUpdatedAt) {
       // Aucun changement écrasé en silence : le refus dit qui a modifié en dernier (« Déjà modifié par … »).
       const modifiedBy = schedule.publishedBy ?? schedule.validatedBy ?? schedule.createdBy;
       throw Object.assign(new GradingApiError(409, "schedule-conflict", "La version a changé. Rechargez les horaires et réessayez."), typeof modifiedBy === "string" && modifiedBy ? { modifiedBy } : {});
@@ -146,7 +154,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     // F1 : un changement prévu se publie ou s'annule par « Modifier », jamais par ces deux boutons.
     if (schedule.changeState) fail(409, "failed-precondition", "Cette version vient d’une modification de l’horaire publié. Utilisez « Modifier » sur l’horaire publié.");
     const memberIds = group ? members.map((item) => item.id) : [scheduleId];
-    const entries = [...allEntries, ...partnerEntries].filter((item) => memberIds.includes(item.scheduleId) && item.active !== false).sort((a, b) => a.id.localeCompare(b.id));
+    const entries = digestEntries([...allEntries, ...partnerEntries].filter((item) => memberIds.includes(item.scheduleId)));
     const problem = timetableProblem({ sources, groupSections, blocksSnapshot, schoolId, schoolYearId });
     // Section : ses classes seulement, en respectant l'horaire publié des autres sections.
     const sectionContext = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, sections: groupSections, schedules, classes: problem.classes, problem }) : undefined;
@@ -157,7 +165,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       error.report = report;
       throw error;
     }
-    const sourceDigest = digest(sectionContext ? { problem: scopedProblem, entries, foreignEntries: sectionContext.foreignEntries } : { problem, entries });
+    const sourceDigest = timetableDigest({ problem: scopedProblem, entries, sectionContext });
     if (publishing && (!schedule.validationDigest || schedule.validationDigest !== sourceDigest)) fail(409, "stale-timetable", "Les sources ont changé ou cette ancienne validation n’est pas certifiée. Générez et validez un nouveau brouillon.");
     const allActive = activePublishedTimetables(schedules);
     // Une publication active par périmètre : toute l'école, et au plus une par section.
@@ -193,7 +201,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
         status: targetStatus, activeDraft: false, activePublished: publishing, updatedAt: now, workflowVersion: 1, validationDigest: sourceDigest,
         [publishing ? "publishedAt" : "validatedAt"]: now, [publishing ? "publishedBy" : "validatedBy"]: caller.uid,
         // Heures réservées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
-        ...(publishing ? {} : { hourPlan: timetableHourPlan(ownProblem, ownEntries) }),
+        ...(publishing ? {} : { hourPlan: timetableHourPlan(ownProblem, ownEntries), ...(sourceFingerprint ? { validationFingerprint: sourceFingerprint } : {}) }),
         [operationField]: requestId, [`${operationField}Actor`]: caller.uid,
       });
     }

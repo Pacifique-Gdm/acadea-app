@@ -92,12 +92,12 @@ async function parcourir(browser: Browser, f: Fixture, key: string) {
   // « Modifier » (Horaires) reste grisé pendant que les congés de l'école se chargent, et le parcours ne suit que les boutons actifs :
   // selon la vitesse du passage, cet écran n'était pas mesuré. Le Directeur des études (toute l'école) l'attend ; le bilan exige sa vue.
   const attendreModifier = async () => { if (key !== HORAIRE_ROLE) return;
-    await page.waitForFunction(() => ![...document.querySelectorAll<HTMLButtonElement>("main button")].some((b) => b.disabled && b.getClientRects().length > 0 && b.textContent?.trim() === "Modifier" && document.querySelector("main h1")?.textContent === "Horaires"), undefined, { timeout: 30_000 }).catch(() => undefined); };
+    await page.waitForFunction(() => ![...document.querySelectorAll<HTMLButtonElement>("main button")].some((b) => b.disabled && b.getClientRects().length > 0 && b.textContent?.trim() === "Modifier l’horaire en cours" && document.querySelector("main h1")?.textContent === "Horaires"), undefined, { timeout: 30_000 }).catch(() => undefined); };
   const stable = { calme: attendreModifier, releve: async () => undefined, controle: async (etape: string) => {
     const image = `${key}-${String(vues.length + 1).padStart(3, "0")}`;
     releves.push(...await relever(page, etape, image)); vues.push({ etape, image });
   } };
-  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-titres", version: "titres", mesure: "stable", stable, profondeur: 2, sansChamps: true, outils: pageTools.toString(), accueil: `${origin}/`,
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-titres", version: "titres", mesure: "stable", stable, profondeur: 2, enPlus: key === HORAIRE_ROLE ? { Horaires: 1 } : {}, sansChamps: true, outils: pageTools.toString(), accueil: `${origin}/`,
     noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       for (let essai = 0; essai < 3; essai++) {
         await page.goto(`${origin}/`);
@@ -138,7 +138,7 @@ test("bilan : styles réels identiques à « Contrôle » pour chaque rôle", as
     const vu = await results.get(key)!;
     if (vu.erreur) fautes.push(`${key} : parcours arrêté, ${vu.erreur}`);
     if (vu.vues <= 3) fautes.push(`${key} : ${vu.vues} vues seulement`);
-    if (key === HORAIRE_ROLE) for (const ecran of ["Horaires > Modifier", "Horaires > Modifier > #. Résumé"]) if (!vu.etapes.includes(ecran)) fautes.push(`${key} : écran « ${ecran} » non mesuré`);
+    if (key === HORAIRE_ROLE) for (const ecran of ["Horaires > En préparation > Modifier l’horaire en cours", "Horaires > En préparation > Modifier l’horaire en cours > #. Résumé"]) if (!vu.etapes.includes(ecran)) fautes.push(`${key} : écran « ${ecran} » non mesuré`);
     fautes.push(...vu.defauts.map((item) => `${key} : ${item}`));
   }
   if (chosen.includes("administrateur")) fautes.push(...controleModele((await results.get("administrateur")!).releves));

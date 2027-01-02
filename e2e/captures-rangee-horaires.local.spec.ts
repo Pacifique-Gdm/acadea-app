@@ -44,8 +44,8 @@ test("Horaires : chaque bouton de la rangée se voit en entier, aucun n'en cache
     await page.setViewportSize({ width, height });
     await page.goto("/e2e/fixtures/horaire-publie-changement.html?ecran=horaire");
     const vu = await verifier(page, "horaires", width, page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") }));
-    expect(vu.boutons).toEqual(["Modifier", "Générer", "Vérifier", "Valider", "Publier", "Mode d’affichage", "Filtrer l’horaire", "PDF"]);
-    expect(vu.defile, `à ${width}`).toBe(width < 640);
+    expect(vu.boutons).toEqual(["Mode d’affichage", "Filtrer l’horaire", "PDF"]);
+    // 31/12/2026 : les étapes ont leur place à elles ; ces trois éléments tiennent, ou défilent avec un nom de classe long.
     if (width >= 640) continue;
     // Au clavier, « PDF », dernier de la rangée, est montré en entier.
     const bar = page.locator("[data-button-bar]").filter({ has: page.locator(".pdf-export-button") });

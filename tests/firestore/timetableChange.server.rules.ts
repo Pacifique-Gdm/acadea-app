@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { executeStudyPeriodMutation } from "../../api/_lib/studyPeriodMutations.js";
 import { applyDueTimetableChanges, executeTimetableChange } from "../../api/_lib/timetableChange.js";
+import { parentNotice } from "../../api/_lib/timetableChangeNotices.js";
 import { executeTimetableWorkflow } from "../../api/_lib/timetableWorkflow.js";
 import { loadPresenceContext } from "../../api/_lib/presenceDay.js";
 
@@ -97,6 +98,45 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
     expect(await notices()).toHaveLength(2);
   });
 
+  // Pacifique, 31/12/2026 : 5 cours changés ou moins = détail ; plus de 5 = message court, le détail se lit dans Acadéa.
+  const SHORT = "Un nouvel horaire commence le lundi 11/01/2027. Ouvrez Acadéa pour le voir.";
+  const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+  async function publishMany(count: number) {
+    const before = [...DAYS.map((day) => [day, "p1"]), ["tuesday", "p2"]].slice(0, count), after = [...DAYS.map((day) => [day, "p3"]), ["tuesday", "p4"]].slice(0, count);
+    const batch = db.batch();
+    batch.set(db.doc("schedulePeriods/p4"), period("p4", 4)); batch.update(db.doc("pedagogicalAssignments/a1"), { weeklyPeriods: count });
+    before.slice(1).forEach(([day, periodId], index) => batch.set(db.doc(`timetableEntries/pub-1-${index}`), { ...entry("c7", "a1", "t1", "math", periodId), dayOfWeek: day }));
+    await batch.commit();
+    return publish([...after.map(([day, periodId], index) => ({ sessionId: `a1__${index}`, day, periodIds: [periodId] })), ...same.slice(1)]);
+  }
+  const coursesOf = (item: Record<string, any>) => item.timetableChange.blocks.flatMap((block: { items: unknown[] }) => block.items); // eslint-disable-line @typescript-eslint/no-explicit-any
+  it.each([5, 6])("message : %i cours changés, enseignant et parent, une seule fois même si l'envoi est relancé", async (count) => {
+    await expect(publishMany(count)).resolves.toMatchObject({ notices: { teachers: 1, parents: 1 } });
+    const sent = await notices(), [parent, teacher] = sent;
+    expect(sent.map((item) => item.recipientUserId)).toEqual(["pa7", "u1"]);
+    for (const item of sent) {
+      expect(coursesOf(item)).toHaveLength(count);
+      if (count > 5) { expect(item.body).toBe(SHORT); expect(item.pushBody).toBe(SHORT); }
+      else { expect(item.body).toContain("Avant : "); expect(item.body).toContain("Après : "); expect(item.pushBody).not.toBe(SHORT); }
+      expect(`${item.pushTitle} ${item.pushBody}`).not.toMatch(/ILUNGA|Grâce|7ème|KABEYA/);
+    }
+    expect(JSON.stringify(parent)).not.toMatch(/KABEYA|MBUYI|NTUMBA/);
+    expect(parent.timetableChange.blocks[0].intro).toContain("Grâce ILUNGA");
+    expect(teacher.timetableChange.blocks[0].intro).toContain(`${count} de vos cours changent`);
+    // Envoi relancé : rien en double ; un message perdu est écrit seul.
+    const again = async () => { await db.doc("timetables/pub").update({ "nextChange.noticesPending": true }); await tick(NOW); };
+    await again(); expect(await notices()).toEqual(sent);
+    await db.doc(`notifications/${parent.id}`).delete();
+    await again(); expect((await notices()).map((item) => [item.id, item.body])).toEqual(sent.map((item) => [item.id, item.body]));
+  });
+  it("message d'un parent : les cours de tous ses enfants comptent ensemble, deux enfants de la même classe une seule fois", () => {
+    const changes = (count: number) => DAYS.slice(0, count).map((day) => ({ subjectId: "math", before: { day, startTime: "08:00", endTime: "09:00" }, after: null }));
+    const child = (name: string, className: string, count: number) => ({ name, className, changes: changes(count) });
+    const body = (children: unknown[]) => parentNotice({ children, effectiveFrom: START, subjects: new Map() } as never)!.body;
+    expect(body([child("Grâce", "7ème CTEB", 3), child("Paul", "8ème CTEB", 3)])).toBe(SHORT);
+    expect(body([child("Grâce", "7ème CTEB", 5), child("Paul", "7ème CTEB", 5)])).toContain("Avant : ");
+  });
+
   it("l'ancien horaire reste le vrai jusqu'à la veille ; à minuit, heure de l'école, le nouveau le remplace une seule fois", async () => {
     const { version } = await publish() as { version: number };
     expect((await active()).map((item) => item.id)).toEqual(["pub"]);
@@ -185,5 +225,184 @@ describe("F1 : modifier un horaire publié, sur Firestore émulé", () => {
     await expect(publish(moved, {}, { ...director, schoolId: "other" })).rejects.toMatchObject({ status: 403 });
     await expect(publish(moved, {}, { ...director, role: "teacher" })).rejects.toMatchObject({ status: 403 });
     expect((await db.collection("timetables").get()).size).toBe(1);
+  });
+});
+
+// Nouvel écran Horaires (Pacifique, 31/12/2026) : un horaire préparé et validé se publie à une date, par la même route.
+// L'ancien reste valable jusqu'à la veille, et on y revient facilement.
+describe("publier à une date un horaire préparé, sur Firestore émulé", () => {
+  const PREPARED = [place("a1", "p3"), place("a2", "p1"), place("a3", "p2"), place("a4", "p1")];
+  const prepare = async (id: string, extra: Record<string, unknown> = {}, rowsOf = [entry("c7", "a1", "t1", "math", "p3", id), entry("c7", "a2", "t2", "fr", "p1", id), entry("c8", "a3", "t1", "math", "p2", id), entry("c8", "a4", "t3", "fr", "p1", id)]) => {
+    const batch = db.batch();
+    batch.set(db.doc(`timetables/${id}`), { ...scope, id, version: 5, status: "VALID", activeDraft: false, activePublished: false, sectionId: "CTEB", updatedAt: "old", validatedBy: "dir", ...extra });
+    rowsOf.forEach((row, index) => batch.set(db.doc(`timetableEntries/${id}-${index}`), row));
+    await batch.commit();
+  };
+  /** Le vrai « Valider » du serveur : c'est lui qui écrit l'empreinte des données. */
+  const validate = async (id: string, extra: Record<string, unknown> = {}) => executeTimetableWorkflow({ db, caller: director, body: { ...scope, action: "timetable-validate", scheduleId: id, expectedUpdatedAt: (await read(`timetables/${id}`)).updatedAt, requestId: randomUUID(), ...extra } });
+  const prepareValid = async (id: string, extra: Record<string, unknown> = {}) => { await prepare(id, { status: "DRAFT", activeDraft: true, ...extra }); await validate(id); };
+  const publishPrepared = (extra: Record<string, unknown> = {}, caller = director) => publish(PREPARED, { restoreIds: ["prep"], ...extra }, caller);
+  const periodsOf = async (scheduleId: string) => Object.fromEntries((await db.collection("timetableEntries").where("scheduleId", "==", scheduleId).get()).docs.map((doc) => [doc.data().assignmentId, doc.data().periodId]));
+
+  it("l'ancien reste valable jusqu'à la veille, le préparé commence à minuit, et rien n'est effacé", async () => {
+    await prepareValid("prep");
+    const before = await read("timetables/prep");
+    const { version } = await publishPrepared() as { version: number };
+    expect(version).toBe(6);
+    await tick(MIDNIGHT - 1000);
+    expect((await active()).map((item) => item.id)).toEqual(["pub"]);
+    await tick(MIDNIGHT);
+    const [now] = await active();
+    expect(await active()).toHaveLength(1);
+    expect(now).toMatchObject({ version, status: "PUBLISHED", changeState: "applied", restoredFrom: ["prep"], replaces: ["pub"], sectionId: "CTEB" });
+    expect(await periodsOf(now.id)).toEqual({ a1: "p3", a2: "p1", a3: "p2", a4: "p1" });
+    // L'horaire préparé et l'ancien horaire gardent leurs cours et leur statut.
+    expect(await read("timetables/prep")).toEqual(before);
+    expect(await read("timetables/pub")).toMatchObject({ status: "PUBLISHED", activePublished: false });
+    expect(await periodsOf("pub")).toEqual({ a1: "p1", a2: "p2", a3: "p2", a4: "p1" });
+  });
+
+  it("annuler avant la date : l'ancien reste, et le même horaire préparé peut être publié à une autre date", async () => {
+    await prepareValid("prep");
+    const { changeId } = await publishPrepared() as { changeId: string };
+    await cancel(changeId, MIDNIGHT - 1000);
+    await tick(MIDNIGHT + 1000);
+    expect((await active()).map((item) => item.id)).toEqual(["pub"]);
+    await expect(publishPrepared({ effectiveFrom: "2027-01-18" })).resolves.toMatchObject({ ok: true, version: 7 });
+  });
+
+  it("revenir à l'ancien horaire après la date, avec une nouvelle date et sans rien perdre", async () => {
+    await prepareValid("prep");
+    const { changeId } = await publishPrepared() as { changeId: string };
+    await tick(MIDNIGHT);
+    await expect(cancel(changeId, MIDNIGHT + 1000)).rejects.toMatchObject({ status: 409, code: "change-started" });
+    const [now] = await active(), after = MIDNIGHT + 3_600_000;
+    const back = (effectiveFrom: string) => executeTimetableChange({ db, caller: director, nowMs: after, body: { ...scope, action: "timetable-change-publish", requestId: randomUUID(), baseIds: [now.id], effectiveFrom, placements: same, expectedPublishedIds: [now.id], expectedUpdatedAt: { [now.id]: now.updatedAt }, sourceFingerprint: "v1-0123456789abcdef", restoreIds: ["pub"] } });
+    await expect(back("2027-01-11")).rejects.toMatchObject({ code: "invalid-date" });
+    await back("2027-01-18");
+    await tick(Date.parse("2027-01-17T22:59:59Z"));
+    expect((await active()).map((item) => item.id)).toEqual([now.id]);
+    await tick(Date.parse("2027-01-17T23:00:00Z"));
+    expect(await periodsOf((await active())[0].id)).toEqual({ a1: "p1", a2: "p2", a3: "p2", a4: "p1" });
+  });
+
+  it("aujourd'hui, un jour passé, un conflit, un cours sans place : refusé, sans rien écrire", async () => {
+    await prepareValid("prep");
+    for (const effectiveFrom of ["2027-01-06", "2027-01-05"]) await expect(publishPrepared({ effectiveFrom })).rejects.toMatchObject({ status: 409, code: "invalid-date" });
+    await expect(publish([place("a1", "p2"), ...PREPARED.slice(1)], { restoreIds: ["prep"] })).rejects.toMatchObject({ status: 409, code: "invalid-timetable" });
+    await expect(publish(PREPARED.slice(1).concat([{ ...place("a1", "p9") }]), { restoreIds: ["prep"] })).rejects.toMatchObject({ status: 409 });
+    expect((await db.collection("timetables").get()).size).toBe(2);
+    expect((await read("timetables/pub")).nextChange).toBeUndefined();
+    expect(await notices()).toEqual([]);
+  });
+
+  it("droits : autre section, autre école, autre rôle et horaire d'une école voisine refusés", async () => {
+    await prepareValid("prep");
+    await expect(publishPrepared({}, primary)).rejects.toMatchObject({ status: 403 });
+    await expect(publishPrepared({}, { ...director, schoolId: "other" })).rejects.toMatchObject({ status: 403 });
+    for (const role of ["school_admin", "teacher", "secretary", "parent", "super_admin"]) await expect(publishPrepared({}, { ...director, role })).rejects.toMatchObject({ status: 403 });
+    await prepare("voisin", { schoolId: "other" });
+    await expect(publishPrepared({ restoreIds: ["voisin"] })).rejects.toMatchObject({ status: 409, code: "failed-precondition" });
+    await prepare("primaire", { sectionId: "Primaire" });
+    await expect(publishPrepared({ restoreIds: ["primaire"] })).rejects.toMatchObject({ status: 409, code: "failed-precondition" });
+    expect((await active()).map((item) => [item.id, item.nextChange])).toEqual([["pub", undefined]]);
+  });
+
+  it("un brouillon non validé, ou un changement annulé, ne se programme jamais ; une fois validé, oui", async () => {
+    for (const extra of [{ status: "DRAFT", activeDraft: true }, { status: "DRAFT", changeState: "cancelled" }]) {
+      await prepare("prep", extra);
+      await expect(publishPrepared()).rejects.toMatchObject({ status: 409, code: "not-validated", message: expect.stringContaining("pas encore validé") });
+    }
+    expect((await db.collection("timetables").get()).size).toBe(2);
+    expect((await read("timetables/pub")).nextChange).toBeUndefined();
+    expect(await notices()).toEqual([]);
+    await prepareValid("prep");
+    await expect(publishPrepared()).resolves.toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ["une période déplacée", "schedulePeriods/p3", { endTime: "10:15" }],
+    ["une attribution", "pedagogicalAssignments/a2", { weeklyPeriods: 2 }],
+    ["un enseignant devenu indisponible", "teacherAvailabilities/new", { ...scope, teacherId: "t2", dayOfWeek: "tuesday", status: "rest", active: true }],
+    ["un cours de l'horaire préparé", "timetableEntries/prep-0", { dayOfWeek: "tuesday" }],
+  ])("données changées après « Valider » (%s) : refusé sans rien écrire", async (_nom, path, patch) => {
+    await prepareValid("prep");
+    await db.doc(path).set(patch, { merge: true });
+    const before = await Promise.all(["timetables", "timetableEntries", "timetablePublicationStates"].map(async (name) => (await db.collection(name).get()).docs.map((doc) => [doc.id, doc.data()])));
+    await expect(publishPrepared()).rejects.toMatchObject({ status: 409, code: "stale-timetable", message: "Des données ont changé depuis la vérification. Vérifiez et validez à nouveau cet horaire, puis publiez-le." });
+    expect(await Promise.all(["timetables", "timetableEntries", "timetablePublicationStates"].map(async (name) => (await db.collection(name).get()).docs.map((doc) => [doc.id, doc.data()])))).toEqual(before);
+    expect(await notices()).toEqual([]);
+  });
+
+  it("valider, changer une donnée, publier : refusé ; valider à nouveau : accepté, sans régénérer", async () => {
+    await prepareValid("prep");
+    await db.doc("schedulePeriods/p3").update({ endTime: "10:15" });
+    await expect(publishPrepared()).rejects.toMatchObject({ code: "stale-timetable" });
+    // Sans demande explicite, « Valider » refuse toujours un horaire déjà validé, comme avant.
+    await expect(validate("prep")).rejects.toMatchObject({ status: 409, code: "schedule-conflict" });
+    await expect(validate("prep", { again: true, sourceFingerprint: "autre" })).rejects.toMatchObject({ status: 400 });
+    await validate("prep", { again: true, sourceFingerprint: "v1-00000000000000aa" });
+    expect(await read("timetables/prep")).toMatchObject({ status: "VALID", activePublished: false, activeDraft: false, validationFingerprint: "v1-00000000000000aa" });
+    expect((await active()).map((item) => item.id)).toEqual(["pub"]);
+    await expect(publishPrepared()).resolves.toMatchObject({ ok: true, version: 6 });
+  });
+
+  it("valider à nouveau refait tous les contrôles : un conflit est refusé, un brouillon et un compte sans droit aussi", async () => {
+    await prepareValid("prep");
+    await db.doc("timetableEntries/prep-0").update({ periodId: "p2" });
+    await expect(validate("prep", { again: true })).rejects.toMatchObject({ status: 409, code: "invalid-timetable" });
+    await expect(executeTimetableWorkflow({ db, caller: primary, body: { ...scope, action: "timetable-validate", again: true, scheduleId: "prep", expectedUpdatedAt: (await read("timetables/prep")).updatedAt, requestId: "x" } })).rejects.toMatchObject({ status: 403 });
+    await prepare("draft", { status: "DRAFT", activeDraft: true });
+    await expect(validate("draft", { again: true })).rejects.toMatchObject({ status: 409, code: "schedule-conflict" });
+  });
+
+  it("ancienne validation sans empreinte : jamais programmée telle quelle", async () => {
+    await prepare("prep");
+    await expect(publishPrepared()).rejects.toMatchObject({ status: 409, code: "stale-timetable" });
+  });
+
+  it("toute l'école vers une section, ou l'inverse : refusé avec un message", async () => {
+    await db.doc("timetables/ecole").set({ ...scope, id: "ecole", version: 5, status: "VALID", activeDraft: false, activePublished: false, updatedAt: "old" });
+    await expect(publishPrepared({ restoreIds: ["ecole"] })).rejects.toMatchObject({ status: 409, code: "failed-precondition" });
+  });
+
+  it("CTEB + Secondaire : les deux documents préparés commencent ensemble", async () => {
+    const batch = db.batch(), pair = { sectionGroup: "CTEB+Secondaire" };
+    batch.update(db.doc("schools/school"), { educationLevels: ["Primaire", "CTEB", "Secondaire"] });
+    batch.update(db.doc("users/dir"), { sectionIds: ["CTEB", "Secondaire"] });
+    batch.set(db.doc("classes/h1"), { ...scope, name: "1ère Humanité", section: "Secondaire", active: true, vacation: "morning" });
+    batch.set(db.doc("pedagogicalAssignments/b1"), assignment("t2", "h1", "fr"));
+    batch.update(db.doc("timetables/pub"), pair);
+    batch.set(db.doc("timetables/pub-s"), { ...scope, id: "pub-s", version: 1, status: "PUBLISHED", activeDraft: false, activePublished: true, sectionId: "Secondaire", ...pair, updatedAt: "old", publishedBy: "dir" });
+    batch.set(db.doc("timetableEntries/pub-s-1"), entry("h1", "b1", "t2", "fr", "p3", "pub-s"));
+    await batch.commit();
+    await prepare("prep", { ...pair, status: "DRAFT", activeDraft: true });
+    await prepare("prep-s", { sectionId: "Secondaire", ...pair, status: "DRAFT", activeDraft: true }, [entry("h1", "b1", "t2", "fr", "p2", "prep-s")]);
+    await validate("prep");
+    await publishPrepared({ baseIds: ["pub", "pub-s"], restoreIds: ["prep", "prep-s"], expectedPublishedIds: ["pub", "pub-s"], expectedUpdatedAt: { pub: "old", "pub-s": "old" }, placements: [...PREPARED, place("b1", "p2")] });
+    expect((await active()).map((item) => item.id).sort()).toEqual(["pub", "pub-s"]);
+    await tick(MIDNIGHT);
+    const now = await active();
+    expect(now.map((item) => [item.sectionId, item.version, item.sectionGroup]).sort()).toEqual([["CTEB", 6, "CTEB+Secondaire"], ["Secondaire", 6, "CTEB+Secondaire"]]);
+    expect(await periodsOf(now.find((item) => item.sectionId === "Secondaire")!.id)).toEqual({ b1: "p2" });
+  });
+});
+
+// Point 8 de Pacifique (31/12/2026) : les horaires déjà publiés avant ce lot n'ont aucun des nouveaux champs. Rien ne les change.
+describe("horaires publiés avant ce lot, sur Firestore émulé", () => {
+  const legacy = { version: 3, status: "PUBLISHED", activeDraft: false, activePublished: true, createdBy: "dir", createdAt: "2026-09-01T08:00:00.000Z", updatedAt: "2026-09-01T08:00:00.000Z", publishedBy: "dir", publishedAt: "2026-09-01T08:00:00.000Z" };
+  const everything = async () => Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await db.collection(name).get()).docs.map((doc) => [doc.id, doc.updateTime.toMillis(), doc.data()])] as const)));
+  it.each([
+    ["toute l'école", [{}]],
+    ["une section", [{ sectionId: "CTEB" }]],
+    ["CTEB + Secondaire", [{ sectionId: "CTEB", sectionGroup: "CTEB+Secondaire" }, { sectionId: "Secondaire", sectionGroup: "CTEB+Secondaire" }]],
+  ] as [string, Record<string, string>[]][])("%s : le programme de 10 minutes n'écrit rien ; mêmes cours, même version, aujourd'hui et plus tard", async (_nom, parts) => {
+    await db.doc("timetables/pub").delete();
+    for (const [index, part] of parts.entries()) await db.doc(`timetables/ancien-${index}`).set({ ...scope, id: `ancien-${index}`, ...legacy, ...part });
+    for (const id of ["pub-1", "pub-2", "pub-3", "pub-4"]) await db.doc(`timetableEntries/${id}`).update({ scheduleId: "ancien-0" });
+    const before = await everything();
+    for (const nowMs of [NOW, MIDNIGHT, MIDNIGHT + 86_400_000, Date.parse("2027-06-30T09:00:00Z")]) expect((await tick(nowMs)).map((item: { id: string; version: number }) => [item.id, item.version])).toEqual(parts.map((_part, index) => [`ancien-${index}`, 3]));
+    expect(await everything()).toEqual(before);
+    expect(await notices()).toEqual([]);
   });
 });

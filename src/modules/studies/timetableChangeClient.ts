@@ -5,6 +5,8 @@ import type { Placement } from "./publishedChange";
 import type { Timetable } from "./studyTypes";
 
 export interface ChangeResult { changeId?: string; version?: number; effectiveFrom?: string; notices?: { teachers?: number; parents?: number; waiting?: boolean } }
+/** Refus du serveur, avec son code (« stale-timetable » : des données ont changé depuis « Valider »). */
+export class TimetableChangeError extends Error { constructor(message: string, public code?: string) { super(message); } }
 const requests = new Map<string, string>();
 
 async function send(schoolId: string, key: string, body: Record<string, unknown>): Promise<ChangeResult> {
@@ -15,7 +17,7 @@ async function send(schoolId: string, key: string, body: Record<string, unknown>
   const response = await fetch(resolveApiUrl("/api/manage-teacher-grading"), { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ ...body, schoolId, requestId }) });
   const payload = await response.json() as ChangeResult & { error?: string; code?: string; modifiedBy?: string };
   if (response.status === 409 && payload.code === "schedule-conflict") throw new Error(await alreadyModifiedMessage(schoolId, payload.modifiedBy));
-  if (!response.ok) throw new Error(payload.error ?? "Le changement d’horaire n’a pas pu être enregistré.");
+  if (!response.ok) throw new TimetableChangeError(payload.error ?? "Le changement d’horaire n’a pas pu être enregistré.", payload.code);
   requests.delete(key);
   return payload;
 }
