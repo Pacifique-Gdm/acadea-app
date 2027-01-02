@@ -3,6 +3,14 @@
 
 const TEXTES = "p, dd, .acadea-notice__text, [data-texte]";
 
+/** Coupures permises dans UN texte, avec des tirets invisibles (\u00AD) : ils ne se voient que si le mot passe à la ligne, sur tous les
+ * appareils. Exception de Pacifique (01/01/2027) pour le cadre « Cette heure est utilisée… » seulement ; partout ailleurs, aucun mot coupé.
+ * `mots` : chaque mot écrit avec ses tirets (« pu-bli-ca-tion »). */
+export function avecCoupures(texte: string, mots: string): string {
+  const coupes = new Map(mots.split(" ").map((mot) => [mot.replaceAll("-", ""), mot.replaceAll("-", "\u00AD")]));
+  return texte.replace(/\p{L}+/gu, (mot) => coupes.get(mot) ?? mot);
+}
+
 /** Étiquette courte (« ESSAI-h1 · 1ère Sciences », « 1 parent / tuteur ») : pas une phrase, donc jamais étirée. */
 export function etiquetteCourte(texte: string | null | undefined, noteSousTitre = false): boolean {
   const net = (texte ?? "").replace(/\s+/g, " ").trim();

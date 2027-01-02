@@ -16,6 +16,7 @@ import { espacesInsecables } from "../../utils/espacesInsecables";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { requestPersistentOfflineStorage } from "../../services/offlineStoragePersist";
 import { Notice } from "../ui/Notice";
+import { FrenchDateField } from "../ui/FrenchDateField";
 
 const slots = ["period_1", "period_2", "semester_1_exam", "period_3", "period_4", "semester_2_exam"];
 const slotLabel: Record<string, string> = { period_1: "1re période", period_2: "2e période", semester_1_exam: "Examen du 1er semestre",
@@ -160,14 +161,14 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
     </>}
     {role === "discipline_director" && <>
       <select className="input" aria-label="Élève" value={studentId} onChange={(event) => setStudentId(event.target.value)}><option value="">Choisir un élève</option>{students.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-      <input className="input" aria-label="Date de présence" type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
+      <FrenchDateField aria-label="Date de présence" value={attendanceDate} onChange={(value) => setAttendanceDate(value)} />
       <select className="input" aria-label="Présence" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}</select>
       <input className="input" aria-label="Motif manuel" value={reason} onChange={(event) => setReason(event.target.value)} />
     </>}
     {(role === "school_admin" || role === "secretary") && Boolean(context.staff?.length) && <select className="input" aria-label="Opération à préparer" value={staffMode ? "staff" : "enrollment"} onChange={(event) => { setStaffMode(event.target.value === "staff"); setMessage(""); }}><option value="enrollment">Inscription d'élève</option><option value="staff">Présence manuelle du personnel</option></select>}
     {forStaff && <>
       <select className="input" aria-label="Membre du personnel" value={personId} onChange={(event) => setPersonId(event.target.value)}><option value="">Choisir une personne</option>{context.staff?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-      <input className="input" aria-label="Jour concerné" type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
+      <FrenchDateField aria-label="Jour concerné" value={attendanceDate} onChange={(value) => setAttendanceDate(value)} />
       <select className="input" aria-label="Statut" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}</select>
       <input className="input" aria-label="Motif obligatoire" placeholder="Motif (obligatoire)" maxLength={120} value={reason} onChange={(event) => setReason(event.target.value)} />
     </>}
@@ -182,7 +183,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       <input className="input" aria-label="Post-nom" placeholder="Post-nom" value={postnom} onChange={(event) => setPostnom(event.target.value)} />
       <input className="input" aria-label="Prénom" placeholder="Prénom" value={prenom} onChange={(event) => setPrenom(event.target.value)} />
       <select className="input" aria-label="Sexe" value={sexe} onChange={(event) => setSexe(event.target.value as typeof sexe)}><option value="M">Masculin</option><option value="F">Féminin</option></select>
-      <input className="input" aria-label="Date de naissance" type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+      <FrenchDateField aria-label="Date de naissance" value={birthDate} onChange={(value) => setBirthDate(value)} />
     </>}
     {role === "cashier" && <>
       <select className="input" aria-label="Élève" value={studentId} onChange={(event) => { setStudentId(event.target.value); setFeeTypeId(""); }}><option value="">Choisir un élève</option>{students.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>

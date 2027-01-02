@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readBiometricOverview } from "./biometricSync.js";
 import { classPresence, loadPresenceContext, studentClass } from "./presenceDay.js";
+import { buildStaffDaySheet, outcomeLabel } from "../../src/modules/biometrics/presenceDesk";
 
 type Row = Record<string, unknown>;
 const DAY = "2026-12-15"; // mardi, Kinshasa (UTC+1)
@@ -183,5 +184,78 @@ describe("Terminal qui ne répond pas : message à l'Administrateur (règle 6)",
     expect(await kinds("ok", Date.parse("2026-12-21T05:00:00Z"), new Date(saturdayNight).toISOString())).toEqual([]);
     expect(await kinds("password-refused", saturdayNight, "2026-12-19T21:00:00Z")).toEqual(["password-refused"]);
     expect(await kinds("clock-wrong", saturdayNight, "2026-12-19T21:00:00Z")).toEqual(["clock-wrong"]);
+  });
+});
+
+describe("P5, personnel : un seul passage après la fin de sa journée (Pacifique, 26/12/2026)", () => {
+  type Shown = { id: string; personId: string | null; outcome: string; localTime: string; resolution: Row | null };
+  const read = async (extra: Record<string, Row>, nowMs = AFTER) => {
+    const { db, rows } = fakeDb(seed(extra)), before = JSON.stringify([...rows]);
+    const view = (await readBiometricOverview({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body: { schoolId: "a", date: DAY, withStates: true }, nowMs } as never)) as unknown as { passages: Shown[]; presence: Presence };
+    expect(JSON.stringify([...rows])).toBe(before);
+    return { state: (id: string) => view.presence.states.find((item) => item.personId === id), shown: (id: string) => view.passages.filter((item) => item.personId === id).map((item) => [item.localTime, item.outcome]) };
+  };
+  const staff = { personType: "staff" };
+
+  it("administratif : 17 h 05 pour une journée finie à 17 h 00 : ni présent ni en retard, l'état d'avant, et le passage gardé", async () => {
+    const without = await read({}), seen = await read({ "biometricPassages/1": passage("caisse", "17:05", staff) });
+    expect(seen.state("caisse")).toMatchObject({ state: "absent", time: null, passageId: null, passedAfter: "17:05" });
+    expect(seen.state("caisse")?.state).toBe(without.state("caisse")?.state);
+    expect(seen.shown("caisse")).toEqual([["17:05", "after_day"]]);
+  });
+  it("à la minute de la fin : le passage compte encore ; une minute après, non", async () => {
+    expect((await read({ "biometricPassages/1": passage("caisse", "17:00", staff) })).state("caisse")?.state).toBe("late");
+    expect((await read({ "biometricPassages/1": passage("caisse", "17:01", staff) })).state("caisse")?.state).toBe("absent");
+  });
+  it("données pas encore toutes reçues : « En attente », comme sans ce passage", async () => {
+    const partial = { "biometricTerminalCoverage/t": covered("2026-12-15T10:00:00.000Z") };
+    expect((await read({ ...partial, "biometricPassages/1": passage("caisse", "17:05", staff) })).state("caisse")?.state).toBe("waiting");
+  });
+  it("plusieurs vacations : la fin est celle de SA dernière vacation, jamais celle du matin", async () => {
+    // Cours de 7 h 30 à 12 h 30 puis de 13 h 00 à 17 h 00 : 12 h 45 compte, 17 h 05 ne compte pas.
+    expect((await read({ "biometricPassages/1": passage("mixte", "12:45") })).state("mixte")).toMatchObject({ state: "late", time: "12:45" });
+    expect((await read({ "biometricPassages/1": passage("mixte", "17:05") })).state("mixte")).toMatchObject({ state: "absent", passedAfter: "17:05" });
+    // Classes du matin seulement : 12 h 45 est déjà après sa journée.
+    expect((await read({ "biometricPassages/1": passage("libre", "12:45") })).state("libre")).toMatchObject({ state: "absent", passedAfter: "12:45" });
+  });
+  it("heures propres d'une fonction : la fin réglée par l'Administrateur", async () => {
+    const own = { "staffSchedules/a": { schoolId: "a", functions: { caissier: [{ mode: "own_hours", start: "08:00", end: "14:00", from: "2026-12-01" }] }, people: {} } };
+    expect((await read({ ...own, "biometricPassages/1": passage("caisse", "13:55", staff) })).state("caisse")?.state).toBe("late");
+    expect((await read({ ...own, "biometricPassages/1": passage("caisse", "14:10", staff) })).state("caisse")?.state).toBe("absent");
+  });
+  it("horaire non réglé, ou gardien : rien ne change", async () => {
+    const unset = { "schedulePeriods/m1": {}, "schedulePeriods/a1": {} }, seen = await read({ ...unset, "biometricPassages/1": passage("caisse", "19:00", staff), "biometricPassages/2": passage("garde", "18:05", staff) });
+    expect(seen.state("caisse")).toMatchObject({ state: "present", time: "19:00" });
+    expect(seen.shown("caisse")).toEqual([["19:00", "present"]]);
+    expect(seen.state("garde")).toMatchObject({ state: "info_only", time: "18:05" });
+    expect(seen.shown("garde")).toEqual([["18:05", "present"]]);
+  });
+  it("présence manuelle : elle garde le dernier mot, « Présent » ou « Absent »", async () => {
+    for (const status of ["present", "absent"]) {
+      const manual = { "staffAttendance/m": { schoolId: "a", date: DAY, personId: "caisse", status, reason: "doigt blessé" } };
+      expect((await read({ ...manual, "biometricPassages/1": passage("caisse", "17:05", staff) })).state("caisse")?.state).toBe(`manual_${status}`);
+    }
+  });
+  it("arrivé le matin, repassé le soir : rien ne change, le passage du soir reste un passage en plus", async () => {
+    const seen = await read({ "biometricPassages/1": passage("caisse", "07:20", staff), "biometricPassages/2": passage("caisse", "17:05", staff) });
+    expect(seen.state("caisse")).toMatchObject({ state: "present", time: "07:20" });
+    expect(seen.state("caisse")).not.toHaveProperty("passedAfter");
+    expect(seen.shown("caisse")).toEqual([["07:20", "present"], ["17:05", "late"]]);
+  });
+  it("en congé ou en vacances : rien ne change", async () => {
+    const late = { "biometricPassages/1": passage("caisse", "17:05", staff) };
+    expect((await read({ ...late, "staffLeaves/c": { schoolId: "a", personId: "caisse", from: DAY, to: DAY } })).state("caisse")?.state).toBe("on_leave");
+    expect((await read({ ...late, ...pause(null) })).state("caisse")?.state).toBe("present");
+  });
+  it("heure corrigée acceptée après sa journée : même règle", async () => {
+    const accepted = passage("caisse", "19:30", { ...staff, outcome: "to_check", acceptedOutcome: "late", resolution: { action: "accepted", acceptedLocalTime: "17:20" } });
+    expect((await read({ "biometricPassages/1": accepted })).state("caisse")).toMatchObject({ state: "absent", passedAfter: "17:20" });
+  });
+  it("mots affichés en français : « Après sa journée », et l'heure sur la fiche", () => {
+    expect(outcomeLabel("after_day")).toBe("Après sa journée");
+    const person = { personType: "staff", personId: "caisse", name: "Caissier Fictif", role: "cashier", gender: "M" };
+    const sheet = buildStaffDaySheet([person] as never, [], { states: [{ personId: "caisse", state: "absent", time: null, passageId: null, lateAfter: "07:30", hours: { start: "07:30", end: "17:00" }, passedAfter: "17:05" }], terminal: null } as never);
+    expect(sheet.rows[0]).toMatchObject({ state: "absent", time: null });
+    expect(sheet.rows[0].origin.replace(/\u00a0/g, " ")).toBe("Passage à 17 h 05, après sa journée");
   });
 });

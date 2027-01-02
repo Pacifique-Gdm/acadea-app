@@ -15,21 +15,21 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "components/discipline/AttendanceSettingsDrawer": [
         "case {schoolDaySet.has(day)}",
-        "bouton Réinitialiser ${attendanceSchoolDayLabel · date Heure limite ${attendanceSchoolDayLabels",
       ],
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
       ],
+      "components/ui/FrenchDateField": [
+        "champ {name} · bouton \"Ouvrir le calendrier\" · date {parseStudentBirthDateInput(text) || \"\"}",
+      ],
       "modules/absence/AbsenceFields": [
-        "champ jj/mm/aaaa",
+        "date {value.from} · date {value.to}",
       ],
       "modules/meetings/MeetingForm": [
-        "champ jj/mm/aaaa · date {startTime} · date {endTime}",
-        "date {startTime} · date {endTime}",
         "case {chosen.includes(person.userId)}",
       ],
       "modules/leave/SchoolLeaveForms": [
-        "champ jj/mm/aaaa",
+        "date {value.from} · date {value.to}",
         "case {checked}",
       ],
       "modules/biometrics/StaffManualAttendance": [
@@ -37,7 +37,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/biometrics/StaffSchedulePage": [
         "case {days.includes(key)}",
-        "date {from} · date {to}",
       ],
       "components/discipline/NewSanctionDrawer": [
         "date {startDate} · champ {duration}",
@@ -104,7 +103,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/menu/PersonnelDrawerContent": [
         "champ {value}",
-        "champ {value} · champ jj/mm/aaaa",
+        "champ {value} · date {profileForm.engagementDate ?? \"\"}",
         "champ {value}",
         "champ {value}",
       ],
@@ -125,7 +124,7 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "liste {SEND_TO_LABEL} · liste {question} · champ Rechercher par nom ou fonction · bouton Retirer ${recipient.name} · case {selectedIds.includes(recipient.uid)} · liste {schoolCategoryQuestion(\"parents\")}",
       ],
       "modules/secretary/OutgoingCorrespondenceForm": [
-        "liste {value} · champ {value}",
+        "liste {value} · champ {value} · date {date}",
         "liste {value} · champ {value} · texte {value}",
         "liste {value} · champ {value}",
         "champ {value} · bouton Ajouter · champ Intitulé · champ Nombre d’exemplaires · case {entry.includeInPdf} · bouton Retirer",
@@ -140,9 +139,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "texte {sections[key] ?? \"\"} · texte {editableSections[key] ?? \"\"}",
         "texte {original} · texte {editableProposal}",
       ],
-      "modules/secretary/SecretaryReportsModule": [
-        "date {startTime} · date {endTime}",
-      ],
       "modules/secretary/SignatoriesEditor": [
         "champ Noms · champ Fonction · bouton Supprimer ${item.name || \"ce signataire\"",
       ],
@@ -152,7 +148,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/studies/StudyPeriodsModule": [
         "liste Vacation · liste Jours concernés",
-        "date Heure de début · date Heure de fin",
         "case {selectedIds.includes(item.id)}",
         "liste ${operationalClassLabel(item)} — ${DAY_L",
       ],
@@ -161,12 +156,8 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "liste Taille du bloc ${index + 1} · bouton Supprimer le bloc ${index + 1}",
         "champ {renamedSubject} · champ Confirmation du renommage",
       ],
-      "modules/studies/TeacherAvailabilityDrawer": [
-        "date Début ${DAY_LABELS[day]} ${index + 1} · date Fin ${DAY_LABELS[day]} ${index + 1} · bouton Retirer la plage ${DAY_LABELS[day]} ${in",
-      ],
       "modules/teacher/TeacherAvailabilityRequestsDrawer": [
-        "date {date} · liste {type} · date {start} · date {end} · texte {reason}",
-        "date {start} · date {end}",
+        "date {date} · liste {type} · texte {reason}",
       ],
       "modules/teacher/TeacherDocumentsDrawer": [
         "liste {assignmentId} · liste {category} · champ Titre * · champ Chapitre ou thème · texte Description · bouton Ajouter le document",

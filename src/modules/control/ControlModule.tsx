@@ -6,7 +6,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
-import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
+import { AdminDrawer, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
@@ -72,6 +72,7 @@ import { Notice } from "../../components/ui/Notice";
 import { StatusLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 type ControlYearData = {
   students: Student[];
@@ -1135,7 +1136,7 @@ export function ControlModule({
           </select>
         </label>
         <label className="grid gap-1 text-sm font-semibold">Montant requis<MoneyInput value={warningRequiredAmount} onChange={setWarningRequiredAmount} /></label>
-        <Field label="Date limite de régularisation" value={warningDeadline} onChange={setWarningDeadline} type="date" />
+        <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Date limite de régularisation<FrenchDateField value={warningDeadline} onChange={setWarningDeadline} /></label>
         <button onClick={sendPaymentWarnings} disabled={!warningFeeName} className="primary-button justify-center disabled:opacity-50" type="button">
           <Bell className="h-4 w-4" /> Envoyer
         </button>

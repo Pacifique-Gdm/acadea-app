@@ -3,8 +3,24 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.110.8] — 2027-01-02 — Correction
+## [1.111.2] — 2027-01-02 — Correction
 - Heure d'arrivée : toujours classe, section, vacation puis règle générale, aussi pour les anciens réglages ; le rappel dit « Réglez l'heure d'arrivée (ou la règle générale) dans Paramètres présence »
+
+## [1.111.1] — 2027-01-02 — Correction
+- Heures : deux listes, « Heure » et « Minutes », remplacent l'horloge du téléphone dans 7 écrans ; une heure absente reste vide (« -- »)
+- Présence manuelle d'un jour de plus de 31 jours : l'enregistrement n'est plus refusé, et une présence existante n'est jamais remplacée
+- Dates : « jj/mm/aaaa » avec un petit calendrier (paie, rapport financier et courrier : plus tard) ; une date incomplète n'est jamais prise en compte et le dit
+- Périodes : un nom au-dessus de chaque champ ; sans classe cochée, les boutons disent quoi faire
+
+## [1.111.0] — 2027-01-02 — Fonctionnalité
+- Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
+- Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
+- Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
+- Motif d'un départ : jamais écrit dans un message ; le parent le lit dans l'application avec une connexion, pour son enfant seulement
+- PDF : le motif d'une absence ou d'un départ anticipé n'y est jamais écrit ; l'école le voit toujours à l'écran
+- Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
+- Présence manuelle : les présences de la classe sont relues à chaque ouverture ; un écran resté ancien ne montre plus un faux statut
+- Heure du départ : deux listes, « Heure » et « Minutes », avec l'heure actuelle ; une heure future est refusée
 
 ## [1.110.7] — 2027-01-01 — Correction
 - PDF « Congés du personnel » : la colonne « Type » ne montre plus aucun motif ; à l'écran, rien ne change

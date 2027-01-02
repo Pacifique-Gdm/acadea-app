@@ -49,8 +49,12 @@ describe("lecture de l'état du terminal", () => {
     expect((await outcome(() => Promise.reject(new Error("Lecture réservée au super administrateur.")))).message).toBe("Lecture réservée au super administrateur.");
   });
   it("tous les écrans du terminal passent par cette lecture", () => {
-    for (const [path, count] of [["components/discipline/DisciplineAttendanceDrawer.tsx", 2], ["modules/biometrics/StaffAttendanceSheet.tsx", 1], ["modules/biometrics/PresenceDeskPage.tsx", 1], ["modules/platform/PlatformTerminalScreens.tsx", 2]] as const) {
+    for (const [path, count] of [["components/discipline/DisciplineAttendanceDrawer.tsx", 4], ["modules/biometrics/StaffAttendanceSheet.tsx", 2], ["modules/biometrics/PresenceDeskPage.tsx", 1], ["modules/platform/PlatformTerminalScreens.tsx", 2]] as const) {
       expect(code(path).match(/readTerminal\(/g), path).toHaveLength(count);
+    }
+    // Départs anticipés (1.110.0) : jamais lus en dehors de cette lecture.
+    for (const path of ["components/discipline/DisciplineAttendanceDrawer.tsx", "modules/biometrics/StaffAttendanceSheet.tsx"]) {
+      expect(code(path).match(/(?<!readTerminal\(\(\) => )\b(?:load|request)Departures\(/g), path).toBeNull();
     }
   });
 });

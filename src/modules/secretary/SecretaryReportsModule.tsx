@@ -25,7 +25,9 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { frenchLongDate } from "../../utils/frenchDate";
 import { LoadingSkeleton } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { HOUR_PAIR, HourMinuteSelect } from "../../components/ui/HourMinuteSelect";
 import { usePhone } from "../../hooks/useSmallPhone";
+import { FrenchDateField } from "../../components/ui/FrenchDateField";
 
 const reportFields: Record<SecretaryReportType, string[]> = {
   meeting_minutes: MEETING_MINUTES_SECTION_ORDER.filter((field) => field !== "signatures"),
@@ -151,8 +153,8 @@ export function SecretaryReportsModule({ user, school, year, people }: { user: A
       {!readOnly && <div className="flex justify-end"><SecretaryAiAssistant user={user} people={people} schoolId={school.id} academicYearId={year.id} documentId={selected?.id} documentType={type} documentCategory="rapport" documentTypeLabel={labels[type]} documentDate={date} documentTime={startTime} documentEndTime={endTime} schoolName={school.name} academicYearName={year.name} sections={aiSections} sectionLabels={aiSectionLabels} aiAssistant={school.aiAssistant} onAccept={() => undefined} onApplySections={(generated) => setContent((previous) => { const updatedFormValues = applyReportAiSections(type, previous, generated); if (import.meta.env.VITE_APP_ENV !== "production") console.info("Secretary AI report form updated", { updatedFormValues }); return updatedFormValues; })} /></div>}
       <label className="grid gap-1 text-sm font-semibold">Type de rapport<select aria-label="Type de rapport" className="input" value={type} disabled={readOnly} onChange={(event) => { setType(event.target.value as SecretaryReportType); setContent({}); setFormError(""); }}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <input className="input" value={title} disabled={readOnly} placeholder="Titre" onChange={(event) => setTitle(event.target.value)} />
-      <label className="grid gap-1 text-sm font-semibold">Date<input className="input" type="date" value={date} disabled={readOnly} onChange={(event) => setDate(event.target.value)} /></label>
-      <div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold">Heure de début<input className="input" type="time" value={startTime} disabled={readOnly} onInput={(event) => setStartTime(event.currentTarget.value)} /></label><label className="grid gap-1 text-sm font-semibold">Heure de fin<input className="input" type="time" value={endTime} disabled={readOnly} onInput={(event) => setEndTime(event.currentTarget.value)} /></label></div>
+      <label className="grid gap-1 text-sm font-semibold">Date<FrenchDateField value={date} disabled={readOnly} onChange={(value) => setDate(value)} /></label>
+      <div className={HOUR_PAIR}><HourMinuteSelect optional legend="Heure de début" value={startTime} disabled={readOnly} onChange={setStartTime} /><HourMinuteSelect optional legend="Heure de fin" value={endTime} disabled={readOnly} onChange={setEndTime} /></div>
       {reportFields[type].map((field) => <label className="report-form-section grid gap-1 pt-2 text-sm font-semibold first:pt-0" key={field}><span>{type === "meeting_minutes" ? meetingMinutesFormLabels[field] : field}</span><textarea className={`input ${type === "meeting_minutes" && (field === "lieu" || field === "objet") ? "min-h-12" : "min-h-20"}`} style={editorStyle} disabled={readOnly} value={content[field] ?? ""} onChange={(event) => setContent({ ...content, [field]: event.target.value })} /></label>)}
       {type === "meeting_minutes" && <div className="report-form-section pt-2"><SignatoriesEditor value={signatories} onChange={setSignatories} readOnly={readOnly} title="Signataires" /></div>}
       <PdfSettingsFields value={pdfSettings} onChange={setPdfSettings} disabled={readOnly || busy} />
