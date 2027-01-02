@@ -104,10 +104,9 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
   return `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}`;
 }
 
-/** Statut : « En retard » et « Absent(e) » en rouge. */
+/** Statut : « En retard » et « Absent(e) » en rouge. Saisie manuelle signalée sans son motif : jamais de motif dans un PDF (Pacifique, 31/12/2026). */
 export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual" | "departures">) {
-  // « Présent » noté à la main garde sa raison (oubli de pointer) ; « Absent » noté à la main : jamais son motif.
-  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? (row.state === "absent" ? " (manuelle)" : ` (manuelle : ${row.manual.reason})`) : ""}`;
+  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? " (manuelle)" : ""}`;
   // D8.4 (26/12/2026) : le départ s'ajoute à l'état, l'heure seulement.
   return `${row.state === "late" || row.state === "absent" ? redText(label) : label}${row.departures?.length ? ` · ${departurePdfText(row.departures)}` : ""}`;
 }

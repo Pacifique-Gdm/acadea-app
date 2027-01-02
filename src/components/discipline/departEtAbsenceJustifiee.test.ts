@@ -59,7 +59,7 @@ it.each([...DEPARTURE_REASONS.filter((reason) => reason !== OTHER_REASON), "Rend
     const people = ["present", "absent"].map((id) => ({ personId: id, personType: "staff", name: `Fictif ${id}`, role: "cashier", gender: sexe })) as BiometricDeskPerson[];
     const sheet = buildStaffDaySheet(people, [], { terminal: null, departures: { present: left }, states: people.map(({ personId }) => ({ personId, state: `manual_${personId}`, time: null, passageId: null, lateAfter: null, hours: null, reason: personId === "absent" ? reason : "Oubli de pointer" })) } as unknown as NonNullable<BiometricOverview["presence"]>);
     const personnel = staffAttendancePdfSection(sheet.tiles, sheet.rows);
-    expect(personnel).toContain(`(manuelle : Oubli de pointer) · ${DEPART}`); expect(personnel).toContain("(manuelle)");
+    expect(personnel).toContain(`(manuelle) · ${DEPART}`); expect(personnel).not.toMatch(/Oubli de pointer/);
     for (const html of [semaine, personnel]) for (const mot of mots) expect(html).not.toContain(mot);
   }
 });

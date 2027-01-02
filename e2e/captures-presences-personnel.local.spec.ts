@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { readBiometricOverview } from "../api/_lib/biometricSync.js";
@@ -231,3 +231,28 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
     await check(page, `super-admin-terminaux-${width}`);
   });
 }
+
+// Décision de Pacifique (31/12/2026) : aucun motif dans le PDF des présences ; à l'écran, l'Administrateur le voit toujours.
+test("PDF « Présence du personnel » : le vrai fichier, sans motif", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { db } = seeded();
+  await call(db, "save-staff-schedule", { functionName: "Caissier", rule: { mode: "own_hours", start: "08:00", end: "15:00" } });
+  await open(page, db, "fiche", 1440, 900, "clair");
+  await button(page, "Présence manuelle").click({ timeout: 60_000 });
+  await page.locator("label").filter({ hasText: "Mutombo Banza Pierre" }).getByRole("checkbox").check();
+  await page.getByLabel("Statut").selectOption("present");
+  await page.getByLabel(/^Motif/).selectOption("Oubli de pointer");
+  await button(page, "Enregistrer").click();
+  await expect(page.getByText(/Oubli de pointer/).filter({ visible: true }).first()).toBeVisible();
+  // Ce qui est donné à fabriquer : le tableau du PDF, lu pendant sa préparation.
+  await page.evaluate(() => { const seen = ((window as unknown as { __pdf: string[] }).__pdf = []) as string[]; new MutationObserver(() => { const text = document.querySelector(".acadea-pdf")?.textContent; if (text) seen.push(text); }).observe(document.body, { childList: true, subtree: true }); });
+  await page.locator("[data-pdf-du-jour]").click();
+  const link = page.locator(".acadea-pdf-viewer [data-pdf-download]");
+  await expect(link).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
+  const texts = await page.evaluate(() => (window as unknown as { __pdf: string[] }).__pdf);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const text of texts) expect(text).not.toMatch(/oubli|motif/i);
+  expect(texts.at(-1)).toContain("(manuelle)");
+  const bytes = await link.evaluate(async (el: HTMLAnchorElement) => [...new Uint8Array(await (await fetch(el.href)).arrayBuffer())]);
+  await writeFile(join(OUT, "presence-personnel.pdf"), Buffer.from(bytes));
+});

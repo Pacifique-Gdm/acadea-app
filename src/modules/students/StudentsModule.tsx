@@ -11,6 +11,7 @@ import { getSchoolClassChoices, getSchoolSections, schoolSectionLabels } from ".
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent, studentForPersistence } from "../../utils/studentUtils";
+import { StudentStatus } from "../../components/students/StudentStatus";
 import { exportStudentsPdf } from "../../utils/studentPdf";
 import { displayStudentBirthDate } from "../../utils/studentBirthDate";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear, Student } from "../../types";
@@ -398,12 +399,11 @@ export function StudentsModule({
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-3 py-3">Matricule</th>
-                <th className="px-3 py-3">Nom complet</th>
+                <th className="w-[28%] px-3 py-3">Nom complet</th>
                 <th className="px-3 py-3">Statut</th>
                 <th className="px-3 py-3">Sexe</th>
-                <th className="px-3 py-3">Classe</th>
+                <th className="w-[20%] px-3 py-3">Classe</th>
                 <th className="px-3 py-3">Date de naissance</th>
-                <th className="px-3 py-3">Archivage</th>
                 {showActionsColumn && <th className="px-3 py-3">Actions</th>}
               </tr>
             </thead>
@@ -419,29 +419,13 @@ export function StudentsModule({
                     </button>
                   </td>
                   <td className="px-3 py-3">
-                    {archived ? (
-                      <span className="inline-block max-w-[260px] break-words text-xs font-semibold text-ink">
-                        {student.exitReasonDetails ?? student.exitReason ?? "Motif non renseigné"}
-                      </span>
-                    ) : (
-                      canDecideTerminal && canonicalAnnualClassName(student.className) === "4ème Humanité"
-                        ? <span className="text-xs font-semibold text-slate-700">{terminalDecisions[student.id] === "completed" || student.terminalDecision?.type === "completed" ? "Fin de scolarité confirmée" : terminalDecisions[student.id] === "reenrolled" || student.terminalDecision?.type === "reenrolled" ? "Réinscrit en 4ème Humanité" : "En attente de décision"}</span>
-                        : <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Actif</span>
-                    )}
+                    {!archived && canDecideTerminal && canonicalAnnualClassName(student.className) === "4ème Humanité"
+                      ? <span className="text-xs font-semibold text-slate-700">{terminalDecisions[student.id] === "completed" || student.terminalDecision?.type === "completed" ? "Fin de scolarité confirmée" : terminalDecisions[student.id] === "reenrolled" || student.terminalDecision?.type === "reenrolled" ? "Réinscrit en 4ème Humanité" : "En attente de décision"}</span>
+                      : <StudentStatus student={student} archivedAt={formatArchiveDate(student.deletedAt)} />}
                   </td>
                   <td className="px-3 py-3">{sexLabel(student.sexe)}</td>
                   <td className="px-3 py-3">{student.className ? formatOperationalStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, structuredClasses) : <span className="font-semibold text-blue-900" data-a-placer>À placer : pas encore de classe{student.importedClassLabel && <span className="block text-xs font-normal text-slate-500">Fichier : {student.importedClassLabel}</span>}</span>}</td>
                   <td className="px-3 py-3">{displayStudentBirthDate(student.birthDate)}</td>
-                  <td className="px-3 py-3">
-                    {archived ? (
-                      <div className="max-w-[260px] text-xs text-slate-600">
-                        <p className="inline-flex rounded bg-slate-200 px-2 py-1 font-semibold text-slate-700">Archivé</p>
-                        <p className="mt-1 text-slate-500">{formatArchiveDate(student.deletedAt)}</p>
-                      </div>
-                    ) : (
-                      <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Actif</span>
-                    )}
-                  </td>
                   {showActionsColumn && <td className="px-3 py-3">
                     {studentCapabilities.canEdit || studentCapabilities.canArchive || studentCapabilities.canReactivate || canDecide(student) ? (
                       <div className="flex flex-wrap gap-1">

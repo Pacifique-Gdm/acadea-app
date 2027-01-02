@@ -3,7 +3,7 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.111.0] — 2026-12-31 — Fonctionnalité
+## [1.111.0] — 2027-01-02 — Fonctionnalité
 - Départ anticipé : l'élève ou le membre du personnel qui part avant la fin de sa journée reste présent, avec « Départ anticipé à… », sur les fiches et les PDF
 - Départ noté à la main avec l'heure et le motif, et annulé en cas d'erreur
 - Un seul message au parent dès le départ, même pour deux enfants partis ensemble ; le Directeur de discipline et l'Administrateur sont prévenus et ouvrent la liste
@@ -12,6 +12,13 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Personnel : un seul passage arrivé après la fin de sa journée reste dans l'historique (« Après sa journée ») et ne donne plus « Présent » ni « En retard »
 - Présence manuelle : les présences de la classe sont relues à chaque ouverture ; un écran resté ancien ne montre plus un faux statut
 - Heure du départ : deux listes, « Heure » et « Minutes », avec l'heure actuelle ; une heure future est refusée
+
+## [1.110.7] — 2027-01-01 — Correction
+- PDF « Congés du personnel » : la colonne « Type » ne montre plus aucun motif ; à l'écran, rien ne change
+- PDF « Présence du personnel » : une saisie manuelle est signalée sans son motif ; à l'écran, rien ne change
+
+## [1.110.6] — 2026-12-31 — Correction
+- Page Élèves : la colonne « Archivage » disparaît ; « Statut » dit « Actif », ou « Archivé » avec le motif et la date dessous, aussi dans la liste de la Coordination
 
 ## [1.110.5] — 2026-12-31 — Correction
 - Rangées de boutons et de filtres sur une seule ligne à toutes les largeurs ; elles défilent si la place manque
